@@ -97,9 +97,10 @@ import java.util.concurrent.atomic.AtomicReference;
  * owner also gets its owner chain ({@code page:123/access}: the item, then
  * its restrictable ancestors, nearest first, each with its restriction
  * state and direct permissions, read once per run), each space its grants
- * in one record ({@code space:<id>/access}), and every group a permission
- * names is emitted with its members ({@code group:<id>/member/<account id>})
- * and every named user with what the API shows of them, email included.</p>
+ * in one record ({@code space:<id>/access}), and every group of the site's
+ * group directory and every group a permission names is emitted with its
+ * members ({@code group:<id>/member/<account id>}), and every named user with
+ * what the API shows of them, email included.</p>
  *
  * <p>Security data fails closed: each owner is emitted with a
  * {@link AclCompleteness} on its envelope, and every security read
@@ -988,24 +989,42 @@ public final class ConfluenceCrawler {
     }
 
     /**
-     * Every group and user a permission named this run: each group with
-     * its members ({@code group:<id>/member/<account id>}), then each named
-     * user and each member with the operations it may do in Confluence. A group whose read
-     * fails with a 4xx other than 404 is emitted UNAVAILABLE.
+     * Every group of the site's group directory and every group a permission
+     * named this run, each with its members
+     * ({@code group:<id>/member/<account id>}), then each named user and each
+     * member with the operations it may do in Confluence. A group the
+     * directory lists is taken from the listing; a named group it does not
+     * list is read by id, and emitted UNAVAILABLE when that read fails with a
+     * 4xx other than 404. A directory the account may not list (a 4xx other
+     * than 429) is logged at WARN and the named groups are still emitted.
      */
     private void crawlPrincipals(ChangeSource source, String changeCursor)
             throws IOException, InterruptedException {
+        Map<String, JsonNode> listed = new java.util.TreeMap<>();
+        for (JsonNode node : walkOffsets("/rest/api/group", "group directory").value()) {
+            String id = node.path("id").asText("");
+            if (!id.isEmpty()) {
+                listed.put(id, node);
+            }
+        }
+        Set<String> ids = new java.util.TreeSet<>(groupIds);
+        ids.addAll(listed.keySet());
         Set<String> memberIds = new HashSet<>();
-        for (String groupId : new java.util.TreeSet<>(groupIds)) {
+        for (String groupId : ids) {
             if (groupId.isEmpty()) {
                 continue;
             }
-            SecurityRead<JsonNode> read = getSecurity("/rest/api/group/by-id", Map.of("id", groupId),
-                    "group");
-            Group group = read.value() == null ? Group.newBuilder().setId(groupId).build()
-                    : ConfluenceMapper.toGroup(read.value());
-            memberIds.addAll(emitGroup(group, read.complete() && read.value() != null, source,
-                    changeCursor));
+            JsonNode node = listed.get(groupId);
+            boolean read = node != null;
+            if (node == null) {
+                SecurityRead<JsonNode> byId = getSecurity("/rest/api/group/by-id",
+                        Map.of("id", groupId), "group");
+                node = byId.value();
+                read = byId.complete() && node != null;
+            }
+            Group group = node == null ? Group.newBuilder().setId(groupId).build()
+                    : ConfluenceMapper.toGroup(node);
+            memberIds.addAll(emitGroup(group, read, source, changeCursor));
         }
         Set<String> users = new java.util.TreeSet<>(accountIds);
         users.addAll(memberIds);

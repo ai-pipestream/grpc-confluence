@@ -355,6 +355,56 @@ class ConfluenceCrawlerTest {
     }
 
     @Test
+    void everyGroupOfTheDirectoryIsEmittedWithItsMembersWhetherOrNotAPermissionNamesIt()
+            throws Exception {
+        stubWorkspace();
+        fake.stub("/wiki/api/v2/spaces/100/permissions", ConfluenceFixtures.listJson(null, "",
+                "{\"id\":\"sp-1\",\"principal\":{\"type\":\"group\",\"id\":\"g1\"},"
+                        + "\"operation\":{\"key\":\"read\",\"targetType\":\"space\"}}"));
+        fake.stub("/wiki/rest/api/group", "{\"results\":["
+                + "{\"type\":\"group\",\"name\":\"staff\",\"id\":\"g1\"},"
+                + "{\"type\":\"group\",\"name\":\"new-team\",\"id\":\"g9\"}],"
+                + "\"start\":0,\"limit\":25,\"size\":2}");
+        fake.stub("/wiki/rest/api/group/g1/membersByGroupId", "{\"results\":[]}");
+        fake.stub("/wiki/rest/api/group/g9/membersByGroupId", "{\"results\":[{\"accountId\":"
+                + "\"m9\",\"accountType\":\"atlassian\",\"displayName\":\"N\"}]}");
+
+        crawler(config()).crawl();
+
+        Map<String, ConfluenceEntity> byId = new java.util.HashMap<>();
+        sink.changes().forEach(change -> byId.put(change.getEntity().getEntityId(),
+                change.getEntity()));
+        assertThat(byId.get("g9").getGroup().getName()).isEqualTo("new-team");
+        assertThat(byId.get("g9").getSecurityCompleteness())
+                .isEqualTo(AclCompleteness.ACL_COMPLETENESS_COMPLETE);
+        assertThat(byId.get("group:g9/member/m9").getGroupMember().getGroupId()).isEqualTo("g9");
+        assertThat(byId.get("g1").getGroup().getName()).isEqualTo("staff");
+        // A listed group is not read again by id.
+        assertThat(fake.requestsTo("/wiki/rest/api/group/by-id")).isEmpty();
+    }
+
+    @Test
+    void aDirectoryTheAccountMayNotListStillEmitsTheGroupsPermissionsName() throws Exception {
+        stubWorkspace();
+        fake.stub("/wiki/api/v2/spaces/100/permissions", ConfluenceFixtures.listJson(null, "",
+                "{\"id\":\"sp-1\",\"principal\":{\"type\":\"group\",\"id\":\"g1\"},"
+                        + "\"operation\":{\"key\":\"read\",\"targetType\":\"space\"}}"));
+        fake.stub("/wiki/rest/api/group", new FakeConfluenceServer.Stub(403,
+                "{\"message\":\"not allowed\"}", Map.of()));
+        fake.stub("/wiki/rest/api/group/by-id?id=g1", "{\"type\":\"group\",\"name\":\"staff\",\"id\":\"g1\"}");
+        fake.stub("/wiki/rest/api/group/g1/membersByGroupId", "{\"results\":[]}");
+
+        crawler(config()).crawl();
+
+        assertThat(sink.changes()).filteredOn(c -> c.getEntity().hasGroup())
+                .singleElement().satisfies(c -> {
+                    assertThat(c.getEntity().getEntityId()).isEqualTo("g1");
+                    assertThat(c.getEntity().getSecurityCompleteness())
+                            .isEqualTo(AclCompleteness.ACL_COMPLETENESS_COMPLETE);
+                });
+    }
+
+    @Test
     void aServerErrorOnASecurityRouteStillFailsTheCrawl() {
         stubWorkspace();
         fake.stub("/wiki/api/v2/spaces/100/permissions",
