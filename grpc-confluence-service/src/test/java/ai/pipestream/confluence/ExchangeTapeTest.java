@@ -81,7 +81,9 @@ class ExchangeTapeTest {
         seen.add(client.uploadMultipart("POST", "/rest/api/content/100/child/attachment",
                 Map.of("comment", "a comment"), "a.bin", "application/octet-stream",
                 new ByteArrayInputStream(FILE)).toString());
-        seen.add(new String(client.downloadAttachmentBytes("/download/a.bin"), StandardCharsets.UTF_8));
+        try (java.io.InputStream in = client.openAttachmentStream("/download/a.bin").body()) {
+            seen.add(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        }
         tape.unordered(true);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var left = executor.submit(() -> client.get("/api/v2/left").toString());

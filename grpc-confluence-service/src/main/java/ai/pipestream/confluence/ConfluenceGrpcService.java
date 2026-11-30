@@ -585,7 +585,7 @@ public final class ConfluenceGrpcService
                 return; // the client cancelled; nothing left to answer
             }
             try (java.io.InputStream in = session.client.openAttachmentStream(
-                    attachment.getDownloadUrl())) {
+                    attachment.getDownloadUrl()).body()) {
                 // The running total is checked too: file_size may understate the binary.
                 if (!streamChunks(in, chunk, max, "attachment " + attachment.getId(), flow,
                         bytes -> DownloadAttachmentResponse.newBuilder().setData(bytes).build())) {
@@ -2373,7 +2373,8 @@ public final class ConfluenceGrpcService
         }
         byte[] bytes;
         long readLimit = cap > 0 ? cap + 1 : Integer.MAX_VALUE - 8L;
-        try (java.io.InputStream in = session.client.openAttachmentStream(attachment.getDownloadUrl())) {
+        try (java.io.InputStream in = session.client.openAttachmentStream(
+                attachment.getDownloadUrl()).body()) {
             bytes = in.readNBytes((int) Math.min(Integer.MAX_VALUE - 8L, readLimit));
         }
         if (cap > 0 && bytes.length > cap) {
