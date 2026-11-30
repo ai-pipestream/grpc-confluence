@@ -4,8 +4,9 @@ import java.time.Duration;
 import java.util.Map;
 
 /**
- * The request budget one {@link ConfluenceClient} keeps to, and the number of
- * content items one crawl walks at a time.
+ * The request budget one {@link ConfluenceClient} keeps to, the number of
+ * content items one crawl walks at a time, and how long a catalog connection
+ * is kept before the catalog is read again.
  *
  * @param maxInFlight the most requests a client has in flight at a time
  *        ({@code CONFLUENCE_MAX_IN_FLIGHT}, default 8); at least 1
@@ -14,8 +15,13 @@ import java.util.Map;
  *        ({@code CONFLUENCE_REQUESTS_PER_SECOND}, default 10); 0 = no rate limit
  * @param crawlWorkers the most pages and blog posts one crawl walks at a time
  *        ({@code CONFLUENCE_CRAWL_WORKERS}, default 16); at least 1
+ * @param catalogCache how long a connection read from the catalog, its
+ *        credentials included, is used before it is read again
+ *        ({@code CONFLUENCE_CATALOG_CACHE_SECONDS}, default 900); zero reads
+ *        the catalog on every rpc
  */
-public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int crawlWorkers) {
+public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int crawlWorkers,
+        Duration catalogCache) {
 
     /** Environment variable for the most requests in flight per client. */
     public static final String ENV_MAX_IN_FLIGHT = "CONFLUENCE_MAX_IN_FLIGHT";
@@ -23,6 +29,8 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
     public static final String ENV_REQUESTS_PER_SECOND = "CONFLUENCE_REQUESTS_PER_SECOND";
     /** Environment variable for the most content items walked at a time per crawl. */
     public static final String ENV_CRAWL_WORKERS = "CONFLUENCE_CRAWL_WORKERS";
+    /** Environment variable for the seconds a catalog connection is kept. */
+    public static final String ENV_CATALOG_CACHE_SECONDS = "CONFLUENCE_CATALOG_CACHE_SECONDS";
 
     /** Default for {@link #ENV_MAX_IN_FLIGHT}. */
     public static final int DEFAULT_MAX_IN_FLIGHT = 8;
@@ -30,10 +38,12 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
     public static final double DEFAULT_REQUESTS_PER_SECOND = 10.0;
     /** Default for {@link #ENV_CRAWL_WORKERS}. */
     public static final int DEFAULT_CRAWL_WORKERS = 16;
+    /** Default for {@link #ENV_CATALOG_CACHE_SECONDS}: 15 minutes. */
+    public static final Duration DEFAULT_CATALOG_CACHE = Duration.ofMinutes(15);
 
     /** The limits used when the environment sets none. */
     public static final ConfluenceLimits DEFAULTS = new ConfluenceLimits(DEFAULT_MAX_IN_FLIGHT,
-            DEFAULT_REQUESTS_PER_SECOND, DEFAULT_CRAWL_WORKERS);
+            DEFAULT_REQUESTS_PER_SECOND, DEFAULT_CRAWL_WORKERS, DEFAULT_CATALOG_CACHE);
 
     /** Validates the fields. */
     public ConfluenceLimits {
@@ -47,6 +57,21 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
         if (crawlWorkers < 1) {
             throw new IllegalArgumentException(ENV_CRAWL_WORKERS + " must be at least 1");
         }
+        java.util.Objects.requireNonNull(catalogCache, "catalogCache");
+        if (catalogCache.isNegative()) {
+            throw new IllegalArgumentException(ENV_CATALOG_CACHE_SECONDS + " must not be negative");
+        }
+    }
+
+    /**
+     * Limits with the default catalog cache.
+     *
+     * @param maxInFlight the most requests a client has in flight at a time
+     * @param requestsPerSecond the most requests a client starts per second; 0 = no rate limit
+     * @param crawlWorkers the most pages and blog posts one crawl walks at a time
+     */
+    public ConfluenceLimits(int maxInFlight, double requestsPerSecond, int crawlWorkers) {
+        this(maxInFlight, requestsPerSecond, crawlWorkers, DEFAULT_CATALOG_CACHE);
     }
 
     /**
@@ -61,7 +86,9 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
         return new ConfluenceLimits(
                 parseInt(env, ENV_MAX_IN_FLIGHT, DEFAULT_MAX_IN_FLIGHT),
                 parseRate(env.get(ENV_REQUESTS_PER_SECOND)),
-                parseInt(env, ENV_CRAWL_WORKERS, DEFAULT_CRAWL_WORKERS));
+                parseInt(env, ENV_CRAWL_WORKERS, DEFAULT_CRAWL_WORKERS),
+                Duration.ofSeconds(parseLong(env, ENV_CATALOG_CACHE_SECONDS,
+                        DEFAULT_CATALOG_CACHE.toSeconds())));
     }
 
     /**
@@ -72,7 +99,17 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
      */
     public ConfluenceLimits withRequestGap(Duration gap) {
         double rate = gap.isZero() || gap.isNegative() ? 0.0 : 1e9 / gap.toNanos();
-        return new ConfluenceLimits(maxInFlight, rate, crawlWorkers);
+        return new ConfluenceLimits(maxInFlight, rate, crawlWorkers, catalogCache);
+    }
+
+    /**
+     * These limits with another catalog cache time.
+     *
+     * @param ttl how long a catalog connection is kept; zero reads the catalog on every rpc
+     * @return the limits with that cache time
+     */
+    public ConfluenceLimits withCatalogCache(Duration ttl) {
+        return new ConfluenceLimits(maxInFlight, requestsPerSecond, crawlWorkers, ttl);
     }
 
     private static int parseInt(Map<String, String> env, String name, int fallback) {
@@ -82,6 +119,19 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
         }
         try {
             return Integer.parseInt(value.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(name + " must be a whole number (got \"" + value
+                    + "\")");
+        }
+    }
+
+    private static long parseLong(Map<String, String> env, String name, long fallback) {
+        String value = env.get(name);
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
+        try {
+            return Long.parseLong(value.trim());
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(name + " must be a whole number (got \"" + value
                     + "\")");

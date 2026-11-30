@@ -31,9 +31,10 @@ import java.util.concurrent.TimeUnit;
  *   {@code CONFLUENCE_USER}), {@code CONFLUENCE_API_TOKEN} (or
  *   {@code CONFLUENCE_TOKEN}) and the rest of the crawler config, per
  *   {@link ConfluenceConnectorConfig#fromEnvironment()}</li>
- *   <li>{@code CONFLUENCE_MAX_IN_FLIGHT}, {@code CONFLUENCE_REQUESTS_PER_SECOND}
- *   and {@code CONFLUENCE_CRAWL_WORKERS}: the request budget of each
- *   connection's client and the crawl worker limit, per
+ *   <li>{@code CONFLUENCE_MAX_IN_FLIGHT}, {@code CONFLUENCE_REQUESTS_PER_SECOND},
+ *   {@code CONFLUENCE_CRAWL_WORKERS} and {@code CONFLUENCE_CATALOG_CACHE_SECONDS}:
+ *   the request budget of each connection's client, the crawl worker limit
+ *   and how long a catalog connection is kept, per
  *   {@link ConfluenceLimits#fromEnvironment}</li>
  *   <li>{@code CONFLUENCE_GRPC_PORT}: listen port, default 9095</li>
  *   <li>{@code CONFLUENCE_ATTACHMENT_MAX_BYTES}: optional inline attachment

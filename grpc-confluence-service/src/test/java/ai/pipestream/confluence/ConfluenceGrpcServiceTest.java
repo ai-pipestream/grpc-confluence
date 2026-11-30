@@ -2424,6 +2424,10 @@ class ConfluenceGrpcServiceTest {
      */
     private final class CatalogStack implements AutoCloseable {
         private final AtomicReference<ai.pipestream.sync.v1.Connection> row = new AtomicReference<>();
+        /** The time the service's catalog cache sees. */
+        private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-01T00:00:00Z"));
+        /** When set, every {@code GetConnection} fails with this status. */
+        private final AtomicReference<io.grpc.Status> catalogDown = new AtomicReference<>();
         private final ConfluenceGrpcService service;
         private final Server catalogServer;
         private final ManagedChannel catalogChannel;
@@ -2439,6 +2443,10 @@ class ConfluenceGrpcServiceTest {
                         @Override
                         public void getConnection(ai.pipestream.sync.v1.GetConnectionRequest request,
                                 StreamObserver<ai.pipestream.sync.v1.GetConnectionResponse> observer) {
+                            if (catalogDown.get() != null) {
+                                observer.onError(catalogDown.get().asRuntimeException());
+                                return;
+                            }
                             observer.onNext(ai.pipestream.sync.v1.GetConnectionResponse.newBuilder()
                                     .setConnection(row.get()).build());
                             observer.onCompleted();
@@ -2457,6 +2465,22 @@ class ConfluenceGrpcServiceTest {
                     ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES, null,
                     ai.pipestream.sync.v1.ConnectionServiceGrpc.newBlockingStub(catalogChannel), null,
                     ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES, new ConfluenceLimits(8, 0, 16));
+            service.catalogClock(new java.time.Clock() {
+                @Override
+                public java.time.ZoneId getZone() {
+                    return java.time.ZoneOffset.UTC;
+                }
+
+                @Override
+                public java.time.Clock withZone(java.time.ZoneId zone) {
+                    return this;
+                }
+
+                @Override
+                public Instant instant() {
+                    return now.get();
+                }
+            });
             String facadeName = InProcessServerBuilder.generateName();
             facadeServer = InProcessServerBuilder.forName(facadeName)
                     .executor(Executors.newVirtualThreadPerTaskExecutor())
@@ -2474,6 +2498,11 @@ class ConfluenceGrpcServiceTest {
                     .setEmail("bot@pipestream.ai")
                     .setToken(token)
                     .build());
+        }
+
+        /** Moves the catalog cache's clock forward. */
+        void advance(java.time.Duration step) {
+            now.updateAndGet(t -> t.plus(step));
         }
 
         /** A full Sync of the connection; its resume cursor. */
@@ -2541,8 +2570,19 @@ class ConfluenceGrpcServiceTest {
 
             catalog.token("token-456");
             fake.clearRequests();
+            // Within the catalog cache time the connection as read before is used.
+            catalog.advance(ConfluenceLimits.DEFAULT_CATALOG_CACHE.minusSeconds(1));
+            catalog.sync();
+            assertThat(fake.requests()).isNotEmpty()
+                    .allSatisfy(request -> assertThat(request.authorization())
+                            .isEqualTo(basicAuth("token-123")));
+            assertThat(catalog.service.catalogReads()).isEqualTo(1);
+
+            fake.clearRequests();
+            catalog.advance(java.time.Duration.ofSeconds(1));
             catalog.sync();
 
+            assertThat(catalog.service.catalogReads()).isEqualTo(2);
             assertThat(fake.requests()).isNotEmpty()
                     .allSatisfy(request -> assertThat(request.authorization())
                             .isEqualTo(basicAuth("token-456")));
@@ -2551,8 +2591,51 @@ class ConfluenceGrpcServiceTest {
             assertThat(catalog.service.httpClientsBuilt()).isEqualTo(1);
 
             // The same credentials again keep the client.
+            catalog.advance(ConfluenceLimits.DEFAULT_CATALOG_CACHE);
             catalog.sync();
+            assertThat(catalog.service.catalogReads()).isEqualTo(3);
             assertThat(catalog.service.catalogClientsBuilt()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    void aBurstOfRpcsOnOneConnectionReadsTheCatalogOnce() throws Exception {
+        stubWorkspace();
+        try (CatalogStack catalog = new CatalogStack();
+                var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<java.util.concurrent.Future<Boolean>> probes = new ArrayList<>();
+            for (int i = 0; i < 16; i++) {
+                probes.add(pool.submit(() -> catalog.facade.probeConnection(
+                        ProbeConnectionRequest.newBuilder().setConnectionId("tenant-a").build())
+                        .getOk()));
+            }
+            for (var probe : probes) {
+                assertThat(probe.get(60, TimeUnit.SECONDS)).isTrue();
+            }
+            catalog.sync();
+
+            assertThat(catalog.service.catalogReads()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void aConnectionReadWithinTheCacheTimeIsUsedWhileTheCatalogIsDown() throws Exception {
+        stubWorkspace();
+        try (CatalogStack catalog = new CatalogStack()) {
+            catalog.sync();
+            catalog.catalogDown.set(io.grpc.Status.UNAVAILABLE.withDescription("catalog down"));
+
+            assertThat(catalog.sync()).isNotBlank();
+
+            // Once the cache time has passed the catalog is read again, and its failure is the rpc's.
+            catalog.advance(ConfluenceLimits.DEFAULT_CATALOG_CACHE);
+            assertThatThrownBy(catalog::sync).isInstanceOf(StatusRuntimeException.class);
+            assertThat(catalog.service.catalogReads()).isEqualTo(2);
+
+            // A failed read is not kept: the next rpc reads again.
+            catalog.catalogDown.set(null);
+            assertThat(catalog.sync()).isNotBlank();
+            assertThat(catalog.service.catalogReads()).isEqualTo(3);
         }
     }
 

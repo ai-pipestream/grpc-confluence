@@ -147,6 +147,13 @@ public final class ConfluenceGrpcService
             new java.util.concurrent.atomic.AtomicInteger();
     private final java.util.concurrent.atomic.AtomicInteger httpClientsBuilt =
             new java.util.concurrent.atomic.AtomicInteger();
+    /** The catalog's row of each catalog connection, kept for {@link ConfluenceLimits#catalogCache()}. */
+    private final Map<String, CatalogRow> catalogRows =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicInteger catalogReads =
+            new java.util.concurrent.atomic.AtomicInteger();
+    /** Time source of the catalog cache. */
+    private volatile java.time.Clock clock = java.time.Clock.systemUTC();
     /** The HTTP client of every catalog connection and inline probe; built on first use. */
     private java.net.http.HttpClient catalogHttp;
     private boolean closed;
@@ -3367,10 +3374,7 @@ public final class ConfluenceGrpcService
                     .withDescription("ConnectionService is not configured")
                     .asRuntimeException();
         }
-        Connection row = connections.getConnection(GetConnectionRequest.newBuilder()
-                .setConnectionId(connectionId)
-                .setIncludeSecret(true)
-                .build()).getConnection();
+        Connection row = catalogConnection(connectionId);
         if (row.getKind() != ConnectionKind.CONNECTION_KIND_UNSPECIFIED
                 && row.getKind() != ConnectionKind.CONNECTION_KIND_CONFLUENCE) {
             throw Status.INVALID_ARGUMENT
@@ -3391,6 +3395,77 @@ public final class ConfluenceGrpcService
         return new Session(row.getConnectionId(), resolved,
                 catalogClient(row.getConnectionId(), resolved),
                 new ConfluenceMapper(resolved.baseUrl()), row.getOutput());
+    }
+
+    /**
+     * The catalog's row for {@code connectionId}, secret included: the one
+     * read within the last {@link ConfluenceLimits#catalogCache()}, else a new
+     * read. Concurrent callers of one connection wait for one read. A failed
+     * read is not kept.
+     */
+    private Connection catalogConnection(String connectionId) {
+        if (limits.catalogCache().isZero()) {
+            return readConnection(connectionId);
+        }
+        return catalogRows.computeIfAbsent(connectionId, id -> new CatalogRow())
+                .get(connectionId);
+    }
+
+    private Connection readConnection(String connectionId) {
+        catalogReads.incrementAndGet();
+        return connections.getConnection(GetConnectionRequest.newBuilder()
+                .setConnectionId(connectionId)
+                .setIncludeSecret(true)
+                .build()).getConnection();
+    }
+
+    /** One catalog connection as last read, and when it is read again. */
+    private final class CatalogRow {
+        private final java.util.concurrent.locks.ReentrantLock lock =
+                new java.util.concurrent.locks.ReentrantLock();
+        private Connection row;
+        private java.time.Instant expires;
+
+        Connection get(String connectionId) {
+            lock.lock();
+            try {
+                java.time.Instant now = clock.instant();
+                if (row == null || !now.isBefore(expires)) {
+                    row = readConnection(connectionId);
+                    expires = plus(now, limits.catalogCache());
+                }
+                return row;
+            } finally {
+                lock.unlock();
+            }
+        }
+    }
+
+    /** {@code instant + ttl}, or {@link java.time.Instant#MAX} when that is past it. */
+    private static java.time.Instant plus(java.time.Instant instant, java.time.Duration ttl) {
+        try {
+            return instant.plus(ttl);
+        } catch (java.time.DateTimeException | ArithmeticException e) {
+            return java.time.Instant.MAX;
+        }
+    }
+
+    /**
+     * The reads of a connection from the catalog so far.
+     *
+     * @return the number of {@code GetConnection} calls
+     */
+    int catalogReads() {
+        return catalogReads.get();
+    }
+
+    /**
+     * Sets the time source of the catalog cache.
+     *
+     * @param clock the time source
+     */
+    void catalogClock(java.time.Clock clock) {
+        this.clock = java.util.Objects.requireNonNull(clock, "clock");
     }
 
     /** One catalog connection's client and the fingerprint of the credentials it was built for. */
