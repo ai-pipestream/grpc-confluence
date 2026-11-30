@@ -56,6 +56,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -109,7 +110,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * Non-security routes a tenant does not serve (direct children, the
  * experimental database routes) are logged at WARN and skipped.</p>
  *
- * <p>Work fans out on virtual threads; the sink must be thread-safe.</p>
+ * <p>Work fans out on virtual threads, at most {@code crawlWorkers} pages
+ * and blog posts at a time ({@link ConfluenceLimits}); the sink must be
+ * thread-safe. Each space sweep logs the request budget it used.</p>
  */
 public final class ConfluenceCrawler {
 
@@ -130,6 +133,8 @@ public final class ConfluenceCrawler {
     private final ConfluenceMapper mapper;
     private final ChangeSink sink;
     private final InstantSource clock;
+    /** One permit per page or blog post being walked. */
+    private final Semaphore workers;
     /** Group ids named by a permission this run. */
     private final Set<String> groupIds = ConcurrentHashMap.newKeySet();
     /** Account ids named by a permission this run. */
@@ -142,7 +147,9 @@ public final class ConfluenceCrawler {
     }
 
     /**
-     * Creates a crawler that maps REST entities and emits them to {@code sink}.
+     * Creates a crawler that maps REST entities and emits them to {@code sink},
+     * with the crawl worker limit the process environment sets
+     * ({@link ConfluenceLimits#fromEnvironment}).
      *
      * @param config crawl scope and credentials
      * @param client the authorized REST client
@@ -150,11 +157,27 @@ public final class ConfluenceCrawler {
      */
     public ConfluenceCrawler(ConfluenceConnectorConfig config, ConfluenceClient client,
             ChangeSink sink) {
-        this(config, client, sink, InstantSource.system());
+        this(config, client, sink,
+                ConfluenceLimits.fromEnvironment(System.getenv()).crawlWorkers());
     }
 
     /**
-     * Creates a crawler that reads the start of each pass from {@code clock}.
+     * Creates a crawler that walks at most {@code crawlWorkers} pages and
+     * blog posts at a time.
+     *
+     * @param config crawl scope and credentials
+     * @param client the authorized REST client
+     * @param sink where changes and snapshots go
+     * @param crawlWorkers the most content items walked at a time; at least 1
+     */
+    public ConfluenceCrawler(ConfluenceConnectorConfig config, ConfluenceClient client,
+            ChangeSink sink, int crawlWorkers) {
+        this(config, client, sink, InstantSource.system(), crawlWorkers);
+    }
+
+    /**
+     * Creates a crawler that reads the start of each pass from {@code clock},
+     * with the default crawl worker limit.
      *
      * @param config crawl scope and credentials
      * @param client the authorized REST client
@@ -163,11 +186,29 @@ public final class ConfluenceCrawler {
      */
     ConfluenceCrawler(ConfluenceConnectorConfig config, ConfluenceClient client,
             ChangeSink sink, InstantSource clock) {
+        this(config, client, sink, clock, ConfluenceLimits.DEFAULT_CRAWL_WORKERS);
+    }
+
+    /**
+     * Creates a crawler with an explicit clock and crawl worker limit.
+     *
+     * @param config crawl scope and credentials
+     * @param client the authorized REST client
+     * @param sink where changes and snapshots go
+     * @param clock the time source for resume cursors
+     * @param crawlWorkers the most content items walked at a time; at least 1
+     */
+    ConfluenceCrawler(ConfluenceConnectorConfig config, ConfluenceClient client,
+            ChangeSink sink, InstantSource clock, int crawlWorkers) {
         this.config = Objects.requireNonNull(config, "config");
         this.client = Objects.requireNonNull(client, "client");
         this.mapper = new ConfluenceMapper(config.baseUrl());
         this.sink = Objects.requireNonNull(sink, "sink");
         this.clock = Objects.requireNonNull(clock, "clock");
+        if (crawlWorkers < 1) {
+            throw new IllegalArgumentException("crawlWorkers must be at least 1");
+        }
+        this.workers = new Semaphore(crawlWorkers);
     }
 
     /**
@@ -313,9 +354,26 @@ public final class ConfluenceCrawler {
      * timestamp, and the security data of the unchanged content is re-read.
      * The space itself is emitted after its security data, carrying its
      * {@link AclCompleteness}. A full sweep's snapshot carries
-     * {@code resume}, the cursor of the whole pass.
+     * {@code resume}, the cursor of the whole pass. The request budget the
+     * client used during the sweep is logged when it ends.
      */
     private void crawlSpace(Space space, String runId, ChangeSource source, Timestamp stopAt,
+            String changeCursor, Timestamp resume) throws IOException, InterruptedException {
+        ConfluenceClient.Usage usage = client.measure();
+        try {
+            sweepSpace(space, runId, source, stopAt, changeCursor, resume);
+        } finally {
+            usage.close();
+            LOG.log(System.Logger.Level.INFO, "space {0} sweep: {1} requests, at most {2} in "
+                    + "flight, {3} answered 429, {4} ms waited for the request budget",
+                    space.getKey(), String.valueOf(usage.requests()),
+                    String.valueOf(usage.peakInFlight()), String.valueOf(usage.throttled()),
+                    String.valueOf(usage.waited().toMillis()));
+        }
+    }
+
+    /** The sweep {@link #crawlSpace} measures. */
+    private void sweepSpace(Space space, String runId, ChangeSource source, Timestamp stopAt,
             String changeCursor, Timestamp resume) throws IOException, InterruptedException {
         Instant started = clock.instant();
         Map<String, Long> counts = new ConcurrentHashMap<>();
@@ -416,15 +474,11 @@ public final class ConfluenceCrawler {
                         break;
                     }
                     crawled.add(node.path("id").asText(""));
-                    executor.submit(() -> {
-                        try {
-                            if ("page".equals(kind)) {
-                                crawlPage(node, source, changeCursor, counts, seenTree, stopAt);
-                            } else {
-                                crawlBlogPost(node, source, changeCursor, counts);
-                            }
-                        } catch (Throwable t) {
-                            failure.compareAndSet(null, t);
+                    submitWorker(executor, failure, () -> {
+                        if ("page".equals(kind)) {
+                            crawlPage(node, source, changeCursor, counts, seenTree, stopAt);
+                        } else {
+                            crawlBlogPost(node, source, changeCursor, counts);
                         }
                     });
                 }
@@ -438,6 +492,36 @@ public final class ConfluenceCrawler {
         }
         if (failure.get() != null) {
             rethrow(failure.get());
+        }
+    }
+
+    /** The walk of one page or blog post. */
+    @FunctionalInterface
+    private interface ContentWalk {
+        void run() throws IOException, InterruptedException;
+    }
+
+    /**
+     * Starts {@code walk} on {@code executor} once a crawl worker is free,
+     * waiting for one on the calling thread. The first failure of a walk is
+     * kept in {@code failure}.
+     */
+    private void submitWorker(ExecutorService executor, AtomicReference<Throwable> failure,
+            ContentWalk walk) throws InterruptedException {
+        workers.acquire();
+        try {
+            executor.submit(() -> {
+                try {
+                    walk.run();
+                } catch (Throwable t) {
+                    failure.compareAndSet(null, t);
+                } finally {
+                    workers.release();
+                }
+            });
+        } catch (RuntimeException | Error e) {
+            workers.release();
+            throw e;
         }
     }
 
@@ -466,15 +550,11 @@ public final class ConfluenceCrawler {
                 if (id.isEmpty() || !crawled.add(id)) {
                     continue; // already crawled in full this run
                 }
-                executor.submit(() -> {
-                    try {
-                        crawlSecurity(segment, kind, id, space.getId(), source, changeCursor, counts);
-                        if ("page".equals(kind)) {
-                            crawlTreeChildren("pages", id, space.getId(), source, changeCursor,
-                                    counts, seenTree, stopAt);
-                        }
-                    } catch (Throwable t) {
-                        failure.compareAndSet(null, t);
+                submitWorker(executor, failure, () -> {
+                    crawlSecurity(segment, kind, id, space.getId(), source, changeCursor, counts);
+                    if ("page".equals(kind)) {
+                        crawlTreeChildren("pages", id, space.getId(), source, changeCursor,
+                                counts, seenTree, stopAt);
                     }
                 });
             }

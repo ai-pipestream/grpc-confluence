@@ -12,19 +12,28 @@ import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * End-to-end crawls against the fake: a full sweep into the in-memory sink,
- * the space allowlist, and the incremental stop-at-cursor walk over
- * {@code sort=-modified-date}.
+ * the space allowlist, the incremental stop-at-cursor walk over
+ * {@code sort=-modified-date}, the crawl worker limit, and a crawl that
+ * every request of is throttled for a while.
  */
 class ConfluenceCrawlerTest {
 
@@ -522,5 +531,173 @@ class ConfluenceCrawlerTest {
                         "page:202/access");
         // The cursor moves up to this pass even though nothing was new.
         assertThat(Instant.parse(newCursor)).isEqualTo(PASS_CURSOR);
+    }
+
+    // ======================================================================
+    // THE CRAWL WORKER LIMIT AND THE REQUEST BUDGET
+    // ======================================================================
+
+    private static final String PAGE_ROUTES = "/wiki/api/v2/pages/";
+
+    /** Stubs space ENG with {@code pages} pages, listed {@code perListPage} at a time, and no blog posts. */
+    private static void stubSpaceOfPages(FakeConfluenceServer server, int pages, int perListPage) {
+        server.stub("/wiki/api/v2/spaces",
+                ConfluenceFixtures.spaceListJson(null,
+                        ConfluenceFixtures.spaceJson("100", "ENG", "Engineering")));
+        server.stub("/wiki/api/v2/spaces/100/properties", ConfluenceFixtures.emptyListJson());
+        server.stub("/wiki/api/v2/blogposts", ConfluenceFixtures.emptyListJson());
+        for (int from = 0, listPage = 1; from < pages; from += perListPage, listPage++) {
+            String[] batch = IntStream.range(from, Math.min(pages, from + perListPage))
+                    .mapToObj(i -> ConfluenceFixtures.pageJson(String.valueOf(1000 + i), "100",
+                            "Page " + i, T2.toString()))
+                    .toArray(String[]::new);
+            String next = from + perListPage < pages ? "c" + (listPage + 1) : null;
+            server.stub(listPage == 1 ? "/wiki/api/v2/pages" : "/wiki/api/v2/pages?cursor=c" + listPage,
+                    ConfluenceFixtures.pageListJson(next, batch));
+        }
+    }
+
+    /** The id in a sub-entity route of a page ({@code /pages/<id>/<sub>}); null for any other route. */
+    private static String walkedPage(FakeConfluenceServer.RecordedRequest request) {
+        String path = request.path();
+        int slash = path.indexOf('/', PAGE_ROUTES.length());
+        return path.startsWith(PAGE_ROUTES) && slash > 0 ? path.substring(PAGE_ROUTES.length(), slash)
+                : null;
+    }
+
+    /** The answer to a sub-entity route of page {@code id}: one label, one footer comment, else nothing. */
+    private static FakeConfluenceServer.Stub walkAnswer(String id,
+            FakeConfluenceServer.RecordedRequest request) {
+        String sub = request.path().substring(PAGE_ROUTES.length() + id.length() + 1);
+        return switch (sub) {
+            case "labels" -> FakeConfluenceServer.Stub.json(ConfluenceFixtures.listJson(null, "",
+                    ConfluenceFixtures.labelJson("l" + id, "tag")));
+            case "footer-comments" -> FakeConfluenceServer.Stub.json(ConfluenceFixtures.listJson(
+                    null, "", ConfluenceFixtures.footerCommentJson("c" + id, id)));
+            // Not served, like the space security routes of the other tests.
+            case "restriction-state" -> null;
+            default -> FakeConfluenceServer.Stub.json(ConfluenceFixtures.emptyListJson());
+        };
+    }
+
+    private ConfluenceCrawler crawler(FakeConfluenceServer server, ConfluenceLimits limits) {
+        return new ConfluenceCrawler(
+                ConfluenceConnectorConfig.builder().baseUrl(server.baseUrl())
+                        .email("bot@pipestream.ai").apiToken("token-123").build(),
+                new ConfluenceClient(server.baseUrl(), "bot@pipestream.ai", "token-123", limits),
+                sink, InstantSource.fixed(PASS_START), limits.crawlWorkers());
+    }
+
+    private void assertEveryPageWasCrawled(int pages) {
+        List<ConfluenceEntity> entities = sink.changes().stream().map(ConfluenceChange::getEntity)
+                .toList();
+        assertThat(entities.stream().filter(ConfluenceEntity::hasPage).map(e -> e.getPage().getId())
+                .distinct()).hasSize(pages);
+        assertThat(entities.stream().filter(ConfluenceEntity::hasLabel)
+                .map(ConfluenceEntity::getEntityId).distinct()).hasSize(pages);
+        assertThat(entities.stream().filter(ConfluenceEntity::hasComment)
+                .map(ConfluenceEntity::getEntityId).distinct()).hasSize(pages);
+        assertThat(sink.snapshots()).hasSize(1);
+        assertThat(sink.snapshots().get(0).getEntityCountsMap())
+                .containsEntry("page", (long) pages)
+                .containsEntry("label", (long) pages)
+                .containsEntry("comment", (long) pages);
+    }
+
+    @Test
+    @Timeout(180)
+    void aCrawlWalksAtMostCrawlWorkersPagesAtOnceAndEmitsEveryEntity() throws Exception {
+        int pages = 50;
+        int perListPage = 25;
+        int workers = 4;
+        Set<String> walking = new HashSet<>();
+        AtomicInteger peakWalking = new AtomicInteger();
+        AtomicInteger walked = new AtomicInteger();
+        AtomicInteger walkedBeforeSecondListPage = new AtomicInteger(-1);
+        CountDownLatch workersBusy = new CountDownLatch(workers);
+        try (FakeConfluenceServer parallel = FakeConfluenceServer.startConcurrent()) {
+            stubSpaceOfPages(parallel, pages, perListPage);
+            parallel.intercept(request -> {
+                if (request.query().equals("cursor=c2")) {
+                    walkedBeforeSecondListPage.set(walked.get());
+                }
+                String id = walkedPage(request);
+                if (id == null) {
+                    return null;
+                }
+                boolean begins;
+                synchronized (walking) {
+                    begins = walking.add(id);
+                    peakWalking.accumulateAndGet(walking.size(), Math::max);
+                }
+                if (begins) {
+                    // The first walks are held until as many as there are workers have begun.
+                    workersBusy.countDown();
+                    try {
+                        workersBusy.await(30, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                if (request.path().endsWith("/direct-children")) {
+                    // The last read of a walk; counted out before its answer leaves.
+                    synchronized (walking) {
+                        walking.remove(id);
+                    }
+                    walked.incrementAndGet();
+                }
+                return walkAnswer(id, request);
+            });
+
+            crawler(parallel, new ConfluenceLimits(8, 0, workers)).crawl();
+
+            assertThat(peakWalking.get()).isEqualTo(workers);
+            assertThat(walked.get()).isEqualTo(pages);
+            // The listing waited for workers: it asked for the second list page only
+            // when all but a workers' worth of the first had been walked.
+            assertThat(walkedBeforeSecondListPage.get()).isGreaterThanOrEqualTo(perListPage - workers);
+        }
+        assertEveryPageWasCrawled(pages);
+    }
+
+    @Test
+    @Timeout(180)
+    void aCrawlThatIsThrottledAsAWholeWaitsAndCompletes() throws Exception {
+        int pages = 30;
+        int maxInFlight = 4;
+        Duration throttledFor = Duration.ofSeconds(2);
+        AtomicLong throttledSinceNanos = new AtomicLong();
+        AtomicInteger throttled = new AtomicInteger();
+        CountDownLatch everySlotBusy = new CountDownLatch(maxInFlight);
+        try (FakeConfluenceServer parallel = FakeConfluenceServer.startConcurrent()) {
+            stubSpaceOfPages(parallel, pages, pages);
+            parallel.intercept(request -> {
+                String id = walkedPage(request);
+                if (id != null && throttledSinceNanos.get() == 0) {
+                    // The throttling begins when the page walks hold every in-flight slot.
+                    everySlotBusy.countDown();
+                    try {
+                        everySlotBusy.await(30, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    throttledSinceNanos.compareAndSet(0, System.nanoTime());
+                }
+                long since = throttledSinceNanos.get();
+                if (since != 0 && System.nanoTime() - since < throttledFor.toNanos()) {
+                    throttled.incrementAndGet();
+                    return new FakeConfluenceServer.Stub(429, "{\"message\":\"rate limited\"}",
+                            Map.of("Retry-After", "1"));
+                }
+                return id == null ? null : walkAnswer(id, request);
+            });
+
+            crawler(parallel, new ConfluenceLimits(maxInFlight, 0, 16)).crawl();
+
+            // Every request in flight when the throttling began was refused, and each
+            // refusal held all callers back for a second: two rounds fit into two seconds.
+            assertThat(throttled.get()).isBetween(maxInFlight, 2 * maxInFlight);
+        }
+        assertEveryPageWasCrawled(pages);
     }
 }

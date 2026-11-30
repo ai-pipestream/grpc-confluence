@@ -2418,6 +2418,144 @@ class ConfluenceGrpcServiceTest {
         assertThat(snapshots.get(0).getCursor()).isEqualTo(events.getLast().getResumeCursor());
     }
 
+    /**
+     * A connection catalog holding the one connection {@code tenant-a}, and a
+     * facade with no process-default client that resolves it.
+     */
+    private final class CatalogStack implements AutoCloseable {
+        private final AtomicReference<ai.pipestream.sync.v1.Connection> row = new AtomicReference<>();
+        private final ConfluenceGrpcService service;
+        private final Server catalogServer;
+        private final ManagedChannel catalogChannel;
+        private final Server facadeServer;
+        private final ManagedChannel facadeChannel;
+        private final ConfluenceServiceGrpc.ConfluenceServiceBlockingStub facade;
+
+        CatalogStack() throws Exception {
+            token("token-123");
+            String catalogName = InProcessServerBuilder.generateName();
+            catalogServer = InProcessServerBuilder.forName(catalogName).directExecutor()
+                    .addService(new ai.pipestream.sync.v1.ConnectionServiceGrpc.ConnectionServiceImplBase() {
+                        @Override
+                        public void getConnection(ai.pipestream.sync.v1.GetConnectionRequest request,
+                                StreamObserver<ai.pipestream.sync.v1.GetConnectionResponse> observer) {
+                            observer.onNext(ai.pipestream.sync.v1.GetConnectionResponse.newBuilder()
+                                    .setConnection(row.get()).build());
+                            observer.onCompleted();
+                        }
+
+                        @Override
+                        public void getSettings(ai.pipestream.sync.v1.GetSettingsRequest request,
+                                StreamObserver<ai.pipestream.sync.v1.GetSettingsResponse> observer) {
+                            observer.onNext(ai.pipestream.sync.v1.GetSettingsResponse
+                                    .getDefaultInstance());
+                            observer.onCompleted();
+                        }
+                    }).build().start();
+            catalogChannel = InProcessChannelBuilder.forName(catalogName).directExecutor().build();
+            service = new ConfluenceGrpcService(null, null,
+                    ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES, null,
+                    ai.pipestream.sync.v1.ConnectionServiceGrpc.newBlockingStub(catalogChannel), null,
+                    ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES, new ConfluenceLimits(8, 0, 16));
+            String facadeName = InProcessServerBuilder.generateName();
+            facadeServer = InProcessServerBuilder.forName(facadeName)
+                    .executor(Executors.newVirtualThreadPerTaskExecutor())
+                    .addService(service).build().start();
+            facadeChannel = InProcessChannelBuilder.forName(facadeName).build();
+            facade = ConfluenceServiceGrpc.newBlockingStub(facadeChannel);
+        }
+
+        /** Sets the API token the catalog holds for the connection. */
+        void token(String token) {
+            row.set(ai.pipestream.sync.v1.Connection.newBuilder()
+                    .setConnectionId("tenant-a")
+                    .setKind(ai.pipestream.sync.v1.ConnectionKind.CONNECTION_KIND_CONFLUENCE)
+                    .setBaseUrl(fake.baseUrl())
+                    .setEmail("bot@pipestream.ai")
+                    .setToken(token)
+                    .build());
+        }
+
+        /** A full Sync of the connection; its resume cursor. */
+        String sync() {
+            List<SyncResponse> events = new ArrayList<>();
+            facade.sync(SyncRequest.newBuilder().setConnectionId("tenant-a").build())
+                    .forEachRemaining(events::add);
+            return events.getLast().getResumeCursor();
+        }
+
+        @Override
+        public void close() {
+            facadeChannel.shutdownNow();
+            catalogChannel.shutdownNow();
+            facadeServer.shutdownNow();
+            catalogServer.shutdownNow();
+            service.close();
+        }
+    }
+
+    private static String basicAuth(String token) {
+        return "Basic " + java.util.Base64.getEncoder()
+                .encodeToString(("bot@pipestream.ai:" + token).getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void rpcsOnOneCatalogConnectionShareOneClientAndOneHttpClient() throws Exception {
+        stubWorkspace();
+        try (CatalogStack catalog = new CatalogStack();
+                var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            // Two Syncs of the connection at the same time, then a third.
+            var first = pool.submit(catalog::sync);
+            var second = pool.submit(catalog::sync);
+            assertThat(first.get(60, TimeUnit.SECONDS)).isNotBlank();
+            assertThat(second.get(60, TimeUnit.SECONDS)).isNotBlank();
+            assertThat(catalog.sync()).isNotBlank();
+
+            assertThat(catalog.service.catalogClientsBuilt()).isEqualTo(1);
+            assertThat(catalog.service.catalogClientCount()).isEqualTo(1);
+            assertThat(catalog.service.httpClientsBuilt()).isEqualTo(1);
+
+            // Another rpc on the connection, and a probe of credentials given inline.
+            assertThat(catalog.facade.probeConnection(ProbeConnectionRequest.newBuilder()
+                    .setConnectionId("tenant-a").build()).getOk()).isTrue();
+            assertThat(catalog.facade.probeConnection(ProbeConnectionRequest.newBuilder()
+                    .setBaseUrl(fake.baseUrl()).setEmail("bot@pipestream.ai").setToken("token-789")
+                    .build()).getOk()).isTrue();
+
+            assertThat(catalog.service.catalogClientsBuilt()).isEqualTo(1);
+            assertThat(catalog.service.catalogClientCount()).isEqualTo(1);
+            assertThat(catalog.service.httpClientsBuilt()).isEqualTo(1);
+            assertThat(fake.requests().getLast().authorization()).isEqualTo(basicAuth("token-789"));
+        }
+    }
+
+    @Test
+    void aChangedCredentialReplacesTheClientOfTheConnection() throws Exception {
+        stubWorkspace();
+        try (CatalogStack catalog = new CatalogStack()) {
+            catalog.sync();
+            assertThat(fake.requests()).isNotEmpty()
+                    .allSatisfy(request -> assertThat(request.authorization())
+                            .isEqualTo(basicAuth("token-123")));
+            assertThat(catalog.service.catalogClientsBuilt()).isEqualTo(1);
+
+            catalog.token("token-456");
+            fake.clearRequests();
+            catalog.sync();
+
+            assertThat(fake.requests()).isNotEmpty()
+                    .allSatisfy(request -> assertThat(request.authorization())
+                            .isEqualTo(basicAuth("token-456")));
+            assertThat(catalog.service.catalogClientsBuilt()).isEqualTo(2);
+            assertThat(catalog.service.catalogClientCount()).isEqualTo(1);
+            assertThat(catalog.service.httpClientsBuilt()).isEqualTo(1);
+
+            // The same credentials again keep the client.
+            catalog.sync();
+            assertThat(catalog.service.catalogClientsBuilt()).isEqualTo(2);
+        }
+    }
+
     @Test
     void syncWithoutBodiesStripsContentBodies() {
         stubWorkspace();

@@ -19,18 +19,29 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.LongAdder;
 
 /**
  * A thin authorized client for the Confluence Cloud REST API: JSON in, JSON
  * out, basic auth from the account email plus API token, and the service's
- * throttling contract honored - 429 responses are retried after the
- * server-directed {@code Retry-After} with jitter, and a politeness limiter
- * keeps a minimum gap between requests. No Atlassian SDK: the crawler needs a
+ * throttling contract honored. No Atlassian SDK: the crawler needs a
  * handful of read routes, and the whole client stays inspectable.
  *
+ * <p>One client holds one request budget ({@link ConfluenceLimits}), shared
+ * by every thread that calls it: at most {@code maxInFlight} requests are in
+ * flight, a token bucket caps the requests started per second, and a 429
+ * answer stops every caller until its {@code Retry-After} (plus jitter) has
+ * passed, after which the throttled request is retried. An in-flight slot is
+ * held until the response headers arrive, and through the body unless the
+ * body is handed back as a stream.</p>
+ *
  * <p>All calls are blocking and virtual-thread friendly: run them on virtual
- * threads and the {@code Thread.sleep} backoffs park instead of pinning.</p>
+ * threads and the waits park instead of pinning.</p>
  */
 public final class ConfluenceClient {
 
@@ -133,7 +144,12 @@ public final class ConfluenceClient {
     private static final Duration SERVER_FAULT_BACKOFF = Duration.ofMillis(500);
     /** Redirect hops allowed on an attachment download (302 to the media CDN). */
     private static final int MAX_DOWNLOAD_REDIRECTS = 5;
-    private static final Duration DEFAULT_MIN_REQUEST_INTERVAL = Duration.ofMillis(100);
+    /** Seconds every caller waits after a 429 that names no {@code Retry-After}. */
+    private static final long DEFAULT_THROTTLE_WAIT_SECONDS = 2L;
+    /** The longest {@code Retry-After} that is honored, in seconds. */
+    private static final long MAX_THROTTLE_WAIT_SECONDS = 60L;
+    /** Upper bound of the random time added to a wait, in milliseconds. */
+    private static final long JITTER_MILLIS = 500L;
     /** Time allowed for one streamed upload. */
     private static final Duration UPLOAD_TIMEOUT = Duration.ofHours(1);
 
@@ -152,11 +168,18 @@ public final class ConfluenceClient {
     private final String basePath;
     private final String authHeader;
     private final HttpClient http;
-    private final Duration minRequestInterval;
+    /** One permit per request that may be in flight. */
+    private final Semaphore inFlight;
+    /** The request rate limiter; {@code null} when the rate is not limited. */
+    private final TokenBucket bucket;
+    /** The {@link System#nanoTime()} before which no request is sent, set by a 429. */
+    private final AtomicLong pausedUntilNanos = new AtomicLong(System.nanoTime());
+    /** Requests being sent now. */
+    private final AtomicInteger sending = new AtomicInteger();
+    /** The open {@link Usage} measurements. */
+    private final CopyOnWriteArrayList<Usage> measurements = new CopyOnWriteArrayList<>();
 
     private volatile ForgeApp forgeApp = ForgeApp.fromEnvironment(System.getenv());
-
-    private long lastRequestNanos;
 
     /**
      * A Forge app's web trigger that makes Confluence calls as the app.
@@ -246,7 +269,8 @@ public final class ConfluenceClient {
     }
 
     /**
-     * Creates a client from connector config (default politeness interval).
+     * Creates a client from connector config, with the request budget the
+     * process environment sets ({@link ConfluenceLimits#fromEnvironment}).
      *
      * @param config the crawler config supplying base URL and credentials
      */
@@ -255,42 +279,78 @@ public final class ConfluenceClient {
     }
 
     /**
-     * Creates a client with the default politeness interval.
+     * Creates a client with the request budget the process environment sets
+     * ({@link ConfluenceLimits#fromEnvironment}).
      *
      * @param baseUrl the Confluence Cloud base URL including {@code /wiki}
      * @param email the Atlassian account email for basic auth
      * @param apiToken the Atlassian API token for basic auth
      */
     public ConfluenceClient(String baseUrl, String email, String apiToken) {
-        this(baseUrl, email, apiToken, DEFAULT_MIN_REQUEST_INTERVAL);
+        this(baseUrl, email, apiToken, ConfluenceLimits.fromEnvironment(System.getenv()));
     }
 
     /**
-     * Creates a client. {@code minRequestInterval} is overridable for tests
-     * (zero disables politeness).
+     * Creates a client with the default in-flight bound and the request rate
+     * of one request per {@code minRequestInterval}.
      *
      * @param baseUrl the Confluence Cloud base URL including {@code /wiki}
      * @param email the Atlassian account email for basic auth
      * @param apiToken the Atlassian API token for basic auth
-     * @param minRequestInterval minimum gap between requests; {@link Duration#ZERO} disables
+     * @param minRequestInterval average gap between requests; {@link Duration#ZERO}
+     *        means no rate limit
      */
     public ConfluenceClient(String baseUrl, String email, String apiToken,
             Duration minRequestInterval) {
-        this(baseUrl, email, apiToken, minRequestInterval,
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build());
+        this(baseUrl, email, apiToken,
+                ConfluenceLimits.DEFAULTS.withRequestGap(minRequestInterval));
     }
 
     /**
-     * Creates a client that sends its requests through {@code http}.
+     * Creates a client that sends its requests through {@code http}, with the
+     * default in-flight bound and the request rate of one request per
+     * {@code minRequestInterval}.
      *
      * @param baseUrl the Confluence Cloud base URL including {@code /wiki}
      * @param email the Atlassian account email for basic auth
      * @param apiToken the Atlassian API token for basic auth
-     * @param minRequestInterval minimum gap between requests; {@link Duration#ZERO} disables
+     * @param minRequestInterval average gap between requests; {@link Duration#ZERO}
+     *        means no rate limit
      * @param http the HTTP client every request is sent with; it must not follow redirects
      */
     public ConfluenceClient(String baseUrl, String email, String apiToken,
             Duration minRequestInterval, HttpClient http) {
+        this(baseUrl, email, apiToken,
+                ConfluenceLimits.DEFAULTS.withRequestGap(minRequestInterval), http);
+    }
+
+    /**
+     * Creates a client with its own HTTP client and the given request budget.
+     *
+     * @param baseUrl the Confluence Cloud base URL including {@code /wiki}
+     * @param email the Atlassian account email for basic auth
+     * @param apiToken the Atlassian API token for basic auth
+     * @param limits the request budget of this client
+     */
+    public ConfluenceClient(String baseUrl, String email, String apiToken,
+            ConfluenceLimits limits) {
+        this(baseUrl, email, apiToken, limits,
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build());
+    }
+
+    /**
+     * Creates a client that sends its requests through {@code http} and keeps
+     * to {@code limits}. The HTTP client may be shared with other clients;
+     * the budget is this client's own.
+     *
+     * @param baseUrl the Confluence Cloud base URL including {@code /wiki}
+     * @param email the Atlassian account email for basic auth
+     * @param apiToken the Atlassian API token for basic auth
+     * @param limits the request budget of this client
+     * @param http the HTTP client every request is sent with; it must not follow redirects
+     */
+    public ConfluenceClient(String baseUrl, String email, String apiToken,
+            ConfluenceLimits limits, HttpClient http) {
         String normalized = Strings.stripTrailingSlashes(Objects.requireNonNull(baseUrl, "baseUrl"));
         this.baseUrl = normalized;
         URI uri = URI.create(normalized);
@@ -301,7 +361,134 @@ public final class ConfluenceClient {
         this.authHeader = "Basic "
                 + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
         this.http = Objects.requireNonNull(http, "http");
-        this.minRequestInterval = Objects.requireNonNull(minRequestInterval);
+        Objects.requireNonNull(limits, "limits");
+        this.inFlight = new Semaphore(limits.maxInFlight(), true);
+        this.bucket = limits.requestsPerSecond() > 0
+                ? new TokenBucket(limits.requestsPerSecond(), System.nanoTime()) : null;
+    }
+
+    /**
+     * What a client did while a measurement was open: every request of every
+     * caller of the client counts, not only the opener's.
+     */
+    public final class Usage implements AutoCloseable {
+        private final LongAdder requests = new LongAdder();
+        private final LongAdder throttled = new LongAdder();
+        private final LongAdder waitedNanos = new LongAdder();
+        private final AtomicInteger peakInFlight = new AtomicInteger();
+
+        private Usage() {
+        }
+
+        /**
+         * The requests sent.
+         *
+         * @return the number of requests, retries included
+         */
+        public long requests() {
+            return requests.sum();
+        }
+
+        /**
+         * The requests Confluence answered with 429.
+         *
+         * @return the number of 429 answers
+         */
+        public long throttled() {
+            return throttled.sum();
+        }
+
+        /**
+         * The time callers spent waiting for an in-flight slot, a rate token,
+         * the end of a 429 pause or a retry backoff, summed over all callers.
+         *
+         * @return the total wait
+         */
+        public Duration waited() {
+            return Duration.ofNanos(waitedNanos.sum());
+        }
+
+        /**
+         * The most requests that were in flight at once.
+         *
+         * @return the peak number of requests in flight
+         */
+        public int peakInFlight() {
+            return peakInFlight.get();
+        }
+
+        /** Stops counting; the values read stay as they are. */
+        @Override
+        public void close() {
+            measurements.remove(this);
+        }
+    }
+
+    /**
+     * Starts measuring what this client does.
+     *
+     * @return the measurement; close it to stop counting
+     */
+    public Usage measure() {
+        Usage usage = new Usage();
+        measurements.add(usage);
+        return usage;
+    }
+
+    /**
+     * The in-flight slots no request holds now.
+     *
+     * @return the free slots; {@code maxInFlight} when the client is idle
+     */
+    int idleSlots() {
+        return inFlight.availablePermits();
+    }
+
+    /**
+     * The callers waiting for an in-flight slot now.
+     *
+     * @return an estimate of the number of waiting callers
+     */
+    int waitingForSlot() {
+        return inFlight.getQueueLength();
+    }
+
+    /** A token bucket holding at most one second's worth of tokens. */
+    private static final class TokenBucket {
+        private final double tokensPerNano;
+        private final double capacity;
+        private double tokens;
+        private long refilledNanos;
+
+        TokenBucket(double tokensPerSecond, long now) {
+            this.tokensPerNano = tokensPerSecond / 1e9;
+            this.capacity = Math.max(1.0, tokensPerSecond);
+            this.tokens = capacity;
+            this.refilledNanos = now;
+        }
+
+        /** Takes one token: 0 when taken, else the nanoseconds until one is there. */
+        synchronized long take(long now) {
+            long elapsed = now - refilledNanos;
+            if (elapsed > 0) {
+                tokens = Math.min(capacity, tokens + elapsed * tokensPerNano);
+                refilledNanos = now;
+            }
+            if (elapsed >= 0 && tokens >= 1.0) {
+                tokens -= 1.0;
+                return 0L;
+            }
+            return Math.max(0L, -elapsed)
+                    + Math.max(1L, (long) Math.ceil((1.0 - tokens) / tokensPerNano));
+        }
+
+        /** Empties the bucket; it refills from {@code untilNanos} on. */
+        synchronized void emptyUntil(long untilNanos) {
+            tokens = 0.0;
+            if (untilNanos - refilledNanos > 0) {
+                refilledNanos = untilNanos;
+            }
+        }
     }
 
     /**
@@ -512,7 +699,7 @@ public final class ConfluenceClient {
     /**
      * Send one file as a {@code multipart/form-data} request, streaming the
      * content as it is read. The request is sent once: a throttled upload is
-     * not retried.
+     * not retried. It holds one in-flight slot until Confluence has answered.
      *
      * @param method the HTTP method
      * @param path a route path
@@ -550,9 +737,8 @@ public final class ConfluenceClient {
                 .header("X-Atlassian-Token", "no-check")
                 .method(method, HttpRequest.BodyPublishers.ofInputStream(() -> body))
                 .build();
-        throttle();
         try {
-            return json(http.send(req, HttpResponse.BodyHandlers.ofString()));
+            return json(sendOnce(req, HttpResponse.BodyHandlers.ofString()));
         } finally {
             body.close();
         }
@@ -623,7 +809,10 @@ public final class ConfluenceClient {
                 response.headers().firstValueAsLong("content-length").orElse(-1L));
     }
 
-    /** GETs {@code url}, following redirects by hand; the 2xx response, body unread. */
+    /**
+     * GETs {@code url}, following redirects by hand; the 2xx response, body
+     * unread. No in-flight slot is held while the caller reads the body.
+     */
     private HttpResponse<InputStream> openFollowingRedirects(String url, String requested)
             throws IOException, InterruptedException {
         for (int hop = 0; hop <= MAX_DOWNLOAD_REDIRECTS; hop++) {
@@ -924,35 +1113,112 @@ public final class ConfluenceClient {
     }
 
     /**
-     * Sends with Confluence's throttling contract: the politeness gap first,
-     * then 429 retried after {@code Retry-After} seconds plus jitter. A 500,
-     * 502 or 504 answer to a GET, PUT or DELETE is retried a few times.
+     * Sends within the request budget. A 429 is retried once its pause has
+     * passed; a 500, 502 or 504 answer to a GET, PUT or DELETE is retried a
+     * few times.
      */
     private <T> HttpResponse<T> send(HttpRequest req, HttpResponse.BodyHandler<T> handler)
             throws IOException, InterruptedException {
-        HttpResponse<T> response = null;
         int throttled = 0;
         int failed = 0;
         while (true) {
-            throttle();
-            response = http.send(req, handler);
+            HttpResponse<T> response = sendOnce(req, handler);
             int status = response.statusCode();
-            Duration wait;
+            Duration backoff;
             if (status == 429 && throttled < MAX_THROTTLE_RETRIES) {
                 throttled++;
-                long waitSeconds = response.headers().firstValueAsLong("Retry-After").orElse(2L);
-                wait = Duration.ofSeconds(Math.min(waitSeconds, 60));
+                // The pause the 429 set holds the next attempt back.
+                backoff = Duration.ZERO;
             } else if (serverFault(status) && repeatable(req.method()) && failed < MAX_SERVER_FAULT_RETRIES) {
                 failed++;
-                wait = SERVER_FAULT_BACKOFF.multipliedBy(failed);
+                backoff = SERVER_FAULT_BACKOFF.multipliedBy(failed).plusMillis(jitterMillis());
             } else {
                 return response;
             }
             if (response.body() instanceof java.io.Closeable streamed) {
                 streamed.close();
             }
-            Thread.sleep(wait.plusMillis(ThreadLocalRandom.current().nextLong(500)));
+            if (!backoff.isZero()) {
+                Thread.sleep(backoff);
+                waited(backoff.toNanos());
+            }
         }
+    }
+
+    /**
+     * Sends one request within the budget: takes an in-flight slot, waits
+     * out a 429 pause and for a rate token, sends, and frees the slot when
+     * {@code handler} has the response. A 429 answer pauses every caller.
+     */
+    private <T> HttpResponse<T> sendOnce(HttpRequest req, HttpResponse.BodyHandler<T> handler)
+            throws IOException, InterruptedException {
+        long began = System.nanoTime();
+        inFlight.acquire();
+        try {
+            try {
+                awaitTurn();
+            } finally {
+                waited(System.nanoTime() - began);
+            }
+            int now = sending.incrementAndGet();
+            try {
+                for (Usage usage : measurements) {
+                    usage.requests.increment();
+                    usage.peakInFlight.accumulateAndGet(now, Math::max);
+                }
+                HttpResponse<T> response = http.send(req, handler);
+                if (response.statusCode() == 429) {
+                    pause(response);
+                }
+                return response;
+            } finally {
+                sending.decrementAndGet();
+            }
+        } finally {
+            inFlight.release();
+        }
+    }
+
+    /** Waits until no 429 pause is in force and a rate token was taken. */
+    private void awaitTurn() throws InterruptedException {
+        while (true) {
+            long now = System.nanoTime();
+            long wait = pausedUntilNanos.get() - now;
+            if (wait <= 0 && bucket != null) {
+                wait = bucket.take(now);
+            }
+            if (wait <= 0) {
+                return;
+            }
+            Thread.sleep(Duration.ofNanos(wait));
+        }
+    }
+
+    /** Stops every caller until the {@code Retry-After} of a 429 answer, plus jitter, has passed. */
+    private void pause(HttpResponse<?> throttledResponse) {
+        long named = retryAfter(throttledResponse);
+        long seconds = Math.min(named < 0 ? DEFAULT_THROTTLE_WAIT_SECONDS : named,
+                MAX_THROTTLE_WAIT_SECONDS);
+        long until = System.nanoTime()
+                + Duration.ofSeconds(seconds).plusMillis(jitterMillis()).toNanos();
+        pausedUntilNanos.accumulateAndGet(until,
+                (current, candidate) -> candidate - current > 0 ? candidate : current);
+        if (bucket != null) {
+            bucket.emptyUntil(until);
+        }
+        for (Usage usage : measurements) {
+            usage.throttled.increment();
+        }
+    }
+
+    private void waited(long nanos) {
+        for (Usage usage : measurements) {
+            usage.waitedNanos.add(nanos);
+        }
+    }
+
+    private static long jitterMillis() {
+        return ThreadLocalRandom.current().nextLong(JITTER_MILLIS);
     }
 
     private static boolean serverFault(int status) {
@@ -962,19 +1228,6 @@ public final class ConfluenceClient {
     /** Whether sending the same request twice leaves the same state as sending it once. */
     private static boolean repeatable(String method) {
         return method.equals("GET") || method.equals("PUT") || method.equals("DELETE");
-    }
-
-    /** Keeps at least {@code minRequestInterval} between requests, sleeping on the caller. */
-    private synchronized void throttle() throws InterruptedException {
-        if (minRequestInterval.isZero() || minRequestInterval.isNegative()) {
-            return;
-        }
-        long now = System.nanoTime();
-        long wait = lastRequestNanos + minRequestInterval.toNanos() - now;
-        if (wait > 0) {
-            Thread.sleep(Duration.ofNanos(wait));
-        }
-        lastRequestNanos = System.nanoTime();
     }
 
     /** The {@code Retry-After} seconds of a response, or -1 when absent or not a number. */

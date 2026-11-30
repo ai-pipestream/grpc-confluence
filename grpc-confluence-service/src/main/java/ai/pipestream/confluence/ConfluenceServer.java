@@ -30,6 +30,10 @@ import java.util.concurrent.TimeUnit;
  *   {@code CONFLUENCE_USER}), {@code CONFLUENCE_API_TOKEN} (or
  *   {@code CONFLUENCE_TOKEN}) and the rest of the crawler config, per
  *   {@link ConfluenceConnectorConfig#fromEnvironment()}</li>
+ *   <li>{@code CONFLUENCE_MAX_IN_FLIGHT}, {@code CONFLUENCE_REQUESTS_PER_SECOND}
+ *   and {@code CONFLUENCE_CRAWL_WORKERS}: the request budget of each
+ *   connection's client and the crawl worker limit, per
+ *   {@link ConfluenceLimits#fromEnvironment}</li>
  *   <li>{@code CONFLUENCE_GRPC_PORT}: listen port, default 9095</li>
  *   <li>{@code CONFLUENCE_ATTACHMENT_MAX_BYTES}: optional inline attachment
  *   cap in bytes; unset or 0 means no cap</li>
@@ -120,14 +124,17 @@ public final class ConfluenceServer {
         if (config == null && connections == null) {
             throw new IllegalStateException("CONFLUENCE_BASE_URL or SYNC_TABLE_TARGET is required");
         }
-        ConfluenceClient client = config == null ? null : new ConfluenceClient(config);
+        ConfluenceLimits limits = ConfluenceLimits.fromEnvironment(System.getenv());
+        ConfluenceClient client = config == null ? null
+                : new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(), limits);
         ConfluenceGrpcService service = new ConfluenceGrpcService(config, client,
                 parseLong(System.getenv(ENV_ATTACHMENT_MAX_BYTES),
                         ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES),
                 downstream, connections, ledgerSink,
                 ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES,
                 parseInt(System.getenv(ENV_DOWNLOAD_MAX_CHUNK_BYTES),
-                        ConfluenceGrpcService.DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES));
+                        ConfluenceGrpcService.DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES), limits);
+        closables.add(service);
         ForgeEventQueue queue = ForgeEventQueue.fromEnvironment(
                 java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(20)).build());
         if (queue != null) {
