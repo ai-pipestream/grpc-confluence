@@ -1,5 +1,6 @@
 package ai.pipestream.connect;
 
+import ai.pipestream.confluence.ConfluenceClient;
 import ai.pipestream.confluence.v1.ChangeOperation;
 import ai.pipestream.confluence.v1.ConfluenceChange;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
@@ -25,6 +26,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ConfluenceSourceConnectorsTest {
 
@@ -124,6 +126,44 @@ class ConfluenceSourceConnectorsTest {
 
         assertThat(titles(polled)).containsExactly("Runbook, edited");
         assertThat(Instant.parse(offset)).isBeforeOrEqualTo(start);
+    }
+
+    @Test
+    void directModePollsShareTheClientBuiltAtStartAndStopClosesIt() throws Exception {
+        Instant start = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        startConfluence(new AtomicReference<>(
+                pageList(page("201", "Runbook", start.minus(1, ChronoUnit.HOURS)))));
+        ConfluenceSourceTask task = new ConfluenceSourceTask();
+        task.initialize(ConnectTestContexts.empty());
+        task.start(Map.of(
+                ConfluenceSourceConnector.TOPIC, "conf.changes",
+                ConfluenceSourceConnector.BASE_URL,
+                "http://127.0.0.1:" + confluence.getAddress().getPort() + "/wiki",
+                ConfluenceSourceConnector.EMAIL, "bot@pipestream.ai",
+                ConfluenceSourceConnector.API_TOKEN, "token-123"));
+        ConfluenceClient built = task.directClient();
+
+        assertThat(titles(task.poll())).containsExactly("Runbook");
+        task.poll();
+        assertThat(task.directClient()).isSameAs(built);
+
+        task.stop();
+        assertThatThrownBy(task::poll)
+                .isInstanceOf(RuntimeException.class)
+                .hasMessage("confluence source poll failed")
+                .hasRootCauseInstanceOf(java.io.IOException.class);
+    }
+
+    @Test
+    void grpcModeBuildsNoConfluenceClient() {
+        ConfluenceSourceTask task = new ConfluenceSourceTask();
+        task.initialize(ConnectTestContexts.empty());
+        task.start(Map.of(
+                ConfluenceSourceConnector.TOPIC, "conf.changes",
+                ConfluenceSourceConnector.GRPC_TARGET, "127.0.0.1:1",
+                ConfluenceSourceConnector.GRPC_PLAINTEXT, "true"));
+        assertThat(task.directClient()).isNull();
+        task.stop();
     }
 
     private static List<String> titles(List<SourceRecord> records) throws Exception {
