@@ -12,6 +12,7 @@ import ai.pipestream.sync.v1.GetSettingsRequest;
 import ai.pipestream.sync.v1.RecordProbeRequest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.google.protobuf.ByteString;
+import com.google.protobuf.CodedOutputStream;
 import com.google.protobuf.Message;
 import com.google.protobuf.ProtocolMessageEnum;
 import io.grpc.Status;
@@ -78,6 +79,9 @@ public final class ConfluenceGrpcService
      * override it with the constructor that takes {@code downloadChunkBytes}.
      */
     public static final int DEFAULT_DOWNLOAD_CHUNK_BYTES = 1024 * 1024;
+
+    /** The largest serialised message protobuf can hold, which bounds one unary reply. */
+    private static final long MAX_MESSAGE_BYTES = Integer.MAX_VALUE;
 
     /** {@code POST /users-bulk} accepts at most this many account ids per call. */
     static final int USERS_BULK_MAX_IDS = 250;
@@ -2352,19 +2356,20 @@ public final class ConfluenceGrpcService
     }
 
     /**
-     * Inlines the binary. With a positive {@code cap} it fails with
-     * FAILED_PRECONDITION above that many bytes (declared size first, then the
-     * bytes actually read, so an understated {@code file_size} is still caught
-     * without buffering past the cap). A cap of 0 means no cap.
+     * Inlines the binary. Fails with FAILED_PRECONDITION when it is above
+     * {@code cap} (0 means no cap) or cannot fit in one reply: on the
+     * declared {@code file_size}, then on the download's declared length
+     * before any byte is read, then on the bytes read.
      */
     private static Attachment withContent(Session session, Attachment attachment, long cap)
             throws IOException, InterruptedException {
-        if (cap > 0 && attachment.getFileSize() > cap) {
-            throw Status.FAILED_PRECONDITION
-                    .withDescription("attachment " + attachment.getId() + " is "
-                            + attachment.getFileSize() + " bytes, above the " + cap
-                            + " byte inline cap; use DownloadAttachment instead")
-                    .asRuntimeException();
+        long room = inlineRoom(attachment);
+        long limit = cap > 0 ? Math.min(cap, room) : room;
+        String bound = limit < room ? "the " + limit + " byte inline cap"
+                : "the " + limit + " bytes one reply can hold";
+        if (attachment.getFileSize() > limit) {
+            throw tooLargeToInline(attachment,
+                    "is " + attachment.getFileSize() + " bytes, above " + bound);
         }
         if (attachment.getDownloadUrl().isBlank()) {
             throw Status.FAILED_PRECONDITION
@@ -2372,18 +2377,36 @@ public final class ConfluenceGrpcService
                     .asRuntimeException();
         }
         byte[] bytes;
-        long readLimit = cap > 0 ? cap + 1 : Integer.MAX_VALUE - 8L;
-        try (java.io.InputStream in = session.client.openAttachmentStream(
-                attachment.getDownloadUrl()).body()) {
-            bytes = in.readNBytes((int) Math.min(Integer.MAX_VALUE - 8L, readLimit));
+        ConfluenceClient.StreamedBinary binary = session.client.openAttachmentStream(
+                attachment.getDownloadUrl());
+        try (java.io.InputStream in = binary.body()) {
+            if (binary.contentLength() > limit) {
+                throw tooLargeToInline(attachment,
+                        "downloads as " + binary.contentLength() + " bytes, above " + bound);
+            }
+            bytes = in.readNBytes((int) (limit + 1));
         }
-        if (cap > 0 && bytes.length > cap) {
-            throw Status.FAILED_PRECONDITION
-                    .withDescription("attachment " + attachment.getId() + " downloaded above the "
-                            + cap + " byte inline cap; use DownloadAttachment instead")
-                    .asRuntimeException();
+        if (bytes.length > limit) {
+            throw tooLargeToInline(attachment, "downloaded past " + bound);
         }
         return attachment.toBuilder().setContent(ByteString.copyFrom(bytes)).build();
+    }
+
+    /** The most content bytes a {@code GetAttachmentResponse} carrying {@code attachment} can hold. */
+    private static long inlineRoom(Attachment attachment) {
+        int length = CodedOutputStream.computeUInt32SizeNoTag(Integer.MAX_VALUE);
+        return MAX_MESSAGE_BYTES - attachment.getSerializedSize()
+                - CodedOutputStream.computeTagSize(Attachment.CONTENT_FIELD_NUMBER) - length
+                - CodedOutputStream.computeTagSize(GetAttachmentResponse.ATTACHMENT_FIELD_NUMBER)
+                - length;
+    }
+
+    private static io.grpc.StatusRuntimeException tooLargeToInline(Attachment attachment,
+            String why) {
+        return Status.FAILED_PRECONDITION
+                .withDescription("attachment " + attachment.getId() + " " + why
+                        + "; use DownloadAttachment instead")
+                .asRuntimeException();
     }
 
     // ======================================================================

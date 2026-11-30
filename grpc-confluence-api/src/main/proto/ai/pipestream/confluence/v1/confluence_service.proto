@@ -1136,14 +1136,16 @@ message GetAttachmentRequest {
   // and inlined as Attachment.content. No size cap by default: the limit is
   // the tighter of `max_content_bytes` (when the caller sets one) and
   // CONFLUENCE_ATTACHMENT_MAX_BYTES (when the operator sets one); above it
-  // the rpc fails with FAILED_PRECONDITION. Clients must allow inbound
-  // messages as large as the attachments they request. Bulk bytes are better
-  // served by DownloadAttachment, which streams.
+  // the rpc fails with FAILED_PRECONDITION, as it does for a binary too
+  // large for one reply message (protobuf's 2 GiB limit). Clients must allow
+  // inbound messages as large as the attachments they request. Bulk bytes are
+  // better served by DownloadAttachment, which streams.
   bool include_content = 2;
   // Catalog connection to use. Empty = the process-default (env) connection.
   string connection_id = 3;
   // Optional ceiling for an inlined binary; 0 = no cap. When set and the
-  // attachment's file_size exceeds it, the rpc fails with FAILED_PRECONDITION
+  // attachment is larger (by its file_size, by the length the download
+  // declares, or by the bytes read), the rpc fails with FAILED_PRECONDITION
   // and the caller should use DownloadAttachment instead.
   int64 max_content_bytes = 4;
   // A previously published version number to retrieve instead of the current
