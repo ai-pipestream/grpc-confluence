@@ -963,6 +963,59 @@ class ConfluenceGrpcServiceTest {
     }
 
     @Test
+    void downloadsLowerAChunkSizeAboveTheServerMaximum() throws Exception {
+        server.shutdown();
+        channel.shutdownNow();
+        startServer(new ConfluenceGrpcService(config, client,
+                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES, null, null, null,
+                ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES, MIB));
+        byte[] body = binaryOf(3 * MIB);
+        fake.stub("/wiki/api/v2/attachments/a1", attachmentWithFileSize(""));
+        fake.stub(DOWNLOAD, FakeConfluenceServer.Binary.of(body));
+        fake.stub("/wiki/api/v2/attachments/a1/thumbnail/download",
+                FakeConfluenceServer.Binary.of(body));
+
+        List<DownloadAttachmentResponse> parts = download(DownloadAttachmentRequest.newBuilder()
+                .setId("a1").setChunkBytes(Integer.MAX_VALUE).build());
+        List<DownloadAttachmentThumbnailResponse> thumbnail = new ArrayList<>();
+        stub.downloadAttachmentThumbnail(DownloadAttachmentThumbnailRequest.newBuilder()
+                .setId("a1").setChunkBytes(Integer.MAX_VALUE).build())
+                .forEachRemaining(thumbnail::add);
+
+        assertThat(parts.subList(1, parts.size())).extracting(p -> p.getData().size())
+                .containsExactly(MIB, MIB, MIB);
+        assertThat(thumbnail.subList(1, thumbnail.size())).extracting(p -> p.getData().size())
+                .containsExactly(MIB, MIB, MIB);
+    }
+
+    @Test
+    void aChunkOfTheDefaultMaximumReachesAClientWithTheDefaultMessageLimit() throws Exception {
+        int max = ConfluenceGrpcService.DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES;
+        byte[] body = binaryOf(5 * MIB);
+        fake.stub("/wiki/api/v2/attachments/a1", attachmentWithFileSize(""));
+        fake.stub(DOWNLOAD, FakeConfluenceServer.Binary.of(body));
+        Server netty = ConfluenceServer.startNetty(0, new ConfluenceGrpcService(config, client,
+                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES));
+        ManagedChannel overTcp = io.grpc.ManagedChannelBuilder
+                .forAddress("127.0.0.1", netty.getPort()).usePlaintext().build();
+        try {
+            List<DownloadAttachmentResponse> parts = new ArrayList<>();
+            ConfluenceServiceGrpc.newBlockingStub(overTcp)
+                    .downloadAttachment(DownloadAttachmentRequest.newBuilder()
+                            .setId("a1").setChunkBytes(Integer.MAX_VALUE).build())
+                    .forEachRemaining(parts::add);
+
+            assertThat(parts.subList(1, parts.size())).extracting(p -> p.getData().size())
+                    .containsExactly(max, body.length - max);
+            // One byte more would not fit in the 4 MiB a client accepts by default.
+            assertThat(parts.get(1).getSerializedSize()).isEqualTo(4 * MIB);
+        } finally {
+            overTcp.shutdownNow();
+            netty.shutdownNow();
+        }
+    }
+
+    @Test
     void downloadAttachmentDeclaredLengthAboveMaxBytesFailsBeforeAnyChunk() throws Exception {
         fake.stub("/wiki/api/v2/attachments/a1", attachmentWithFileSize(""));
         FakeConfluenceServer.Binary binary =

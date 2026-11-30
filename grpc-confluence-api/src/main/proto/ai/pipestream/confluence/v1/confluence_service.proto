@@ -1210,7 +1210,8 @@ message DownloadAttachmentRequest {
   // Preferred size in bytes of each streamed chunk (one gRPC message of the
   // download stream). This is gRPC framing, not a Confluence parameter:
   // the server reads the file from Confluence and re-chunks it.
-  // 0 = the server implementation default. Unrelated to max_bytes.
+  // 0 = the server implementation default. The server lowers a value above
+  // its configured maximum to that maximum. Unrelated to max_bytes.
   int32 chunk_bytes = 3;
   // Optional ceiling on the total file size, across all chunks; 0 = no cap.
   // When set and the attachment's file_size, or the length the download
@@ -1251,7 +1252,8 @@ message DownloadAttachmentThumbnailRequest {
   // INVALID_ARGUMENT.
   int32 height = 4;
   // Preferred size in bytes of each streamed chunk (gRPC framing, not a
-  // Confluence parameter); 0 = the server implementation default.
+  // Confluence parameter); 0 = the server implementation default. The
+  // server lowers a value above its configured maximum to that maximum.
   // Unrelated to max_bytes.
   int32 chunk_bytes = 5;
   // Optional ceiling on the total thumbnail size, across all chunks;

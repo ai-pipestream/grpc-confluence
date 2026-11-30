@@ -88,6 +88,8 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # CONFLUENCE_FORGE_APP_URL=https://...
 # CONFLUENCE_FORGE_APP_SECRET=...
 CONFLUENCE_GRPC_PORT=9095
+# optional: the most bytes in one message of a download stream; a larger chunk_bytes is lowered to it
+# CONFLUENCE_DOWNLOAD_MAX_CHUNK_BYTES=4194299
 # optional raw-bytes Kafka sink
 CONFLUENCE_KAFKA_BOOTSTRAP_SERVERS=localhost:9092
 ```

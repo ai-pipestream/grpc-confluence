@@ -33,6 +33,10 @@ import java.util.concurrent.TimeUnit;
  *   <li>{@code CONFLUENCE_GRPC_PORT}: listen port, default 9095</li>
  *   <li>{@code CONFLUENCE_ATTACHMENT_MAX_BYTES}: optional inline attachment
  *   cap in bytes; unset or 0 means no cap</li>
+ *   <li>{@code CONFLUENCE_DOWNLOAD_MAX_CHUNK_BYTES}: the most bytes in one
+ *   message of a download stream, which a larger {@code chunk_bytes} is
+ *   lowered to; unset means
+ *   {@link ConfluenceGrpcService#DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES}</li>
  *   <li>{@code CONFLUENCE_KAFKA_BOOTSTRAP_SERVERS} (plus optional
  *   {@code CONFLUENCE_KAFKA_TOPIC} / {@code CONFLUENCE_KAFKA_SNAPSHOTS_TOPIC}):
  *   every change a sync emits also publishes through {@link KafkaChangeSink}</li>
@@ -50,6 +54,8 @@ public final class ConfluenceServer {
     public static final String ENV_GRPC_PORT = "CONFLUENCE_GRPC_PORT";
     /** Environment variable for the inline attachment byte cap. */
     public static final String ENV_ATTACHMENT_MAX_BYTES = "CONFLUENCE_ATTACHMENT_MAX_BYTES";
+    /** Environment variable for the most bytes in one message of a download stream. */
+    public static final String ENV_DOWNLOAD_MAX_CHUNK_BYTES = "CONFLUENCE_DOWNLOAD_MAX_CHUNK_BYTES";
     /** Default gRPC listen port when {@link #ENV_GRPC_PORT} is unset. */
     public static final int DEFAULT_GRPC_PORT = 9095;
 
@@ -118,7 +124,10 @@ public final class ConfluenceServer {
         ConfluenceGrpcService service = new ConfluenceGrpcService(config, client,
                 parseLong(System.getenv(ENV_ATTACHMENT_MAX_BYTES),
                         ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES),
-                downstream, connections, ledgerSink);
+                downstream, connections, ledgerSink,
+                ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES,
+                parseInt(System.getenv(ENV_DOWNLOAD_MAX_CHUNK_BYTES),
+                        ConfluenceGrpcService.DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES));
         ForgeEventQueue queue = ForgeEventQueue.fromEnvironment(
                 java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(20)).build());
         if (queue != null) {
