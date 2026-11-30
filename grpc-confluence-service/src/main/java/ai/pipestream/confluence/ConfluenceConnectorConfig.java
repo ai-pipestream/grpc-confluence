@@ -157,7 +157,7 @@ public record ConfluenceConnectorConfig(
                 .email(firstNonBlank(env.get(ENV_EMAIL), env.get(ENV_EMAIL_ALIAS)))
                 .apiToken(firstNonBlank(env.get(ENV_API_TOKEN), env.get(ENV_API_TOKEN_ALIAS)))
                 .spaces(parseSpaces(env.get(ENV_SPACES)))
-                .pageSize(parseIntOrDefault(env.get(ENV_PAGE_SIZE), DEFAULT_PAGE_SIZE))
+                .pageSize(parsePageSize(env.get(ENV_PAGE_SIZE)))
                 .bodyFormat(env.get(ENV_BODY_FORMAT))
                 .maxAttachmentBytes(parseBytes(env.get(ENV_MAX_ATTACHMENT_BYTES)))
                 .build();
@@ -198,14 +198,15 @@ public record ConfluenceConnectorConfig(
         }
     }
 
-    private static int parseIntOrDefault(String value, int fallback) {
+    private static int parsePageSize(String value) {
         if (value == null || value.isBlank()) {
-            return fallback;
+            return DEFAULT_PAGE_SIZE;
         }
         try {
             return Integer.parseInt(value.trim());
         } catch (NumberFormatException e) {
-            return fallback;
+            throw new IllegalArgumentException(ENV_PAGE_SIZE
+                    + " must be a whole number (got \"" + value + "\")");
         }
     }
 
