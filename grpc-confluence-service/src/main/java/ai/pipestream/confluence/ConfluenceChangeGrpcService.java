@@ -24,13 +24,17 @@ import ai.pipestream.confluence.v1.WatchChangesResponse;
 import com.google.protobuf.Timestamp;
 import io.grpc.Context;
 import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -49,6 +53,10 @@ public final class ConfluenceChangeGrpcService
     static final Duration DEFAULT_EVENT_INTERVAL = Duration.ofSeconds(15);
     /** How often a waiting stream checks whether its client has gone. */
     private static final Duration CANCEL_CHECK = Duration.ofSeconds(1);
+    /** The gRPC codes of a failure that another attempt may not meet. */
+    private static final Set<Status.Code> MAY_PASS = EnumSet.of(Status.Code.CANCELLED,
+            Status.Code.DEADLINE_EXCEEDED, Status.Code.UNAVAILABLE, Status.Code.RESOURCE_EXHAUSTED,
+            Status.Code.ABORTED, Status.Code.UNAUTHENTICATED);
 
     private static final System.Logger LOG =
             System.getLogger(ConfluenceChangeGrpcService.class.getName());
@@ -210,10 +218,14 @@ public final class ConfluenceChangeGrpcService
      * Takes queued events, resolves them, and acknowledges those handled. An
      * event followed in the same batch by one of the same type about the same
      * object is acknowledged without its own re-read, since the later re-read
-     * answers the same state. A read that a retry cannot change sends the
-     * event unresolved and acknowledges it. Any other failed read leaves the
-     * event and every later one in the queue, so the next drain retries them
-     * in order.
+     * answers the same state. A re-read that fails the same way on every
+     * attempt (see {@link #permanent}) sends the event unresolved and
+     * acknowledges it. Any other failure, an interrupted thread included,
+     * leaves the event and every later one in the queue, so the next drain
+     * retries them in order.
+     *
+     * @throws InterruptedException if the thread is interrupted during a
+     *         re-read; the events handled before it are acknowledged first
      */
     void drain(SyncRequest scope, Emitter out) throws Exception {
         List<ForgeEventQueue.Queued> batch;
@@ -240,18 +252,23 @@ public final class ConfluenceChangeGrpcService
                     try {
                         resolve(scope, queued.event(), out);
                     } catch (Exception e) {
-                        UnresolvedReason reason = permanent(e);
+                        UnresolvedReason reason = Thread.currentThread().isInterrupted() ? null
+                                : permanent(e);
                         if (reason == null) {
                             throw e;
                         }
                         LOG.log(System.Logger.Level.WARNING,
-                                "event {0} sent unresolved and removed from the queue: {1}",
-                                queued.event().getEventType(), e.toString());
+                                "event {0} about {1} sent unresolved ({2}) and removed from the "
+                                        + "queue: {3}",
+                                queued.event().getEventType(), objectId(queued.event()), reason,
+                                e.toString());
                         out.unresolved(queued.event(), reason);
                     }
                 }
                 handled.add(queued.key());
             }
+        } catch (InterruptedException e) {
+            throw e;
         } catch (Exception e) {
             LOG.log(System.Logger.Level.WARNING, "event {0} not resolved, retried next drain: {1}",
                     batch.get(handled.size()).event().getEventType(), e.toString());
@@ -267,47 +284,126 @@ public final class ConfluenceChangeGrpcService
         }
     }
 
-    /** Why a failed re-read can never succeed, or {@code null} when a retry may. */
+    /**
+     * Why a failed re-read can never succeed, or {@code null} when a retry may.
+     * The failure and its causes are checked from the outside in, and the
+     * first one recognised decides. A retry may succeed after an
+     * {@link OutsideReadException}, an interruption, a gRPC status in
+     * {@link #MAY_PASS}, or an {@link IOException} other than these two: a
+     * {@link ConfluenceClient.MalformedResponseException} is unmappable, and a
+     * {@link ConfluenceClient.ConfluenceApiException} is rejected when its
+     * status is a 4xx other than 401, 408 and 429. When none is recognised, an
+     * unchecked failure (a mapped record that fails validation, an id no route
+     * takes, a mapper error) is unmappable.
+     */
     static UnresolvedReason permanent(Exception failure) {
-        if (failure instanceof ConfluenceClient.MalformedResponseException) {
-            return UnresolvedReason.UNRESOLVED_REASON_READ_UNMAPPABLE;
-        }
-        if (failure instanceof ConfluenceClient.ConfluenceApiException api) {
-            int status = api.status();
-            if (status >= 400 && status < 500 && status != 401 && status != 408 && status != 429) {
-                return UnresolvedReason.UNRESOLVED_REASON_READ_REJECTED;
+        for (Throwable t = failure; t != null; t = t.getCause()) {
+            if (t instanceof OutsideReadException || t instanceof InterruptedException) {
+                return null;
+            }
+            if (t instanceof ConfluenceClient.MalformedResponseException) {
+                return UnresolvedReason.UNRESOLVED_REASON_READ_UNMAPPABLE;
+            }
+            if (t instanceof ConfluenceClient.ConfluenceApiException api) {
+                int status = api.status();
+                return status >= 400 && status < 500 && status != 401 && status != 408
+                        && status != 429 ? UnresolvedReason.UNRESOLVED_REASON_READ_REJECTED : null;
+            }
+            if (t instanceof IOException || t instanceof StatusRuntimeException grpc
+                    && MAY_PASS.contains(grpc.getStatus().getCode())) {
+                return null;
             }
         }
-        return null;
+        return failure instanceof RuntimeException
+                ? UnresolvedReason.UNRESOLVED_REASON_READ_UNMAPPABLE : null;
+    }
+
+    /**
+     * A failure met while resolving an event that is not a failure of reading
+     * or mapping the event's object: the connection could not be opened, or
+     * the stream did not take a message.
+     */
+    static final class OutsideReadException extends RuntimeException {
+        @java.io.Serial
+        private static final long serialVersionUID = 1L;
+
+        OutsideReadException(RuntimeException cause) {
+            super(cause);
+        }
+    }
+
+    /** Runs {@code call}; an unchecked failure of it is an {@link OutsideReadException}. */
+    private static <T> T outsideRead(java.util.function.Supplier<T> call) {
+        try {
+            return call.get();
+        } catch (RuntimeException e) {
+            throw new OutsideReadException(e);
+        }
+    }
+
+    /** The id of the object an event is about: the space of a space event, else the content. */
+    private static String objectId(ConfluenceEvent event) {
+        return event.getObject()
+                == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_SPACE
+                && !event.getSpaceId().isBlank() ? event.getSpaceId() : event.getContentId();
     }
 
     /** The key under which events of one type about one object coalesce; {@code null} = never. */
     static String coalesceKey(ConfluenceEvent event) {
-        String target = event.getObject()
-                == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_SPACE
-                && !event.getSpaceId().isBlank() ? event.getSpaceId() : event.getContentId();
+        String target = objectId(event);
         if (target.isBlank() || event.getEventType().isBlank()) {
             return null;
         }
         return event.getEventType() + "|" + target;
     }
 
-    /** Re-reads what one event names and emits it, stamped with the event; skips other spaces. */
-    void resolve(SyncRequest scope, ConfluenceEvent event, Emitter out) throws Exception {
-        ChangeSink sink = new ChangeSink() {
-            @Override
-            public void emit(ConfluenceChange change) {
-                ConfluenceChange stamped = change.toBuilder().setEvent(event).build();
-                out.change(scope.getIncludeBodies() ? stamped
-                        : ConfluenceGrpcService.stripBodies(stamped));
-            }
+    /** Sends what one event resolves to; a failure to send is an {@link OutsideReadException}. */
+    private static final class EventOutput implements ChangeSink {
+        private final SyncRequest scope;
+        private final ConfluenceEvent event;
+        private final Emitter out;
 
-            @Override
-            public void snapshot(ConfluenceSnapshot snapshot) {
-                out.snapshot(snapshot);
-            }
-        };
-        List<String> spaces = confluence.spaceScope(scope);
+        EventOutput(SyncRequest scope, ConfluenceEvent event, Emitter out) {
+            this.scope = scope;
+            this.event = event;
+            this.out = out;
+        }
+
+        /** Sends {@code change} stamped with the event, without bodies unless the scope asks for them. */
+        @Override
+        public void emit(ConfluenceChange change) {
+            ConfluenceChange stamped = change.toBuilder().setEvent(event).build();
+            ConfluenceChange message = scope.getIncludeBodies() ? stamped
+                    : ConfluenceGrpcService.stripBodies(stamped);
+            send(() -> out.change(message));
+        }
+
+        @Override
+        public void snapshot(ConfluenceSnapshot snapshot) {
+            send(() -> out.snapshot(snapshot));
+        }
+
+        /** Sends the event unresolved. */
+        void unresolved(UnresolvedReason reason) {
+            send(() -> out.unresolved(event, reason));
+        }
+
+        private static void send(Runnable message) {
+            outsideRead(() -> {
+                message.run();
+                return null;
+            });
+        }
+    }
+
+    /**
+     * Re-reads what one event names and emits it, stamped with the event; skips other spaces.
+     * A connection that cannot be opened and a message the stream does not take fail with an
+     * {@link OutsideReadException}.
+     */
+    void resolve(SyncRequest scope, ConfluenceEvent event, Emitter out) throws Exception {
+        EventOutput sink = new EventOutput(scope, event, out);
+        List<String> spaces = outsideRead(() -> confluence.spaceScope(scope));
         if (!spaces.isEmpty() && !event.getSpaceKey().isBlank()
                 && !spaces.contains(event.getSpaceKey())) {
             return;
@@ -315,7 +411,8 @@ public final class ConfluenceChangeGrpcService
         String id = event.getContentId();
         boolean gone = event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_TRASHED
                 || event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_DELETED;
-        ConfluenceCrawler crawler = confluence.crawler(scope.getConnectionId(), sink);
+        ConfluenceCrawler crawler = outsideRead(
+                () -> confluence.crawler(scope.getConnectionId(), sink));
         String cursor = event.getEventId();
         ChangeSource source = ChangeSource.CHANGE_SOURCE_WEBHOOK;
         switch (event.getObject()) {
@@ -350,7 +447,7 @@ public final class ConfluenceChangeGrpcService
                 }
                 String container = container(event);
                 if (container.isBlank()) {
-                    out.unresolved(event, UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
                 } else {
                     boolean blog = event.getContentType().equals("blogpost")
                             || containerType(event).equals("blogpost");
@@ -372,7 +469,7 @@ public final class ConfluenceChangeGrpcService
             case CONFLUENCE_EVENT_OBJECT_TASK -> {
                 String container = container(event);
                 if (container.isBlank()) {
-                    out.unresolved(event, UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
                 } else {
                     boolean blog = containerType(event).equals("blogpost");
                     rereadOrDelete(() -> crawler.reread(blog, container, source, cursor), sink,
@@ -389,7 +486,7 @@ public final class ConfluenceChangeGrpcService
                 };
                 ConfluenceEntity.Builder item = treeItem(type, id);
                 if (id.isBlank()) {
-                    out.unresolved(event, UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
                 } else if (gone) {
                     sink.emit(delete(item, cursor));
                 } else {
@@ -401,7 +498,7 @@ public final class ConfluenceChangeGrpcService
                 ConfluenceEntity.Builder group = ConfluenceEntity.newBuilder().setEntityId(id)
                         .setGroup(Group.newBuilder().setId(id).setName(event.getTitle()));
                 if (id.isBlank()) {
-                    out.unresolved(event, UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
                 } else if (gone) {
                     sink.emit(delete(group, cursor));
                 } else {
@@ -415,7 +512,7 @@ public final class ConfluenceChangeGrpcService
                     }
                 }
             }
-            default -> out.unresolved(event, UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+            default -> sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
         }
     }
 

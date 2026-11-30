@@ -5,18 +5,24 @@ import ai.pipestream.confluence.v1.UnresolvedReason;
 import ai.pipestream.confluence.v1.WatchChangesResponse;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.http.HttpClient;
+import java.net.http.HttpTimeoutException;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -44,22 +50,7 @@ class ConfluenceChangeDrainTest {
                 new ForgeEventQueue(fake.baseUrl().replace("/wiki", "") + QUEUE, "secret",
                         HttpClient.newHttpClient()),
                 Clock.systemUTC());
-        out = new ConfluenceChangeGrpcService.Emitter(new StreamObserver<>() {
-            @Override
-            public void onNext(WatchChangesResponse value) {
-                sent.add(value);
-            }
-
-            @Override
-            public void onError(Throwable t) {
-                throw new AssertionError(t);
-            }
-
-            @Override
-            public void onCompleted() {
-                // Not ended by these tests.
-            }
-        }, "");
+        out = emitter(message -> false, null);
         fake.stub(QUEUE, "{\"events\":[" + queued("k1", "g1") + "," + queued("k2", "g2") + ","
                 + queued("k3", "g3") + "]}");
         for (String id : List.of("g1", "g2", "g3")) {
@@ -73,6 +64,30 @@ class ConfluenceChangeDrainTest {
     @AfterEach
     void stop() {
         fake.close();
+    }
+
+    /** A stream that records what it is sent and throws {@code failure} for a message {@code refused} matches. */
+    private ConfluenceChangeGrpcService.Emitter emitter(Predicate<WatchChangesResponse> refused,
+            RuntimeException failure) {
+        return new ConfluenceChangeGrpcService.Emitter(new StreamObserver<>() {
+            @Override
+            public void onNext(WatchChangesResponse value) {
+                if (refused.test(value)) {
+                    throw failure;
+                }
+                sent.add(value);
+            }
+
+            @Override
+            public void onError(Throwable t) {
+                throw new AssertionError(t);
+            }
+
+            @Override
+            public void onCompleted() {
+                // Not ended by these tests.
+            }
+        }, "");
     }
 
     private static String queued(String key, String groupId) {
@@ -121,6 +136,144 @@ class ConfluenceChangeDrainTest {
     }
 
     @Test
+    void anAnswerThatFailsValidationIsSentUnresolvedAndTheQueueMovesOn() throws Exception {
+        fake.stub(BY_ID + "?id=g2", "{\"name\":\"g2\",\"type\":\"group\"}");
+
+        service.drain(SyncRequest.getDefaultInstance(), out);
+
+        assertThat(sent).hasSize(3);
+        assertThat(sent.get(0).getChange().getEntity().getGroup().getId()).isEqualTo("g1");
+        assertThat(sent.get(1).getUnresolvedEvent().getContentId()).isEqualTo("g2");
+        assertThat(sent.get(1).getUnresolvedReason())
+                .isEqualTo(UnresolvedReason.UNRESOLVED_REASON_READ_UNMAPPABLE);
+        assertThat(sent.get(2).getChange().getEntity().getGroup().getId()).isEqualTo("g3");
+        assertThat(acknowledged()).containsExactly("evt:k1", "evt:k2", "evt:k3");
+    }
+
+    @Test
+    void anAnswerWhoseIdCannotBeReadOnIsSentUnresolvedAndTheQueueMovesOn() throws Exception {
+        fake.stub(BY_ID + "?id=g2", "{\"id\":\"..\",\"name\":\"g2\",\"type\":\"group\"}");
+
+        service.drain(SyncRequest.getDefaultInstance(), out);
+
+        assertThat(sent).hasSize(3);
+        assertThat(sent.get(0).getChange().getEntity().getGroup().getId()).isEqualTo("g1");
+        assertThat(sent.get(1).getUnresolvedEvent().getContentId()).isEqualTo("g2");
+        assertThat(sent.get(1).getUnresolvedReason())
+                .isEqualTo(UnresolvedReason.UNRESOLVED_REASON_READ_UNMAPPABLE);
+        assertThat(sent.get(2).getChange().getEntity().getGroup().getId()).isEqualTo("g3");
+        assertThat(acknowledged()).containsExactly("evt:k1", "evt:k2", "evt:k3");
+    }
+
+    @Test
+    void aStreamThatRefusesAChangeLeavesTheEventAndTheOnesBehindIt() throws Exception {
+        for (RuntimeException failure : List.of(
+                Status.CANCELLED.withDescription("the client cancelled the call").asRuntimeException(),
+                new IllegalStateException("call already closed"))) {
+            sent.clear();
+            fake.clearRequests();
+            ConfluenceChangeGrpcService.Emitter refusing = emitter(message ->
+                    message.getChange().getEntity().getGroup().getId().equals("g2"), failure);
+
+            service.drain(SyncRequest.getDefaultInstance(), refusing);
+
+            assertThat(sent).as("%s", failure).singleElement().satisfies(message ->
+                    assertThat(message.getChange().getEntity().getGroup().getId()).isEqualTo("g1"));
+            assertThat(acknowledged()).as("%s", failure).containsExactly("evt:k1");
+        }
+    }
+
+    @Test
+    void aStreamThatRefusesAnUnresolvedEventLeavesItAndTheOnesBehindIt() throws Exception {
+        fake.stub(BY_ID + "?id=g2", new FakeConfluenceServer.Stub(403, "{\"message\":\"no\"}", Map.of()));
+        ConfluenceChangeGrpcService.Emitter refusing = emitter(WatchChangesResponse::hasUnresolvedEvent,
+                Status.CANCELLED.withDescription("the client cancelled the call").asRuntimeException());
+
+        service.drain(SyncRequest.getDefaultInstance(), refusing);
+
+        assertThat(sent).singleElement().satisfies(message ->
+                assertThat(message.getChange().getEntity().getGroup().getId()).isEqualTo("g1"));
+        assertThat(acknowledged()).containsExactly("evt:k1");
+    }
+
+    @Test
+    void aConnectionThatCannotBeOpenedLeavesEveryEvent() throws Exception {
+        service.drain(SyncRequest.newBuilder().setConnectionId("not-in-the-catalog").build(), out);
+
+        assertThat(sent).isEmpty();
+        assertThat(acknowledged()).isEmpty();
+    }
+
+    @Test
+    void aFailureOnAnInterruptedThreadIsNeverSentUnresolved() throws Exception {
+        fake.stub(QUEUE, "{\"events\":[" + queued("k1", "g1") + ",{\"key\":\"evt:k2\",\"event\":"
+                + "{\"eventType\":\"avi:confluence:updated:page\",\"content\":{\"id\":\"..\","
+                + "\"type\":\"page\"}}}," + queued("k3", "g3") + "]}");
+        ConfluenceChangeGrpcService.Emitter interrupting = new ConfluenceChangeGrpcService.Emitter(
+                new StreamObserver<>() {
+                    @Override
+                    public void onNext(WatchChangesResponse value) {
+                        sent.add(value);
+                        Thread.currentThread().interrupt();
+                    }
+
+                    @Override
+                    public void onError(Throwable t) {
+                        throw new AssertionError(t);
+                    }
+
+                    @Override
+                    public void onCompleted() {
+                        // Not ended by this test.
+                    }
+                }, "");
+
+        boolean interrupted;
+        try {
+            service.drain(SyncRequest.getDefaultInstance(), interrupting);
+            interrupted = Thread.currentThread().isInterrupted();
+        } catch (InterruptedException e) {
+            interrupted = true;
+        } finally {
+            Thread.interrupted();
+        }
+
+        assertThat(interrupted).isTrue();
+        assertThat(sent).singleElement().satisfies(message ->
+                assertThat(message.getChange().getEntity().getGroup().getId()).isEqualTo("g1"));
+        assertThat(acknowledged()).doesNotContain("evt:k2", "evt:k3");
+    }
+
+    @Test
+    void anInterruptedReadEndsTheDrainAndLeavesTheEventAndTheOnesBehindIt() throws Exception {
+        // The client waits out the Retry-After, which is where the interrupt lands.
+        fake.stub(BY_ID + "?id=g2",
+                new FakeConfluenceServer.Stub(429, "{}", Map.of("Retry-After", "60")));
+        AtomicReference<Throwable> ended = new AtomicReference<>();
+        Thread drain = Thread.ofVirtual().start(() -> {
+            try {
+                service.drain(SyncRequest.getDefaultInstance(), out);
+            } catch (Throwable t) {
+                ended.set(t);
+            }
+        });
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (fake.requests().stream().noneMatch(r -> r.query().equals("id=g2"))) {
+            assertThat(System.nanoTime()).isLessThan(deadline);
+            Thread.sleep(10);
+        }
+
+        drain.interrupt();
+        drain.join(Duration.ofSeconds(30));
+
+        assertThat(drain.isAlive()).isFalse();
+        assertThat(ended.get()).isInstanceOf(InterruptedException.class);
+        assertThat(sent).singleElement().satisfies(message ->
+                assertThat(message.getChange().getEntity().getGroup().getId()).isEqualTo("g1"));
+        assertThat(acknowledged()).containsExactly("evt:k1");
+    }
+
+    @Test
     void anEventNoReadCoversSaysSo() throws Exception {
         fake.stub(QUEUE, """
                 {"events":[{"key":"evt:k1","event":{"eventType":"avi:confluence:created:user",
@@ -154,5 +307,48 @@ class ConfluenceChangeDrainTest {
                 .isEqualTo(UnresolvedReason.UNRESOLVED_REASON_READ_UNMAPPABLE);
         assertThat(ConfluenceChangeGrpcService.permanent(new IOException("connection reset")))
                 .isNull();
+    }
+
+    @Test
+    void anUncheckedFailureOfTheReadIsUnmappable() {
+        for (RuntimeException failure : List.of(
+                new NullPointerException("node"),
+                new IllegalArgumentException("no owner route for CONTENT_TYPE_UNSPECIFIED"),
+                new IllegalStateException("unexpected enum value"),
+                new ConfluenceClient.UnsafePathException("an id in the route is a dot segment"),
+                Status.FAILED_PRECONDITION.withDescription("confluence validation failed")
+                        .asRuntimeException(),
+                new IllegalStateException(ConfluenceClient.MalformedResponseException.missing(
+                        "/rest/api/group", "id", JSON.createObjectNode())))) {
+            assertThat(ConfluenceChangeGrpcService.permanent(failure)).as("%s", failure)
+                    .isEqualTo(UnresolvedReason.UNRESOLVED_REASON_READ_UNMAPPABLE);
+        }
+        assertThat(ConfluenceChangeGrpcService.permanent(new UncheckedIOException(
+                new ConfluenceClient.ConfluenceApiException(403, "{}"))))
+                .isEqualTo(UnresolvedReason.UNRESOLVED_REASON_READ_REJECTED);
+    }
+
+    @Test
+    void aFailureARetryMayNotMeetIsNotPermanent() {
+        List<Exception> failures = new ArrayList<>(List.of(
+                new HttpTimeoutException("request timed out"),
+                new UncheckedIOException(new IOException("connection reset")),
+                new UncheckedIOException(new ConfluenceClient.ConfluenceApiException(500, "{}")),
+                new CompletionException(new HttpTimeoutException("request timed out")),
+                new InterruptedException("interrupted"),
+                new IllegalStateException(new InterruptedException("interrupted")),
+                new ConfluenceChangeGrpcService.OutsideReadException(new NullPointerException("node")),
+                new ConfluenceChangeGrpcService.OutsideReadException(Status.FAILED_PRECONDITION
+                        .withDescription("ConnectionService is not configured").asRuntimeException()),
+                new ForgeEventQueue.Busy("the Forge event queue answered HTTP 503"),
+                new Exception("checked")));
+        for (Status.Code code : List.of(Status.Code.CANCELLED, Status.Code.DEADLINE_EXCEEDED,
+                Status.Code.UNAVAILABLE, Status.Code.RESOURCE_EXHAUSTED, Status.Code.ABORTED,
+                Status.Code.UNAUTHENTICATED)) {
+            failures.add(code.toStatus().asRuntimeException());
+        }
+        for (Exception failure : failures) {
+            assertThat(ConfluenceChangeGrpcService.permanent(failure)).as("%s", failure).isNull();
+        }
     }
 }
