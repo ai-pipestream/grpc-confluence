@@ -4,11 +4,25 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -17,7 +31,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Client behavior against the fake: basic auth goes out, query params are
  * encoded, cursor pagination follows {@code _links.next} across pages, 429 is
  * retried after {@code Retry-After}, and attachment bytes stream from a
- * relative URL.
+ * relative URL. The request budget: the in-flight bound, the pause a 429
+ * puts on every caller, the request rate, and slots that are always freed.
  */
 class ConfluenceClientTest {
 
@@ -353,6 +368,209 @@ class ConfluenceClientTest {
         assertThatThrownBy(() -> client.get("/api/v2/app/properties/missing"))
                 .isInstanceOfSatisfying(ConfluenceClient.ConfluenceApiException.class,
                         e -> assertThat(e.status()).isEqualTo(404));
+    }
+
+    private ConfluenceClient client(FakeConfluenceServer server, ConfluenceLimits limits) {
+        return new ConfluenceClient(server.baseUrl(), "bot@pipestream.ai", "token-123", limits);
+    }
+
+    /** Waits until {@code condition} holds; fails when it does not within 30 seconds. */
+    private static void await(BooleanSupplier condition, String what) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (!condition.getAsBoolean()) {
+            if (System.nanoTime() - deadline > 0) {
+                throw new AssertionError("timed out waiting for " + what);
+            }
+            Thread.sleep(2);
+        }
+    }
+
+    @Test
+    @Timeout(120)
+    void atMostMaxInFlightRequestsAreInFlightAtOnce() throws Exception {
+        int callers = 6;
+        AtomicInteger arrived = new AtomicInteger();
+        AtomicInteger inFlight = new AtomicInteger();
+        AtomicInteger peak = new AtomicInteger();
+        CountDownLatch release = new CountDownLatch(1);
+        try (FakeConfluenceServer parallel = FakeConfluenceServer.startConcurrent();
+                ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            ConfluenceClient bounded = client(parallel, new ConfluenceLimits(2, 0, 1));
+            // The fake holds every answer until the test has seen who arrived.
+            parallel.intercept(request -> {
+                arrived.incrementAndGet();
+                peak.accumulateAndGet(inFlight.incrementAndGet(), Math::max);
+                try {
+                    release.await(30, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                // Counted out before the answer leaves, so a later request never overlaps it.
+                inFlight.decrementAndGet();
+                return FakeConfluenceServer.Stub.json(ConfluenceFixtures.emptyListJson());
+            });
+
+            List<Future<JsonNode>> answers = new ArrayList<>();
+            for (int i = 0; i < callers; i++) {
+                answers.add(pool.submit(() -> bounded.get("/api/v2/spaces")));
+            }
+            // Every caller is now at the fake or waiting for a slot.
+            await(() -> arrived.get() + bounded.waitingForSlot() == callers, "all callers");
+            assertThat(arrived.get()).isEqualTo(2);
+            release.countDown();
+            for (Future<JsonNode> answer : answers) {
+                assertThat(answer.get(30, TimeUnit.SECONDS).path("results").isArray()).isTrue();
+            }
+
+            assertThat(peak.get()).isEqualTo(2);
+            assertThat(parallel.requestsTo("/wiki/api/v2/spaces")).hasSize(callers);
+            assertThat(bounded.idleSlots()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    @Timeout(120)
+    void a429PausesEveryCallerUntilRetryAfterHasPassed() throws Exception {
+        AtomicBoolean throttled = new AtomicBoolean();
+        AtomicLong throttledAtNanos = new AtomicLong();
+        AtomicLong otherArrivedAtNanos = new AtomicLong();
+        fake.stub("/wiki/api/v2/spaces", ConfluenceFixtures.emptyListJson());
+        fake.stub("/wiki/api/v2/pages", ConfluenceFixtures.emptyListJson());
+        fake.intercept(request -> {
+            if (request.path().equals("/wiki/api/v2/spaces") && throttled.compareAndSet(false, true)) {
+                throttledAtNanos.set(System.nanoTime());
+                return new FakeConfluenceServer.Stub(429, "{}", Map.of("Retry-After", "1"));
+            }
+            if (request.path().equals("/wiki/api/v2/pages")) {
+                otherArrivedAtNanos.set(System.nanoTime());
+            }
+            return null;
+        });
+
+        try (ConfluenceClient.Usage usage = client.measure();
+                ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<JsonNode> first = pool.submit(() -> client.get("/api/v2/spaces"));
+            await(() -> usage.throttled() == 1, "the client to see the 429");
+            Future<JsonNode> other = pool.submit(() -> client.get("/api/v2/pages"));
+
+            other.get(30, TimeUnit.SECONDS);
+            first.get(30, TimeUnit.SECONDS);
+            assertThat(usage.waited()).isGreaterThanOrEqualTo(Duration.ofSeconds(1));
+        }
+
+        // The other caller was never throttled itself, and still waited out the pause.
+        assertThat(fake.requestsTo("/wiki/api/v2/pages")).hasSize(1);
+        assertThat(fake.requestsTo("/wiki/api/v2/spaces")).hasSize(2);
+        assertThat(Duration.ofNanos(otherArrivedAtNanos.get() - throttledAtNanos.get()))
+                .isGreaterThanOrEqualTo(Duration.ofSeconds(1));
+    }
+
+    @Test
+    @Timeout(120)
+    void theRequestRateIsCappedAfterTheBurst() throws Exception {
+        fake.stub("/wiki/api/v2/spaces", ConfluenceFixtures.emptyListJson());
+        ConfluenceClient paced = client(fake, new ConfluenceLimits(8, 10, 1));
+
+        long began = System.nanoTime();
+        for (int i = 0; i < 15; i++) {
+            paced.get("/api/v2/spaces");
+        }
+
+        // Ten tokens are there at the start; the other five arrive at ten a second.
+        assertThat(Duration.ofNanos(System.nanoTime() - began))
+                .isGreaterThanOrEqualTo(Duration.ofMillis(450));
+        assertThat(fake.requestsTo("/wiki/api/v2/spaces")).hasSize(15);
+    }
+
+    @Test
+    @Timeout(120)
+    void aStreamedBodyHoldsNoSlotWhileItIsOpen() throws Exception {
+        fake.stub("/wiki/download/attachments/a1/diagram.png",
+                new FakeConfluenceServer.Stub(200, "png-bytes", Map.of()));
+        fake.stub("/wiki/api/v2/spaces", ConfluenceFixtures.emptyListJson());
+        ConfluenceClient bounded = client(fake, new ConfluenceLimits(2, 0, 1));
+
+        List<InputStream> open = new ArrayList<>();
+        try {
+            // More unread streams than slots: the third open would wait for ever on a held slot.
+            for (int i = 0; i < 3; i++) {
+                open.add(bounded.openAttachmentStream("/download/attachments/a1/diagram.png").body());
+            }
+            assertThat(bounded.idleSlots()).isEqualTo(2);
+            assertThat(bounded.get("/api/v2/spaces").path("results").isArray()).isTrue();
+        } finally {
+            for (InputStream stream : open) {
+                stream.close();
+            }
+        }
+    }
+
+    @Test
+    @Timeout(120)
+    void aFailedOrInterruptedRequestFreesItsSlot() throws Exception {
+        try (FakeConfluenceServer parallel = FakeConfluenceServer.startConcurrent()) {
+            ConfluenceClient bounded = client(parallel, new ConfluenceLimits(1, 0, 1));
+            String upload = "/rest/api/content/5/child/attachment";
+            parallel.stub("POST", "/wiki" + upload, 500, "{}");
+
+            // An error answer, a refused upload, and an upload whose content cannot be read.
+            assertThatThrownBy(() -> bounded.get("/api/v2/pages/999"))
+                    .isInstanceOf(ConfluenceClient.ConfluenceApiException.class);
+            assertThatThrownBy(() -> bounded.uploadMultipart("POST", upload, Map.of(), "a.txt",
+                    "text/plain", new java.io.ByteArrayInputStream("hello".getBytes())))
+                    .isInstanceOf(ConfluenceClient.ConfluenceApiException.class);
+            assertThatThrownBy(() -> bounded.uploadMultipart("POST", upload, Map.of(), "a.txt",
+                    "text/plain", new InputStream() {
+                        @Override
+                        public int read() throws IOException {
+                            throw new IOException("the upload was abandoned");
+                        }
+                    })).isInstanceOf(IOException.class);
+            assertThat(bounded.idleSlots()).isEqualTo(1);
+
+            // One caller interrupted while its request is in flight, one while it waits for the slot.
+            CountDownLatch arrived = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            parallel.intercept(request -> {
+                arrived.countDown();
+                try {
+                    release.await(30, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return FakeConfluenceServer.Stub.json(ConfluenceFixtures.emptyListJson());
+            });
+            AtomicReference<Throwable> sending = new AtomicReference<>();
+            AtomicReference<Throwable> waiting = new AtomicReference<>();
+            Thread sender = Thread.ofVirtual().start(() -> {
+                try {
+                    bounded.get("/api/v2/spaces");
+                } catch (Throwable t) {
+                    sending.set(t);
+                }
+            });
+            assertThat(arrived.await(30, TimeUnit.SECONDS)).isTrue();
+            Thread waiter = Thread.ofVirtual().start(() -> {
+                try {
+                    bounded.get("/api/v2/spaces");
+                } catch (Throwable t) {
+                    waiting.set(t);
+                }
+            });
+            await(() -> bounded.waitingForSlot() == 1, "the second caller to wait for the slot");
+            waiter.interrupt();
+            assertThat(waiter.join(Duration.ofSeconds(30))).isTrue();
+            sender.interrupt();
+            assertThat(sender.join(Duration.ofSeconds(30))).isTrue();
+            release.countDown();
+
+            assertThat(waiting.get()).isInstanceOf(InterruptedException.class);
+            assertThat(sending.get()).isInstanceOf(InterruptedException.class);
+            assertThat(bounded.idleSlots()).isEqualTo(1);
+            parallel.intercept(request -> null);
+            parallel.stub("/wiki/api/v2/spaces", ConfluenceFixtures.emptyListJson());
+            assertThat(bounded.get("/api/v2/spaces").path("results").isArray()).isTrue();
+        }
     }
 
     @Test

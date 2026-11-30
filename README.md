@@ -84,6 +84,10 @@ CONFLUENCE_API_TOKEN=...
 CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # optional: the site's attachment size limit; larger uploads are refused before they are sent
 # CONFLUENCE_MAX_ATTACHMENT_BYTES=104857600
+# optional: the request budget of each connection's client, and how many pages and blog posts a Sync walks at a time
+# CONFLUENCE_MAX_IN_FLIGHT=8          # requests in flight per connection
+# CONFLUENCE_REQUESTS_PER_SECOND=10   # requests started per second per connection; 0 = no rate limit
+# CONFLUENCE_CRAWL_WORKERS=16         # content items walked at a time per Sync
 # optional: a Forge app's web trigger; the app property rpcs are served to a Forge app only
 # CONFLUENCE_FORGE_APP_URL=https://...
 # CONFLUENCE_FORGE_APP_SECRET=...
@@ -101,6 +105,16 @@ and can show the credentials and says nothing about the other keys, so a
 match exactly including case; the space is gone; or the credentials cannot
 see it) the `Sync` fails with `NOT_FOUND` naming the keys and crawls
 nothing, instead of crawling the rest and reporting the allowlist covered.
+
+Every rpc on one connection goes through one client with one request budget:
+at most `CONFLUENCE_MAX_IN_FLIGHT` requests in flight and
+`CONFLUENCE_REQUESTS_PER_SECOND` started per second (bursts of up to one
+second's worth). A 429 stops every request on the connection until its
+`Retry-After` has passed. A `Sync` walks at most `CONFLUENCE_CRAWL_WORKERS`
+pages and blog posts at a time and logs, per space sweep, the requests sent,
+the most in flight, the 429 answers and the total time waited. A streamed
+attachment download holds an in-flight slot until the response headers
+arrive, not while the body is read.
 
 ```
 ./gradlew :grpc-confluence-service:run

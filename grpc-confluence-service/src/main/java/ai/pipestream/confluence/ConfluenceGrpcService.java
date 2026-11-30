@@ -53,7 +53,7 @@ import static ai.pipestream.confluence.ConfluenceRoutes.values;
  * cross-field rules the original proto options encoded.</p>
  */
 public final class ConfluenceGrpcService
-        implements ConfluenceServiceGrpc.AsyncService, io.grpc.BindableService {
+        implements ConfluenceServiceGrpc.AsyncService, io.grpc.BindableService, AutoCloseable {
 
     /**
      * The service definition, with every server-streaming rpc behind
@@ -138,6 +138,18 @@ public final class ConfluenceGrpcService
     private final ChangeSink downstream;
     private final ConnectionServiceGrpc.ConnectionServiceBlockingStub connections;
     private final SyncTableChangeSink ledgerSink;
+    /** The request budget of each catalog connection's client, and the crawl worker limit. */
+    private final ConfluenceLimits limits;
+    /** The client of each catalog connection, by connection id. */
+    private final Map<String, CatalogClient> catalogClients =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicInteger catalogClientsBuilt =
+            new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.concurrent.atomic.AtomicInteger httpClientsBuilt =
+            new java.util.concurrent.atomic.AtomicInteger();
+    /** The HTTP client of every catalog connection and inline probe; built on first use. */
+    private java.net.http.HttpClient catalogHttp;
+    private boolean closed;
 
     /**
      * Creates a service with no downstream {@link ChangeSink}.
@@ -209,7 +221,8 @@ public final class ConfluenceGrpcService
             ConnectionServiceGrpc.ConnectionServiceBlockingStub connections,
             SyncTableChangeSink ledgerSink, int downloadChunkBytes) {
         this(config, client, attachmentMaxBytes, downstream, connections, ledgerSink,
-                downloadChunkBytes, DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES);
+                downloadChunkBytes, DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES,
+                ConfluenceLimits.fromEnvironment(System.getenv()));
     }
 
     /**
@@ -233,6 +246,61 @@ public final class ConfluenceGrpcService
             long attachmentMaxBytes, ChangeSink downstream,
             ConnectionServiceGrpc.ConnectionServiceBlockingStub connections,
             SyncTableChangeSink ledgerSink, int downloadChunkBytes, int downloadMaxChunkBytes) {
+        this(config, client, attachmentMaxBytes, downstream, connections, ledgerSink,
+                downloadChunkBytes, downloadMaxChunkBytes,
+                ConfluenceLimits.fromEnvironment(System.getenv()));
+    }
+
+    /**
+     * Creates a service with an explicit request budget for the clients of
+     * catalog connections and an explicit crawl worker limit.
+     *
+     * @param config process-default connector config; {@code null} when only
+     *        catalog connections are used
+     * @param client process-default REST client; {@code null} when {@code config} is
+     * @param attachmentMaxBytes inline attachment byte cap; 0 means no cap, never negative
+     * @param downstream optional extra sink for {@code Sync}
+     * @param connections generated {@code ConnectionService} stub; {@code null}
+     *        when the catalog is not configured
+     * @param ledgerSink optional ledger sink so {@code Sync} can stamp
+     *        {@code connection_id}; {@code null} if the ledger is not wired
+     * @param downloadChunkBytes server default bytes per download message; must be positive
+     * @param limits the request budget each catalog connection's client keeps
+     *        to, and the crawl worker limit of every {@code Sync}
+     */
+    public ConfluenceGrpcService(ConfluenceConnectorConfig config, ConfluenceClient client,
+            long attachmentMaxBytes, ChangeSink downstream,
+            ConnectionServiceGrpc.ConnectionServiceBlockingStub connections,
+            SyncTableChangeSink ledgerSink, int downloadChunkBytes, ConfluenceLimits limits) {
+        this(config, client, attachmentMaxBytes, downstream, connections, ledgerSink,
+                downloadChunkBytes, DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES, limits);
+    }
+
+    /**
+     * Creates a service with an explicit {@code DownloadAttachment} chunk
+     * default and chunk ceiling, an explicit request budget for the clients
+     * of catalog connections and an explicit crawl worker limit.
+     *
+     * @param config process-default connector config; {@code null} when only
+     *        catalog connections are used
+     * @param client process-default REST client; {@code null} when {@code config} is
+     * @param attachmentMaxBytes inline attachment byte cap; 0 means no cap, never negative
+     * @param downstream optional extra sink for {@code Sync}
+     * @param connections generated {@code ConnectionService} stub; {@code null}
+     *        when the catalog is not configured
+     * @param ledgerSink optional ledger sink so {@code Sync} can stamp
+     *        {@code connection_id}; {@code null} if the ledger is not wired
+     * @param downloadChunkBytes server default bytes per download message; must be positive
+     * @param downloadMaxChunkBytes the most bytes per download message, which a larger
+     *        {@code chunk_bytes} or default is lowered to; must be positive
+     * @param limits the request budget each catalog connection's client keeps
+     *        to, and the crawl worker limit of every {@code Sync}
+     */
+    public ConfluenceGrpcService(ConfluenceConnectorConfig config, ConfluenceClient client,
+            long attachmentMaxBytes, ChangeSink downstream,
+            ConnectionServiceGrpc.ConnectionServiceBlockingStub connections,
+            SyncTableChangeSink ledgerSink, int downloadChunkBytes, int downloadMaxChunkBytes,
+            ConfluenceLimits limits) {
         if (config == null && connections == null) {
             throw new IllegalArgumentException("config or ConnectionService stub is required");
         }
@@ -254,6 +322,16 @@ public final class ConfluenceGrpcService
         this.downstream = downstream;
         this.connections = connections;
         this.ledgerSink = ledgerSink;
+        this.limits = java.util.Objects.requireNonNull(limits, "limits");
+    }
+
+    /** Shuts down the HTTP client of the catalog connections, if one was built. */
+    @Override
+    public synchronized void close() {
+        closed = true;
+        if (catalogHttp != null) {
+            catalogHttp.shutdownNow();
+        }
     }
 
     // ======================================================================
@@ -2238,7 +2316,7 @@ public final class ConfluenceGrpcService
     /** A crawler over the connection's credentials that emits to {@code sink}. */
     ConfluenceCrawler crawler(String connectionId, ChangeSink sink) {
         Session session = session(connectionId);
-        return new ConfluenceCrawler(session.config, session.client, sink);
+        return new ConfluenceCrawler(session.config, session.client, sink, limits.crawlWorkers());
     }
 
     /** The space keys a Sync of {@code request} covers; empty = every space. */
@@ -2295,7 +2373,8 @@ public final class ConfluenceGrpcService
                 extras.add(downstream.forConnection(session.connectionId));
             }
             ChangeSink sink = extras.size() == 1 ? extras.get(0) : new CompositeChangeSink(extras);
-            ConfluenceCrawler crawler = new ConfluenceCrawler(effective, session.client, sink);
+            ConfluenceCrawler crawler = new ConfluenceCrawler(effective, session.client, sink,
+                    limits.crawlWorkers());
             try {
                 String resumeCursor;
                 if (request.getSinceCursor().isBlank()) {
@@ -2342,7 +2421,7 @@ public final class ConfluenceGrpcService
                         .email(request.getEmail())
                         .apiToken(request.getToken())
                         .build();
-                session = new Session(connectionId, inline, new ConfluenceClient(inline),
+                session = new Session(connectionId, inline, newClient(inline),
                         new ConfluenceMapper(inline.baseUrl()),
                         ConnectionOutput.getDefaultInstance());
             } else {
@@ -3309,8 +3388,97 @@ public final class ConfluenceGrpcService
                 .apiToken(row.getToken())
                 .spaces(row.getSpaceKeysList())
                 .build();
-        return new Session(row.getConnectionId(), resolved, new ConfluenceClient(resolved),
+        return new Session(row.getConnectionId(), resolved,
+                catalogClient(row.getConnectionId(), resolved),
                 new ConfluenceMapper(resolved.baseUrl()), row.getOutput());
+    }
+
+    /** One catalog connection's client and the fingerprint of the credentials it was built for. */
+    private static final class CatalogClient {
+        private final byte[] fingerprint;
+        private final ConfluenceClient client;
+
+        CatalogClient(byte[] fingerprint, ConfluenceClient client) {
+            this.fingerprint = fingerprint;
+            this.client = client;
+        }
+    }
+
+    /**
+     * The client of a catalog connection: the one built for it before, or a
+     * new one in its place when the base URL, email or token changed.
+     */
+    private ConfluenceClient catalogClient(String connectionId, ConfluenceConnectorConfig resolved) {
+        byte[] fingerprint = fingerprint(resolved);
+        return catalogClients.compute(connectionId, (id, cached) -> {
+            if (cached != null && java.security.MessageDigest.isEqual(cached.fingerprint, fingerprint)) {
+                return cached;
+            }
+            CatalogClient built = new CatalogClient(fingerprint, newClient(resolved));
+            catalogClientsBuilt.incrementAndGet();
+            return built;
+        }).client;
+    }
+
+    /** A client with its own request budget on the shared HTTP client. */
+    private ConfluenceClient newClient(ConfluenceConnectorConfig resolved) {
+        return new ConfluenceClient(resolved.baseUrl(), resolved.email(), resolved.apiToken(),
+                limits, catalogHttp());
+    }
+
+    private synchronized java.net.http.HttpClient catalogHttp() {
+        if (closed) {
+            throw Status.UNAVAILABLE.withDescription("the service is shut down").asRuntimeException();
+        }
+        if (catalogHttp == null) {
+            catalogHttp = java.net.http.HttpClient.newBuilder()
+                    .connectTimeout(java.time.Duration.ofSeconds(20)).build();
+            httpClientsBuilt.incrementAndGet();
+        }
+        return catalogHttp;
+    }
+
+    /** SHA-256 over the base URL, email and token of a connection, each with its length. */
+    private static byte[] fingerprint(ConfluenceConnectorConfig resolved) {
+        java.security.MessageDigest digest;
+        try {
+            digest = java.security.MessageDigest.getInstance("SHA-256");
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+        for (String part : List.of(resolved.baseUrl(), resolved.email(), resolved.apiToken())) {
+            byte[] bytes = part.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            digest.update(java.nio.ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
+            digest.update(bytes);
+        }
+        return digest.digest();
+    }
+
+    /**
+     * The clients built for catalog connections so far, replacements included.
+     *
+     * @return the number of clients built
+     */
+    int catalogClientsBuilt() {
+        return catalogClientsBuilt.get();
+    }
+
+    /**
+     * The catalog connections that have a client now.
+     *
+     * @return the number of cached clients
+     */
+    int catalogClientCount() {
+        return catalogClients.size();
+    }
+
+    /**
+     * The HTTP clients this service built so far.
+     *
+     * @return the number of HTTP clients built; at most 1
+     */
+    int httpClientsBuilt() {
+        return httpClientsBuilt.get();
     }
 
     /**

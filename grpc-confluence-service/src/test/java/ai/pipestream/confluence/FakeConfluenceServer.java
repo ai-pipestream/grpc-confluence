@@ -156,13 +156,26 @@ final class FakeConfluenceServer implements AutoCloseable {
     private final Map<String, Stub> stubs = new ConcurrentHashMap<>();
     private final Map<String, Queue<Stub>> onceStubs = new ConcurrentHashMap<>();
     private final List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
+    private volatile java.util.function.Function<RecordedRequest, Stub> interceptor = request -> null;
 
     private FakeConfluenceServer(HttpServer server) {
         this.server = server;
     }
 
     static FakeConfluenceServer start() throws IOException {
+        return start(false);
+    }
+
+    /** A fake that answers requests in parallel, one virtual thread per request. */
+    static FakeConfluenceServer startConcurrent() throws IOException {
+        return start(true);
+    }
+
+    private static FakeConfluenceServer start(boolean concurrent) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        if (concurrent) {
+            server.setExecutor(java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor());
+        }
         FakeConfluenceServer fake = new FakeConfluenceServer(server);
         server.createContext("/", exchange -> {
             try {
@@ -178,6 +191,15 @@ final class FakeConfluenceServer implements AutoCloseable {
     /** The base URL the crawler config takes, with the Cloud {@code /wiki} suffix. */
     String baseUrl() {
         return "http://127.0.0.1:" + server.getAddress().getPort() + "/wiki";
+    }
+
+    /**
+     * Sees every request before the stubs do, on the thread answering it: it
+     * may wait, and what it returns is the answer; {@code null} leaves the
+     * answer to the stubs.
+     */
+    void intercept(java.util.function.Function<RecordedRequest, Stub> interceptor) {
+        this.interceptor = interceptor;
     }
 
     /** Stubs a JSON 200 for a path (or {@code path?query} when the query matters). */
@@ -251,18 +273,19 @@ final class FakeConfluenceServer implements AutoCloseable {
         Map<String, String> headers = new java.util.HashMap<>();
         exchange.getRequestHeaders().forEach((name, values) ->
                 headers.put(name.toLowerCase(java.util.Locale.ROOT), values.getFirst()));
-        requests.add(new RecordedRequest(exchange.getRequestMethod(), path,
+        RecordedRequest recorded = new RecordedRequest(exchange.getRequestMethod(), path,
                 query == null ? "" : query,
-                exchange.getRequestHeaders().getFirst("authorization"), requestBody, headers));
+                exchange.getRequestHeaders().getFirst("authorization"), requestBody, headers);
+        requests.add(recorded);
 
         Binary binary = binaries.get(path);
         if (binary != null) {
             binary.writeTo(exchange);
             return;
         }
-        Stub stub = null;
+        Stub stub = interceptor.apply(recorded);
         Queue<Stub> once = onceStubs.get(path);
-        if (once != null) {
+        if (stub == null && once != null) {
             stub = once.poll();
         }
         if (stub == null) {
