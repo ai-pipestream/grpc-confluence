@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -241,6 +242,35 @@ class ConfluenceChangeDrainTest {
         assertThat(sent).singleElement().satisfies(message ->
                 assertThat(message.getChange().getEntity().getGroup().getId()).isEqualTo("g1"));
         assertThat(acknowledged()).doesNotContain("evt:k2", "evt:k3");
+    }
+
+    @Test
+    void anInterruptedReadEndsTheDrainAndLeavesTheEventAndTheOnesBehindIt() throws Exception {
+        // The client waits out the Retry-After, which is where the interrupt lands.
+        fake.stub(BY_ID + "?id=g2",
+                new FakeConfluenceServer.Stub(429, "{}", Map.of("Retry-After", "60")));
+        AtomicReference<Throwable> ended = new AtomicReference<>();
+        Thread drain = Thread.ofVirtual().start(() -> {
+            try {
+                service.drain(SyncRequest.getDefaultInstance(), out);
+            } catch (Throwable t) {
+                ended.set(t);
+            }
+        });
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (fake.requests().stream().noneMatch(r -> r.query().equals("id=g2"))) {
+            assertThat(System.nanoTime()).isLessThan(deadline);
+            Thread.sleep(10);
+        }
+
+        drain.interrupt();
+        drain.join(Duration.ofSeconds(30));
+
+        assertThat(drain.isAlive()).isFalse();
+        assertThat(ended.get()).isInstanceOf(InterruptedException.class);
+        assertThat(sent).singleElement().satisfies(message ->
+                assertThat(message.getChange().getEntity().getGroup().getId()).isEqualTo("g1"));
+        assertThat(acknowledged()).containsExactly("evt:k1");
     }
 
     @Test

@@ -223,6 +223,9 @@ public final class ConfluenceChangeGrpcService
      * acknowledges it. Any other failure, an interrupted thread included,
      * leaves the event and every later one in the queue, so the next drain
      * retries them in order.
+     *
+     * @throws InterruptedException if the thread is interrupted during a
+     *         re-read; the events handled before it are acknowledged first
      */
     void drain(SyncRequest scope, Emitter out) throws Exception {
         List<ForgeEventQueue.Queued> batch;
@@ -264,6 +267,8 @@ public final class ConfluenceChangeGrpcService
                 }
                 handled.add(queued.key());
             }
+        } catch (InterruptedException e) {
+            throw e;
         } catch (Exception e) {
             LOG.log(System.Logger.Level.WARNING, "event {0} not resolved, retried next drain: {1}",
                     batch.get(handled.size()).event().getEventType(), e.toString());
