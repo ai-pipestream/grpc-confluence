@@ -24,13 +24,17 @@ import ai.pipestream.confluence.v1.WatchChangesResponse;
 import com.google.protobuf.Timestamp;
 import io.grpc.Context;
 import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -49,6 +53,10 @@ public final class ConfluenceChangeGrpcService
     static final Duration DEFAULT_EVENT_INTERVAL = Duration.ofSeconds(15);
     /** How often a waiting stream checks whether its client has gone. */
     private static final Duration CANCEL_CHECK = Duration.ofSeconds(1);
+    /** The gRPC codes of a failure that another attempt may not meet. */
+    private static final Set<Status.Code> MAY_PASS = EnumSet.of(Status.Code.CANCELLED,
+            Status.Code.DEADLINE_EXCEEDED, Status.Code.UNAVAILABLE, Status.Code.RESOURCE_EXHAUSTED,
+            Status.Code.ABORTED, Status.Code.UNAUTHENTICATED);
 
     private static final System.Logger LOG =
             System.getLogger(ConfluenceChangeGrpcService.class.getName());
@@ -210,10 +218,11 @@ public final class ConfluenceChangeGrpcService
      * Takes queued events, resolves them, and acknowledges those handled. An
      * event followed in the same batch by one of the same type about the same
      * object is acknowledged without its own re-read, since the later re-read
-     * answers the same state. A read that a retry cannot change sends the
-     * event unresolved and acknowledges it. Any other failed read leaves the
-     * event and every later one in the queue, so the next drain retries them
-     * in order.
+     * answers the same state. A re-read that fails the same way on every
+     * attempt (see {@link #permanent}) sends the event unresolved and
+     * acknowledges it. Any other failure, an interrupted thread included,
+     * leaves the event and every later one in the queue, so the next drain
+     * retries them in order.
      */
     void drain(SyncRequest scope, Emitter out) throws Exception {
         List<ForgeEventQueue.Queued> batch;
@@ -240,13 +249,16 @@ public final class ConfluenceChangeGrpcService
                     try {
                         resolve(scope, queued.event(), out);
                     } catch (Exception e) {
-                        UnresolvedReason reason = permanent(e);
+                        UnresolvedReason reason = Thread.currentThread().isInterrupted() ? null
+                                : permanent(e);
                         if (reason == null) {
                             throw e;
                         }
                         LOG.log(System.Logger.Level.WARNING,
-                                "event {0} sent unresolved and removed from the queue: {1}",
-                                queued.event().getEventType(), e.toString());
+                                "event {0} about {1} sent unresolved ({2}) and removed from the "
+                                        + "queue: {3}",
+                                queued.event().getEventType(), objectId(queued.event()), reason,
+                                e.toString());
                         out.unresolved(queued.event(), reason);
                     }
                 }
@@ -267,18 +279,38 @@ public final class ConfluenceChangeGrpcService
         }
     }
 
-    /** Why a failed re-read can never succeed, or {@code null} when a retry may. */
+    /**
+     * Why a failed re-read can never succeed, or {@code null} when a retry may.
+     * The failure and its causes are checked from the outside in, and the
+     * first one recognised decides. A retry may succeed after an
+     * {@link OutsideReadException}, an interruption, a gRPC status in
+     * {@link #MAY_PASS}, or an {@link IOException} other than these two: a
+     * {@link ConfluenceClient.MalformedResponseException} is unmappable, and a
+     * {@link ConfluenceClient.ConfluenceApiException} is rejected when its
+     * status is a 4xx other than 401, 408 and 429. When none is recognised, an
+     * unchecked failure (a mapped record that fails validation, an id no route
+     * takes, a mapper error) is unmappable.
+     */
     static UnresolvedReason permanent(Exception failure) {
-        if (failure instanceof ConfluenceClient.MalformedResponseException) {
-            return UnresolvedReason.UNRESOLVED_REASON_READ_UNMAPPABLE;
-        }
-        if (failure instanceof ConfluenceClient.ConfluenceApiException api) {
-            int status = api.status();
-            if (status >= 400 && status < 500 && status != 401 && status != 408 && status != 429) {
-                return UnresolvedReason.UNRESOLVED_REASON_READ_REJECTED;
+        for (Throwable t = failure; t != null; t = t.getCause()) {
+            if (t instanceof OutsideReadException || t instanceof InterruptedException) {
+                return null;
+            }
+            if (t instanceof ConfluenceClient.MalformedResponseException) {
+                return UnresolvedReason.UNRESOLVED_REASON_READ_UNMAPPABLE;
+            }
+            if (t instanceof ConfluenceClient.ConfluenceApiException api) {
+                int status = api.status();
+                return status >= 400 && status < 500 && status != 401 && status != 408
+                        && status != 429 ? UnresolvedReason.UNRESOLVED_REASON_READ_REJECTED : null;
+            }
+            if (t instanceof IOException || t instanceof StatusRuntimeException grpc
+                    && MAY_PASS.contains(grpc.getStatus().getCode())) {
+                return null;
             }
         }
-        return null;
+        return failure instanceof RuntimeException
+                ? UnresolvedReason.UNRESOLVED_REASON_READ_UNMAPPABLE : null;
     }
 
     /**
@@ -304,11 +336,16 @@ public final class ConfluenceChangeGrpcService
         }
     }
 
-    /** The key under which events of one type about one object coalesce; {@code null} = never. */
-    static String coalesceKey(ConfluenceEvent event) {
-        String target = event.getObject()
+    /** The id of the object an event is about: the space of a space event, else the content. */
+    private static String objectId(ConfluenceEvent event) {
+        return event.getObject()
                 == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_SPACE
                 && !event.getSpaceId().isBlank() ? event.getSpaceId() : event.getContentId();
+    }
+
+    /** The key under which events of one type about one object coalesce; {@code null} = never. */
+    static String coalesceKey(ConfluenceEvent event) {
+        String target = objectId(event);
         if (target.isBlank() || event.getEventType().isBlank()) {
             return null;
         }
