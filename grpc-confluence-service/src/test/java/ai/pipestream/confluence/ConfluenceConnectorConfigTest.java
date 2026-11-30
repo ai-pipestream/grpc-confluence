@@ -110,4 +110,27 @@ class ConfluenceConnectorConfigTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("CONFLUENCE_EMAIL");
     }
+
+    @Test
+    void aPageSizeThatIsNotANumberIsRefusedByName() {
+        assertThatThrownBy(() -> ConfluenceConnectorConfig.fromEnvironment(Map.of(
+                "CONFLUENCE_BASE_URL", "https://pipestreamai.atlassian.net/wiki",
+                "CONFLUENCE_EMAIL", "bot@pipestream.ai",
+                "CONFLUENCE_API_TOKEN", "token",
+                "CONFLUENCE_PAGE_SIZE", "fifty")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("CONFLUENCE_PAGE_SIZE")
+                .hasMessageContaining("fifty");
+    }
+
+    @Test
+    void anUnsetOrBlankPageSizeIsTheDefault() {
+        ConfluenceConnectorConfig config = ConfluenceConnectorConfig.fromEnvironment(Map.of(
+                "CONFLUENCE_BASE_URL", "https://pipestreamai.atlassian.net/wiki",
+                "CONFLUENCE_EMAIL", "bot@pipestream.ai",
+                "CONFLUENCE_API_TOKEN", "token",
+                "CONFLUENCE_PAGE_SIZE", " "));
+
+        assertThat(config.pageSize()).isEqualTo(ConfluenceConnectorConfig.DEFAULT_PAGE_SIZE);
+    }
 }

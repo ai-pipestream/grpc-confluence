@@ -17,11 +17,13 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * {@link ConfluenceServer#startNetty} end to end: a real Netty socket,
@@ -104,5 +106,35 @@ class ConfluenceServerTest {
             files.add(DescriptorProtos.FileDescriptorProto.parseFrom(bytes).getName());
         }
         assertThat(files).contains("ai/pipestream/confluence/v1/confluence_service.proto");
+    }
+
+    @Test
+    void aNumericSettingThatIsNotANumberIsRefusedByName() {
+        assertThatThrownBy(() -> ConfluenceServer.intSetting(
+                Map.of(ConfluenceServer.ENV_GRPC_PORT, "9o95"), ConfluenceServer.ENV_GRPC_PORT, 9095))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("CONFLUENCE_GRPC_PORT")
+                .hasMessageContaining("9o95");
+        assertThatThrownBy(() -> ConfluenceServer.intSetting(
+                Map.of(ConfluenceServer.ENV_DOWNLOAD_MAX_CHUNK_BYTES, "4294967296"),
+                ConfluenceServer.ENV_DOWNLOAD_MAX_CHUNK_BYTES, 1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("CONFLUENCE_DOWNLOAD_MAX_CHUNK_BYTES");
+        assertThatThrownBy(() -> ConfluenceServer.longSetting(
+                Map.of(ConfluenceServer.ENV_ATTACHMENT_MAX_BYTES, "25MiB"),
+                ConfluenceServer.ENV_ATTACHMENT_MAX_BYTES, 0L))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("CONFLUENCE_ATTACHMENT_MAX_BYTES")
+                .hasMessageContaining("25MiB");
+    }
+
+    @Test
+    void aNumericSettingIsReadTrimmedAndFallsBackOnlyWhenUnsetOrBlank() {
+        assertThat(ConfluenceServer.intSetting(Map.of("X", " 7 "), "X", 1)).isEqualTo(7);
+        assertThat(ConfluenceServer.intSetting(Map.of(), "X", 1)).isEqualTo(1);
+        assertThat(ConfluenceServer.intSetting(Map.of("X", " "), "X", 1)).isEqualTo(1);
+        assertThat(ConfluenceServer.longSetting(Map.of("X", "4294967296"), "X", 0L))
+                .isEqualTo(4294967296L);
+        assertThat(ConfluenceServer.longSetting(Map.of(), "X", 5L)).isEqualTo(5L);
     }
 }

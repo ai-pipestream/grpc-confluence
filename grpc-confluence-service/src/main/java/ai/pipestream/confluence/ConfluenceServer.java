@@ -16,6 +16,7 @@ import io.grpc.protobuf.services.ProtoReflectionServiceV1;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
@@ -128,11 +129,11 @@ public final class ConfluenceServer {
         ConfluenceClient client = config == null ? null
                 : new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(), limits);
         ConfluenceGrpcService service = new ConfluenceGrpcService(config, client,
-                parseLong(System.getenv(ENV_ATTACHMENT_MAX_BYTES),
+                longSetting(System.getenv(), ENV_ATTACHMENT_MAX_BYTES,
                         ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES),
                 downstream, connections, ledgerSink,
                 ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES,
-                parseInt(System.getenv(ENV_DOWNLOAD_MAX_CHUNK_BYTES),
+                intSetting(System.getenv(), ENV_DOWNLOAD_MAX_CHUNK_BYTES,
                         ConfluenceGrpcService.DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES), limits);
         closables.add(service);
         if (client != null) {
@@ -145,7 +146,7 @@ public final class ConfluenceServer {
         }
         ConfluenceChangeGrpcService changes = new ConfluenceChangeGrpcService(service, queue,
                 java.time.Clock.systemUTC());
-        Server server = startNetty(parseInt(System.getenv(ENV_GRPC_PORT), DEFAULT_GRPC_PORT),
+        Server server = startNetty(intSetting(System.getenv(), ENV_GRPC_PORT, DEFAULT_GRPC_PORT),
                 service, changes);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             server.shutdown();
@@ -228,25 +229,49 @@ public final class ConfluenceServer {
         return server;
     }
 
-    private static int parseInt(String value, int fallback) {
+    /**
+     * Reads a whole-number setting.
+     *
+     * @param env the environment to read
+     * @param name the variable's name
+     * @param fallback the value when the variable is unset or blank
+     * @return the variable's value, or {@code fallback}
+     * @throws IllegalArgumentException when the variable is set to something that is not a whole
+     *         number that fits an {@code int}; the message names the variable
+     */
+    static int intSetting(Map<String, String> env, String name, int fallback) {
+        String value = env.get(name);
         if (value == null || value.isBlank()) {
             return fallback;
         }
         try {
             return Integer.parseInt(value.trim());
         } catch (NumberFormatException e) {
-            return fallback;
+            throw new IllegalArgumentException(name + " must be a whole number (got \"" + value
+                    + "\")");
         }
     }
 
-    private static long parseLong(String value, long fallback) {
+    /**
+     * Reads a whole-number setting that may exceed an {@code int}.
+     *
+     * @param env the environment to read
+     * @param name the variable's name
+     * @param fallback the value when the variable is unset or blank
+     * @return the variable's value, or {@code fallback}
+     * @throws IllegalArgumentException when the variable is set to something that is not a whole
+     *         number; the message names the variable
+     */
+    static long longSetting(Map<String, String> env, String name, long fallback) {
+        String value = env.get(name);
         if (value == null || value.isBlank()) {
             return fallback;
         }
         try {
             return Long.parseLong(value.trim());
         } catch (NumberFormatException e) {
-            return fallback;
+            throw new IllegalArgumentException(name + " must be a whole number (got \"" + value
+                    + "\")");
         }
     }
 }
