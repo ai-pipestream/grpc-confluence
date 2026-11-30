@@ -12,6 +12,7 @@ import ai.pipestream.sync.v1.GetSettingsRequest;
 import ai.pipestream.sync.v1.RecordProbeRequest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.google.protobuf.ByteString;
+import com.google.protobuf.CodedOutputStream;
 import com.google.protobuf.Message;
 import com.google.protobuf.ProtocolMessageEnum;
 import io.grpc.Status;
@@ -79,6 +80,22 @@ public final class ConfluenceGrpcService
      */
     public static final int DEFAULT_DOWNLOAD_CHUNK_BYTES = 1024 * 1024;
 
+    /** The largest message a gRPC client accepts unless its channel is configured otherwise. */
+    private static final int GRPC_DEFAULT_MAX_MESSAGE_BYTES = 4 * 1024 * 1024;
+
+    /**
+     * The default ceiling on the bytes of one download data message, which a
+     * larger {@code chunk_bytes} is lowered to: the most bytes whose message
+     * fits in the 4 MiB a gRPC client accepts by default. Override it with
+     * the constructor that takes {@code downloadMaxChunkBytes}.
+     */
+    public static final int DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES = GRPC_DEFAULT_MAX_MESSAGE_BYTES
+            - CodedOutputStream.computeTagSize(DownloadAttachmentResponse.DATA_FIELD_NUMBER)
+            - CodedOutputStream.computeUInt32SizeNoTag(GRPC_DEFAULT_MAX_MESSAGE_BYTES);
+
+    /** The largest serialised message protobuf can hold, which bounds one unary reply. */
+    private static final long MAX_MESSAGE_BYTES = Integer.MAX_VALUE;
+
     /** {@code POST /users-bulk} accepts at most this many account ids per call. */
     static final int USERS_BULK_MAX_IDS = 250;
     /** {@code POST /content/convert-ids-to-types} accepts at most this many ids per call. */
@@ -117,6 +134,7 @@ public final class ConfluenceGrpcService
     private final ConfluenceMapper mapper;
     private final long attachmentMaxBytes;
     private final int downloadChunkBytes;
+    private final int downloadMaxChunkBytes;
     private final ChangeSink downstream;
     private final ConnectionServiceGrpc.ConnectionServiceBlockingStub connections;
     private final SyncTableChangeSink ledgerSink;
@@ -190,6 +208,31 @@ public final class ConfluenceGrpcService
             long attachmentMaxBytes, ChangeSink downstream,
             ConnectionServiceGrpc.ConnectionServiceBlockingStub connections,
             SyncTableChangeSink ledgerSink, int downloadChunkBytes) {
+        this(config, client, attachmentMaxBytes, downstream, connections, ledgerSink,
+                downloadChunkBytes, DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES);
+    }
+
+    /**
+     * Creates a service with an explicit {@code DownloadAttachment} chunk
+     * default and chunk ceiling.
+     *
+     * @param config process-default connector config; {@code null} when only
+     *        catalog connections are used
+     * @param client process-default REST client; {@code null} when {@code config} is
+     * @param attachmentMaxBytes inline attachment byte cap; 0 means no cap, never negative
+     * @param downstream optional extra sink for {@code Sync}
+     * @param connections generated {@code ConnectionService} stub; {@code null}
+     *        when the catalog is not configured
+     * @param ledgerSink optional ledger sink so {@code Sync} can stamp
+     *        {@code connection_id}; {@code null} if the ledger is not wired
+     * @param downloadChunkBytes server default bytes per download message; must be positive
+     * @param downloadMaxChunkBytes the most bytes per download message, which a larger
+     *        {@code chunk_bytes} or default is lowered to; must be positive
+     */
+    public ConfluenceGrpcService(ConfluenceConnectorConfig config, ConfluenceClient client,
+            long attachmentMaxBytes, ChangeSink downstream,
+            ConnectionServiceGrpc.ConnectionServiceBlockingStub connections,
+            SyncTableChangeSink ledgerSink, int downloadChunkBytes, int downloadMaxChunkBytes) {
         if (config == null && connections == null) {
             throw new IllegalArgumentException("config or ConnectionService stub is required");
         }
@@ -202,8 +245,12 @@ public final class ConfluenceGrpcService
         if (downloadChunkBytes <= 0) {
             throw new IllegalArgumentException("downloadChunkBytes must be positive");
         }
+        if (downloadMaxChunkBytes <= 0) {
+            throw new IllegalArgumentException("downloadMaxChunkBytes must be positive");
+        }
         this.attachmentMaxBytes = attachmentMaxBytes;
         this.downloadChunkBytes = downloadChunkBytes;
+        this.downloadMaxChunkBytes = downloadMaxChunkBytes;
         this.downstream = downstream;
         this.connections = connections;
         this.ledgerSink = ledgerSink;
@@ -579,14 +626,22 @@ public final class ConfluenceGrpcService
                         .withDescription("attachment " + attachment.getId() + " has no download link")
                         .asRuntimeException();
             }
-            int chunk = request.getChunkBytes() > 0 ? request.getChunkBytes() : downloadChunkBytes;
+            int chunk = chunkBytes(request.getChunkBytes());
             FlowControl<DownloadAttachmentResponse> flow = FlowControl.of(observer);
             if (!flow.send(DownloadAttachmentResponse.newBuilder().setAttachment(attachment).build())) {
                 return; // the client cancelled; nothing left to answer
             }
-            try (java.io.InputStream in = session.client.openAttachmentStream(
-                    attachment.getDownloadUrl())) {
-                // The running total is checked too: file_size may understate the binary.
+            ConfluenceClient.StreamedBinary binary = session.client.openAttachmentStream(
+                    attachment.getDownloadUrl());
+            try (java.io.InputStream in = binary.body()) {
+                if (max > 0 && binary.contentLength() > max) {
+                    throw Status.FAILED_PRECONDITION
+                            .withDescription("the download of attachment " + attachment.getId()
+                                    + " is " + binary.contentLength()
+                                    + " bytes, above the requested max_bytes " + max)
+                            .asRuntimeException();
+                }
+                // The running total is checked too: both declared sizes may be absent or wrong.
                 if (!streamChunks(in, chunk, max, "attachment " + attachment.getId(), flow,
                         bytes -> DownloadAttachmentResponse.newBuilder().setData(bytes).build())) {
                     return; // the client cancelled; nothing left to answer
@@ -622,7 +677,7 @@ public final class ConfluenceGrpcService
             if (request.getHeight() > 0) {
                 query.put("height", String.valueOf(request.getHeight()));
             }
-            int chunk = request.getChunkBytes() > 0 ? request.getChunkBytes() : downloadChunkBytes;
+            int chunk = chunkBytes(request.getChunkBytes());
             ConfluenceClient.StreamedBinary binary = session.client.openBinaryStream(
                     "/api/v2/attachments/" + id + "/thumbnail/download", query.map());
             try (java.io.InputStream in = binary.body()) {
@@ -649,6 +704,11 @@ public final class ConfluenceGrpcService
             }
             observer.onCompleted();
         });
+    }
+
+    /** The bytes per download message: the caller's or the default, at most the ceiling. */
+    private int chunkBytes(int requested) {
+        return Math.min(requested > 0 ? requested : downloadChunkBytes, downloadMaxChunkBytes);
     }
 
     /**
@@ -2352,19 +2412,20 @@ public final class ConfluenceGrpcService
     }
 
     /**
-     * Inlines the binary. With a positive {@code cap} it fails with
-     * FAILED_PRECONDITION above that many bytes (declared size first, then the
-     * bytes actually read, so an understated {@code file_size} is still caught
-     * without buffering past the cap). A cap of 0 means no cap.
+     * Inlines the binary. Fails with FAILED_PRECONDITION when it is above
+     * {@code cap} (0 means no cap) or cannot fit in one reply: on the
+     * declared {@code file_size}, then on the download's declared length
+     * before any byte is read, then on the bytes read.
      */
     private static Attachment withContent(Session session, Attachment attachment, long cap)
             throws IOException, InterruptedException {
-        if (cap > 0 && attachment.getFileSize() > cap) {
-            throw Status.FAILED_PRECONDITION
-                    .withDescription("attachment " + attachment.getId() + " is "
-                            + attachment.getFileSize() + " bytes, above the " + cap
-                            + " byte inline cap; use DownloadAttachment instead")
-                    .asRuntimeException();
+        long room = inlineRoom(attachment);
+        long limit = cap > 0 ? Math.min(cap, room) : room;
+        String bound = limit < room ? "the " + limit + " byte inline cap"
+                : "the " + limit + " bytes one reply can hold";
+        if (attachment.getFileSize() > limit) {
+            throw tooLargeToInline(attachment,
+                    "is " + attachment.getFileSize() + " bytes, above " + bound);
         }
         if (attachment.getDownloadUrl().isBlank()) {
             throw Status.FAILED_PRECONDITION
@@ -2372,17 +2433,36 @@ public final class ConfluenceGrpcService
                     .asRuntimeException();
         }
         byte[] bytes;
-        long readLimit = cap > 0 ? cap + 1 : Integer.MAX_VALUE - 8L;
-        try (java.io.InputStream in = session.client.openAttachmentStream(attachment.getDownloadUrl())) {
-            bytes = in.readNBytes((int) Math.min(Integer.MAX_VALUE - 8L, readLimit));
+        ConfluenceClient.StreamedBinary binary = session.client.openAttachmentStream(
+                attachment.getDownloadUrl());
+        try (java.io.InputStream in = binary.body()) {
+            if (binary.contentLength() > limit) {
+                throw tooLargeToInline(attachment,
+                        "downloads as " + binary.contentLength() + " bytes, above " + bound);
+            }
+            bytes = in.readNBytes((int) (limit + 1));
         }
-        if (cap > 0 && bytes.length > cap) {
-            throw Status.FAILED_PRECONDITION
-                    .withDescription("attachment " + attachment.getId() + " downloaded above the "
-                            + cap + " byte inline cap; use DownloadAttachment instead")
-                    .asRuntimeException();
+        if (bytes.length > limit) {
+            throw tooLargeToInline(attachment, "downloaded past " + bound);
         }
         return attachment.toBuilder().setContent(ByteString.copyFrom(bytes)).build();
+    }
+
+    /** The most content bytes a {@code GetAttachmentResponse} carrying {@code attachment} can hold. */
+    private static long inlineRoom(Attachment attachment) {
+        int length = CodedOutputStream.computeUInt32SizeNoTag(Integer.MAX_VALUE);
+        return MAX_MESSAGE_BYTES - attachment.getSerializedSize()
+                - CodedOutputStream.computeTagSize(Attachment.CONTENT_FIELD_NUMBER) - length
+                - CodedOutputStream.computeTagSize(GetAttachmentResponse.ATTACHMENT_FIELD_NUMBER)
+                - length;
+    }
+
+    private static io.grpc.StatusRuntimeException tooLargeToInline(Attachment attachment,
+            String why) {
+        return Status.FAILED_PRECONDITION
+                .withDescription("attachment " + attachment.getId() + " " + why
+                        + "; use DownloadAttachment instead")
+                .asRuntimeException();
     }
 
     // ======================================================================

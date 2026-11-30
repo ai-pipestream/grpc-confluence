@@ -6,12 +6,17 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * An in-process fake of the Confluence Cloud REST API over
@@ -64,7 +69,90 @@ final class FakeConfluenceServer implements AutoCloseable {
         }
     }
 
+    /**
+     * A binary answer the fake writes a slice at a time, as far as the test
+     * has allowed, counting the bytes it wrote.
+     */
+    static final class Binary {
+        private static final int SLICE = 1024;
+
+        private final byte[] body;
+        private final long declaredLength;
+        private final Semaphore allowed = new Semaphore(0);
+        private final AtomicLong written = new AtomicLong();
+        private final CountDownLatch finished = new CountDownLatch(1);
+        private volatile boolean aborted;
+
+        private Binary(byte[] body, long declaredLength) {
+            this.body = body;
+            this.declaredLength = declaredLength;
+        }
+
+        /** A binary sent whole, with its length declared. */
+        static Binary of(byte[] body) {
+            Binary binary = new Binary(body, body.length);
+            binary.allow(body.length);
+            return binary;
+        }
+
+        /**
+         * A binary of which nothing is sent until {@link #allow} says so.
+         *
+         * @param declaredLength the {@code Content-Length} to answer; -1 for none (chunked)
+         */
+        static Binary held(byte[] body, long declaredLength) {
+            return new Binary(body, declaredLength);
+        }
+
+        /** Lets the fake write this many more bytes. */
+        void allow(int bytes) {
+            allowed.release(bytes);
+        }
+
+        /** The body bytes written so far. */
+        long written() {
+            return written.get();
+        }
+
+        /** Whether the client closed the connection before the body was written to its end. */
+        boolean aborted() {
+            return aborted;
+        }
+
+        /** Waits for the fake to be done with the answer; false when it is not in time. */
+        boolean finished(Duration timeout) throws InterruptedException {
+            return finished.await(timeout.toNanos(), TimeUnit.NANOSECONDS);
+        }
+
+        private void writeTo(com.sun.net.httpserver.HttpExchange exchange) throws IOException {
+            try {
+                exchange.getResponseHeaders().add("content-type", "application/octet-stream");
+                exchange.sendResponseHeaders(200, declaredLength < 0 ? 0 : declaredLength);
+                OutputStream out = exchange.getResponseBody();
+                out.flush();
+                for (int at = 0; at < body.length; at += SLICE) {
+                    int slice = Math.min(SLICE, body.length - at);
+                    allowed.acquire(slice);
+                    try {
+                        out.write(body, at, slice);
+                        out.flush();
+                    } catch (IOException e) {
+                        aborted = true;
+                        return;
+                    }
+                    written.addAndGet(slice);
+                }
+                out.close();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                finished.countDown();
+            }
+        }
+    }
+
     private final HttpServer server;
+    private final Map<String, Binary> binaries = new ConcurrentHashMap<>();
     private final Map<String, Stub> stubs = new ConcurrentHashMap<>();
     private final Map<String, Queue<Stub>> onceStubs = new ConcurrentHashMap<>();
     private final List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
@@ -99,6 +187,11 @@ final class FakeConfluenceServer implements AutoCloseable {
 
     void stub(String pathOrPathQuery, Stub stub) {
         stubs.put(pathOrPathQuery, stub);
+    }
+
+    /** Answers a path with a binary; it wins over every other stub for the path. */
+    void stub(String path, Binary binary) {
+        binaries.put(path, binary);
     }
 
     /** Stubs a response for one HTTP method on a path; it wins over a method-less stub. */
@@ -162,6 +255,11 @@ final class FakeConfluenceServer implements AutoCloseable {
                 query == null ? "" : query,
                 exchange.getRequestHeaders().getFirst("authorization"), requestBody, headers));
 
+        Binary binary = binaries.get(path);
+        if (binary != null) {
+            binary.writeTo(exchange);
+            return;
+        }
         Stub stub = null;
         Queue<Stub> once = onceStubs.get(path);
         if (once != null) {
@@ -197,6 +295,8 @@ final class FakeConfluenceServer implements AutoCloseable {
 
     @Override
     public void close() {
+        // A held binary would keep the dispatcher from stopping.
+        binaries.values().forEach(binary -> binary.allow(binary.body.length));
         server.stop(0);
     }
 }

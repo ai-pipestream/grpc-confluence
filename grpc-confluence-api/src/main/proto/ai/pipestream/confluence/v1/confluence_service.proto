@@ -1136,14 +1136,16 @@ message GetAttachmentRequest {
   // and inlined as Attachment.content. No size cap by default: the limit is
   // the tighter of `max_content_bytes` (when the caller sets one) and
   // CONFLUENCE_ATTACHMENT_MAX_BYTES (when the operator sets one); above it
-  // the rpc fails with FAILED_PRECONDITION. Clients must allow inbound
-  // messages as large as the attachments they request. Bulk bytes are better
-  // served by DownloadAttachment, which streams.
+  // the rpc fails with FAILED_PRECONDITION, as it does for a binary too
+  // large for one reply message (protobuf's 2 GiB limit). Clients must allow
+  // inbound messages as large as the attachments they request. Bulk bytes are
+  // better served by DownloadAttachment, which streams.
   bool include_content = 2;
   // Catalog connection to use. Empty = the process-default (env) connection.
   string connection_id = 3;
   // Optional ceiling for an inlined binary; 0 = no cap. When set and the
-  // attachment's file_size exceeds it, the rpc fails with FAILED_PRECONDITION
+  // attachment is larger (by its file_size, by the length the download
+  // declares, or by the bytes read), the rpc fails with FAILED_PRECONDITION
   // and the caller should use DownloadAttachment instead.
   int64 max_content_bytes = 4;
   // A previously published version number to retrieve instead of the current
@@ -1208,11 +1210,14 @@ message DownloadAttachmentRequest {
   // Preferred size in bytes of each streamed chunk (one gRPC message of the
   // download stream). This is gRPC framing, not a Confluence parameter:
   // the server reads the file from Confluence and re-chunks it.
-  // 0 = the server implementation default. Unrelated to max_bytes.
+  // 0 = the server implementation default. The server lowers a value above
+  // its configured maximum to that maximum. Unrelated to max_bytes.
   int32 chunk_bytes = 3;
-  // Optional ceiling on the total file size, across all chunks; 0 = no cap. When set and
-  // the attachment's file_size exceeds it, the rpc fails with
-  // FAILED_PRECONDITION before any chunk is sent.
+  // Optional ceiling on the total file size, across all chunks; 0 = no cap.
+  // When set and the attachment's file_size, or the length the download
+  // declares, exceeds it, the rpc fails with FAILED_PRECONDITION before any
+  // chunk is sent; when the bytes outgrow it mid-stream the rpc fails with
+  // FAILED_PRECONDITION.
   int64 max_bytes = 4;
   // Catalog connection to use. Empty = the process-default (env) connection.
   string connection_id = 5;
@@ -1247,7 +1252,8 @@ message DownloadAttachmentThumbnailRequest {
   // INVALID_ARGUMENT.
   int32 height = 4;
   // Preferred size in bytes of each streamed chunk (gRPC framing, not a
-  // Confluence parameter); 0 = the server implementation default.
+  // Confluence parameter); 0 = the server implementation default. The
+  // server lowers a value above its configured maximum to that maximum.
   // Unrelated to max_bytes.
   int32 chunk_bytes = 5;
   // Optional ceiling on the total thumbnail size, across all chunks;

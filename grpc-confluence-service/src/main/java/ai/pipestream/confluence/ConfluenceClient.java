@@ -412,55 +412,6 @@ public final class ConfluenceClient {
     }
 
     /**
-     * Download an attachment binary. {@code downloadUrl} may be the relative
-     * {@code downloadLink} of an attachment; it is resolved against the
-     * tenant origin.
-     *
-     * <p>Confluence Cloud answers the download route with a 302 to a
-     * pre-signed {@code api.media.atlassian.com} URL. Redirects are followed
-     * here by hand (the shared client never follows) and the basic-auth
-     * header is only sent to the tenant origin - the media URL carries its
-     * own token and must not see the API credential.</p>
-     *
-     * @param downloadUrl a relative or absolute attachment download URL
-     * @return the response body bytes
-     * @throws IOException if the request fails, redirects too many times, or
-     *         the service returns an error status
-     * @throws InterruptedException if the calling thread is interrupted while waiting
-     */
-    public byte[] downloadAttachmentBytes(String downloadUrl)
-            throws IOException, InterruptedException {
-        String url = resolveRelative(downloadUrl);
-        for (int hop = 0; hop <= MAX_DOWNLOAD_REDIRECTS; hop++) {
-            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(Duration.ofSeconds(60))
-                    .header("accept", "*/*");
-            if (onOrigin(url)) {
-                builder.header("authorization", authHeader);
-            }
-            HttpResponse<byte[]> response = send(builder.GET().build(),
-                    HttpResponse.BodyHandlers.ofByteArray());
-            int status = response.statusCode();
-            if (status >= 300 && status < 400) {
-                String location = response.headers().firstValue("location").orElse(null);
-                if (location == null || location.isBlank()) {
-                    throw new ConfluenceApiException(status,
-                            "redirect without a Location header from " + url);
-                }
-                url = URI.create(url).resolve(location).toString();
-                continue;
-            }
-            if (status >= 400) {
-                throw new ConfluenceApiException(status,
-                        new String(response.body(), StandardCharsets.UTF_8));
-            }
-            return response.body();
-        }
-        throw new IOException("attachment download exceeded " + MAX_DOWNLOAD_REDIRECTS
-                + " redirects: " + downloadUrl);
-    }
-
-    /**
      * POST a JSON body to a route.
      *
      * @param path a v2 path
@@ -616,19 +567,24 @@ public final class ConfluenceClient {
     }
 
     /**
-     * Open an attachment binary as a stream, following the media redirect the
-     * same way {@link #downloadAttachmentBytes} does (credentials only to the
-     * tenant origin). The caller must close the stream.
+     * Open an attachment binary as a stream. {@code downloadUrl} may be the
+     * relative {@code downloadLink} of an attachment; it is resolved against
+     * the tenant origin.
+     *
+     * <p>Confluence Cloud answers the download route with a 302 to a
+     * pre-signed {@code api.media.atlassian.com} URL. Redirects are followed
+     * by hand (the shared client never follows) and the basic-auth header is
+     * sent to the tenant origin only: the media URL carries its own token.</p>
      *
      * @param downloadUrl a relative or absolute attachment download URL
-     * @return the response body stream
+     * @return the body stream and the final response's declared type and length
      * @throws IOException if the request fails, redirects too many times, or
      *         the service returns an error status
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
-    public InputStream openAttachmentStream(String downloadUrl)
+    public StreamedBinary openAttachmentStream(String downloadUrl)
             throws IOException, InterruptedException {
-        return openFollowingRedirects(resolveRelative(downloadUrl), downloadUrl).body();
+        return streamed(openFollowingRedirects(resolveRelative(downloadUrl), downloadUrl));
     }
 
     /**
@@ -657,7 +613,11 @@ public final class ConfluenceClient {
      */
     public StreamedBinary openBinaryStream(String path, Map<String, String> query)
             throws IOException, InterruptedException {
-        HttpResponse<InputStream> response = openFollowingRedirects(url(path, query), path);
+        return streamed(openFollowingRedirects(url(path, query), path));
+    }
+
+    /** The body of a 2xx response with the type and length its headers declare. */
+    private static StreamedBinary streamed(HttpResponse<InputStream> response) {
         return new StreamedBinary(response.body(),
                 response.headers().firstValue("content-type").orElse(""),
                 response.headers().firstValueAsLong("content-length").orElse(-1L));

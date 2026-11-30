@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Client behavior against the fake: basic auth goes out, query params are
  * encoded, cursor pagination follows {@code _links.next} across pages, 429 is
- * retried after {@code Retry-After}, and attachment bytes download from a
+ * retried after {@code Retry-After}, and attachment bytes stream from a
  * relative URL.
  */
 class ConfluenceClientTest {
@@ -145,15 +145,39 @@ class ConfluenceClientTest {
                 .hasMessageContaining("404");
     }
 
+    /** Reads an attachment stream to its end and closes it. */
+    private static byte[] read(ConfluenceClient.StreamedBinary binary) throws Exception {
+        try (java.io.InputStream in = binary.body()) {
+            return in.readAllBytes();
+        }
+    }
+
     @Test
-    void downloadsAttachmentBytesFromRelativeUrl() throws Exception {
+    void streamsAttachmentBytesFromRelativeUrl() throws Exception {
         byte[] png = new byte[]{1, 2, 3, 4};
         fake.stub("/wiki/download/attachments/a1/diagram.png",
                 new FakeConfluenceServer.Stub(200, new String(png, java.nio.charset.StandardCharsets.ISO_8859_1), Map.of()));
 
-        byte[] bytes = client.downloadAttachmentBytes("/download/attachments/a1/diagram.png");
-        assertThat(new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1))
-                .isEqualTo(new String(png, java.nio.charset.StandardCharsets.ISO_8859_1));
+        ConfluenceClient.StreamedBinary binary =
+                client.openAttachmentStream("/download/attachments/a1/diagram.png");
+
+        assertThat(binary.contentLength()).isEqualTo(png.length);
+        assertThat(read(binary)).isEqualTo(png);
+    }
+
+    @Test
+    void anAttachmentStreamWithNoDeclaredLengthSaysSo() throws Exception {
+        byte[] png = new byte[]{1, 2, 3, 4};
+        FakeConfluenceServer.Binary chunked = FakeConfluenceServer.Binary.held(png, -1);
+        chunked.allow(png.length);
+        fake.stub("/wiki/download/attachments/a1/diagram.png", chunked);
+
+        ConfluenceClient.StreamedBinary binary =
+                client.openAttachmentStream("/download/attachments/a1/diagram.png");
+
+        assertThat(binary.contentLength()).isEqualTo(-1);
+        assertThat(binary.contentType()).isEqualTo("application/octet-stream");
+        assertThat(read(binary)).isEqualTo(png);
     }
 
     @Test
@@ -168,10 +192,11 @@ class ConfluenceClientTest {
             media.stub("/file/f1/binary",
                     new FakeConfluenceServer.Stub(200, "png-bytes", Map.of()));
 
-            byte[] bytes = client.downloadAttachmentBytes(
+            ConfluenceClient.StreamedBinary binary = client.openAttachmentStream(
                     "/rest/api/content/p1/child/attachment/a1/download");
 
-            assertThat(new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1))
+            assertThat(binary.contentLength()).isEqualTo("png-bytes".length());
+            assertThat(new String(read(binary), java.nio.charset.StandardCharsets.ISO_8859_1))
                     .isEqualTo("png-bytes");
             assertThat(fake.requestsTo("/wiki/rest/api/content/p1/child/attachment/a1/download")
                     .getFirst().authorization()).startsWith("Basic ");
@@ -184,9 +209,11 @@ class ConfluenceClientTest {
         fake.stub("/wiki/loop",
                 new FakeConfluenceServer.Stub(302, "", Map.of("Location", "/wiki/loop")));
 
-        assertThatThrownBy(() -> client.downloadAttachmentBytes("/loop"))
+        assertThatThrownBy(() -> client.openAttachmentStream("/loop"))
                 .isInstanceOf(java.io.IOException.class)
                 .hasMessageContaining("redirects");
+        // The first request and each of the five redirects it may follow.
+        assertThat(fake.requestsTo("/wiki/loop")).hasSize(6);
     }
 
     @Test

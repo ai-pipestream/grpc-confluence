@@ -63,7 +63,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * The crawl orchestration: enumerate spaces (or the configured allowlist),
  * then per space sweep pages and blog posts - bodies in the configured
  * format - plus each item's footer and inline comments, attachments
- * (metadata; bytes come from {@link ConfluenceClient#downloadAttachmentBytes}
+ * (metadata; bytes come from {@link ConfluenceClient#openAttachmentStream}
  * on demand), labels, and properties. Every entity leaves as a
  * {@code ConfluenceChange{UPSERT}} and each completed space leaves one
  * {@code ConfluenceSnapshot} with per-kind counts and the resume cursor.

@@ -370,9 +370,8 @@ public final class ConfluenceMapper {
 
     /**
      * Maps a REST v2 {@code Attachment} JSON object to the domain proto.
-     * Bytes are not part of list responses; the crawler fills {@code content}
-     * from a separate {@link ConfluenceClient#downloadAttachmentBytes} call
-     * when it wants the binary.
+     * Bytes are not part of the API object: {@code content} stays unset, and
+     * the binary is read with {@link ConfluenceClient#openAttachmentStream}.
      *
      * @param node the API object
      * @return the proto; missing fields stay unset

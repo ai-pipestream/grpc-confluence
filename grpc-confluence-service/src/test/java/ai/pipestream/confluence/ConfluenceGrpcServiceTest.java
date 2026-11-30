@@ -93,6 +93,10 @@ class ConfluenceGrpcServiceTest {
     }
 
     private void startServer(ConfluenceGrpcService service) throws Exception {
+        startServer(service.bindService());
+    }
+
+    private void startServer(io.grpc.ServerServiceDefinition service) throws Exception {
         server = InProcessServerBuilder.forName("confluence-facade-test")
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
                 .addService(service)
@@ -817,6 +821,281 @@ class ConfluenceGrpcServiceTest {
         // At the declared size the download goes through (0 would mean no cap).
         assertThat(download(DownloadAttachmentRequest.newBuilder().setId("a1")
                 .setMaxBytes(12345).build())).hasSize(2);
+    }
+
+    private static final int MIB = 1024 * 1024;
+    private static final String DOWNLOAD = "/wiki/download/attachments/a1/diagram.png";
+
+    /** Bytes that differ along their length, so a chunk out of place shows. */
+    private static byte[] binaryOf(int size) {
+        byte[] bytes = new byte[size];
+        new java.util.Random(size).nextBytes(bytes);
+        return bytes;
+    }
+
+    /** The {@code a1} attachment with its {@code fileSize} member replaced; "" leaves it out. */
+    private static String attachmentWithFileSize(String member) {
+        String json = ConfluenceFixtures.attachmentJson("a1", "200");
+        String changed = json.replace("\"fileSize\": 12345,", member);
+        assertThat(changed).isNotEqualTo(json);
+        return changed;
+    }
+
+    /**
+     * Offers the rest of a held binary a little at a time until the fake is
+     * done with it. The HTTP client can take 3 s to close a connection whose
+     * stream was closed early, so the trickle stays far below a chunk in that time.
+     */
+    private static void drip(FakeConfluenceServer.Binary binary) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (!binary.finished(Duration.ofMillis(5))) {
+            assertThat(System.nanoTime()).as("the fake is still writing").isLessThan(deadline);
+            binary.allow(256);
+        }
+    }
+
+    private static void assertFailedPrecondition(Throwable thrown, String... description) {
+        assertThat(thrown).isInstanceOfSatisfying(StatusRuntimeException.class, e -> {
+            assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.FAILED_PRECONDITION);
+            assertThat(e.getStatus().getDescription()).contains(description);
+        });
+    }
+
+    @Test
+    void getAttachmentStopsReadingABodyThatOutgrowsTheInlineCap() throws Exception {
+        fake.stub("/wiki/api/v2/attachments/a1", attachmentWithFileSize(""));
+        FakeConfluenceServer.Binary binary =
+                FakeConfluenceServer.Binary.held(binaryOf(2 * MIB), -1);
+        int offered = MIB + 64 * 1024;
+        binary.allow(offered);
+        fake.stub(DOWNLOAD, binary);
+
+        assertThatThrownBy(() -> stub.getAttachment(GetAttachmentRequest.newBuilder()
+                .setId("a1").setIncludeContent(true).setMaxContentBytes(MIB).build()))
+                .satisfies(e -> assertFailedPrecondition(e, MIB + " byte inline cap",
+                        "use DownloadAttachment"));
+
+        // The rpc answered while the fake still held back the rest of the body.
+        assertThat(binary.written()).isLessThanOrEqualTo(offered);
+        drip(binary);
+        assertThat(binary.aborted()).isTrue();
+        assertThat(binary.written()).isLessThan(2L * MIB);
+    }
+
+    @Test
+    void getAttachmentRefusesADeclaredLengthAboveTheInlineCapBeforeReading() throws Exception {
+        fake.stub("/wiki/api/v2/attachments/a1", attachmentWithFileSize(""));
+        FakeConfluenceServer.Binary binary =
+                FakeConfluenceServer.Binary.held(binaryOf(2 * MIB), 2 * MIB);
+        fake.stub(DOWNLOAD, binary);
+
+        assertThatThrownBy(() -> stub.getAttachment(GetAttachmentRequest.newBuilder()
+                .setId("a1").setIncludeContent(true).setMaxContentBytes(MIB).build()))
+                .satisfies(e -> assertFailedPrecondition(e, "downloads as " + 2 * MIB + " bytes",
+                        MIB + " byte inline cap", "use DownloadAttachment"));
+
+        // The rpc answered before the fake had written a body byte.
+        assertThat(binary.written()).isZero();
+        drip(binary);
+        assertThat(binary.aborted()).isTrue();
+    }
+
+    @Test
+    void getAttachmentWithNoCapRefusesADeclaredLengthOneReplyCannotHoldBeforeReading() {
+        long threeGiB = 3L * 1024 * MIB;
+        fake.stub("/wiki/api/v2/attachments/a1", attachmentWithFileSize(""));
+        FakeConfluenceServer.Binary binary =
+                FakeConfluenceServer.Binary.held(binaryOf(1024), threeGiB);
+        fake.stub(DOWNLOAD, binary);
+
+        assertThatThrownBy(() -> stub.getAttachment(GetAttachmentRequest.newBuilder()
+                .setId("a1").setIncludeContent(true).build()))
+                .satisfies(e -> assertFailedPrecondition(e, "downloads as " + threeGiB + " bytes",
+                        "bytes one reply can hold", "use DownloadAttachment"));
+
+        assertThat(binary.written()).isZero();
+    }
+
+    @Test
+    void getAttachmentWithNoCapRefusesAFileSizeOneReplyCannotHoldWithoutDownloading() {
+        long threeGiB = 3L * 1024 * MIB;
+        fake.stub("/wiki/api/v2/attachments/a1",
+                attachmentWithFileSize("\"fileSize\": " + threeGiB + ","));
+        fake.stub(DOWNLOAD, "png-bytes");
+
+        assertThatThrownBy(() -> stub.getAttachment(GetAttachmentRequest.newBuilder()
+                .setId("a1").setIncludeContent(true).build()))
+                .satisfies(e -> assertFailedPrecondition(e, "is " + threeGiB + " bytes",
+                        "bytes one reply can hold", "use DownloadAttachment"));
+
+        assertThat(fake.requestsTo(DOWNLOAD)).isEmpty();
+    }
+
+    @Test
+    void downloadAttachmentStreamsAThreeMiBBinaryInOneMiBChunks() throws Exception {
+        byte[] body = binaryOf(3 * MIB);
+        try (FakeConfluenceServer media = FakeConfluenceServer.start()) {
+            fake.stub("/wiki/api/v2/attachments/a1",
+                    attachmentWithFileSize("\"fileSize\": " + body.length + ","));
+            fake.stub(DOWNLOAD, new FakeConfluenceServer.Stub(302, "", java.util.Map.of("Location",
+                    media.baseUrl().replace("/wiki", "") + "/file/f1/binary?token=sig")));
+            media.stub("/file/f1/binary", FakeConfluenceServer.Binary.of(body));
+
+            List<DownloadAttachmentResponse> parts = download(DownloadAttachmentRequest.newBuilder()
+                    .setId("a1").setChunkBytes(MIB).build());
+
+            assertThat(parts.get(0).getAttachment().getId()).isEqualTo("a1");
+            // Three full chunks and then the end of the stream: no empty chunk follows.
+            List<DownloadAttachmentResponse> chunks = parts.subList(1, parts.size());
+            assertThat(chunks).allMatch(DownloadAttachmentResponse::hasData);
+            assertThat(chunks).extracting(p -> p.getData().size()).containsExactly(MIB, MIB, MIB);
+            java.io.ByteArrayOutputStream received = new java.io.ByteArrayOutputStream();
+            List<Integer> offsets = new ArrayList<>();
+            for (DownloadAttachmentResponse chunk : chunks) {
+                offsets.add(received.size());
+                chunk.getData().writeTo(received);
+            }
+            assertThat(offsets).containsExactly(0, MIB, 2 * MIB);
+            assertThat(received.toByteArray()).isEqualTo(body);
+            assertThat(fake.requestsTo(DOWNLOAD).getFirst().authorization()).startsWith("Basic ");
+            assertThat(media.requestsTo("/file/f1/binary").getFirst().authorization()).isNull();
+        }
+    }
+
+    @Test
+    void downloadsLowerAChunkSizeAboveTheServerMaximum() throws Exception {
+        server.shutdown();
+        channel.shutdownNow();
+        startServer(new ConfluenceGrpcService(config, client,
+                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES, null, null, null,
+                ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES, MIB));
+        byte[] body = binaryOf(3 * MIB);
+        fake.stub("/wiki/api/v2/attachments/a1", attachmentWithFileSize(""));
+        fake.stub(DOWNLOAD, FakeConfluenceServer.Binary.of(body));
+        fake.stub("/wiki/api/v2/attachments/a1/thumbnail/download",
+                FakeConfluenceServer.Binary.of(body));
+
+        List<DownloadAttachmentResponse> parts = download(DownloadAttachmentRequest.newBuilder()
+                .setId("a1").setChunkBytes(Integer.MAX_VALUE).build());
+        List<DownloadAttachmentThumbnailResponse> thumbnail = new ArrayList<>();
+        stub.downloadAttachmentThumbnail(DownloadAttachmentThumbnailRequest.newBuilder()
+                .setId("a1").setChunkBytes(Integer.MAX_VALUE).build())
+                .forEachRemaining(thumbnail::add);
+
+        assertThat(parts.subList(1, parts.size())).extracting(p -> p.getData().size())
+                .containsExactly(MIB, MIB, MIB);
+        assertThat(thumbnail.subList(1, thumbnail.size())).extracting(p -> p.getData().size())
+                .containsExactly(MIB, MIB, MIB);
+    }
+
+    @Test
+    void aChunkOfTheDefaultMaximumReachesAClientWithTheDefaultMessageLimit() throws Exception {
+        int max = ConfluenceGrpcService.DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES;
+        byte[] body = binaryOf(5 * MIB);
+        fake.stub("/wiki/api/v2/attachments/a1", attachmentWithFileSize(""));
+        fake.stub(DOWNLOAD, FakeConfluenceServer.Binary.of(body));
+        Server netty = ConfluenceServer.startNetty(0, new ConfluenceGrpcService(config, client,
+                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES));
+        ManagedChannel overTcp = io.grpc.ManagedChannelBuilder
+                .forAddress("127.0.0.1", netty.getPort()).usePlaintext().build();
+        try {
+            List<DownloadAttachmentResponse> parts = new ArrayList<>();
+            ConfluenceServiceGrpc.newBlockingStub(overTcp)
+                    .downloadAttachment(DownloadAttachmentRequest.newBuilder()
+                            .setId("a1").setChunkBytes(Integer.MAX_VALUE).build())
+                    .forEachRemaining(parts::add);
+
+            assertThat(parts.subList(1, parts.size())).extracting(p -> p.getData().size())
+                    .containsExactly(max, body.length - max);
+            // One byte more would not fit in the 4 MiB a client accepts by default.
+            assertThat(parts.get(1).getSerializedSize()).isEqualTo(4 * MIB);
+        } finally {
+            overTcp.shutdownNow();
+            netty.shutdownNow();
+        }
+    }
+
+    @Test
+    void downloadAttachmentDeclaredLengthAboveMaxBytesFailsBeforeAnyChunk() throws Exception {
+        fake.stub("/wiki/api/v2/attachments/a1", attachmentWithFileSize(""));
+        FakeConfluenceServer.Binary binary =
+                FakeConfluenceServer.Binary.held(binaryOf(2 * MIB), 2 * MIB);
+        fake.stub(DOWNLOAD, binary);
+
+        List<DownloadAttachmentResponse> received = new ArrayList<>();
+        assertThatThrownBy(() -> stub.downloadAttachment(DownloadAttachmentRequest.newBuilder()
+                .setId("a1").setMaxBytes(MIB).build()).forEachRemaining(received::add))
+                .satisfies(e -> assertFailedPrecondition(e, "is " + 2 * MIB + " bytes",
+                        "max_bytes " + MIB));
+
+        assertThat(received).noneMatch(DownloadAttachmentResponse::hasData);
+        assertThat(binary.written()).isZero();
+        drip(binary);
+        assertThat(binary.aborted()).isTrue();
+    }
+
+    @Test
+    void downloadAttachmentOutgrowingMaxBytesStopsReadingTheBinary() throws Exception {
+        fake.stub("/wiki/api/v2/attachments/a1", attachmentWithFileSize(""));
+        FakeConfluenceServer.Binary binary =
+                FakeConfluenceServer.Binary.held(binaryOf(4 * MIB), -1);
+        int offered = 2 * MIB;
+        binary.allow(offered);
+        fake.stub(DOWNLOAD, binary);
+
+        List<DownloadAttachmentResponse> received = new ArrayList<>();
+        assertThatThrownBy(() -> stub.downloadAttachment(DownloadAttachmentRequest.newBuilder()
+                .setId("a1").setChunkBytes(MIB).setMaxBytes(MIB + 1).build())
+                .forEachRemaining(received::add))
+                .satisfies(e -> assertFailedPrecondition(e, "max_bytes " + (MIB + 1)));
+
+        assertThat(received).filteredOn(DownloadAttachmentResponse::hasData).hasSize(1);
+        assertThat(binary.written()).isLessThanOrEqualTo(offered);
+        drip(binary);
+        assertThat(binary.aborted()).isTrue();
+    }
+
+    @Test
+    void cancellingADownloadStopsReadingTheBinaryWithinOneChunk() throws Exception {
+        AtomicReference<io.grpc.Context> serving = new AtomicReference<>();
+        server.shutdown();
+        channel.shutdownNow();
+        startServer(io.grpc.ServerInterceptors.intercept(new ConfluenceGrpcService(config, client,
+                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES), new io.grpc.ServerInterceptor() {
+                    @Override
+                    public <Q, R> io.grpc.ServerCall.Listener<Q> interceptCall(
+                            io.grpc.ServerCall<Q, R> call, io.grpc.Metadata headers,
+                            io.grpc.ServerCallHandler<Q, R> next) {
+                        serving.set(io.grpc.Context.current());
+                        return next.startCall(call, headers);
+                    }
+                }));
+        byte[] body = binaryOf(6 * MIB);
+        fake.stub("/wiki/api/v2/attachments/a1", attachmentWithFileSize(""));
+        FakeConfluenceServer.Binary binary = FakeConfluenceServer.Binary.held(body, body.length);
+        binary.allow(2 * MIB);
+        fake.stub(DOWNLOAD, binary);
+
+        io.grpc.Context.CancellableContext caller = io.grpc.Context.current().withCancellation();
+        java.util.Iterator<DownloadAttachmentResponse> parts = caller.call(
+                () -> stub.downloadAttachment(DownloadAttachmentRequest.newBuilder()
+                        .setId("a1").setChunkBytes(MIB).build()));
+        assertThat(parts.next().hasAttachment()).isTrue();
+        assertThat(parts.next().getData().size()).isEqualTo(MIB);
+        assertThat(parts.next().getData().size()).isEqualTo(MIB);
+        caller.cancel(null);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (!serving.get().isCancelled()) {
+            assertThat(System.nanoTime()).as("the server saw the cancel").isLessThan(deadline);
+            Thread.sleep(1);
+        }
+
+        // The handler is reading the third chunk; it notices the cancel when it sends it.
+        binary.allow(MIB);
+        drip(binary);
+
+        assertThat(binary.aborted()).isTrue();
+        assertThat(binary.written()).isLessThan(4L * MIB);
     }
 
     // ======================================================================
