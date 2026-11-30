@@ -281,6 +281,29 @@ public final class ConfluenceChangeGrpcService
         return null;
     }
 
+    /**
+     * A failure met while resolving an event that is not a failure of reading
+     * or mapping the event's object: the connection could not be opened, or
+     * the stream did not take a message.
+     */
+    static final class OutsideReadException extends RuntimeException {
+        @java.io.Serial
+        private static final long serialVersionUID = 1L;
+
+        OutsideReadException(RuntimeException cause) {
+            super(cause);
+        }
+    }
+
+    /** Runs {@code call}; an unchecked failure of it is an {@link OutsideReadException}. */
+    private static <T> T outsideRead(java.util.function.Supplier<T> call) {
+        try {
+            return call.get();
+        } catch (RuntimeException e) {
+            throw new OutsideReadException(e);
+        }
+    }
+
     /** The key under which events of one type about one object coalesce; {@code null} = never. */
     static String coalesceKey(ConfluenceEvent event) {
         String target = event.getObject()
@@ -292,22 +315,53 @@ public final class ConfluenceChangeGrpcService
         return event.getEventType() + "|" + target;
     }
 
-    /** Re-reads what one event names and emits it, stamped with the event; skips other spaces. */
-    void resolve(SyncRequest scope, ConfluenceEvent event, Emitter out) throws Exception {
-        ChangeSink sink = new ChangeSink() {
-            @Override
-            public void emit(ConfluenceChange change) {
-                ConfluenceChange stamped = change.toBuilder().setEvent(event).build();
-                out.change(scope.getIncludeBodies() ? stamped
-                        : ConfluenceGrpcService.stripBodies(stamped));
-            }
+    /** Sends what one event resolves to; a failure to send is an {@link OutsideReadException}. */
+    private static final class EventOutput implements ChangeSink {
+        private final SyncRequest scope;
+        private final ConfluenceEvent event;
+        private final Emitter out;
 
-            @Override
-            public void snapshot(ConfluenceSnapshot snapshot) {
-                out.snapshot(snapshot);
-            }
-        };
-        List<String> spaces = confluence.spaceScope(scope);
+        EventOutput(SyncRequest scope, ConfluenceEvent event, Emitter out) {
+            this.scope = scope;
+            this.event = event;
+            this.out = out;
+        }
+
+        /** Sends {@code change} stamped with the event, without bodies unless the scope asks for them. */
+        @Override
+        public void emit(ConfluenceChange change) {
+            ConfluenceChange stamped = change.toBuilder().setEvent(event).build();
+            ConfluenceChange message = scope.getIncludeBodies() ? stamped
+                    : ConfluenceGrpcService.stripBodies(stamped);
+            send(() -> out.change(message));
+        }
+
+        @Override
+        public void snapshot(ConfluenceSnapshot snapshot) {
+            send(() -> out.snapshot(snapshot));
+        }
+
+        /** Sends the event unresolved. */
+        void unresolved(UnresolvedReason reason) {
+            send(() -> out.unresolved(event, reason));
+        }
+
+        private static void send(Runnable message) {
+            outsideRead(() -> {
+                message.run();
+                return null;
+            });
+        }
+    }
+
+    /**
+     * Re-reads what one event names and emits it, stamped with the event; skips other spaces.
+     * A connection that cannot be opened and a message the stream does not take fail with an
+     * {@link OutsideReadException}.
+     */
+    void resolve(SyncRequest scope, ConfluenceEvent event, Emitter out) throws Exception {
+        EventOutput sink = new EventOutput(scope, event, out);
+        List<String> spaces = outsideRead(() -> confluence.spaceScope(scope));
         if (!spaces.isEmpty() && !event.getSpaceKey().isBlank()
                 && !spaces.contains(event.getSpaceKey())) {
             return;
@@ -315,7 +369,8 @@ public final class ConfluenceChangeGrpcService
         String id = event.getContentId();
         boolean gone = event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_TRASHED
                 || event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_DELETED;
-        ConfluenceCrawler crawler = confluence.crawler(scope.getConnectionId(), sink);
+        ConfluenceCrawler crawler = outsideRead(
+                () -> confluence.crawler(scope.getConnectionId(), sink));
         String cursor = event.getEventId();
         ChangeSource source = ChangeSource.CHANGE_SOURCE_WEBHOOK;
         switch (event.getObject()) {
@@ -350,7 +405,7 @@ public final class ConfluenceChangeGrpcService
                 }
                 String container = container(event);
                 if (container.isBlank()) {
-                    out.unresolved(event, UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
                 } else {
                     boolean blog = event.getContentType().equals("blogpost")
                             || containerType(event).equals("blogpost");
@@ -372,7 +427,7 @@ public final class ConfluenceChangeGrpcService
             case CONFLUENCE_EVENT_OBJECT_TASK -> {
                 String container = container(event);
                 if (container.isBlank()) {
-                    out.unresolved(event, UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
                 } else {
                     boolean blog = containerType(event).equals("blogpost");
                     rereadOrDelete(() -> crawler.reread(blog, container, source, cursor), sink,
@@ -389,7 +444,7 @@ public final class ConfluenceChangeGrpcService
                 };
                 ConfluenceEntity.Builder item = treeItem(type, id);
                 if (id.isBlank()) {
-                    out.unresolved(event, UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
                 } else if (gone) {
                     sink.emit(delete(item, cursor));
                 } else {
@@ -401,7 +456,7 @@ public final class ConfluenceChangeGrpcService
                 ConfluenceEntity.Builder group = ConfluenceEntity.newBuilder().setEntityId(id)
                         .setGroup(Group.newBuilder().setId(id).setName(event.getTitle()));
                 if (id.isBlank()) {
-                    out.unresolved(event, UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
                 } else if (gone) {
                     sink.emit(delete(group, cursor));
                 } else {
@@ -415,7 +470,7 @@ public final class ConfluenceChangeGrpcService
                     }
                 }
             }
-            default -> out.unresolved(event, UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+            default -> sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
         }
     }
 

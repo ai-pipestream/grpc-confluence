@@ -5,6 +5,7 @@ import ai.pipestream.confluence.v1.UnresolvedReason;
 import ai.pipestream.confluence.v1.WatchChangesResponse;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +18,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -44,22 +46,7 @@ class ConfluenceChangeDrainTest {
                 new ForgeEventQueue(fake.baseUrl().replace("/wiki", "") + QUEUE, "secret",
                         HttpClient.newHttpClient()),
                 Clock.systemUTC());
-        out = new ConfluenceChangeGrpcService.Emitter(new StreamObserver<>() {
-            @Override
-            public void onNext(WatchChangesResponse value) {
-                sent.add(value);
-            }
-
-            @Override
-            public void onError(Throwable t) {
-                throw new AssertionError(t);
-            }
-
-            @Override
-            public void onCompleted() {
-                // Not ended by these tests.
-            }
-        }, "");
+        out = emitter(message -> false, null);
         fake.stub(QUEUE, "{\"events\":[" + queued("k1", "g1") + "," + queued("k2", "g2") + ","
                 + queued("k3", "g3") + "]}");
         for (String id : List.of("g1", "g2", "g3")) {
@@ -73,6 +60,30 @@ class ConfluenceChangeDrainTest {
     @AfterEach
     void stop() {
         fake.close();
+    }
+
+    /** A stream that records what it is sent and throws {@code failure} for a message {@code refused} matches. */
+    private ConfluenceChangeGrpcService.Emitter emitter(Predicate<WatchChangesResponse> refused,
+            RuntimeException failure) {
+        return new ConfluenceChangeGrpcService.Emitter(new StreamObserver<>() {
+            @Override
+            public void onNext(WatchChangesResponse value) {
+                if (refused.test(value)) {
+                    throw failure;
+                }
+                sent.add(value);
+            }
+
+            @Override
+            public void onError(Throwable t) {
+                throw new AssertionError(t);
+            }
+
+            @Override
+            public void onCompleted() {
+                // Not ended by these tests.
+            }
+        }, "");
     }
 
     private static String queued(String key, String groupId) {
@@ -118,6 +129,45 @@ class ConfluenceChangeDrainTest {
         assertThat(sent).singleElement().satisfies(message ->
                 assertThat(message.getChange().getEntity().getGroup().getId()).isEqualTo("g1"));
         assertThat(acknowledged()).containsExactly("evt:k1");
+    }
+
+    @Test
+    void aStreamThatRefusesAChangeLeavesTheEventAndTheOnesBehindIt() throws Exception {
+        for (RuntimeException failure : List.of(
+                Status.CANCELLED.withDescription("the client cancelled the call").asRuntimeException(),
+                new IllegalStateException("call already closed"))) {
+            sent.clear();
+            fake.clearRequests();
+            ConfluenceChangeGrpcService.Emitter refusing = emitter(message ->
+                    message.getChange().getEntity().getGroup().getId().equals("g2"), failure);
+
+            service.drain(SyncRequest.getDefaultInstance(), refusing);
+
+            assertThat(sent).as("%s", failure).singleElement().satisfies(message ->
+                    assertThat(message.getChange().getEntity().getGroup().getId()).isEqualTo("g1"));
+            assertThat(acknowledged()).as("%s", failure).containsExactly("evt:k1");
+        }
+    }
+
+    @Test
+    void aStreamThatRefusesAnUnresolvedEventLeavesItAndTheOnesBehindIt() throws Exception {
+        fake.stub(BY_ID + "?id=g2", new FakeConfluenceServer.Stub(403, "{\"message\":\"no\"}", Map.of()));
+        ConfluenceChangeGrpcService.Emitter refusing = emitter(WatchChangesResponse::hasUnresolvedEvent,
+                Status.CANCELLED.withDescription("the client cancelled the call").asRuntimeException());
+
+        service.drain(SyncRequest.getDefaultInstance(), refusing);
+
+        assertThat(sent).singleElement().satisfies(message ->
+                assertThat(message.getChange().getEntity().getGroup().getId()).isEqualTo("g1"));
+        assertThat(acknowledged()).containsExactly("evt:k1");
+    }
+
+    @Test
+    void aConnectionThatCannotBeOpenedLeavesEveryEvent() throws Exception {
+        service.drain(SyncRequest.newBuilder().setConnectionId("not-in-the-catalog").build(), out);
+
+        assertThat(sent).isEmpty();
+        assertThat(acknowledged()).isEmpty();
     }
 
     @Test
