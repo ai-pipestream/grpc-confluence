@@ -83,6 +83,9 @@ enum UnresolvedReason {
   UNRESOLVED_REASON_READ_REJECTED = 2;
   // Confluence answered the re-read with something this server cannot map.
   UNRESOLVED_REASON_READ_UNMAPPABLE = 3;
+  // Every re-read failed with an answer a retry might change, as many times
+  // as the server's retry setting allows.
+  UNRESOLVED_REASON_RETRIES_EXHAUSTED = 4;
 }
 
 // One message of the change feed.

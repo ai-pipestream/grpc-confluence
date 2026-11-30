@@ -17,6 +17,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -194,6 +195,137 @@ class ConfluenceChangeDrainTest {
         assertThat(sent).singleElement().satisfies(message ->
                 assertThat(message.getChange().getEntity().getGroup().getId()).isEqualTo("g1"));
         assertThat(acknowledged()).containsExactly("evt:k1");
+    }
+
+    /** A clock the test moves. */
+    private static final class TestClock extends Clock {
+        private Instant now = Instant.parse("2026-12-01T00:00:00Z");
+
+        @Override
+        public java.time.ZoneId getZone() {
+            return java.time.ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        void advance(Duration step) {
+            now = now.plus(step);
+        }
+    }
+
+    /** A service on the same queue with {@code retry} and {@code clock}. */
+    private ConfluenceChangeGrpcService retrying(RereadRetry retry, Clock clock) {
+        ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder().baseUrl(fake.baseUrl())
+                .email("bot@pipestream.ai").apiToken("token-123").pageSize(2).build();
+        ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
+                config.apiToken(), Duration.ZERO);
+        return new ConfluenceChangeGrpcService(new ConfluenceGrpcService(config, client,
+                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES),
+                new ForgeEventQueue(fake.baseUrl().replace("/wiki", "") + QUEUE, "secret",
+                        HttpClient.newHttpClient()),
+                clock, retry);
+    }
+
+    private int readsOf(String groupId) {
+        return (int) fake.requestsTo(BY_ID).stream()
+                .filter(request -> ("id=" + groupId).equals(request.query())).count();
+    }
+
+    @Test
+    void aReadThatKeepsFailingWaitsLongerEachTimeAndIsSentUnresolvedAfterTheLastAttempt()
+            throws Exception {
+        TestClock clock = new TestClock();
+        ConfluenceChangeGrpcService service = retrying(
+                new RereadRetry(Duration.ofSeconds(15), Duration.ofSeconds(20), 3), clock);
+        fake.stub(BY_ID + "?id=g2", "{\"id\":\"g2\",");
+
+        service.drain(SyncRequest.getDefaultInstance(), out);
+        assertThat(sent).singleElement().satisfies(message ->
+                assertThat(message.getChange().getEntity().getGroup().getId()).isEqualTo("g1"));
+        assertThat(acknowledged()).containsExactly("evt:k1");
+        assertThat(readsOf("g2")).isEqualTo(1);
+        fake.stub(QUEUE, "{\"events\":[" + queued("k2", "g2") + "," + queued("k3", "g3") + "]}");
+
+        // Before the first wait (15 s) has passed the event is not read again, and nothing behind it is.
+        clock.advance(Duration.ofSeconds(14));
+        service.drain(SyncRequest.getDefaultInstance(), out);
+        assertThat(readsOf("g2")).isEqualTo(1);
+        assertThat(sent).hasSize(1);
+
+        // Second attempt; the next wait doubles to 30 s but is held to the 20 s maximum.
+        clock.advance(Duration.ofSeconds(1));
+        service.drain(SyncRequest.getDefaultInstance(), out);
+        assertThat(readsOf("g2")).isEqualTo(2);
+        clock.advance(Duration.ofSeconds(19));
+        service.drain(SyncRequest.getDefaultInstance(), out);
+        assertThat(readsOf("g2")).isEqualTo(2);
+        assertThat(sent).hasSize(1);
+
+        // The third attempt is the last: the event is sent unresolved and the one behind it delivered.
+        clock.advance(Duration.ofSeconds(1));
+        service.drain(SyncRequest.getDefaultInstance(), out);
+        assertThat(readsOf("g2")).isEqualTo(3);
+        assertThat(sent).hasSize(3);
+        assertThat(sent.get(1).getUnresolvedEvent().getContentId()).isEqualTo("g2");
+        assertThat(sent.get(1).getUnresolvedReason())
+                .isEqualTo(UnresolvedReason.UNRESOLVED_REASON_RETRIES_EXHAUSTED);
+        assertThat(sent.get(2).getChange().getEntity().getGroup().getId()).isEqualTo("g3");
+        assertThat(acknowledged()).containsExactly("evt:k1", "evt:k2", "evt:k3");
+    }
+
+    @Test
+    void aReadThatPassesOnALaterAttemptIsDeliveredAndNeverSentUnresolved() throws Exception {
+        TestClock clock = new TestClock();
+        ConfluenceChangeGrpcService service = retrying(
+                new RereadRetry(Duration.ofSeconds(15), Duration.ofSeconds(60), 2), clock);
+        fake.stub(BY_ID + "?id=g2", "{\"id\":\"g2\",");
+
+        service.drain(SyncRequest.getDefaultInstance(), out);
+        fake.stub(QUEUE, "{\"events\":[" + queued("k2", "g2") + "," + queued("k3", "g3") + "]}");
+        fake.stub(BY_ID + "?id=g2", "{\"id\":\"g2\",\"name\":\"g2\",\"type\":\"group\"}");
+        clock.advance(Duration.ofSeconds(15));
+        service.drain(SyncRequest.getDefaultInstance(), out);
+
+        assertThat(sent).extracting(message -> message.getChange().getEntity().getGroup().getId())
+                .containsExactly("g1", "g2", "g3");
+        assertThat(sent).allSatisfy(message -> assertThat(message.hasUnresolvedEvent()).isFalse());
+        assertThat(acknowledged()).containsExactly("evt:k1", "evt:k2", "evt:k3");
+    }
+
+    @Test
+    void withNoAttemptLimitAReadIsTriedAgainAtTheMaximumWait() throws Exception {
+        TestClock clock = new TestClock();
+        ConfluenceChangeGrpcService service = retrying(
+                new RereadRetry(Duration.ofSeconds(1), Duration.ofSeconds(4), 0), clock);
+        fake.stub(BY_ID + "?id=g2", "{\"id\":\"g2\",");
+        fake.stub(QUEUE, "{\"events\":[" + queued("k2", "g2") + "]}");
+
+        for (int attempt = 1; attempt <= 12; attempt++) {
+            service.drain(SyncRequest.getDefaultInstance(), out);
+            clock.advance(Duration.ofSeconds(4));
+        }
+
+        assertThat(readsOf("g2")).isEqualTo(12);
+        assertThat(sent).isEmpty();
+        assertThat(acknowledged()).isEmpty();
+    }
+
+    @Test
+    void onlyAFailureOfTheReadCountsAsAnAttempt() {
+        assertThat(ConfluenceChangeGrpcService.countsAsAttempt(new IOException("reset"))).isTrue();
+        assertThat(ConfluenceChangeGrpcService.countsAsAttempt(
+                new ConfluenceChangeGrpcService.OutsideReadException(
+                        Status.UNAVAILABLE.asRuntimeException()))).isFalse();
+        assertThat(ConfluenceChangeGrpcService.countsAsAttempt(
+                new IOException(new InterruptedException()))).isFalse();
     }
 
     @Test

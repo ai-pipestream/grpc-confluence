@@ -64,6 +64,10 @@ public final class ConfluenceChangeGrpcService
     private final ConfluenceGrpcService confluence;
     private final ForgeEventQueue queue;
     private final Clock clock;
+    private final RereadRetry retry;
+    /** The failed re-reads of each queued event still waiting, by queue key. */
+    private final java.util.Map<String, Attempts> attempts =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private final AtomicLong drainRequests = new AtomicLong();
     private volatile java.util.function.Consumer<Drain> drainListener = drain -> { };
 
@@ -76,9 +80,27 @@ public final class ConfluenceChangeGrpcService
      */
     ConfluenceChangeGrpcService(ConfluenceGrpcService confluence, ForgeEventQueue queue,
             Clock clock) {
+        this(confluence, queue, clock, RereadRetry.DEFAULTS);
+    }
+
+    /**
+     * Creates the service with an explicit retry policy for failed re-reads.
+     *
+     * @param confluence the read service whose Sync each pass runs
+     * @param queue the Forge event queue; {@code null} = timer passes only
+     * @param clock time source
+     * @param retry when a failed re-read is tried again, and how often
+     */
+    ConfluenceChangeGrpcService(ConfluenceGrpcService confluence, ForgeEventQueue queue,
+            Clock clock, RereadRetry retry) {
         this.confluence = confluence;
         this.queue = queue;
         this.clock = clock;
+        this.retry = java.util.Objects.requireNonNull(retry, "retry");
+    }
+
+    /** The failed attempts of one queued event, and the earliest time of the next. */
+    private record Attempts(int failures, Instant next) {
     }
 
     /**
@@ -220,9 +242,16 @@ public final class ConfluenceChangeGrpcService
      * object is acknowledged without its own re-read, since the later re-read
      * answers the same state. A re-read that fails the same way on every
      * attempt (see {@link #permanent}) sends the event unresolved and
-     * acknowledges it. Any other failure, an interrupted thread included,
-     * leaves the event and every later one in the queue, so the next drain
-     * retries them in order.
+     * acknowledges it. A re-read that a retry may pass leaves the event and
+     * every later one in the queue; the event is tried again after the wait
+     * {@link RereadRetry#delay} gives, and after
+     * {@link RereadRetry#maxAttempts} failed attempts it is sent unresolved
+     * ({@code UNRESOLVED_REASON_RETRIES_EXHAUSTED}) and acknowledged. Until
+     * its wait has passed, a drain stops at the event. The attempts are
+     * counted in memory, so a restart counts again. A failure outside the
+     * re-read (the connection cannot be opened, the stream does not take a
+     * message) and an interrupted thread leave the event without counting an
+     * attempt.
      *
      * @throws InterruptedException if the thread is interrupted during a
      *         re-read; the events handled before it are acknowledged first
@@ -237,25 +266,48 @@ public final class ConfluenceChangeGrpcService
             return;
         }
         java.util.Map<String, Integer> last = new java.util.HashMap<>();
+        Set<String> taken = new java.util.HashSet<>();
         for (int i = 0; i < batch.size(); i++) {
+            taken.add(batch.get(i).key());
             String key = coalesceKey(batch.get(i).event());
             if (key != null) {
                 last.put(key, i);
             }
         }
+        // An event no longer at the head of the queue was acknowledged or dropped.
+        attempts.keySet().retainAll(taken);
         List<String> handled = new ArrayList<>();
         try {
             for (int i = 0; i < batch.size(); i++) {
                 ForgeEventQueue.Queued queued = batch.get(i);
                 String key = coalesceKey(queued.event());
                 if (key == null || last.get(key) == i) {
+                    Attempts before = attempts.get(queued.key());
+                    Instant now = clock.instant();
+                    if (before != null && now.isBefore(before.next())) {
+                        break;
+                    }
                     try {
                         resolve(scope, queued.event(), out);
                     } catch (Exception e) {
                         UnresolvedReason reason = Thread.currentThread().isInterrupted() ? null
                                 : permanent(e);
                         if (reason == null) {
-                            throw e;
+                            if (Thread.currentThread().isInterrupted() || !countsAsAttempt(e)) {
+                                throw e;
+                            }
+                            int failures = before == null ? 1 : before.failures() + 1;
+                            if (!retry.exhausted(failures)) {
+                                Duration wait = retry.delay(failures);
+                                attempts.put(queued.key(), new Attempts(failures, plus(now, wait)));
+                                LOG.log(System.Logger.Level.WARNING,
+                                        "event {0} about {1} not resolved (attempt {2}), tried "
+                                                + "again in {3}: {4}",
+                                        queued.event().getEventType(), objectId(queued.event()),
+                                        failures, wait, e.toString());
+                                return;
+                            }
+                            reason = UnresolvedReason.UNRESOLVED_REASON_RETRIES_EXHAUSTED;
                         }
                         LOG.log(System.Logger.Level.WARNING,
                                 "event {0} about {1} sent unresolved ({2}) and removed from the "
@@ -265,6 +317,7 @@ public final class ConfluenceChangeGrpcService
                         out.unresolved(queued.event(), reason);
                     }
                 }
+                attempts.remove(queued.key());
                 handled.add(queued.key());
             }
         } catch (InterruptedException e) {
@@ -316,6 +369,29 @@ public final class ConfluenceChangeGrpcService
         }
         return failure instanceof RuntimeException
                 ? UnresolvedReason.UNRESOLVED_REASON_READ_UNMAPPABLE : null;
+    }
+
+    /**
+     * Whether {@code failure} counts as a failed attempt to re-read an event:
+     * not when it, or a cause of it, is an {@link OutsideReadException} or an
+     * {@link InterruptedException}.
+     */
+    static boolean countsAsAttempt(Exception failure) {
+        for (Throwable t = failure; t != null; t = t.getCause()) {
+            if (t instanceof OutsideReadException || t instanceof InterruptedException) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** {@code instant + wait}, or {@link Instant#MAX} when that is past it. */
+    private static Instant plus(Instant instant, Duration wait) {
+        try {
+            return instant.plus(wait);
+        } catch (java.time.DateTimeException | ArithmeticException e) {
+            return Instant.MAX;
+        }
     }
 
     /**

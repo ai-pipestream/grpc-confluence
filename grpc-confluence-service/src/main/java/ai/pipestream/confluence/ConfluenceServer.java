@@ -36,6 +36,10 @@ import java.util.concurrent.TimeUnit;
  *   the request budget of each connection's client, the crawl worker limit
  *   and how long a catalog connection is kept, per
  *   {@link ConfluenceLimits#fromEnvironment}</li>
+ *   <li>{@code CONFLUENCE_CHANGE_RETRY_INITIAL_SECONDS},
+ *   {@code CONFLUENCE_CHANGE_RETRY_MAX_DELAY_SECONDS} and
+ *   {@code CONFLUENCE_CHANGE_RETRY_MAX_ATTEMPTS}: when the change feed tries a
+ *   failed re-read of a queued event again, per {@link RereadRetry#fromEnvironment}</li>
  *   <li>{@code CONFLUENCE_GRPC_PORT}: listen port, default 9095</li>
  *   <li>{@code CONFLUENCE_ATTACHMENT_MAX_BYTES}: optional inline attachment
  *   cap in bytes; unset or 0 means no cap</li>
@@ -146,7 +150,7 @@ public final class ConfluenceServer {
             LOG.log(System.Logger.Level.INFO, "confluence-proxy Forge event queue on");
         }
         ConfluenceChangeGrpcService changes = new ConfluenceChangeGrpcService(service, queue,
-                java.time.Clock.systemUTC());
+                java.time.Clock.systemUTC(), RereadRetry.fromEnvironment(System.getenv()));
         Server server = startNetty(intSetting(System.getenv(), ENV_GRPC_PORT, DEFAULT_GRPC_PORT),
                 service, changes);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
