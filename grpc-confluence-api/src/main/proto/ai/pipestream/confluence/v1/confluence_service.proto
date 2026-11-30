@@ -1212,9 +1212,11 @@ message DownloadAttachmentRequest {
   // the server reads the file from Confluence and re-chunks it.
   // 0 = the server implementation default. Unrelated to max_bytes.
   int32 chunk_bytes = 3;
-  // Optional ceiling on the total file size, across all chunks; 0 = no cap. When set and
-  // the attachment's file_size exceeds it, the rpc fails with
-  // FAILED_PRECONDITION before any chunk is sent.
+  // Optional ceiling on the total file size, across all chunks; 0 = no cap.
+  // When set and the attachment's file_size, or the length the download
+  // declares, exceeds it, the rpc fails with FAILED_PRECONDITION before any
+  // chunk is sent; when the bytes outgrow it mid-stream the rpc fails with
+  // FAILED_PRECONDITION.
   int64 max_bytes = 4;
   // Catalog connection to use. Empty = the process-default (env) connection.
   string connection_id = 5;

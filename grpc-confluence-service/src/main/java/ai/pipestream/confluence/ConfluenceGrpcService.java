@@ -588,9 +588,17 @@ public final class ConfluenceGrpcService
             if (!flow.send(DownloadAttachmentResponse.newBuilder().setAttachment(attachment).build())) {
                 return; // the client cancelled; nothing left to answer
             }
-            try (java.io.InputStream in = session.client.openAttachmentStream(
-                    attachment.getDownloadUrl()).body()) {
-                // The running total is checked too: file_size may understate the binary.
+            ConfluenceClient.StreamedBinary binary = session.client.openAttachmentStream(
+                    attachment.getDownloadUrl());
+            try (java.io.InputStream in = binary.body()) {
+                if (max > 0 && binary.contentLength() > max) {
+                    throw Status.FAILED_PRECONDITION
+                            .withDescription("the download of attachment " + attachment.getId()
+                                    + " is " + binary.contentLength()
+                                    + " bytes, above the requested max_bytes " + max)
+                            .asRuntimeException();
+                }
+                // The running total is checked too: both declared sizes may be absent or wrong.
                 if (!streamChunks(in, chunk, max, "attachment " + attachment.getId(), flow,
                         bytes -> DownloadAttachmentResponse.newBuilder().setData(bytes).build())) {
                     return; // the client cancelled; nothing left to answer
