@@ -135,6 +135,9 @@ public final class ConfluenceServer {
                 parseInt(System.getenv(ENV_DOWNLOAD_MAX_CHUNK_BYTES),
                         ConfluenceGrpcService.DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES), limits);
         closables.add(service);
+        if (client != null) {
+            closables.add(client);
+        }
         ForgeEventQueue queue = ForgeEventQueue.fromEnvironment(
                 java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(20)).build());
         if (queue != null) {

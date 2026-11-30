@@ -43,7 +43,7 @@ import java.util.concurrent.atomic.LongAdder;
  * <p>All calls are blocking and virtual-thread friendly: run them on virtual
  * threads and the waits park instead of pinning.</p>
  */
-public final class ConfluenceClient {
+public final class ConfluenceClient implements AutoCloseable {
 
     /** A Confluence API error, carrying the service's status and raw body. */
     public static final class ConfluenceApiException extends IOException {
@@ -168,6 +168,7 @@ public final class ConfluenceClient {
     private final String basePath;
     private final String authHeader;
     private final HttpClient http;
+    private final boolean ownsHttp;
     /** One permit per request that may be in flight. */
     private final Semaphore inFlight;
     /** The request rate limiter; {@code null} when the rate is not limited. */
@@ -335,7 +336,7 @@ public final class ConfluenceClient {
     public ConfluenceClient(String baseUrl, String email, String apiToken,
             ConfluenceLimits limits) {
         this(baseUrl, email, apiToken, limits,
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build());
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build(), true);
     }
 
     /**
@@ -351,6 +352,11 @@ public final class ConfluenceClient {
      */
     public ConfluenceClient(String baseUrl, String email, String apiToken,
             ConfluenceLimits limits, HttpClient http) {
+        this(baseUrl, email, apiToken, limits, http, false);
+    }
+
+    private ConfluenceClient(String baseUrl, String email, String apiToken,
+            ConfluenceLimits limits, HttpClient http, boolean ownsHttp) {
         String normalized = Strings.stripTrailingSlashes(Objects.requireNonNull(baseUrl, "baseUrl"));
         this.baseUrl = normalized;
         URI uri = URI.create(normalized);
@@ -361,10 +367,22 @@ public final class ConfluenceClient {
         this.authHeader = "Basic "
                 + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
         this.http = Objects.requireNonNull(http, "http");
+        this.ownsHttp = ownsHttp;
         Objects.requireNonNull(limits, "limits");
         this.inFlight = new Semaphore(limits.maxInFlight(), true);
         this.bucket = limits.requestsPerSecond() > 0
                 ? new TokenBucket(limits.requestsPerSecond(), System.nanoTime()) : null;
+    }
+
+    /**
+     * Shuts down the HTTP client this client built, so a request still in
+     * flight fails. An HTTP client passed to a constructor is left open.
+     */
+    @Override
+    public void close() {
+        if (ownsHttp) {
+            http.shutdownNow();
+        }
     }
 
     /**
