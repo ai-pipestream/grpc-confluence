@@ -1,0 +1,59 @@
+{
+  "scenario" : "private-space",
+  "sequence" : 22,
+  "unordered" : 5,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/spaces",
+    "query" : [ {
+      "name" : "description-format",
+      "value" : "view"
+    }, {
+      "name" : "keys",
+      "value" : "ACLP45A6B0D2"
+    }, {
+      "name" : "limit",
+      "value" : "25"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "spaceOwnerId" : "account-1",
+          "authorId" : "account-1",
+          "homepageId" : "39452768",
+          "createdAt" : "2026-12-01T02:07:09.980Z",
+          "icon" : null,
+          "name" : "pipestream-live-acl-20261201T020641Z-05599a86 private",
+          "key" : "ACLP45A6B0D2",
+          "id" : "39452674",
+          "type" : "global",
+          "description" : {
+            "view" : {
+              "representation" : "view",
+              "value" : "Private space of the ACL run pipestream-live-acl-20261201T020641Z-05599a86"
+            }
+          },
+          "status" : "current",
+          "_links" : {
+            "webui" : "/spaces/ACLP45A6B0D2"
+          },
+          "currentActiveAlias" : "ACLP45A6B0D2"
+        } ],
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

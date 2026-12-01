@@ -1,0 +1,50 @@
+{
+  "scenario" : "sync",
+  "sequence" : 37,
+  "unordered" : 2,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/databases/37814273",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "id" : "37814273",
+        "type" : "database",
+        "parentId" : "7798963",
+        "title" : "pipestream-coverage-database",
+        "parentType" : "page",
+        "position" : 840,
+        "authorId" : "account-1",
+        "ownerId" : "account-1",
+        "createdAt" : 1795872707715,
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-11-28T13:32:18.806Z"
+        },
+        "status" : "current",
+        "spaceId" : "7798786",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/database/37814273",
+          "webui" : "/spaces/CLAUDEGRPC/database/37814273",
+          "edituiv2" : "/spaces/CLAUDEGRPC/database/37814273",
+          "tinyui" : "/x/AQBBAg",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

@@ -26,7 +26,7 @@
       "json" : {
         "results" : [ {
           "type" : "known",
-          "accountId" : "account-5",
+          "accountId" : "account-6",
           "accountType" : "atlassian",
           "email" : "",
           "publicName" : "User 1",
@@ -46,7 +46,7 @@
             "personalSpace" : ""
           },
           "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-6"
           }
         }, {
           "type" : "known",
