@@ -93,6 +93,11 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # optional: a Forge app's web trigger; the app property rpcs are served to a Forge app only
 # CONFLUENCE_FORGE_APP_URL=https://...
 # CONFLUENCE_FORGE_APP_SECRET=...
+# optional: retries of a failed re-read of a queued change event; the wait doubles from INITIAL up to MAX_DELAY,
+# and after MAX_ATTEMPTS the event is sent unresolved (RETRIES_EXHAUSTED); 0 attempts = no limit
+# CONFLUENCE_CHANGE_RETRY_INITIAL_SECONDS=15
+# CONFLUENCE_CHANGE_RETRY_MAX_DELAY_SECONDS=900
+# CONFLUENCE_CHANGE_RETRY_MAX_ATTEMPTS=10
 CONFLUENCE_GRPC_PORT=9095
 # optional: the most bytes in one message of a download stream; a larger chunk_bytes is lowered to it
 # CONFLUENCE_DOWNLOAD_MAX_CHUNK_BYTES=4194299

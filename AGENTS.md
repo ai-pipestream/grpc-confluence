@@ -123,6 +123,7 @@ on the test site and both receive its events, so run one change run at a time.
   can hold (#41).
 - `ForgeEventQueue` and `ConfluenceChangeGrpcService`: ack only after
   emit, coalescing, events Forge never sends (#31, #32), which failed
-  re-reads are sent unresolved and acknowledged (#57), one collector per
+  re-reads are sent unresolved and acknowledged (#57), retries of the
+  others with backoff and a cap (`RereadRetry`, #65), one collector per
   queue.
 - `RecordingScrubber`: anything that could leak tenant data.
