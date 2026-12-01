@@ -19,6 +19,7 @@ class ConfluenceLimitsTest {
         assertThat(limits.maxInFlight()).isEqualTo(8);
         assertThat(limits.requestsPerSecond()).isEqualTo(10.0);
         assertThat(limits.crawlWorkers()).isEqualTo(16);
+        assertThat(limits.catalogCache()).isEqualTo(Duration.ofMinutes(15));
     }
 
     @Test
@@ -26,9 +27,13 @@ class ConfluenceLimitsTest {
         ConfluenceLimits limits = ConfluenceLimits.fromEnvironment(Map.of(
                 ConfluenceLimits.ENV_MAX_IN_FLIGHT, " 3 ",
                 ConfluenceLimits.ENV_REQUESTS_PER_SECOND, "2.5",
-                ConfluenceLimits.ENV_CRAWL_WORKERS, "4"));
+                ConfluenceLimits.ENV_CRAWL_WORKERS, "4",
+                ConfluenceLimits.ENV_CATALOG_CACHE_SECONDS, "60"));
 
-        assertThat(limits).isEqualTo(new ConfluenceLimits(3, 2.5, 4));
+        assertThat(limits).isEqualTo(new ConfluenceLimits(3, 2.5, 4, Duration.ofSeconds(60)));
+        // 0 reads the catalog on every rpc.
+        assertThat(ConfluenceLimits.fromEnvironment(Map.of(
+                ConfluenceLimits.ENV_CATALOG_CACHE_SECONDS, "0")).catalogCache()).isZero();
         // A blank value is an unset one; a rate of 0 turns the rate limit off.
         assertThat(ConfluenceLimits.fromEnvironment(Map.of(
                 ConfluenceLimits.ENV_MAX_IN_FLIGHT, " ",
@@ -39,7 +44,8 @@ class ConfluenceLimitsTest {
     @Test
     void aValueThatIsNotALimitIsRefusedByName() {
         for (String name : new String[] {ConfluenceLimits.ENV_MAX_IN_FLIGHT,
-                ConfluenceLimits.ENV_REQUESTS_PER_SECOND, ConfluenceLimits.ENV_CRAWL_WORKERS}) {
+                ConfluenceLimits.ENV_REQUESTS_PER_SECOND, ConfluenceLimits.ENV_CRAWL_WORKERS,
+                ConfluenceLimits.ENV_CATALOG_CACHE_SECONDS}) {
             assertThatThrownBy(() -> ConfluenceLimits.fromEnvironment(Map.of(name, "many")))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(name);
             assertThatThrownBy(() -> ConfluenceLimits.fromEnvironment(Map.of(name, "-1")))
@@ -62,5 +68,11 @@ class ConfluenceLimitsTest {
                 .isEqualTo(new ConfluenceLimits(8, 10.0, 16));
         assertThat(ConfluenceLimits.DEFAULTS.withRequestGap(Duration.ZERO).requestsPerSecond())
                 .isZero();
+    }
+
+    @Test
+    void theCatalogCacheCanBeReplaced() {
+        assertThat(ConfluenceLimits.DEFAULTS.withCatalogCache(Duration.ofSeconds(5)))
+                .isEqualTo(new ConfluenceLimits(8, 10.0, 16, Duration.ofSeconds(5)));
     }
 }

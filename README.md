@@ -88,6 +88,8 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # CONFLUENCE_MAX_IN_FLIGHT=8          # requests in flight per connection
 # CONFLUENCE_REQUESTS_PER_SECOND=10   # requests started per second per connection; 0 = no rate limit
 # CONFLUENCE_CRAWL_WORKERS=16         # content items walked at a time per Sync
+# optional: seconds a connection read from the catalog (credentials included) is kept; 0 = read on every rpc
+# CONFLUENCE_CATALOG_CACHE_SECONDS=900
 # optional: a Forge app's web trigger; the app property rpcs are served to a Forge app only
 # CONFLUENCE_FORGE_APP_URL=https://...
 # CONFLUENCE_FORGE_APP_SECRET=...
@@ -115,6 +117,11 @@ pages and blog posts at a time and logs, per space sweep, the requests sent,
 the most in flight, the 429 answers and the total time waited. A streamed
 attachment download holds an in-flight slot until the response headers
 arrive, not while the body is read.
+
+An rpc that names a catalog connection reads it, secret included, from the
+catalog once per `CONFLUENCE_CATALOG_CACHE_SECONDS` (default 900): a changed
+credential or output is used at most that long after the change, and rpcs on
+a connection read within that time go on while the catalog is unreachable.
 
 ```
 ./gradlew :grpc-confluence-service:run
