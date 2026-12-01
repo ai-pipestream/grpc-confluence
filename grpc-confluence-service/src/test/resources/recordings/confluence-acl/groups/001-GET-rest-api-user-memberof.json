@@ -28,16 +28,6 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "id" : "bffdde11-b4c9-472e-bf8e-fd47650a1942",
-          "name" : "org-admins",
-          "managedBy" : "ADMINS",
-          "usageType" : "USERBASE_GROUP",
-          "resourceAri" : "ari:cloud:identity::group/bffdde11-b4c9-472e-bf8e-fd47650a1942",
-          "type" : "group",
-          "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/experimental/group/org-admins"
-          }
-        }, {
           "id" : "f3bd6600-bc73-48d0-a1b0-24ee41947087",
           "name" : "confluence-users-pipestreamai",
           "managedBy" : "ADMINS",
@@ -56,6 +46,16 @@
           "type" : "group",
           "_links" : {
             "self" : "https://site-1.example.invalid/wiki/rest/experimental/group/confluence-admins-pipestreamai"
+          }
+        }, {
+          "id" : "bffdde11-b4c9-472e-bf8e-fd47650a1942",
+          "name" : "org-admins",
+          "managedBy" : "ADMINS",
+          "usageType" : "USERBASE_GROUP",
+          "resourceAri" : "ari:cloud:identity::group/bffdde11-b4c9-472e-bf8e-fd47650a1942",
+          "type" : "group",
+          "_links" : {
+            "self" : "https://site-1.example.invalid/wiki/rest/experimental/group/org-admins"
           }
         } ],
         "start" : 0,

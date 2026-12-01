@@ -13,8 +13,8 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "spaceId" : "31653890",
-        "title" : "pipestream-live-acl-20261123T133843Z-a02b9f60 private page",
+        "spaceId" : "39452674",
+        "title" : "pipestream-live-acl-20261201T020641Z-05599a86 private page",
         "body" : {
           "representation" : "storage",
           "value" : "<p>Private page.</p>"
@@ -29,23 +29,23 @@
     },
     "body" : {
       "json" : {
-        "authorId" : "account-1",
         "parentType" : "page",
-        "parentId" : "31654016",
+        "authorId" : "account-1",
+        "parentId" : "39452768",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-11-23T13:39:05.816Z",
-        "position" : 830,
+        "createdAt" : "2026-12-01T02:07:11.785Z",
+        "position" : 990,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-11-23T13:39:05.816Z",
+          "createdAt" : "2026-12-01T02:07:11.785Z",
           "ncsStepVersion" : "1"
         },
-        "id" : "30180610",
-        "spaceId" : "31653890",
+        "id" : "39321608",
+        "spaceId" : "39452674",
         "body" : {
           "storage" : {
             "representation" : "storage",
@@ -53,12 +53,12 @@
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-acl-20261123T133843Z-a02b9f60 private page",
+        "title" : "pipestream-live-acl-20261201T020641Z-05599a86 private page",
         "_links" : {
-          "editui" : "/pages/resumedraft.action?draftId=30180610",
-          "webui" : "/spaces/ACLP4111346B/pages/30180610/pipestream-live-acl-20261123T133843Z-a02b9f60+private+page",
-          "edituiv2" : "/spaces/ACLP4111346B/pages/edit-v2/30180610",
-          "tinyui" : "/x/AoXMAQ",
+          "editui" : "/pages/resumedraft.action?draftId=39321608",
+          "webui" : "/spaces/ACLP45A6B0D2/pages/39321608/pipestream-live-acl-20261201T020641Z-05599a86+private+page",
+          "edituiv2" : "/spaces/ACLP45A6B0D2/pages/edit-v2/39321608",
+          "tinyui" : "/x/CABYAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

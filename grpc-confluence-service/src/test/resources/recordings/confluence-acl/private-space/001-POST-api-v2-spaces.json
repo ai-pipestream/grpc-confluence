@@ -13,10 +13,10 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "name" : "pipestream-live-acl-20261123T133843Z-a02b9f60 private",
-        "key" : "ACLP4111346B",
+        "name" : "pipestream-live-acl-20261201T020641Z-05599a86 private",
+        "key" : "ACLP45A6B0D2",
         "description" : {
-          "value" : "Private space of the ACL run pipestream-live-acl-20261123T133843Z-a02b9f60",
+          "value" : "Private space of the ACL run pipestream-live-acl-20261201T020641Z-05599a86",
           "representation" : "plain"
         },
         "createPrivateSpace" : true
@@ -27,30 +27,30 @@
     "status" : 201,
     "headers" : {
       "content-type" : "application/json",
-      "location" : "/wiki/api/v2/spaces/31653890"
+      "location" : "/wiki/api/v2/spaces/39452674"
     },
     "body" : {
       "json" : {
         "authorId" : "account-1",
-        "homepageId" : "31654016",
-        "createdAt" : "2026-11-23T13:39:01.981Z",
+        "homepageId" : "39452768",
+        "createdAt" : "2026-12-01T02:07:09.980Z",
         "icon" : null,
+        "name" : "pipestream-live-acl-20261201T020641Z-05599a86 private",
+        "key" : "ACLP45A6B0D2",
+        "id" : "39452674",
+        "type" : "global",
         "description" : {
           "plain" : {
             "representation" : "plain",
-            "value" : "Private space of the ACL run pipestream-live-acl-20261123T133843Z-a02b9f60"
+            "value" : "Private space of the ACL run pipestream-live-acl-20261201T020641Z-05599a86"
           }
         },
         "status" : "current",
-        "name" : "pipestream-live-acl-20261123T133843Z-a02b9f60 private",
-        "key" : "ACLP4111346B",
-        "id" : "31653890",
-        "type" : "global",
         "_links" : {
-          "webui" : "/spaces/ACLP4111346B",
+          "webui" : "/spaces/ACLP45A6B0D2",
           "base" : "https://site-1.example.invalid/wiki"
         },
-        "currentActiveAlias" : "ACLP4111346B"
+        "currentActiveAlias" : "ACLP45A6B0D2"
       }
     }
   }
