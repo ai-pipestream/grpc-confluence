@@ -71,7 +71,10 @@ on:
 # The shared core (ai-pipestream/grpc-integration) is checked out next to
 # this repo and included as a Gradle composite build (-PintegrationDir), so
 # CI never needs the Forgejo registry. Both checkouts live under the
-# workspace: actions/checkout cannot write outside it.
+# workspace: actions/checkout cannot write outside it. The core is private
+# on Forgejo, where the run token cannot read another repository, so the
+# core checkout uses the CICD_TOKEN org secret; GitHub has no such secret
+# and the core is public there, so the run token is used instead.
 env:
   INTEGRATION_REF: main
 
@@ -79,7 +82,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: grpc-confluence
       - name: Test live gate branches offline
@@ -95,11 +98,13 @@ jobs:
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
           ref: ${{ steps.core.outputs.ref }}
           path: grpc-integration
+          token: ${{ secrets.CICD_TOKEN || github.token }}
+          persist-credentials: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -111,7 +116,7 @@ jobs:
   buf:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: grpc-confluence
       - id: core
@@ -124,11 +129,13 @@ jobs:
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
           ref: ${{ steps.core.outputs.ref }}
           path: grpc-integration
+          token: ${{ secrets.CICD_TOKEN || github.token }}
+          persist-credentials: false
       # The Confluence protos import the shared core's protos, so lint runs
       # in a workspace holding both modules (the core passes the same lint).
       - name: Write the lint workspace
@@ -186,7 +193,7 @@ jobs:
     if: needs.live-confluence-preflight.outputs.ready == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: grpc-confluence
       - id: core
@@ -199,11 +206,13 @@ jobs:
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
           ref: ${{ steps.core.outputs.ref }}
           path: grpc-integration
+          token: ${{ secrets.CICD_TOKEN || github.token }}
+          persist-credentials: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -246,7 +255,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.run_live_write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: grpc-confluence
       - id: core
@@ -259,11 +268,13 @@ jobs:
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
           ref: ${{ steps.core.outputs.ref }}
           path: grpc-integration
+          token: ${{ secrets.CICD_TOKEN || github.token }}
+          persist-credentials: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -324,7 +335,7 @@ jobs:
       FORGE_PRODUCTION_ENVIRONMENT_ID: bf59b2f7-b8d9-4d93-875d-f0aab3a80c23
       CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: grpc-confluence
       - id: core
@@ -337,11 +348,13 @@ jobs:
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
           ref: ${{ steps.core.outputs.ref }}
           path: grpc-integration
+          token: ${{ secrets.CICD_TOKEN || github.token }}
+          persist-credentials: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -502,7 +515,7 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: grpc-confluence
       - id: core
@@ -515,11 +528,13 @@ jobs:
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
           ref: ${{ steps.core.outputs.ref }}
           path: grpc-integration
+          token: ${{ secrets.CICD_TOKEN || github.token }}
+          persist-credentials: false
       - name: Drop the previous recordings
         run: |
           rm -rf grpc-confluence/grpc-confluence-service/src/test/resources/recordings/confluence \
@@ -594,7 +609,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.run_live_acl
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: grpc-confluence
       - id: core
@@ -607,11 +622,13 @@ jobs:
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
           ref: ${{ steps.core.outputs.ref }}
           path: grpc-integration
+          token: ${{ secrets.CICD_TOKEN || github.token }}
+          persist-credentials: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -657,7 +674,7 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: grpc-confluence
       - id: core
@@ -670,11 +687,13 @@ jobs:
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
           ref: ${{ steps.core.outputs.ref }}
           path: grpc-integration
+          token: ${{ secrets.CICD_TOKEN || github.token }}
+          persist-credentials: false
       - name: Drop the previous ACL recordings
         run: rm -rf grpc-confluence/grpc-confluence-service/src/test/resources/recordings/confluence-acl
       - uses: actions/download-artifact@v4
@@ -738,7 +757,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.run_live_coverage
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: grpc-confluence
       - id: core
@@ -751,11 +770,13 @@ jobs:
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
           ref: ${{ steps.core.outputs.ref }}
           path: grpc-integration
+          token: ${{ secrets.CICD_TOKEN || github.token }}
+          persist-credentials: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
