@@ -348,7 +348,7 @@ Buf is lint-only here.
 buf lint
 ```
 
-CI runs this on every PR (`buf` job, Buf 1.54.0). Install from
+CI runs this on every PR (`buf` job, Buf 1.76.0). Install from
 https://buf.build or use the version CI pins.
 
 ## Build and tests

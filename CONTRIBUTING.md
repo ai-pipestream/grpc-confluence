@@ -15,7 +15,7 @@ buf lint                 # STANDARD + COMMENTS on grpc-confluence-api
 ```
 
 `buf` is not a Gradle plugin here (codegen stays protoc). Install from
-https://buf.build or use the version CI pins (`1.54.0`).
+https://buf.build or use the version CI pins (`1.76.0`).
 
 ## Rules that already bit us
 
