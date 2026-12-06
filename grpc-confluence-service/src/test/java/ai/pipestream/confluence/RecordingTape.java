@@ -1,7 +1,7 @@
 package ai.pipestream.confluence;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -210,7 +210,7 @@ final class RecordingTape extends ExchangeTape {
                 Path file = root.resolve(scenario)
                         .resolve(RecordedExchange.fileName(sequence, scrubbed.path("request")));
                 try {
-                    String digest = response.path("body").path("sha256").asText("");
+                    String digest = response.path("body").path("sha256").asString("");
                     if (!digest.isEmpty() && !uploaded.contains(digest)) {
                         // Bytes the run did not upload itself are kept next to the exchange.
                         String name = file.getFileName().toString().replace(".json", ".body.bin");

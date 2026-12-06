@@ -3,10 +3,10 @@ package ai.pipestream.confluence;
 import ai.pipestream.confluence.ConfluenceGrpcService.Session;
 import ai.pipestream.confluence.ConfluenceRoutes.Query;
 import ai.pipestream.confluence.v1.*;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 import com.google.protobuf.Message;
 import com.google.protobuf.ProtocolMessageEnum;
 import com.google.protobuf.Timestamp;
@@ -247,7 +247,7 @@ final class ConfluenceWriter {
     /** The copy as the v2 API reads it, or what the copy answer names when v2 answers 404. */
     private static Page copiedPage(Session session, String path, JsonNode copy)
             throws IOException, InterruptedException {
-        String id = copy.path("id").asText("");
+        String id = copy.path("id").asString("");
         if (id.isEmpty()) {
             throw ConfluenceClient.MalformedResponseException.missing(path, "id", copy);
         }
@@ -258,10 +258,10 @@ final class ConfluenceWriter {
                 throw e;
             }
         }
-        return Page.newBuilder().setId(id).setTitle(copy.path("title").asText(""))
+        return Page.newBuilder().setId(id).setTitle(copy.path("title").asString(""))
                 .setStatus(ConfluenceMapper.wireEnum(ContentStatus.class, "CONTENT_STATUS_",
-                        copy.path("status").asText(""), ContentStatus.CONTENT_STATUS_UNSPECIFIED))
-                .setSpaceId(copy.path("space").path("id").asText("")).build();
+                        copy.path("status").asString(""), ContentStatus.CONTENT_STATUS_UNSPECIFIED))
+                .setSpaceId(copy.path("space").path("id").asString("")).build();
     }
 
     static CopyPageHierarchyResponse copyPageHierarchy(Session session,
@@ -310,7 +310,7 @@ final class ConfluenceWriter {
 
     /** The id of the background task an accepted request answers. */
     private static String taskId(String path, JsonNode task) throws IOException {
-        String id = task.path("id").asText("");
+        String id = task.path("id").asString("");
         if (id.isEmpty()) {
             throw ConfluenceClient.MalformedResponseException.missing(path, "id", task);
         }
@@ -587,7 +587,7 @@ final class ConfluenceWriter {
             throws IOException, InterruptedException {
         JsonNode node = session.client().delete("/rest/api/space/" + id(request.getKey(), "key"),
                 NO_QUERY);
-        return DeleteSpaceResponse.newBuilder().setTaskId(node.path("id").asText("")).build();
+        return DeleteSpaceResponse.newBuilder().setTaskId(node.path("id").asString("")).build();
     }
 
     static UpdateTaskResponse updateTask(Session session, UpdateTaskRequest request)
@@ -800,7 +800,7 @@ final class ConfluenceWriter {
         ObjectNode body = NODES.objectNode();
         body.put("name", requireId(request.getName(), "name"));
         JsonNode node = session.client().post("/rest/api/group", NO_QUERY, body);
-        if (node.path("id").asText("").isEmpty()) {
+        if (node.path("id").asString("").isEmpty()) {
             throw ConfluenceClient.MalformedResponseException.missing("/rest/api/group", "id", node);
         }
         return CreateGroupResponse.newBuilder().setGroup(ConfluenceMapper.toGroup(node)).build();
@@ -895,14 +895,14 @@ final class ConfluenceWriter {
         JsonNode node = session.client().put("/api/v2/space-roles/" + id(request.getId(), "id"),
                 NO_QUERY, body);
         return UpdateSpaceRoleResponse.newBuilder().setRole(session.mapper().toSpaceRole(node))
-                .setTaskId(node.path("taskId").asText("")).build();
+                .setTaskId(node.path("taskId").asString("")).build();
     }
 
     static DeleteSpaceRoleResponse deleteSpaceRole(Session session, DeleteSpaceRoleRequest request)
             throws IOException, InterruptedException {
         JsonNode node = session.client().delete("/api/v2/space-roles/" + id(request.getId(), "id"),
                 NO_QUERY);
-        return DeleteSpaceRoleResponse.newBuilder().setTaskId(node.path("taskId").asText("")).build();
+        return DeleteSpaceRoleResponse.newBuilder().setTaskId(node.path("taskId").asString("")).build();
     }
 
     static SetSpaceRoleAssignmentsResponse setSpaceRoleAssignments(Session session,
@@ -1253,22 +1253,22 @@ final class ConfluenceWriter {
         RedactionSectionResponse.Builder section = RedactionSectionResponse.newBuilder();
         for (JsonNode entry : node.path("redactions")) {
             section.addRedactions(Redaction.newBuilder()
-                    .setPointer(entry.path("pointer").asText(""))
+                    .setPointer(entry.path("pointer").asString(""))
                     .setFrom(entry.path("from").asInt(0))
                     .setTo(entry.path("to").asInt(0))
-                    .setReason(entry.path("reason").asText(""))
-                    .setRedactionId(entry.path("redactionId").asText("")));
+                    .setReason(entry.path("reason").asString(""))
+                    .setRedactionId(entry.path("redactionId").asString("")));
         }
         return section.build();
     }
 
     private static BulkTransitionTask transitionTask(JsonNode node) {
         return BulkTransitionTask.newBuilder()
-                .setTaskId(node.path("taskId").asText(""))
+                .setTaskId(node.path("taskId").asString(""))
                 .setStatus(ConfluenceMapper.wireEnum(BulkTransitionTaskStatus.class,
-                        "BULK_TRANSITION_TASK_STATUS_", node.path("status").asText(""),
+                        "BULK_TRANSITION_TASK_STATUS_", node.path("status").asString(""),
                         BulkTransitionTaskStatus.BULK_TRANSITION_TASK_STATUS_UNSPECIFIED))
-                .setStatusUrl(node.path("statusUrl").asText(""))
+                .setStatusUrl(node.path("statusUrl").asString(""))
                 .build();
     }
 

@@ -122,7 +122,7 @@ import ai.pipestream.confluence.v1.VersionedEntity;
 import ai.pipestream.confluence.v1.WebResourceBatch;
 import ai.pipestream.confluence.v1.WebResources;
 import ai.pipestream.confluence.v1.Whiteboard;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.google.protobuf.Descriptors;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
@@ -472,13 +472,13 @@ public final class ConfluenceMapper {
      * @return the group
      */
     public static Group toGroup(JsonNode node) {
-        return Group.newBuilder().setId(node.path("id").asText(""))
-                .setName(node.path("name").asText("")).setType(node.path("type").asText(""))
+        return Group.newBuilder().setId(node.path("id").asString(""))
+                .setName(node.path("name").asString("")).setType(node.path("type").asString(""))
                 .setUsageType(wireEnum(GroupUsageType.class, "GROUP_USAGE_TYPE_",
-                        node.path("usageType").asText(""), GroupUsageType.GROUP_USAGE_TYPE_UNSPECIFIED))
+                        node.path("usageType").asString(""), GroupUsageType.GROUP_USAGE_TYPE_UNSPECIFIED))
                 .setManagedBy(wireEnum(GroupManagedBy.class, "GROUP_MANAGED_BY_",
-                        node.path("managedBy").asText(""), GroupManagedBy.GROUP_MANAGED_BY_UNSPECIFIED))
-                .setResourceAri(node.path("resourceAri").asText("")).build();
+                        node.path("managedBy").asString(""), GroupManagedBy.GROUP_MANAGED_BY_UNSPECIFIED))
+                .setResourceAri(node.path("resourceAri").asString("")).build();
     }
 
     /**
@@ -972,8 +972,8 @@ public final class ConfluenceMapper {
                 .setName(text(node, "name"))
                 .setDescription(text(node, "description"));
         node.path("spacePermissions").forEach(permission -> {
-            if (permission.isTextual()) {
-                b.addSpacePermissions(permission.asText());
+            if (permission.isString()) {
+                b.addSpacePermissions(permission.asString());
             }
         });
         return b.build();
@@ -1021,7 +1021,7 @@ public final class ConfluenceMapper {
     }
 
     private static String taskMessage(JsonNode message) {
-        return message.isTextual() ? message.asText() : text(message, "translation");
+        return message.isString() ? message.asString() : text(message, "translation");
     }
 
     /**
@@ -1051,10 +1051,10 @@ public final class ConfluenceMapper {
     public List<ResolvedContentType> toResolvedContentTypes(JsonNode node) {
         List<ResolvedContentType> out = new ArrayList<>();
         for (Map.Entry<String, JsonNode> entry : node.path("results").properties()) {
-            if (!entry.getValue().isTextual()) {
+            if (!entry.getValue().isString()) {
                 continue;
             }
-            String wire = entry.getValue().asText();
+            String wire = entry.getValue().asString();
             ContentType type = contentType(wire);
             ResolvedContentType.Builder b = ResolvedContentType.newBuilder()
                     .setId(entry.getKey())
@@ -1251,8 +1251,8 @@ public final class ConfluenceMapper {
                 b.setAiSummary(summary);
             }
             case DATABASE_FIELD_TYPE_NUMBER -> {
-                if (value.isTextual()) {
-                    b.setNumber(value.asText());
+                if (value.isString()) {
+                    b.setNumber(value.asString());
                 }
             }
             case DATABASE_FIELD_TYPE_CHECKBOX -> {
@@ -1261,8 +1261,8 @@ public final class ConfluenceMapper {
                 }
             }
             case DATABASE_FIELD_TYPE_DATE -> {
-                if (value.isTextual()) {
-                    b.setDate(value.asText());
+                if (value.isString()) {
+                    b.setDate(value.asString());
                 }
             }
             case DATABASE_FIELD_TYPE_SELECT -> {
@@ -1452,8 +1452,8 @@ public final class ConfluenceMapper {
                 .setContentTypeModified(node.path("contentTypeModified").asBoolean(false));
         setTimestamp(node, "createdAt", b::setCreatedAt);
         node.path("collaborators").forEach(collaborator -> {
-            if (collaborator.isTextual()) {
-                b.addCollaborators(collaborator.asText());
+            if (collaborator.isString()) {
+                b.addCollaborators(collaborator.asString());
             }
         });
         if (node.path("prevVersion").isIntegralNumber()) {
@@ -1490,8 +1490,8 @@ public final class ConfluenceMapper {
                 .setDisplayName(text(node, "displayName"))
                 .setDescription(text(node, "description"));
         node.path("requiredPermissionIds").forEach(id -> {
-            if (id.isTextual()) {
-                b.addRequiredPermissionIds(id.asText());
+            if (id.isString()) {
+                b.addRequiredPermissionIds(id.asString());
             }
         });
         return b.build();
@@ -1540,10 +1540,10 @@ public final class ConfluenceMapper {
                         .setId(text(permission, "id"))
                         .setDisplayName(text(permission, "displayName"))));
         node.path("principalTypes").forEach(type -> {
-            if (type.isTextual()) {
-                b.addPrincipalTypes(type.asText());
+            if (type.isString()) {
+                b.addPrincipalTypes(type.asString());
                 b.addTypedPrincipalTypes(wireEnum(BulkTransitionPrincipalType.class,
-                        "BULK_TRANSITION_PRINCIPAL_TYPE_", type.asText(),
+                        "BULK_TRANSITION_PRINCIPAL_TYPE_", type.asString(),
                         BulkTransitionPrincipalType.BULK_TRANSITION_PRINCIPAL_TYPE_UNSPECIFIED));
             }
         });
@@ -1562,8 +1562,8 @@ public final class ConfluenceMapper {
                 .setTaskId(text(node, "taskId"))
                 .setStatus(wireEnum(BulkTransitionTaskStatus.class, "BULK_TRANSITION_TASK_STATUS_",
                         text(node, "status"), BulkTransitionTaskStatus.BULK_TRANSITION_TASK_STATUS_UNSPECIFIED));
-        if (node.path("errorMessage").isTextual()) {
-            b.setErrorMessage(node.path("errorMessage").asText());
+        if (node.path("errorMessage").isString()) {
+            b.setErrorMessage(node.path("errorMessage").asString());
         }
         return b.build();
     }
@@ -1805,8 +1805,8 @@ public final class ConfluenceMapper {
         if (node == null || node.isNull() || node.isMissingNode()) {
             return b.setNullValue(PropertyNull.getDefaultInstance()).build();
         }
-        if (node.isTextual()) {
-            return b.setStringValue(node.textValue()).build();
+        if (node.isString()) {
+            return b.setStringValue(node.stringValue()).build();
         }
         if (node.isBoolean()) {
             return b.setBoolValue(node.booleanValue()).build();
@@ -1846,17 +1846,17 @@ public final class ConfluenceMapper {
         }
         // Binary, POJO and other non-JSON node kinds never come from a parsed
         // response; keep their text rather than dropping them.
-        return b.setStringValue(node.asText()).build();
+        return b.setStringValue(node.asString()).build();
     }
 
     private static boolean hasText(JsonNode node, String field) {
         JsonNode value = node.path(field);
-        return value.isTextual() && !value.asText().isEmpty();
+        return value.isString() && !value.asString().isEmpty();
     }
 
     private static String text(JsonNode node, String field) {
         JsonNode value = node.path(field);
-        return value.isTextual() ? value.asText() : "";
+        return value.isString() ? value.asString() : "";
     }
 
     // ======================================================================

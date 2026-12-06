@@ -194,8 +194,8 @@ contract models them anyway, and the mapper fills them through the shared
      and `-0.0` maps to `0.0` because `BigDecimal` has no signed zero.
      Jackson's default 1000-character limit on number tokens still applies.
    - Switching the parser changes no other mapper output: `doubleValue()`,
-     `asDouble()`, `intValue()`, `longValue()`, `asLong()` and
-     `isIntegralNumber()` give the same results for in-range numbers
+     `asDouble()`, `intValueOpt()`, `longValueOpt()`, `asInt()`, `asLong()`
+     and `isIntegralNumber()` give the same results for in-range numbers
      (covered by `bigDecimalParsingLeavesOtherNumericReadsUnchanged`). The
      one visible difference is the serialized `atlas_doc_format` text of an
      ADF document, which now repeats a number like `1e3` or a 20-digit

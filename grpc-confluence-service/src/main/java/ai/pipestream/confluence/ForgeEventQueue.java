@@ -3,10 +3,10 @@ package ai.pipestream.confluence;
 import ai.pipestream.confluence.v1.ConfluenceEvent;
 import ai.pipestream.confluence.v1.ConfluenceEventAction;
 import ai.pipestream.confluence.v1.ConfluenceEventObject;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import com.google.protobuf.Timestamp;
 
 import java.io.IOException;
@@ -112,10 +112,10 @@ final class ForgeEventQueue {
         JsonNode answer = post(body);
         List<Queued> out = new ArrayList<>();
         for (JsonNode item : answer.path("events")) {
-            String key = item.path("key").asText("");
+            String key = item.path("key").asString("");
             if (!key.isBlank()) {
                 out.add(new Queued(key, event(key, item.path("event")),
-                        instant(item.path("expireTime").asText(""))));
+                        instant(item.path("expireTime").asString(""))));
             }
         }
         return out;
@@ -149,7 +149,7 @@ final class ForgeEventQueue {
             throw busy(response.statusCode()) ? new Busy(message) : new IOException(message);
         }
         String text = response.body();
-        return text == null || text.isBlank() ? JSON.createObjectNode() : JSON.readTree(text);
+        return text == null || text.isBlank() ? JSON.createObjectNode() : ConfluenceClient.parse(JSON, text);
     }
 
     private static boolean busy(int status) {
@@ -168,7 +168,7 @@ final class ForgeEventQueue {
 
     /** Maps one Forge product event to the typed contract. */
     static ConfluenceEvent event(String key, JsonNode event) {
-        String type = event.path("eventType").asText("");
+        String type = event.path("eventType").asString("");
         String[] parts = type.split(":", -1);
         String action = parts.length > 2 ? parts[2] : "";
         String object = parts.length > 3 ? parts[3] : "";
@@ -179,22 +179,22 @@ final class ForgeEventQueue {
                 .setAction(action(action))
                 .setObject(object(object))
                 .setContentId(text(subject.path("id")))
-                .setContentType(subject.path("type").asText(""))
-                .setTitle(subject.path("title").asText(subject.path("name").asText("")))
+                .setContentType(subject.path("type").asString(""))
+                .setTitle(subject.path("title").asString(subject.path("name").asString("")))
                 .setVersionNumber(subject.path("version").path("number").asInt(0))
-                .setActorAccountId(event.path("atlassianId").asText(""))
+                .setActorAccountId(event.path("atlassianId").asString(""))
                 .setSelfGenerated(event.path("selfGenerated").asBoolean(false))
                 .setContainerId(text(subject.path("container").path("id")))
-                .setContainerType(subject.path("container").path("type").asText(""))
-                .setLabelName(event.path("label").path("name").asText(""))
+                .setContainerType(subject.path("container").path("type").asString(""))
+                .setLabelName(event.path("label").path("name").asString(""))
                 .setOriginContentId(text(event.path("originContentId")))
                 .setPreviousParentId(text(event.path("prevContent").path("parentId")));
         JsonNode space = subject.has("space") ? subject.path("space") : event.path("space");
         if (out.getObject() == ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_SPACE) {
             space = subject;
         }
-        out.setSpaceId(text(space.path("id"))).setSpaceKey(space.path("key").asText(""));
-        Timestamp at = timestamp(event.path("eventCreatedDate").asText(""));
+        out.setSpaceId(text(space.path("id"))).setSpaceKey(space.path("key").asString(""));
+        Timestamp at = timestamp(event.path("eventCreatedDate").asString(""));
         if (at != null) {
             out.setOccurredAt(at);
         }
@@ -213,7 +213,7 @@ final class ForgeEventQueue {
     }
 
     private static String text(JsonNode node) {
-        return node.isMissingNode() || node.isNull() ? "" : node.asText("");
+        return node.isMissingNode() || node.isNull() ? "" : node.asString("");
     }
 
     static ConfluenceEventAction action(String name) {

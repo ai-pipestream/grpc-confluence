@@ -33,7 +33,7 @@ import ai.pipestream.confluence.v1.SpaceProperty;
 import ai.pipestream.confluence.v1.SpaceRoleAssignment;
 import ai.pipestream.confluence.v1.User;
 import ai.pipestream.confluence.ConfluenceClient.CursorGuard;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.google.protobuf.Timestamp;
 
 import java.io.IOException;
@@ -468,13 +468,13 @@ public final class ConfluenceCrawler {
                 params = Map.of(); // the next URL already carries cursor and query
                 for (JsonNode node : resultPage.body().path("results")) {
                     Timestamp modified = ConfluenceMapper.timestamp(
-                            node.path("version").path("createdAt").asText(""));
+                            node.path("version").path("createdAt").asString(""));
                     if (stopAt != null && modified != null && compare(modified, stopAt) <= 0) {
                         // Content at or older than the cursor: the sweep is done.
                         reachedCursor = true;
                         break;
                     }
-                    crawled.add(node.path("id").asText(""));
+                    crawled.add(node.path("id").asString(""));
                     submitWorker(executor, failure, () -> {
                         if ("page".equals(kind)) {
                             crawlPage(node, source, changeCursor, counts, seenTree, stopAt);
@@ -547,7 +547,7 @@ public final class ConfluenceCrawler {
             url = guard.check(resultPage.nextUrl());
             params = Map.of();
             for (JsonNode node : resultPage.body().path("results")) {
-                String id = node.path("id").asText("");
+                String id = node.path("id").asString("");
                 if (id.isEmpty() || !crawled.add(id)) {
                     continue; // already crawled in full this run
                 }
@@ -635,7 +635,7 @@ public final class ConfluenceCrawler {
         Map<String, Long> counts = new java.util.HashMap<>();
         AclCompleteness security = "embed".equals(type)
                 ? AclCompleteness.ACL_COMPLETENESS_UNSPECIFIED
-                : crawlSecurity(segment, type, id, node.path("spaceId").asText(""), source, cursor,
+                : crawlSecurity(segment, type, id, node.path("spaceId").asString(""), source, cursor,
                         counts);
         ConfluenceEntity.Builder entity = entity(id).setSecurityCompleteness(security);
         switch (type) {
@@ -933,16 +933,16 @@ public final class ConfluenceCrawler {
                 path = null;
                 if (batch.size() >= ANCESTORS_LIMIT) {
                     JsonNode top = batch.getFirst();
-                    ContentType topType = contentType(top.path("type").asText(""));
-                    String topId = top.path("id").asText("");
+                    ContentType topType = contentType(top.path("type").asString(""));
+                    String topId = top.path("id").asString("");
                     if (topType != null && !topId.isEmpty() && seen.add(topType + "/" + topId)) {
                         path = "/api/v2/" + segmentOf(topType) + "/" + topId;
                     }
                 }
             }
             for (JsonNode ancestor : ancestors.reversed()) {
-                ContentType ancestorType = contentType(ancestor.path("type").asText(""));
-                String ancestorId = ancestor.path("id").asText("");
+                ContentType ancestorType = contentType(ancestor.path("type").asString(""));
+                String ancestorId = ancestor.path("id").asString("");
                 if (ancestorType != null && ancestorType != ContentType.CONTENT_TYPE_BLOG_POST
                         && !ancestorId.isEmpty()) {
                     complete &= addOwner(chain, ancestorType, ancestorId);
@@ -1002,7 +1002,7 @@ public final class ConfluenceCrawler {
             throws IOException, InterruptedException {
         Map<String, JsonNode> listed = new java.util.TreeMap<>();
         for (JsonNode node : walkOffsets("/rest/api/group", "group directory").value()) {
-            String id = node.path("id").asText("");
+            String id = node.path("id").asString("");
             if (!id.isEmpty()) {
                 listed.put(id, node);
             }
@@ -1085,8 +1085,8 @@ public final class ConfluenceCrawler {
             throws IOException, InterruptedException {
         for (JsonNode child : listAllOptional("/api/v2/" + segment + "/" + id + "/direct-children",
                 Map.of("limit", String.valueOf(config.pageSize())), "direct children")) {
-            String type = child.path("type").asText("");
-            String childId = child.path("id").asText("");
+            String type = child.path("type").asString("");
+            String childId = child.path("id").asString("");
             String childSegment = switch (type) {
                 case "whiteboard" -> "whiteboards";
                 case "database" -> "databases";
@@ -1102,7 +1102,7 @@ public final class ConfluenceCrawler {
                 continue;
             }
             Timestamp modified = ConfluenceMapper.timestamp(
-                    node.path("version").path("createdAt").asText(""));
+                    node.path("version").path("createdAt").asString(""));
             boolean changed = stopAt == null || modified == null || compare(modified, stopAt) > 0;
             // Smart Links have no restriction or permission routes.
             AclCompleteness security = "embed".equals(type)

@@ -1,7 +1,7 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ConfluenceEvent;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
 import io.grpc.inprocess.InProcessChannelBuilder;
@@ -35,14 +35,14 @@ class ConfluenceChangeReplayTest {
         ReplayTape tape = new ReplayTape(recordings);
         JsonNode run = tape.run();
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                .baseUrl(run.path("baseUrl").asText())
+                .baseUrl(run.path("baseUrl").asString())
                 .email("replay@" + RecordingScrubber.PLACEHOLDER_DOMAIN).apiToken("replay")
                 .pageSize(25).build();
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
                 config.apiToken(), Duration.ZERO, tape);
         ConfluenceGrpcService read = new ConfluenceGrpcService(config, client,
                 ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES);
-        ForgeEventQueue queue = new ForgeEventQueue(run.path("queueUrl").asText(), "replay", tape,
+        ForgeEventQueue queue = new ForgeEventQueue(run.path("queueUrl").asString(), "replay", tape,
                 time -> { });
         ConfluenceChangeGrpcService service = new ConfluenceChangeGrpcService(read, queue,
                 Clock.systemUTC());
@@ -56,12 +56,12 @@ class ConfluenceChangeReplayTest {
         String[] current = {""};
         java.util.Set<String> lost = new java.util.HashSet<>();
         run.path("outcomes").forEach(row -> {
-            if (row.path("outcome").asText().equals("LOST")) {
-                lost.add(row.path("step").asText());
+            if (row.path("outcome").asString().equals("LOST")) {
+                lost.add(row.path("step").asString());
             }
         });
         ChangeScenarios scenarios = new ChangeScenarios(channel, service,
-                run.path("spaceKey").asText(), run.path("run").asText(),
+                run.path("spaceKey").asString(), run.path("run").asString(),
                 run.path("groupMembers").asBoolean(), new ChangeScenarios.Events() {
                     @Override
                     public void await(java.util.function.Predicate<ConfluenceEvent> match) {
@@ -102,8 +102,8 @@ class ConfluenceChangeReplayTest {
         List<String> outcomes = new ArrayList<>();
         scenarios.rows().forEach(row -> outcomes.add(row.id() + " " + row.outcome()));
         List<String> recorded = new ArrayList<>();
-        run.path("outcomes").forEach(row -> recorded.add(row.path("step").asText() + " "
-                + row.path("outcome").asText()));
+        run.path("outcomes").forEach(row -> recorded.add(row.path("step").asString() + " "
+                + row.path("outcome").asString()));
         assertThat(outcomes).as("the outcome of every step, as recorded").isEqualTo(recorded);
         assertThat(scenarios.rows()).as("FAIL rows").noneMatch(row -> row.outcome().equals("FAIL"));
     }

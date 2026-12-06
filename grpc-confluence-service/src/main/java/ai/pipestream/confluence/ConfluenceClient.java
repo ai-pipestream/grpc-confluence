@@ -1,10 +1,11 @@
 package ai.pipestream.confluence;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.cfg.JsonNodeFeature;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.JsonNodeFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -241,7 +242,7 @@ public final class ConfluenceClient implements AutoCloseable {
             throws IOException, InterruptedException {
         ForgeApp app = forgeApp;
         URI target = URI.create(url);
-        com.fasterxml.jackson.databind.node.ObjectNode call = JSON.createObjectNode();
+        tools.jackson.databind.node.ObjectNode call = JSON.createObjectNode();
         call.put("method", method);
         call.put("path", target.getRawQuery() == null ? target.getRawPath()
                 : target.getRawPath() + "?" + target.getRawQuery());
@@ -256,7 +257,7 @@ public final class ConfluenceClient implements AutoCloseable {
         if (response.statusCode() >= 400) {
             throw new IOException("the Forge app trigger answered " + response.statusCode());
         }
-        JsonNode answer = JSON.readTree(response.body() == null || response.body().isBlank()
+        JsonNode answer = parse(JSON, response.body() == null || response.body().isBlank()
                 ? "{}" : response.body());
         int status = answer.path("status").asInt(0);
         JsonNode answered = answer.path("body");
@@ -874,8 +875,8 @@ public final class ConfluenceClient implements AutoCloseable {
      */
     public Optional<String> nextPageUrl(JsonNode body) {
         JsonNode next = body.path("_links").path("next");
-        if (next.isTextual() && !next.asText().isBlank()) {
-            return Optional.of(resolveRelative(next.asText()));
+        if (next.isString() && !next.asString().isBlank()) {
+            return Optional.of(resolveRelative(next.asString()));
         }
         return Optional.empty();
     }
@@ -1277,6 +1278,20 @@ public final class ConfluenceClient implements AutoCloseable {
         if (body == null || body.isBlank()) {
             return JSON.createObjectNode();
         }
-        return JSON.readTree(body);
+        return parse(JSON, body);
+    }
+
+    /**
+     * Parses a response body. Jackson 3 reports unreadable JSON with an
+     * unchecked {@link JacksonException}; an answer that is not JSON is an
+     * I/O failure of the call, like a dropped connection, so it is rethrown
+     * as an {@link IOException} carrying the parser's message.
+     */
+    static JsonNode parse(ObjectMapper mapper, String body) throws IOException {
+        try {
+            return mapper.readTree(body);
+        } catch (JacksonException e) {
+            throw new IOException(e.getMessage(), e);
+        }
     }
 }

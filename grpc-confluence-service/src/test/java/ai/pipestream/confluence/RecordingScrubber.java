@@ -1,9 +1,9 @@
 package ai.pipestream.confluence;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.node.TextNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.StringNode;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -117,28 +117,28 @@ final class RecordingScrubber {
             array.forEach(element -> out.add(scrub(element, key, picture)));
             return out;
         }
-        if (!node.isTextual()) {
+        if (!node.isString()) {
             return node;
         }
-        String value = node.asText();
+        String value = node.asString();
         if (value.isEmpty() || issued.contains(value)) {
             return node;
         }
         if (picture) {
-            return TextNode.valueOf(literal(value,
+            return StringNode.valueOf(literal(value,
                     placeholder("picture", value, n -> "/avatars/avatar-" + n + ".png")));
         }
         if (NAME_KEYS.contains(key)) {
             String name = placeholder("name", value, n -> "User " + n);
-            return TextNode.valueOf(value.length() < MIN_NAME_LITERAL ? name : literal(value, name));
+            return StringNode.valueOf(value.length() < MIN_NAME_LITERAL ? name : literal(value, name));
         }
         if (ACCOUNT_KEYS.contains(key)) {
-            return TextNode.valueOf(literal(value, account(value)));
+            return StringNode.valueOf(literal(value, account(value)));
         }
         if (CLOUD_KEYS.contains(key)) {
-            return TextNode.valueOf(literal(value, cloud(value)));
+            return StringNode.valueOf(literal(value, cloud(value)));
         }
-        return TextNode.valueOf(scrub(value));
+        return StringNode.valueOf(scrub(value));
     }
 
     /** {@code text} with every sensitive value in it replaced. */

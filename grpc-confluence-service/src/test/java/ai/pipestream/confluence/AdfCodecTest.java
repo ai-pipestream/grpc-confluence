@@ -12,8 +12,8 @@ import ai.pipestream.confluence.v1.AdfNode;
 import ai.pipestream.confluence.v1.AdfNodeType;
 import ai.pipestream.confluence.v1.AdfPanelAttrs;
 import ai.pipestream.confluence.v1.AdfPanelType;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.google.protobuf.Descriptors.Descriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import org.junit.jupiter.api.Test;
@@ -160,7 +160,7 @@ class AdfCodecTest {
         Set<String> schemaMarks = new TreeSet<>();
         for (Map.Entry<String, JsonNode> definition : definitions.properties()) {
             JsonNode properties = definition.getValue().path("properties");
-            String type = properties.path("type").path("enum").path(0).asText("");
+            String type = properties.path("type").path("enum").path(0).asString("");
             if (type.isEmpty()) {
                 continue;
             }

@@ -39,8 +39,8 @@ import ai.pipestream.confluence.v1.User;
 import ai.pipestream.confluence.v1.AccountType;
 import ai.pipestream.confluence.v1.Version;
 import ai.pipestream.confluence.v1.Whiteboard;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -599,9 +599,11 @@ class ConfluenceMapperTest {
         for (String field : List.of("a", "b", "c", "d", "e", "f")) {
             assertThat(exact.path(field).doubleValue()).as(field).isEqualTo(doubles.path(field).doubleValue());
             assertThat(exact.path(field).asDouble()).as(field).isEqualTo(doubles.path(field).asDouble());
-            assertThat(exact.path(field).longValue()).as(field).isEqualTo(doubles.path(field).longValue());
-            assertThat(exact.path(field).intValue()).as(field).isEqualTo(doubles.path(field).intValue());
+            // The exact accessors refuse a fraction (empty) and the as* coercions truncate it.
+            assertThat(exact.path(field).longValueOpt()).as(field).isEqualTo(doubles.path(field).longValueOpt());
+            assertThat(exact.path(field).intValueOpt()).as(field).isEqualTo(doubles.path(field).intValueOpt());
             assertThat(exact.path(field).asLong()).as(field).isEqualTo(doubles.path(field).asLong());
+            assertThat(exact.path(field).asInt()).as(field).isEqualTo(doubles.path(field).asInt());
             assertThat(exact.path(field).isNumber()).as(field).isTrue();
             assertThat(exact.path(field).isIntegralNumber()).as(field)
                     .isEqualTo(doubles.path(field).isIntegralNumber());
