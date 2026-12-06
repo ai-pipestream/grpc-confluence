@@ -370,7 +370,7 @@ jobs:
           cache: gradle
       - uses: actions/setup-node@v5
         with:
-          node-version: "22"
+          node-version: "24"
       - name: Deploy the Forge app and open its queue
         working-directory: grpc-confluence/grpc-confluence-forge
         run: |
@@ -380,7 +380,7 @@ jobs:
           fi
           npm ci --no-audit --no-fund
           npm test
-          npm install -g --no-audit --no-fund @forge/cli@15.1.0
+          npm install -g --no-audit --no-fund @forge/cli@16.0.0
           forge settings set usage-analytics false
           site=$(python3 -c 'import os,urllib.parse;print(urllib.parse.urlparse(os.environ["CONFLUENCE_BASE_URL"]).hostname)')
           if grep -q 'app/00000000-0000-0000-0000-000000000000' manifest.yml; then
@@ -396,7 +396,8 @@ jobs:
           cp manifest.yml "$RUNNER_TEMP/manifest.yml"
           secret=$(openssl rand -hex 32)
           echo "::add-mask::${secret}"
-          forge variables set -e "${FORGE_ENVIRONMENT}" --encrypt QUEUE_SECRET "${secret}"
+          # CLI 16 takes an encrypted value on stdin only, so it stays out of the process list.
+          printf '%s' "${secret}" | forge variables set -e "${FORGE_ENVIRONMENT}" --encrypt --read-secret-value QUEUE_SECRET
           # A scope change is a major version; the install --upgrade below consents to it.
           forge deploy -e "${FORGE_ENVIRONMENT}" --non-interactive --approve MAJOR_VERSION_RULE
           if ! forge install -e "${FORGE_ENVIRONMENT}" --product confluence --site "${site}" --non-interactive --confirm-scopes --verbose; then

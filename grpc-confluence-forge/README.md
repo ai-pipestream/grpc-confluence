@@ -48,10 +48,12 @@ pages). Its type id is `forge:<app id>:<environment id>:pipestream-record`.
 
 ## Deploy (once per site)
 
+With Forge CLI 16 or later:
+
 ```sh
 npm install
 forge register                     # writes the real app id into manifest.yml
-forge variables set --encrypt QUEUE_SECRET <secret>
+forge variables set --encrypt QUEUE_SECRET   # prompts for it; --read-secret-value reads stdin
 forge deploy -e development
 forge install -e development --product confluence --site <site>.atlassian.net
 forge webtrigger                   # prints the queue and app-api URLs
