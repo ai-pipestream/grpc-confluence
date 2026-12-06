@@ -17,6 +17,11 @@ option java_package = "ai.pipestream.confluence.v1";
 // server is configured with the companion Forge app's event queue, drains
 // that queue between passes and re-reads each changed object at once. The
 // server only calls out to the queue; nothing needs to reach the server.
+// Every incremental pass runs with SyncRequest.cql_change_step, so comments
+// and attachments changed on content whose version did not move are found
+// by CQL; a CQL hit already sent with the same ConfluenceChange.modified_at
+// is not sent again. Label changes are not visible to CQL and arrive only
+// through the queue's label events.
 //
 // A queue feeds one stream. An event one stream has acknowledged is not
 // delivered to another, so two streams on one queue each get part of the
@@ -34,7 +39,8 @@ service ConfluenceChangeService {
 // Request to watch changes continuously.
 message WatchChangesRequest {
   // The scope and options of every Sync pass. Its since_cursor is the
-  // starting point when resume_cursor is empty.
+  // starting point when resume_cursor is empty. Its cql_change_step is
+  // ignored: every incremental pass of the watch runs the CQL step.
   SyncRequest sync = 1;
   // Resume cursor from an earlier WatchChangesResponse; empty = start from
   // sync.since_cursor.

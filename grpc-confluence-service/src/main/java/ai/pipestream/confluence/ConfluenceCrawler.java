@@ -35,12 +35,16 @@ import ai.pipestream.confluence.v1.User;
 import ai.pipestream.confluence.ConfluenceClient.CursorGuard;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.google.protobuf.Timestamp;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -73,7 +77,15 @@ import java.util.concurrent.atomic.AtomicReference;
  * cursor. {@link #crawlIncremental(String)} lists pages and blog posts with
  * {@code sort=-modified-date} (a v2 list-endpoint parameter per the spec's
  * PageSortOrder/BlogPostSortOrder), walks newest-first, stops at the stored
- * cursor timestamp, and emits {@code source=CQL_INCREMENTAL}.</p>
+ * cursor timestamp, and emits {@code source=CQL_INCREMENTAL}. Comments and
+ * attachments do not change the version of the page or blog post they are
+ * on, so with the CQL step ({@link #crawlIncremental(String, boolean)}) the
+ * pass then runs a CQL search ({@link CqlChanges}) for the
+ * comments and attachments modified since the cursor and re-reads each one
+ * whose page or blog post the walk did not crawl in full. A label add or
+ * removal changes no version and no {@code lastmodified}, so neither CQL
+ * nor the walk sees it: labels reach the change feed through the Forge
+ * {@code avi:confluence:added:label} and {@code removed:label} events.</p>
  *
  * <p>The resume cursor of a pass is the time the pass began, less
  * {@link #CURSOR_OVERLAP}, read before the first list call. It is never
@@ -140,6 +152,8 @@ public final class ConfluenceCrawler {
     private final Set<String> groupIds = ConcurrentHashMap.newKeySet();
     /** Account ids named by a permission this run. */
     private final Set<String> accountIds = ConcurrentHashMap.newKeySet();
+    /** The pages and blog posts crawled in full (comments and attachments included) this run. */
+    private final Set<String> fullyCrawled = ConcurrentHashMap.newKeySet();
     /** The security reads of each owner this run, by {@code <segment>/<id>}. */
     private final Map<String, CompletableFuture<OwnerRead>> ownerReads = new ConcurrentHashMap<>();
 
@@ -239,6 +253,7 @@ public final class ConfluenceCrawler {
         groupIds.clear();
         accountIds.clear();
         ownerReads.clear();
+        fullyCrawled.clear();
         for (Space space : spacesInScope()) {
             crawlSpace(space, runId, ChangeSource.CHANGE_SOURCE_CRAWL, null, runId, resume);
             swept = true;
@@ -252,6 +267,16 @@ public final class ConfluenceCrawler {
      * modified after {@code sinceRfc3339} are emitted in full, walking the v2
      * list endpoints newest-first via {@code sort=-modified-date} and
      * stopping at the cursor.
+     *
+     * <p>A comment or attachment added to, changed on or removed from
+     * unchanged content does not bump that content's version either. With
+     * the CQL step ({@link #crawlIncremental(String, boolean)}) the pass then
+     * searches with CQL for the comments and attachments
+     * modified at or after the cursor ({@link CqlChanges}) and emits each
+     * one, read again through REST v2, unless its page or blog post was
+     * crawled in full this pass. Each such change carries the hit's
+     * {@code lastModified} in {@code modified_at}. Labels change no
+     * {@code lastmodified} and are not found this way.</p>
      *
      * <p>Security-trimming data does not bump a content version, so every
      * run also re-reads it for every in-scope owner: the space (permission
@@ -272,15 +297,38 @@ public final class ConfluenceCrawler {
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
     public String crawlIncremental(String sinceRfc3339) throws IOException, InterruptedException {
+        return crawlIncremental(sinceRfc3339, false);
+    }
+
+    /**
+     * An incremental sync, as {@link #crawlIncremental(String)}, and with
+     * {@code cqlChangeStep} also the CQL search for the comments and
+     * attachments modified at or after the cursor.
+     *
+     * @param sinceRfc3339 the cursor a previous pass returned (an RFC3339
+     *        timestamp)
+     * @param cqlChangeStep whether to run the CQL step
+     * @return the new cursor: the time this pass began less
+     *         {@link #CURSOR_OVERLAP}, as RFC3339, whatever the pass saw
+     * @throws IOException if a REST call fails
+     * @throws InterruptedException if the calling thread is interrupted while waiting
+     */
+    public String crawlIncremental(String sinceRfc3339, boolean cqlChangeStep)
+            throws IOException, InterruptedException {
         Objects.requireNonNull(sinceRfc3339, "sinceRfc3339");
         Timestamp since = ConfluenceMapper.timestamp(sinceRfc3339);
         Timestamp resume = passCursor();
         groupIds.clear();
         accountIds.clear();
         ownerReads.clear();
-        for (Space space : spacesInScope()) {
+        fullyCrawled.clear();
+        List<Space> spaces = spacesInScope();
+        for (Space space : spaces) {
             crawlSpace(space, UUID.randomUUID().toString(),
                     ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, since, sinceRfc3339, resume);
+        }
+        if (cqlChangeStep) {
+            crawlCqlChanges(spaces, since, sinceRfc3339);
         }
         crawlPrincipals(ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, sinceRfc3339);
         return rfc3339(resume);
@@ -475,6 +523,7 @@ public final class ConfluenceCrawler {
                         break;
                     }
                     crawled.add(node.path("id").asText(""));
+                    fullyCrawled.add(node.path("id").asText(""));
                     submitWorker(executor, failure, () -> {
                         if ("page".equals(kind)) {
                             crawlPage(node, source, changeCursor, counts, seenTree, stopAt);
@@ -494,6 +543,181 @@ public final class ConfluenceCrawler {
         if (failure.get() != null) {
             rethrow(failure.get());
         }
+    }
+
+    /** A comment or attachment the CQL step found. */
+    private record CqlHit(String id, String type, String spaceKey, String containerId,
+            String containerType, Timestamp modified, String location) {
+    }
+
+    /**
+     * The CQL step of an incremental pass: the comments and attachments
+     * Confluence last modified at or after {@code since}, in the swept
+     * spaces, each re-read through REST v2 and emitted with its
+     * {@code lastModified} in {@code modified_at}. A hit is left out when its
+     * exact {@code lastModified} is before {@code since} (the query starts
+     * on a whole minute, before the cursor), when it was already handled
+     * this pass, when it is on something other than a page or blog post
+     * (no Sync crawls those comments and attachments), or when its page or
+     * blog post was crawled in full this pass. A hit that is gone when it is
+     * read (404) is emitted as a delete. Every page of hits is read; a
+     * refused or unreadable page fails the pass.
+     */
+    private void crawlCqlChanges(List<Space> spaces, Timestamp since, String changeCursor)
+            throws IOException, InterruptedException {
+        if (spaces.isEmpty()) {
+            return;
+        }
+        Set<String> keys = new HashSet<>();
+        spaces.forEach(space -> keys.add(space.getKey()));
+        Instant sinceAt = Instant.ofEpochSecond(since.getSeconds(), since.getNanos());
+        String cql = CqlChanges.query(sinceAt, searchZone(),
+                config.hasSpaceAllowlist() ? spaces.stream().map(Space::getKey).toList() : List.of());
+        Map<String, String> query = new TreeMap<>();
+        query.put("cql", cql);
+        query.put("limit", String.valueOf(config.pageSize()));
+        query.put("expand", "content.space,content.container");
+        CqlSearch search = new CqlSearch(client, mapper);
+        Set<String> seen = new HashSet<>();
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        ConfluenceClient.Usage usage = client.measure();
+        long[] hits = {0, 0};
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            try {
+                search.walk(CqlSearch.CONTENT_ROUTE, query, "", (results, page) -> {
+                    for (JsonNode node : results) {
+                        hits[0]++;
+                        CqlHit hit = cqlHit(node);
+                        if (compare(hit.modified(), since) < 0 || !seen.add(hit.id())
+                                || !keys.contains(hit.spaceKey())
+                                || !("page".equals(hit.containerType())
+                                        || "blogpost".equals(hit.containerType()))
+                                || fullyCrawled.contains(hit.containerId())) {
+                            continue;
+                        }
+                        hits[1]++;
+                        submitWorker(executor, failure, () -> emitCqlHit(hit, changeCursor));
+                    }
+                    return failure.get() == null;
+                });
+            } catch (StatusRuntimeException e) {
+                throw Status.INTERNAL.withDescription("the incremental pass's CQL query "
+                        + cql + " was refused: " + e.getStatus().getDescription())
+                        .withCause(e).asRuntimeException();
+            } finally {
+                executor.shutdown();
+                awaitTermination(executor);
+            }
+        } finally {
+            usage.close();
+            LOG.log(System.Logger.Level.INFO, "CQL change step: {0} hits, {1} re-read; {2} "
+                    + "requests, {3} answered 429, {4} ms waited for the request budget",
+                    String.valueOf(hits[0]), String.valueOf(hits[1]),
+                    String.valueOf(usage.requests()), String.valueOf(usage.throttled()),
+                    String.valueOf(usage.waited().toMillis()));
+        }
+        if (failure.get() != null) {
+            rethrow(failure.get());
+        }
+    }
+
+    /**
+     * The time zone CQL dates are read in: the calling user's, from
+     * {@code GET /rest/api/user/current}; {@code null} when the profile does
+     * not show one or it is not a zone id.
+     */
+    private ZoneId searchZone() throws IOException, InterruptedException {
+        String zone = client.get("/rest/api/user/current", Map.of()).path("timeZone").asText("");
+        if (!zone.isBlank()) {
+            try {
+                return ZoneId.of(zone);
+            } catch (DateTimeException e) {
+                LOG.log(System.Logger.Level.WARNING, "the calling user''s time zone {0} is not a "
+                        + "zone id; the CQL change step reaches back {1} more", zone,
+                        CqlChanges.WIDEST_WEST_OFFSET);
+                return null;
+            }
+        }
+        LOG.log(System.Logger.Level.WARNING, "the calling user''s profile shows no time zone; the "
+                + "CQL change step reaches back {0} more", CqlChanges.WIDEST_WEST_OFFSET);
+        return null;
+    }
+
+    /** One result of the CQL step, with every field the step relies on. */
+    private static CqlHit cqlHit(JsonNode result) throws ConfluenceClient.MalformedResponseException {
+        JsonNode content = result.path("content");
+        String route = CqlSearch.CONTENT_ROUTE;
+        if (!content.isObject()) {
+            throw ConfluenceClient.MalformedResponseException.missing(route, "content", result);
+        }
+        String id = content.path("id").asText("");
+        String type = content.path("type").asText("");
+        String spaceKey = content.path("space").path("key").asText("");
+        String containerId = content.path("container").path("id").asText("");
+        String containerType = content.path("container").path("type").asText("");
+        Timestamp modified = ConfluenceMapper.timestamp(result.path("lastModified").asText(""));
+        for (String[] required : new String[][] {{"content.id", id}, {"content.type", type},
+                {"content.space.key", spaceKey}, {"content.container.id", containerId},
+                {"content.container.type", containerType}}) {
+            if (required[1].isEmpty()) {
+                throw ConfluenceClient.MalformedResponseException.missing(route, required[0], result);
+            }
+        }
+        if (modified == null) {
+            throw ConfluenceClient.MalformedResponseException.missing(route, "lastModified", result);
+        }
+        if (!CqlChanges.TYPES.contains(type)) {
+            throw ConfluenceClient.MalformedResponseException.missing(route,
+                    "content.type comment or attachment", result);
+        }
+        return new CqlHit(id, type, spaceKey, containerId, containerType, modified,
+                content.path("extensions").path("location").asText(""));
+    }
+
+    /** Re-reads one CQL hit and emits it, or a delete when it is gone. */
+    private void emitCqlHit(CqlHit hit, String changeCursor)
+            throws IOException, InterruptedException {
+        ChangeSource source = ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL;
+        if ("attachment".equals(hit.type())) {
+            JsonNode node;
+            try {
+                node = client.get("/api/v2/attachments/" + hit.id(), Map.of());
+            } catch (ConfluenceClient.ConfluenceApiException e) {
+                if (e.status() != 404) {
+                    throw e;
+                }
+                emitDelete(entity(hit.id()).setAttachment(Attachment.newBuilder().setId(hit.id())),
+                        source, changeCursor, hit.modified());
+                return;
+            }
+            emit(entity(hit.id()).setAttachment(mapper.toAttachment(node)).build(), source,
+                    changeCursor, hit.modified());
+            return;
+        }
+        List<CommentKind> kinds = switch (hit.location()) {
+            case "footer" -> List.of(CommentKind.COMMENT_KIND_FOOTER);
+            case "inline" -> List.of(CommentKind.COMMENT_KIND_INLINE);
+            default -> List.of(CommentKind.COMMENT_KIND_FOOTER, CommentKind.COMMENT_KIND_INLINE);
+        };
+        for (CommentKind kind : kinds) {
+            String route = kind == CommentKind.COMMENT_KIND_FOOTER ? "footer-comments"
+                    : "inline-comments";
+            JsonNode node;
+            try {
+                node = client.get("/api/v2/" + route + "/" + hit.id(),
+                        Map.of("body-format", config.bodyFormat()));
+            } catch (ConfluenceClient.ConfluenceApiException e) {
+                if (e.status() != 404) {
+                    throw e;
+                }
+                continue;
+            }
+            emit(entity(hit.id()).setComment(mapper.toComment(node, kind)).build(), source,
+                    changeCursor, hit.modified());
+            return;
+        }
+        emitDelete(entity(hit.id()).setComment(Comment.newBuilder().setId(hit.id())), source,
+                changeCursor, hit.modified());
     }
 
     /** The walk of one page or blog post. */
@@ -1321,16 +1545,39 @@ public final class ConfluenceCrawler {
     }
 
     private void emit(ConfluenceEntity entity, ChangeSource source, String cursor) {
-        ConfluenceChange change = ConfluenceChange.newBuilder()
+        emit(entity, source, cursor, null);
+    }
+
+    /** Emits an upsert; {@code modified} (may be null) becomes its {@code modified_at}. */
+    private void emit(ConfluenceEntity entity, ChangeSource source, String cursor,
+            Timestamp modified) {
+        ConfluenceChange.Builder change = ConfluenceChange.newBuilder()
                 .setChangeId(UUID.randomUUID().toString())
                 .setOperation(ChangeOperation.CHANGE_OPERATION_UPSERT)
                 .setEntity(entity)
                 .setCursor(cursor)
                 .setSource(source)
+                .setOccurredAt(timestamp(Instant.now()));
+        if (modified != null) {
+            change.setModifiedAt(modified);
+        }
+        ConfluenceChange built = change.build();
+        ConfluenceValidator.create().requireValid(built);
+        sink.emit(built);
+    }
+
+    /** Emits a delete of the entity {@code identity} names, with its {@code modified_at}. */
+    private void emitDelete(ConfluenceEntity.Builder identity, ChangeSource source, String cursor,
+            Timestamp modified) {
+        sink.emit(ConfluenceChange.newBuilder()
+                .setChangeId(UUID.randomUUID().toString())
+                .setOperation(ChangeOperation.CHANGE_OPERATION_DELETE)
+                .setEntity(identity)
+                .setCursor(cursor)
+                .setSource(source)
                 .setOccurredAt(timestamp(Instant.now()))
-                .build();
-        ConfluenceValidator.create().requireValid(change);
-        sink.emit(change);
+                .setModifiedAt(modified)
+                .build());
     }
 
     private static ConfluenceEntity.Builder entity(String entityId) {

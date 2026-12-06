@@ -3,7 +3,15 @@ package ai.pipestream.mcp;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
 import ai.pipestream.confluence.v1.GetPageRequest;
 import ai.pipestream.confluence.v1.GetPageResponse;
+import ai.pipestream.confluence.v1.CqlContent;
 import ai.pipestream.confluence.v1.Page;
+import ai.pipestream.confluence.v1.SearchContentRequest;
+import ai.pipestream.confluence.v1.SearchContentResponse;
+import ai.pipestream.confluence.v1.SearchPage;
+import ai.pipestream.confluence.v1.SearchResult;
+import ai.pipestream.confluence.v1.SearchUsersRequest;
+import ai.pipestream.confluence.v1.SearchUsersResponse;
+import ai.pipestream.confluence.v1.User;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.StreamSpacesRequest;
 import ai.pipestream.confluence.v1.StreamSpacesResponse;
@@ -54,6 +62,7 @@ class ConfluenceMcpToolsTest {
 
     @Test
     void confluenceToolsCallStreamingStubs() throws Exception {
+        List<SearchContentRequest> searched = new java.util.concurrent.CopyOnWriteArrayList<>();
         String name = InProcessServerBuilder.generateName();
         grpc = InProcessServerBuilder.forName(name)
                 .directExecutor()
@@ -66,6 +75,33 @@ class ConfluenceMcpToolsTest {
                                         .setId("100")
                                         .setKey("ENG")
                                         .setName("Engineering"))
+                                .build());
+                        observer.onCompleted();
+                    }
+
+                    @Override
+                    public void searchContent(SearchContentRequest request,
+                            StreamObserver<SearchContentResponse> observer) {
+                        searched.add(request);
+                        observer.onNext(SearchContentResponse.newBuilder()
+                                .setResult(SearchResult.newBuilder().setTitle("Design")
+                                        .setEntityType("content")
+                                        .setContent(CqlContent.newBuilder().setId("200")
+                                                .setType("page").setSpaceKey("ENG")))
+                                .build());
+                        observer.onNext(SearchContentResponse.newBuilder()
+                                .setPage(SearchPage.newBuilder().setTotalSize(9)
+                                        .setNextCursor("C2"))
+                                .build());
+                        observer.onCompleted();
+                    }
+
+                    @Override
+                    public void searchUsers(SearchUsersRequest request,
+                            StreamObserver<SearchUsersResponse> observer) {
+                        observer.onNext(SearchUsersResponse.newBuilder()
+                                .setResult(SearchResult.newBuilder().setUser(User.newBuilder()
+                                        .setAccountId("acc-1").setDisplayName("Ada Lovelace")))
                                 .build());
                         observer.onCompleted();
                     }
@@ -103,7 +139,8 @@ class ConfluenceMcpToolsTest {
             assertThat(client.listTools().tools())
                     .extracting(McpSchema.Tool::name)
                     .contains("confluence_list_spaces", "confluence_get_page",
-                            "confluence_list_attachments", "confluence_sync", "connection_test");
+                            "confluence_list_attachments", "confluence_search",
+                            "confluence_search_users", "confluence_sync", "connection_test");
 
             McpSchema.CallToolResult spaces = client.callTool(McpSchema.CallToolRequest.builder("confluence_list_spaces")
                     .arguments(Map.of("limit", 1))
@@ -116,6 +153,26 @@ class ConfluenceMcpToolsTest {
                     .build());
             assertThat(page.isError()).isFalse();
             assertThat(page.content().get(0).toString()).contains("Design");
+
+            McpSchema.CallToolResult search = client.callTool(McpSchema.CallToolRequest
+                    .builder("confluence_search")
+                    .arguments(Map.of("cql", "type = page", "limit", 3, "cursor", "C1"))
+                    .build());
+            assertThat(search.isError()).isFalse();
+            assertThat(search.content().get(0).toString()).contains("\"id\":\"200\"")
+                    .contains("\"nextCursor\":\"C2\"").contains("\"totalSize\":9");
+            assertThat(searched).singleElement().satisfies(request -> {
+                assertThat(request.getCql()).isEqualTo("type = page");
+                assertThat(request.getMaxResults()).isEqualTo(3);
+                assertThat(request.getCursor()).isEqualTo("C1");
+            });
+
+            McpSchema.CallToolResult users = client.callTool(McpSchema.CallToolRequest
+                    .builder("confluence_search_users")
+                    .arguments(Map.of("cql", "type = user"))
+                    .build());
+            assertThat(users.isError()).isFalse();
+            assertThat(users.content().get(0).toString()).contains("Ada Lovelace");
         }
     }
 }

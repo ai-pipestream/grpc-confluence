@@ -7,6 +7,8 @@ import ai.pipestream.confluence.v1.ConfluenceChangeServiceGrpc;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ConfluenceEvent;
 import ai.pipestream.confluence.v1.ConfluenceEventAction;
+import ai.pipestream.confluence.v1.ConfluenceEventObject;
+import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 import ai.pipestream.confluence.v1.PassCompleted;
 import ai.pipestream.confluence.v1.PassTrigger;
@@ -199,13 +201,16 @@ public final class ConfluenceChangeGrpcService
         AtomicReference<Throwable> failure = new AtomicReference<>();
         AtomicReference<String> next = new AtomicReference<>();
         String resume = out.cursor();
-        confluence.sync(scope.toBuilder().setSinceCursor(resume).build(), new StreamObserver<>() {
+        confluence.sync(scope.toBuilder().setSinceCursor(resume).setCqlChangeStep(true).build(),
+                new StreamObserver<>() {
             @Override
             public void onNext(SyncResponse value) {
                 switch (value.getEventCase()) {
                     case CHANGE -> {
-                        out.change(value.getChange());
-                        changes.incrementAndGet();
+                        if (out.firstSend(value.getChange())) {
+                            out.change(value.getChange());
+                            changes.incrementAndGet();
+                        }
                     }
                     case SNAPSHOT -> out.snapshot(value.getSnapshot());
                     case RESUME_CURSOR -> next.set(value.getResumeCursor());
@@ -230,6 +235,7 @@ public final class ConfluenceChangeGrpcService
         }
         if (next.get() != null && !next.get().isBlank()) {
             out.cursor(next.get());
+            out.forgetModifiedBefore(next.get());
         }
         out.passCompleted(PassCompleted.newBuilder().setPass(pass).setTrigger(trigger)
                 .setChangeCount(changes.get()).setStartedAt(timestamp(started))
@@ -430,7 +436,10 @@ public final class ConfluenceChangeGrpcService
         if (target.isBlank() || event.getEventType().isBlank()) {
             return null;
         }
-        return event.getEventType() + "|" + target;
+        // Each label of an item has its own record, so label events coalesce per label.
+        String label = event.getObject() == ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_LABEL
+                ? "|" + event.getLabelId() + "|" + event.getLabelName() : "";
+        return event.getEventType() + "|" + target + label;
     }
 
     /** Sends what one event resolves to; a failure to send is an {@link OutsideReadException}. */
@@ -514,6 +523,14 @@ public final class ConfluenceChangeGrpcService
                         == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_ATTACHMENT;
                 boolean comment = event.getObject()
                         == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_COMMENT;
+                String owner = labelOwner(event);
+                if (owner != null) {
+                    sink.emit(delete(ConfluenceEntity.newBuilder()
+                            .setEntityId(owner + "/label/" + event.getLabelId())
+                            .setLabel(Label.newBuilder()
+                                    .setId(event.getLabelId()).setName(event.getLabelName())),
+                            cursor));
+                }
                 if (gone && attachment) {
                     sink.emit(delete(ConfluenceEntity.newBuilder().setEntityId(id)
                             .setAttachment(Attachment.newBuilder().setId(id)), cursor));
@@ -605,6 +622,24 @@ public final class ConfluenceChangeGrpcService
         };
     }
 
+    /**
+     * The owner prefix ({@code page:<id>} or {@code blogpost:<id>}) of the
+     * label record a {@code removed:label} event takes away, as the crawl keys
+     * it; {@code null} for any other event, and for a label removed from
+     * anything else (the crawl emits labels of pages and blog posts only).
+     */
+    private static String labelOwner(ConfluenceEvent event) {
+        if (event.getObject() != ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_LABEL
+                || event.getAction() != ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_REMOVED
+                || event.getLabelId().isBlank()) {
+            return null;
+        }
+        String type = containerType(event);
+        String id = container(event);
+        return id.isBlank() || !(type.equals("page") || type.equals("blogpost")) ? null
+                : type + ":" + id;
+    }
+
     /** The page or blog post an attachment, comment or label event belongs to. */
     private static String container(ConfluenceEvent event) {
         if (!event.getContainerId().isBlank()) {
@@ -649,6 +684,12 @@ public final class ConfluenceChangeGrpcService
         private final StreamObserver<WatchChangesResponse> observer;
         private final AtomicLong sequence = new AtomicLong();
         private volatile String cursor;
+        /**
+         * The CQL hits this stream sent, by entity id, with the
+         * {@code modified_at} each was sent with.
+         */
+        private final java.util.Map<String, Timestamp> modifiedSent =
+                new java.util.concurrent.ConcurrentHashMap<>();
 
         Emitter(StreamObserver<WatchChangesResponse> observer, String cursor) {
             this.observer = observer;
@@ -665,6 +706,34 @@ public final class ConfluenceChangeGrpcService
 
         void change(ConfluenceChange change) {
             send(WatchChangesResponse.newBuilder().setChange(change));
+        }
+
+        /**
+         * Whether a pass's change is to be sent: false only for a CQL hit
+         * (a change with {@code modified_at}) this stream already sent with
+         * the same {@code modified_at}, which the overlap of the next pass's
+         * cursor finds again.
+         */
+        boolean firstSend(ConfluenceChange change) {
+            if (!change.hasModifiedAt()) {
+                return true;
+            }
+            Timestamp before = modifiedSent.put(change.getEntity().getEntityId(),
+                    change.getModifiedAt());
+            return !change.getModifiedAt().equals(before);
+        }
+
+        /**
+         * Forgets the CQL hits modified before {@code cursor}: the next pass
+         * starts at that cursor and leaves them out.
+         */
+        void forgetModifiedBefore(String cursor) {
+            Timestamp at = ConfluenceMapper.timestamp(cursor);
+            if (at == null) {
+                return;
+            }
+            modifiedSent.values().removeIf(sent -> sent.getSeconds() < at.getSeconds()
+                    || sent.getSeconds() == at.getSeconds() && sent.getNanos() < at.getNanos());
         }
 
         void snapshot(ConfluenceSnapshot snapshot) {

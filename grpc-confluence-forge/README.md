@@ -74,11 +74,22 @@ to receive trashed/deleted events; the app makes no content or space writes.
 `read:app-data:confluence` and `write:app-data:confluence` cover the app
 property forwarding.
 
+## Labels
+
+The app subscribes to `avi:confluence:added:label` and
+`avi:confluence:removed:label`, which the Forge events reference lists with
+the scopes `read:confluence-content.summary` and
+`read:confluence-space.summary` (both held). A label change moves no content
+version and no CQL `lastmodified`, so no `Sync` pass finds it; these events
+are the only signal. The server re-reads the labelled page or blog post on
+each, and sends a removed label as a delete of its record. The event-to-scope
+map of `@forge/manifest` 13.9.1 does not list label events yet, and their
+delivery is not proven live.
+
 ## Not subscribed
 
-Label events and whiteboard, database, folder and smart link
-create/update/delete are not in the event list this app uses. They are picked
-up by the timer `Sync` pass.
+Whiteboard, database, folder and smart link create/update/delete are not in
+the event list this app uses. They are picked up by the timer `Sync` pass.
 
 ## Test
 

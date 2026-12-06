@@ -142,6 +142,8 @@ class ConfluenceLiveCoverageIT {
             Map.entry("CheckContentPermission", "v1 POST /rest/api/content/{id}/permission/check"),
             Map.entry("GetGroup", "v1 GET /rest/api/group/by-id"),
             Map.entry("ListGroups", "v1 GET /rest/api/group"),
+            Map.entry("SearchContent", "v1 GET /rest/api/search"),
+            Map.entry("SearchUsers", "v1 GET /rest/api/search/user"),
             Map.entry("ListGroupMembers", "v1 GET /rest/api/group/{groupId}/membersByGroupId"),
             Map.entry("ListUserGroups", "v1 GET /rest/api/user/memberof"),
             Map.entry("ListContentPermissions", "GET /{type}/{id}/permissions"),
@@ -587,6 +589,20 @@ class ConfluenceLiveCoverageIT {
                         .setSpaceId(spaceId).build()),
                 list -> "");
         groupsAndMembers(assignments);
+        stream("SearchContent", "SearchContent [pages of the space, two per call]", LIST_CAP,
+                s -> s.searchContent(SearchContentRequest.newBuilder()
+                        .setCql("space = \"" + spaceKey + "\" and type = page")
+                        .setPageSize(2).setMaxResults(LIST_CAP)
+                        .addExpand(SearchContentExpansion.SEARCH_CONTENT_EXPANSION_SPACE)
+                        .addExpand(SearchContentExpansion.SEARCH_CONTENT_EXPANSION_VERSION)
+                        .addExpand(SearchContentExpansion.SEARCH_CONTENT_EXPANSION_CONTAINER)
+                        .build()),
+                list -> join(list, r -> r.hasResult() ? r.getResult().getContent().getId()
+                        : "page of " + r.getPage().getTotalSize()));
+        stream("SearchUsers", "SearchUsers [type = user]", LIST_CAP,
+                s -> s.searchUsers(SearchUsersRequest.newBuilder().setCql("type = user")
+                        .setPageSize(2).setMaxResults(LIST_CAP).build()),
+                list -> list.size() + " messages");
         List<ListSpaceRolesResponse> roles = stream("ListSpaceRoles", "ListSpaceRoles", LIST_CAP,
                 s -> s.listSpaceRoles(ListSpaceRolesRequest.getDefaultInstance()),
                 list -> join(list, r -> r.getRole().getName()));

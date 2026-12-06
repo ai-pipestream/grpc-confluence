@@ -187,6 +187,7 @@ final class ForgeEventQueue {
                 .setContainerId(text(subject.path("container").path("id")))
                 .setContainerType(subject.path("container").path("type").asText(""))
                 .setLabelName(event.path("label").path("name").asText(""))
+                .setLabelId(text(event.path("label").path("id")))
                 .setOriginContentId(text(event.path("originContentId")))
                 .setPreviousParentId(text(event.path("prevContent").path("parentId")));
         JsonNode space = subject.has("space") ? subject.path("space") : event.path("space");

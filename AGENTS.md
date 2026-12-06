@@ -51,7 +51,7 @@ build. Do not change how tests are run.
   (`PermissionsDocTest`).
 - v1 routes are used only where v2 has none (groups and their members,
   attachments upload, labels, `permission/check`, space delete, page copy,
-  page archive).
+  page archive, CQL search and the current user's time zone for it).
 
 ## Tests
 

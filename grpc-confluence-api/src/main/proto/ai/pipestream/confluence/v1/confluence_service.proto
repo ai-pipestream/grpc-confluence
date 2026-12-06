@@ -18,6 +18,7 @@ import "ai/pipestream/confluence/v1/label.proto";
 import "ai/pipestream/confluence/v1/page.proto";
 import "ai/pipestream/confluence/v1/permission.proto";
 import "ai/pipestream/confluence/v1/property.proto";
+import "ai/pipestream/confluence/v1/search.proto";
 import "ai/pipestream/confluence/v1/space.proto";
 import "ai/pipestream/confluence/v1/task.proto";
 import "ai/pipestream/confluence/v1/user.proto";
@@ -285,6 +286,22 @@ service ConfluenceService {
   // v2: POST /user/access/check-access-by-email (a read; the body is just
   // the email list).
   rpc CheckAccessByEmail(CheckAccessByEmailRequest) returns (CheckAccessByEmailResponse);
+
+  // -------------------------------------------------------------- search --
+
+  // Content matching a CQL query, as a stream. Each page's results are
+  // followed by a SearchPage carrying the page's counts and the cursor of the
+  // next page; the stream follows Confluence's `next` links (cursor paging,
+  // never offsets). REST v2 has no CQL search. A query Confluence cannot
+  // parse fails with INVALID_ARGUMENT carrying Confluence's message.
+  // v1: GET /rest/api/search.
+  rpc SearchContent(SearchContentRequest) returns (stream SearchContentResponse);
+
+  // Users matching a CQL user query (`user`, `user.fullname`,
+  // `user.accountid`, `type = user`), as a stream that follows Confluence's
+  // `next` links. Each page's results are followed by a SearchPage.
+  // v1: GET /rest/api/search/user.
+  rpc SearchUsers(SearchUsersRequest) returns (stream SearchUsersResponse);
 
   // ------------------------------------------------------ classification --
 
@@ -2238,6 +2255,19 @@ message SyncRequest {
   bool include_bodies = 3;
   // Catalog connection to crawl. Empty = the process-default (env) connection.
   string connection_id = 4;
+  // When true and since_cursor is set, the incremental pass also runs a CQL
+  // search (v1 GET /rest/api/search) for the comments and attachments
+  // Confluence last modified at or after the cursor, and emits each one
+  // whose page or blog post the pass did not crawl in full, re-read through
+  // REST v2 (a 404 there is emitted as a delete). Comments and attachments
+  // do not change the version of the content they are on, so without this
+  // step an incremental pass does not see them. Each such change carries
+  // ConfluenceChange.modified_at. Labels are not found this way: a label
+  // change moves no version and no `lastmodified`; the change feed gets
+  // them from the Forge label events. Cost: one GET /rest/api/user/current
+  // (the time zone CQL dates are read in), the search pages, and one read
+  // per hit. WatchChanges passes always run it. Ignored on a full crawl.
+  bool cql_change_step = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2556,6 +2586,82 @@ message CheckAccessByEmailResponse {
   repeated string invalid_emails = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
+}
+
+// Request to search content with CQL.
+message SearchContentRequest {
+  // The CQL query (`cql`). Required. User fields (`user`, `user.fullname`,
+  // `user.accountid`, `user.userkey`) are not accepted by this route; use
+  // SearchUsers.
+  string cql = 1;
+  // The space, content and statuses to run the query against
+  // (`cqlcontext`); unset = not sent.
+  CqlContext cql_context = 2;
+  // Results per call (`limit`); 0 = the API default (25). Confluence may
+  // apply a lower system limit. At most 25 when BODY_EXPORT_VIEW or
+  // BODY_STYLED_VIEW is expanded.
+  int32 page_size = 3;
+  // The most results to stream in total; 0 = every result.
+  int32 max_results = 4;
+  // Start after the page whose SearchPage.next_cursor this is (`cursor`);
+  // empty = the first page.
+  string cursor = 5;
+  // How each excerpt is built (`excerpt`); UNSPECIFIED = the API default.
+  SearchExcerpt excerpt = 6;
+  // Properties of each matched content item to expand (`expand`).
+  repeated SearchContentExpansion expand = 7;
+  // Include content from archived spaces (`includeArchivedSpaces`).
+  bool include_archived_spaces = 8;
+  // Only content from archived spaces (`excludeCurrentSpaces`).
+  bool exclude_current_spaces = 9;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 10;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One message of a content search stream.
+message SearchContentResponse {
+  // A result, or the end of a page of results.
+  oneof item {
+    // One matched result.
+    SearchResult result = 1;
+    // The page the results before it belong to, sent after them.
+    SearchPage page = 2;
+  }
+}
+
+// Request to search users with CQL.
+message SearchUsersRequest {
+  // The CQL user query (`cql`). Required. Only user fields (`user`,
+  // `user.fullname`, `user.accountid`, `user.userkey`) and `type = user` are
+  // accepted by this route.
+  string cql = 1;
+  // Results per call (`limit`); 0 = the API default (25). Confluence may
+  // apply a lower system limit.
+  int32 page_size = 2;
+  // The most users to stream in total; 0 = every user.
+  int32 max_results = 3;
+  // Properties of each matched user to expand (`expand`).
+  repeated SearchUserExpansion expand = 4;
+  // Which kinds of user to return (`sitePermissionTypeFilter`);
+  // UNSPECIFIED = the API default.
+  SitePermissionTypeFilter site_permission_type_filter = 5;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 6;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One message of a user search stream.
+message SearchUsersResponse {
+  // A result, or the end of a page of results.
+  oneof item {
+    // One matched user, as a search result.
+    SearchResult result = 1;
+    // The page the results before it belong to, sent after them.
+    SearchPage page = 2;
+  }
 }
 
 // ============================================================================

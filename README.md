@@ -140,7 +140,8 @@ it needs, and which of that is proven against a real site.
 
 RPCs: `ListSpaces`, `GetPage`, `GetBlogPost`, `ListPages`, `ListBlogPosts`,
 `GetAttachment` (`include_content`, optional `CONFLUENCE_ATTACHMENT_MAX_BYTES` cap), `ListAttachments` (stream),
-`Sync` (stream), `ProbeConnection`. Handlers run on virtual threads.
+`SearchContent` and `SearchUsers` (CQL, streams; below), `Sync` (stream),
+`ProbeConnection`. Handlers run on virtual threads.
 `ProbeConnection` reports a failed probe in-band (`ok=false` +
 `error_message`); only catalog-resolution problems (unknown connection,
 wrong kind, missing credentials) fail the rpc.
@@ -163,6 +164,41 @@ emits again whatever changed inside the overlap, so consumers must treat a
 change as an upsert. A cursor stored by an older version may already be
 past edits that version skipped; one full `Sync` (empty `since_cursor`)
 picks them up.
+
+CQL search goes through REST v1, since REST v2 has no CQL search:
+`SearchContent` reads `GET /rest/api/search` and `SearchUsers`
+`GET /rest/api/search/user`. Both stream one message per result, and after
+each page of results a `SearchPage` with the page's counts and the cursor of
+the next page (`next_cursor`; hand it back as `SearchContentRequest.cursor`
+to continue). The stream follows the `next` link of each answer, adding any
+parameter of the first call that the link leaves out; it never sends a
+`start` offset. An empty `cql`, a negative `page_size` or `max_results`, an
+unset expansion, a context status the route does not take, and a
+`page_size` over 25 with a rendered body (`BODY_EXPORT_VIEW`,
+`BODY_STYLED_VIEW`) fail with `INVALID_ARGUMENT` naming the field before any
+call. A query Confluence cannot parse fails with `INVALID_ARGUMENT` whose
+description starts `cql:` and carries Confluence's message; 401 and 403 are
+`PERMISSION_DENIED`, and a 429 that outlasts the client's retries is
+`RESOURCE_EXHAUSTED` with `RetryInfo`.
+
+Comments and attachments do not change the version of the page or blog
+post they are on, so the newest-first walk of an incremental pass does not
+see them. With `SyncRequest.cql_change_step` (always on for the passes of
+`WatchChanges`), an incremental pass then searches
+`type in (comment, attachment) and lastmodified >= "<cursor>"` and emits
+each hit, read again through REST v2, unless its page or blog post was
+crawled in full in the same pass; a hit gone by then is emitted as a delete.
+CQL takes a date to the minute in the calling user's time zone, so the
+query starts at the cursor's minute in that zone (from
+`GET /rest/api/user/current`; twelve hours earlier, written as UTC, when the
+profile shows none), and every hit whose exact `lastModified` is before the
+cursor is dropped. Such a change carries `modified_at`, and `WatchChanges`
+sends one change per entity and `modified_at`, so a hit inside the overlap of
+two passes is sent once. A label change moves no version and no
+`lastmodified`, so CQL cannot see it: `WatchChanges` gets labels from the
+Forge `avi:confluence:added:label` and `removed:label` events, and a removed
+label is sent as a delete of its `page:<id>/label/<label id>` record. Any
+refused or unreadable page of the search fails the pass.
 
 With the Kafka sink on, every change and snapshot of a pass has to reach
 its topic. The producer retries on its own (`delivery.timeout.ms`); a record
@@ -319,6 +355,8 @@ the server's classpath the endpoint adds:
 
 ```
 confluence_list_spaces / confluence_get_page / confluence_list_attachments
+confluence_search      # ConfluenceService.SearchContent (CQL)
+confluence_search_users # ConfluenceService.SearchUsers (CQL)
 confluence_sync
 connection_test        # ConfluenceService.ProbeConnection
 ```

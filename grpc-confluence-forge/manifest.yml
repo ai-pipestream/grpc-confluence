@@ -38,6 +38,8 @@ modules:
         - avi:confluence:trashed:custom_content
         - avi:confluence:restored:custom_content
         - avi:confluence:deleted:custom_content
+        - avi:confluence:added:label
+        - avi:confluence:removed:label
         - avi:confluence:permissions_updated:whiteboard
         - avi:confluence:permissions_updated:database
         - avi:confluence:permissions_updated:embed

@@ -76,6 +76,12 @@ message ConfluenceChange {
   google.protobuf.Timestamp occurred_at = 6;
   // The Confluence event that caused this change, for WEBHOOK changes.
   ConfluenceEvent event = 7;
+  // When Confluence last modified the entity, as its CQL search reported
+  // it. Set only on the comments and attachments an incremental pass finds
+  // through its CQL step; WatchChanges sends one change per entity and
+  // modified_at, so a CQL hit seen again in the overlap of the next pass is
+  // not sent twice.
+  google.protobuf.Timestamp modified_at = 8;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -186,4 +192,6 @@ message ConfluenceEvent {
   bool self_generated = 17;
   // Content type of the container: page or blogpost.
   string container_type = 18;
+  // Label id, for label events.
+  string label_id = 19;
 }

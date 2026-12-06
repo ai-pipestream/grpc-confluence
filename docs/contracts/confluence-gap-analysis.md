@@ -51,6 +51,50 @@ Bodies are written as a typed `ContentBody` (an `AdfDocument` modelling every
 node and mark of the vendored ADF schema, storage XHTML, wiki markup, or raw
 custom content); property values as the typed `PropertyValue` tree.
 
+## 1b. CQL search
+
+REST v2 has no CQL search, so two more rpcs read REST v1 routes of the
+vendored v1 document:
+
+| rpc | Route | operationId |
+|---|---|---|
+| `SearchContent` (stream) | `GET /rest/api/search` | `searchByCQL` |
+| `SearchUsers` (stream) | `GET /rest/api/search/user` | `searchUser` |
+
+`GET /rest/api/search` is used for content rather than
+`GET /rest/api/content/search` (`searchContentByCQL`): it takes every
+option of the other route (`cql`, `cqlcontext`, `cursor`, `limit`,
+`expand`) plus `excerpt`, `includeArchivedSpaces` and
+`excludeCurrentSpaces`, and it answers spaces as well as content, with the
+result-level fields (`excerpt`, `lastModified`, `breadcrumbs`, containers,
+`score`). `/rest/api/content/search` has no rpc of its own; everything it
+answers is in a `SearchContent` result. User fields (`user`,
+`user.fullname`, `user.accountid`) are refused by `/rest/api/search`
+since the deprecation of 2020 and go through `SearchUsers`.
+
+Request options map one to one: `cql`, `cql_context` (`cqlcontext`:
+`spaceKey`, `contentId`, `contentStatuses`), `page_size` (`limit`),
+`cursor`, `excerpt` (enum of the six documented strategies), `expand`
+(typed `SearchContentExpansion` values, each mapped to typed `CqlContent`
+fields), `include_archived_spaces`, `exclude_current_spaces`; for users
+`expand` (`operations`, `personalSpace`) and `site_permission_type_filter`.
+Not exposed: `start` (paging follows the `next` link's cursor, never an
+offset), `next`/`prev` (the stream follows `next` itself), `_` (a cache
+buster), and `sitePermissionTypeFilter` on the content route (it filters
+users, which that route no longer returns). Results stream with a
+`SearchPage` after each page (`start`, `limit`, `size`, `totalSize`,
+`cqlQuery`, `searchDuration`, `archivedResultCount`, the next page's cursor
+and the page's own cursor).
+
+The incremental `Sync` pass can run a CQL step
+(`SyncRequest.cql_change_step`; always on in `WatchChanges`): a search for
+the comments and attachments modified at or after the cursor, which the
+newest-first page walk misses because they do not move the page's version.
+It adds `GET /rest/api/user/current` (the time zone CQL reads dates in) to
+the v1 routes in use. Label changes are not visible to CQL (no version, no
+`lastmodified`); the change feed takes them from the Forge
+`avi:confluence:added:label` / `removed:label` events.
+
 ## 1. Scope: reads and writes
 
 `ConfluenceService` covers both directions. Every v2 **read** route family gets one rpc, and the **write** routes are typed rpcs too: create, update, delete, move, and restore of content, comments, attachments, labels, and properties, plus classification, redaction, admin key, restriction, permission, and role mutation. Which writes are proven against a live site, and which the test tenant refuses, is listed in the live write report (`liveWriteTest`). Permission **reads** matter for search security trimming: the direct restriction state, the direct user/group grants, the space permission assignments and the space role assignments are what effective visibility is computed from.
@@ -200,6 +244,8 @@ One `ListComments` covers five route families via scope resolution (replies → 
 | `ListSpaceRoles` / `GetSpaceRole` / `ListSpaceRoleAssignments` / `GetSpaceRoleMode` | `GET /space-roles` / `GET /space-roles/{id}` / `GET /spaces/{id}/role-assignments` / `GET /space-role-mode` |
 | `ResolveContentTypes` | `POST /content/convert-ids-to-types` (≤100 ids per call; server chunks) |
 | `Sync`, `ProbeConnection` | crawler (unchanged) |
+| `SearchContent` | v1 `GET /rest/api/search` (section 1b) |
+| `SearchUsers` | v1 `GET /rest/api/search/user` (section 1b) |
 
 ## 9. Open questions for Kristian
 
