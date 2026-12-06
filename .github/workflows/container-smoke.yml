@@ -40,7 +40,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - name: Build full release image including tests
         working-directory: service
         env:

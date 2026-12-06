@@ -105,7 +105,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -221,7 +221,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -283,7 +283,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -315,13 +315,13 @@ jobs:
           else
             echo "No live write report was written." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: live-write-report
           path: grpc-confluence/grpc-confluence-service/build/live-write.md
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: confluence-recordings
@@ -363,12 +363,12 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
           cache: gradle
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
       - name: Deploy the Forge app and open its queue
@@ -494,13 +494,13 @@ jobs:
           else
             echo "No live change report was written." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: forge-manifest
           path: ${{ runner.temp }}/manifest.yml
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: live-changes-report
@@ -508,7 +508,7 @@ jobs:
             grpc-confluence/grpc-confluence-service/build/live-changes.md
             grpc-confluence/grpc-confluence-service/build/test-results/liveChangesTest/
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: confluence-recordings
@@ -548,7 +548,7 @@ jobs:
         run: |
           rm -rf grpc-confluence/grpc-confluence-service/src/test/resources/recordings/confluence \
             grpc-confluence/grpc-confluence-service/src/test/resources/recordings/confluence-changes
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: confluence-recordings
           run-id: ${{ inputs.import_recordings_run_id }}
@@ -578,7 +578,7 @@ jobs:
           fi
           echo "site host mentions: $(grep -rIlE --exclude=README.md 'atlassian\.net' . | wc -l) files"
           exit $fail
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -638,7 +638,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -667,7 +667,7 @@ jobs:
           else
             echo "No live ACL report was written." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: confluence-acl-recordings
@@ -705,7 +705,7 @@ jobs:
           persist-credentials: false
       - name: Drop the previous ACL recordings
         run: rm -rf grpc-confluence/grpc-confluence-service/src/test/resources/recordings/confluence-acl
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: confluence-acl-recordings
           run-id: ${{ inputs.import_acl_recordings_run_id }}
@@ -733,7 +733,7 @@ jobs:
           fi
           echo "site host mentions: $(grep -rIlE 'atlassian\.net' . | wc -l) files"
           exit $fail
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -786,7 +786,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
