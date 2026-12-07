@@ -455,7 +455,7 @@ Settings, Secrets and variables, Actions:
 | `CONFLUENCE_API_TOKEN` | yes |
 | `CONFLUENCE_BASE_URL` | no (defaults in the smoke test) |
 | `CONFLUENCE_SPACES` | no |
-| `GH_CONFLUENCE_NON_ADMIN_USER`, `GH_CONFLUENCE_NON_ADMIN_KEY` | no (the non-admin account and its scoped API token, for a `live_scoped_token` dispatch) |
+| `GH_CONFLUENCE_NON_ADMIN_USER`, `GH_CONFLUENCE_NON_ADMIN_KEY` | no (the non-admin account and its API token, scoped or not, for a `live_non_admin_token` dispatch) |
 
 Do not paste tokens into issues, PR text, or agent chat. GitHub redacts
 exact secret values in logs; the tests never print them.

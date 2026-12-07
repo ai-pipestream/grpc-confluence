@@ -74,9 +74,9 @@ Live runs go through `.github/workflows/ci.yml` `workflow_dispatch` inputs
 `run_live_acl`, `import_acl_recordings_run_id`, `run_live_changes` with
 `live_changes_group_member` and `forge_environment`, `run_live_coverage`;
 `live_minimal_account` runs the coverage and the account probe as the
-non-admin test account; `live_scoped_token` runs the smoke, coverage, write
-and ACL runs as the non-admin account with its scoped API token, through
-`CONFLUENCE_API_BASE_URL` on `api.atlassian.com`). Reviewers do not
+non-admin test account; `live_non_admin_token` runs the smoke, coverage, write
+and ACL runs as the non-admin account, through `CONFLUENCE_API_BASE_URL` on
+`api.atlassian.com` when its API token is a scoped one). Reviewers do not
 dispatch them. The live steps of the copy, archive and group write rpcs are
 in `ChangeScenarios`, not `WriteScenarios` (`ConfluenceWriteRoutes.CHANGE_SUITE`).
 The Forge app's development and production environments are both installed
