@@ -822,10 +822,28 @@ jobs:
         working-directory: grpc-confluence
         env:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
-          CONFLUENCE_EMAIL: ${{ inputs.live_minimal_account && secrets.CONFLUENCE_MIN_EMAIL || secrets.CONFLUENCE_EMAIL }}
-          CONFLUENCE_API_TOKEN: ${{ inputs.live_minimal_account && secrets.CONFLUENCE_MIN_API_TOKEN || secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_MIN_EMAIL: ${{ secrets.CONFLUENCE_MIN_EMAIL }}
+          CONFLUENCE_MIN_API_TOKEN: ${{ secrets.CONFLUENCE_MIN_API_TOKEN }}
+          MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
           CONFLUENCE_SPACES: ${{ secrets.CONFLUENCE_SPACES || 'CLAUDEGRPC' }}
         run: |
+          if [ "${MINIMAL_ACCOUNT}" = "true" ]; then
+            # Never fall back to the main account: that would report an admin's rights as the non-admin's.
+            if [ -z "${CONFLUENCE_MIN_EMAIL}" ] || [ -z "${CONFLUENCE_MIN_API_TOKEN}" ]; then
+              echo "::error::live_minimal_account is on, but CONFLUENCE_MIN_EMAIL (set: $([ -n "${CONFLUENCE_MIN_EMAIL}" ] && echo yes || echo no)) and CONFLUENCE_MIN_API_TOKEN (set: $([ -n "${CONFLUENCE_MIN_API_TOKEN}" ] && echo yes || echo no)) are not both set"
+              exit 1
+            fi
+            if [ "${CONFLUENCE_MIN_EMAIL}" = "${CONFLUENCE_EMAIL}" ]; then
+              echo "::error::CONFLUENCE_MIN_EMAIL holds the main account's address"
+              exit 1
+            fi
+            export CONFLUENCE_EMAIL="${CONFLUENCE_MIN_EMAIL}" CONFLUENCE_API_TOKEN="${CONFLUENCE_MIN_API_TOKEN}"
+            echo "account: the non-admin one"
+          else
+            echo "account: the main one"
+          fi
           if [ -z "${CONFLUENCE_EMAIL}" ] || [ -z "${CONFLUENCE_API_TOKEN}" ]; then
             echo "::error::the account's email and API token secrets are not set; the live coverage run needs them"
             exit 1
@@ -849,10 +867,29 @@ jobs:
       - name: Report the account's rights (read-only)
         env:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
-          CONFLUENCE_EMAIL: ${{ inputs.live_minimal_account && secrets.CONFLUENCE_MIN_EMAIL || secrets.CONFLUENCE_EMAIL }}
-          CONFLUENCE_API_TOKEN: ${{ inputs.live_minimal_account && secrets.CONFLUENCE_MIN_API_TOKEN || secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_MIN_EMAIL: ${{ secrets.CONFLUENCE_MIN_EMAIL }}
+          CONFLUENCE_MIN_API_TOKEN: ${{ secrets.CONFLUENCE_MIN_API_TOKEN }}
+          MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
         run: |
+          if [ "${MINIMAL_ACCOUNT}" = "true" ]; then
+            # Never fall back to the main account: that would report an admin's rights as the non-admin's.
+            if [ -z "${CONFLUENCE_MIN_EMAIL}" ] || [ -z "${CONFLUENCE_MIN_API_TOKEN}" ]; then
+              echo "::error::live_minimal_account is on, but CONFLUENCE_MIN_EMAIL (set: $([ -n "${CONFLUENCE_MIN_EMAIL}" ] && echo yes || echo no)) and CONFLUENCE_MIN_API_TOKEN (set: $([ -n "${CONFLUENCE_MIN_API_TOKEN}" ] && echo yes || echo no)) are not both set"
+              exit 1
+            fi
+            if [ "${CONFLUENCE_MIN_EMAIL}" = "${CONFLUENCE_EMAIL}" ]; then
+              echo "::error::CONFLUENCE_MIN_EMAIL holds the main account's address"
+              exit 1
+            fi
+            export CONFLUENCE_EMAIL="${CONFLUENCE_MIN_EMAIL}" CONFLUENCE_API_TOKEN="${CONFLUENCE_MIN_API_TOKEN}"
+            echo "account: the non-admin one"
+          else
+            echo "account: the main one"
+          fi
           get() { curl -sS -u "$CONFLUENCE_EMAIL:$CONFLUENCE_API_TOKEN" -H 'Accept: application/json' "$CONFLUENCE_BASE_URL$1"; }
+          echo "sign-in: HTTP $(curl -sS -o /dev/null -w '%{http_code}' -u "$CONFLUENCE_EMAIL:$CONFLUENCE_API_TOKEN" -H 'Accept: application/json' "$CONFLUENCE_BASE_URL/rest/api/user/current"), account type $(get '/rest/api/user/current' | jq -r '.type // "none"')"
           echo "site-wide operations of the account:"
           get '/rest/api/user/current?expand=operations' | jq -c '[.operations[]? | "\(.operation) \(.targetType)"] | unique'
           account=$(get '/rest/api/user/current' | jq -r '.accountId')
