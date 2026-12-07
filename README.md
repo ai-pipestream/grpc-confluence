@@ -474,11 +474,13 @@ Add the Microsoft tool jars too for one endpoint over both sources.
 The image's `lib/` (grpc-mcp's own runtime) comes first on the classpath,
 and protobuf generated classes fail to load on an older protobuf-java.
 The jars of this build need an image built from grpc-integration with
-protobuf-java 4.36.2 or later and grpc 1.86.0 or later: `main` from
-grpc-integration PR #9 on. `./gradlew check` runs
+protobuf-java 4.36.2 or later, grpc 1.86.0 or later and mcp-core 2.2.0 or
+later: `main` from grpc-integration PR #9 on. `./gradlew check` runs
 `:grpc-confluence-mcp:checkCoreImageRuntime`, which resolves grpc-mcp the
-way the image does and fails when its protobuf-java or grpc is older than
-the protoc and protoc-gen-grpc-java versions this build generates with.
+way the image does and fails when its protobuf-java, grpc or mcp-core is
+older than the protoc and protoc-gen-grpc-java versions this build
+generates with or the mcp-core it compiles against (a release candidate or
+milestone counts as older than its release).
 
 ## Proto lint (Buf)
 
