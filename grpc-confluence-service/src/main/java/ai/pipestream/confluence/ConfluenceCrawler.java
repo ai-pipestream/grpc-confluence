@@ -1685,14 +1685,14 @@ public final class ConfluenceCrawler {
 
     /**
      * Walks a v1 offset-paged list ({@code start}/{@code limit}) until a
-     * short page; a 4xx other than 429 keeps what was read and marks it
-     * incomplete.
+     * page shorter than the limit Confluence applied; a 4xx other than 429
+     * keeps what was read and marks it incomplete.
      */
     private SecurityRead<List<JsonNode>> walkOffsets(String path, String what)
             throws IOException, InterruptedException {
         List<JsonNode> results = new ArrayList<>();
         int pageSize = config.pageSize();
-        for (int start = 0; ; start += pageSize) {
+        for (int start = 0; ; ) {
             JsonNode page;
             try {
                 page = client.getList(path, Map.of("start", String.valueOf(start),
@@ -1707,9 +1707,10 @@ public final class ConfluenceCrawler {
             }
             JsonNode batch = page.path("results");
             batch.forEach(results::add);
-            if (batch.size() < pageSize) {
+            if (ConfluenceGrpcService.lastOffsetPage(page, pageSize)) {
                 return new SecurityRead<>(results, true);
             }
+            start += batch.size();
         }
     }
 

@@ -25,7 +25,7 @@
     "body" : {
       "json" : {
         "events" : [ {
-          "key" : "evt:001796649721805:f3108c86-4f35-4e30-8384-50a9b1adf461",
+          "key" : "evt:001796654376737:42e3d1ab-d14c-490b-b13f-5b95c6385222",
           "event" : {
             "atlassianId" : "account-1",
             "content" : {
@@ -46,7 +46,7 @@
                   "type" : "known",
                   "username" : "account-1"
                 },
-                "createdDate" : "2026-12-07T13:20:53.365Z",
+                "createdDate" : "2026-12-07T14:38:37.525Z",
                 "latest" : true,
                 "ownedBy" : {
                   "accountId" : "account-1",
@@ -65,7 +65,7 @@
                   "username" : "account-1"
                 }
               },
-              "id" : "41123932",
+              "id" : "42139751",
               "labels" : [ ],
               "space" : {
                 "alias" : "CLAUDEGRPC",
@@ -83,7 +83,7 @@
                 "type" : "global"
               },
               "status" : "current",
-              "title" : "pipestream-live-change-20261207T132045Z-df23fc8d",
+              "title" : "pipestream-live-change-20261207T143829Z-281c81d7",
               "type" : "page",
               "version" : {
                 "by" : {
@@ -103,7 +103,7 @@
                   "username" : "account-1"
                 },
                 "number" : 2,
-                "when" : "2026-12-07T13:21:19.843Z"
+                "when" : "2026-12-07T14:38:57.162Z"
               }
             },
             "context" : {
@@ -113,11 +113,11 @@
                 "enabled" : false
               }
             },
-            "eventCreatedDate" : "2026-12-07T13:21:59.075Z",
+            "eventCreatedDate" : "2026-12-07T14:39:32.150Z",
             "eventType" : "avi:confluence:removed:label",
             "label" : {
-              "id" : "41320518",
-              "name" : "lc-df23fc8d",
+              "id" : "41975882",
+              "name" : "lc-281c81d7",
               "prefix" : "global"
             },
             "permissions" : {
@@ -125,7 +125,7 @@
             },
             "selfGenerated" : false
           },
-          "expireTime" : "2026-12-14T13:22:02.000Z"
+          "expireTime" : "2026-12-14T14:39:36.000Z"
         } ]
       }
     }

@@ -1,0 +1,76 @@
+{
+  "scenario" : "content-states",
+  "sequence" : 10,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/space/CLAUDEGRPC/state/content",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    }, {
+      "name" : "start",
+      "value" : "0"
+    }, {
+      "name" : "state-id",
+      "value" : "41517144"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "id" : "42074436",
+          "type" : "page",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/42074436",
+          "base64EncodedAri" : "opaque-4",
+          "status" : "current",
+          "title" : "pipestream-live-write-20261207T142017Z-9dbe6e89 states",
+          "macroRenderedOutput" : { },
+          "extensions" : {
+            "position" : 2414
+          },
+          "_expandable" : {
+            "container" : "/rest/api/space/CLAUDEGRPC",
+            "metadata" : "",
+            "restrictions" : "/rest/api/content/42074436/restriction/byOperation",
+            "history" : "/rest/api/content/42074436/history",
+            "body" : "",
+            "version" : "",
+            "descendants" : "/rest/api/content/42074436/descendant",
+            "space" : "/rest/api/space/CLAUDEGRPC",
+            "childTypes" : "",
+            "schedulePublishInfo" : "",
+            "operations" : "",
+            "schedulePublishDate" : "",
+            "children" : "/rest/api/content/42074436/child",
+            "ancestors" : "",
+            "draftVersion" : ""
+          },
+          "_links" : {
+            "self" : "https://site-1.example.invalid/wiki/rest/api/content/42074436",
+            "tinyui" : "/x/RAGCAg",
+            "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/42074436",
+            "webui" : "/spaces/CLAUDEGRPC/pages/42074436/pipestream-live-write-20261207T142017Z-9dbe6e89+states",
+            "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/42074436"
+          }
+        } ],
+        "start" : 0,
+        "limit" : 25,
+        "size" : 1,
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki"
+        }
+      }
+    }
+  }
+}

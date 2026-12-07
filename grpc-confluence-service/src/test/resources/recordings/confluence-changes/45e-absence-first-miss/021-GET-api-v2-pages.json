@@ -1,0 +1,89 @@
+{
+  "scenario" : "45e-absence-first-miss",
+  "sequence" : 21,
+  "unordered" : 3,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    }, {
+      "name" : "space-id",
+      "value" : "41386201"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "authorId" : "account-1",
+          "parentType" : "page",
+          "parentId" : "41386377",
+          "ownerId" : "account-1",
+          "lastOwnerId" : null,
+          "createdAt" : "2026-12-07T14:58:24.568Z",
+          "version" : {
+            "number" : 1,
+            "message" : "",
+            "minorEdit" : false,
+            "authorId" : "account-1",
+            "createdAt" : "2026-12-07T14:58:24.568Z",
+            "ncsStepVersion" : "1"
+          },
+          "position" : 179,
+          "spaceId" : "41386201",
+          "body" : { },
+          "status" : "current",
+          "title" : "pipestream-live-change-20261207T143829Z-281c81d7 kept",
+          "id" : "41353377",
+          "_links" : {
+            "editui" : "/spaces/LC281C81D7/pages/edit-v2/41353377",
+            "webui" : "/spaces/LC281C81D7/pages/41353377/pipestream-live-change-20261207T143829Z-281c81d7+kept",
+            "edituiv2" : "/spaces/LC281C81D7/pages/edit-v2/41353377",
+            "tinyui" : "/x/oQB3Ag"
+          }
+        }, {
+          "authorId" : "account-1",
+          "parentType" : null,
+          "parentId" : null,
+          "ownerId" : "account-1",
+          "lastOwnerId" : null,
+          "createdAt" : "2026-12-07T14:51:58.880Z",
+          "version" : {
+            "number" : 1,
+            "message" : "",
+            "minorEdit" : false,
+            "authorId" : "account-1",
+            "createdAt" : "2026-12-07T14:51:58.880Z",
+            "ncsStepVersion" : null
+          },
+          "position" : 601,
+          "spaceId" : "41386201",
+          "body" : { },
+          "status" : "current",
+          "title" : "pipestream-live-change-20261207T143829Z-281c81d7 Home",
+          "id" : "41386377",
+          "_links" : {
+            "editui" : "/spaces/LC281C81D7/pages/edit-v2/41386377",
+            "webui" : "/spaces/LC281C81D7/overview",
+            "edituiv2" : "/spaces/LC281C81D7/pages/edit-v2/41386377",
+            "tinyui" : "/x/iYF3Ag"
+          }
+        } ],
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

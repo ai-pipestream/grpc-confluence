@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/41320536",
+    "path" : "/wiki/api/v2/pages/41025662",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -23,35 +23,35 @@
       "json" : {
         "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "40927282",
+        "parentId" : "41615525",
         "subtype" : "live",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T13:34:18.147Z",
+        "createdAt" : "2026-12-07T14:51:38.586Z",
+        "position" : 882568719,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T13:34:18.147Z",
+          "createdAt" : "2026-12-07T14:51:38.586Z",
           "ncsStepVersion" : "1"
         },
-        "position" : 835445137,
-        "id" : "41320536",
+        "id" : "41025662",
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Live doc of pipestream-live-change-20261207T132045Z-df23fc8d.</p>"
+            "value" : "<p>Live doc of pipestream-live-change-20261207T143829Z-281c81d7.</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-change-20261207T132045Z-df23fc8d live",
+        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 live",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/41320536/pipestream-live-change-20261207T132045Z-df23fc8d+live",
-          "webui" : "/spaces/CLAUDEGRPC/pages/41320536/pipestream-live-change-20261207T132045Z-df23fc8d+live",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/41320536/pipestream-live-change-20261207T132045Z-df23fc8d+live",
-          "tinyui" : "/x/WIB2Ag",
+          "editui" : "/spaces/CLAUDEGRPC/pages/41025662/pipestream-live-change-20261207T143829Z-281c81d7+live",
+          "webui" : "/spaces/CLAUDEGRPC/pages/41025662/pipestream-live-change-20261207T143829Z-281c81d7+live",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/41025662/pipestream-live-change-20261207T143829Z-281c81d7+live",
+          "tinyui" : "/x/fgByAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

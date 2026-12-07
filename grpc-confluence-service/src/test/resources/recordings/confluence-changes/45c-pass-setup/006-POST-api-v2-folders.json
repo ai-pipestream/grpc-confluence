@@ -13,9 +13,9 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "spaceId" : "42074152",
-        "title" : "pipestream-live-change-20261207T132045Z-df23fc8d removed folder",
-        "parentId" : "42139681"
+        "spaceId" : "41386201",
+        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 removed folder",
+        "parentId" : "41353377"
       }
     }
   },
@@ -26,29 +26,29 @@
     },
     "body" : {
       "json" : {
-        "id" : "41943089",
+        "id" : "42467416",
         "type" : "folder",
-        "parentId" : "42139681",
-        "title" : "pipestream-live-change-20261207T132045Z-df23fc8d removed folder",
+        "parentId" : "41353377",
+        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 removed folder",
         "parentType" : "page",
-        "position" : 233006629,
+        "position" : 525346003,
         "authorId" : "account-1",
         "ownerId" : "account-1",
-        "createdAt" : 1796650691339,
+        "createdAt" : 1796655507088,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T13:38:11.339Z"
+          "createdAt" : "2026-12-07T14:58:27.088Z"
         },
         "status" : "current",
-        "spaceId" : "42074152",
+        "spaceId" : "41386201",
         "_links" : {
-          "editui" : "/spaces/LCDF23FC8D/folder/41943089",
-          "webui" : "/spaces/LCDF23FC8D/folder/41943089",
-          "edituiv2" : "/spaces/LCDF23FC8D/folder/41943089",
-          "tinyui" : "/x/MQCAAg",
+          "editui" : "/spaces/LC281C81D7/folder/42467416",
+          "webui" : "/spaces/LC281C81D7/folder/42467416",
+          "edituiv2" : "/spaces/LC281C81D7/folder/42467416",
+          "tinyui" : "/x/WACIAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

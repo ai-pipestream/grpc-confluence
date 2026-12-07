@@ -1,0 +1,37 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 7,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/space/LW9DBE6E89/settings",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "routeOverrideEnabled" : false,
+        "isPdfExportNoCodeStylingOptedIn" : true,
+        "editor" : {
+          "page" : "v2",
+          "blogpost" : "v2",
+          "default" : "v2"
+        },
+        "spaceKey" : "LW9DBE6E89",
+        "_links" : {
+          "self" : "https://site-1.example.invalid/wiki/rest/api/space/LW9DBE6E89/settings",
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki"
+        }
+      }
+    }
+  }
+}

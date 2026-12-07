@@ -144,6 +144,16 @@ class ConfluenceLiveCoverageIT {
             Map.entry("ListGroups", "v1 GET /rest/api/group"),
             Map.entry("SearchContent", "v1 GET /rest/api/search"),
             Map.entry("SearchUsers", "v1 GET /rest/api/search/user"),
+            Map.entry("GetContentState", "v1 GET /rest/api/content/{id}/state"),
+            Map.entry("GetAvailableContentStates", "v1 GET /rest/api/content/{id}/state/available"),
+            Map.entry("ListCustomContentStates", "v1 GET /rest/api/content-states"),
+            Map.entry("ListSpaceContentStates", "v1 GET /rest/api/space/{spaceKey}/state"),
+            Map.entry("GetContentStateSettings", "v1 GET /rest/api/space/{spaceKey}/state/settings"),
+            Map.entry("ListContentWithState", "v1 GET /rest/api/space/{spaceKey}/state/content"),
+            Map.entry("GetSpaceSettings", "v1 GET /rest/api/space/{spaceKey}/settings"),
+            Map.entry("SearchGroups", "v1 GET /rest/api/group/picker"),
+            Map.entry("ListLongRunningTasks", "v1 GET /rest/api/longtask"),
+            Map.entry("GetAnonymousUser", "v1 GET /rest/api/user/anonymous"),
             Map.entry("ListGroupMembers", "v1 GET /rest/api/group/{groupId}/membersByGroupId"),
             Map.entry("ListUserGroups", "v1 GET /rest/api/user/memberof"),
             Map.entry("ListContentPermissions", "GET /{type}/{id}/permissions"),
@@ -603,6 +613,52 @@ class ConfluenceLiveCoverageIT {
                 s -> s.searchUsers(SearchUsersRequest.newBuilder().setCql("type = user")
                         .setPageSize(2).setMaxResults(LIST_CAP).build()),
                 list -> list.size() + " messages");
+        unary("GetContentState", "GetContentState",
+                s -> s.getContentState(GetContentStateRequest.newBuilder().setContentId(pageId).build()),
+                r -> r.getAssignment().hasState() ? "state " + r.getAssignment().getState().getId()
+                        : "no state");
+        unary("GetAvailableContentStates", "GetAvailableContentStates",
+                s -> s.getAvailableContentStates(GetAvailableContentStatesRequest.newBuilder()
+                        .setContentId(pageId).build()),
+                r -> r.getSpaceContentStatesCount() + " space state(s), "
+                        + r.getCustomContentStatesCount() + " custom state(s)");
+        stream("ListCustomContentStates", "ListCustomContentStates", LIST_CAP,
+                s -> s.listCustomContentStates(ListCustomContentStatesRequest.getDefaultInstance()),
+                list -> "");
+        List<ListSpaceContentStatesResponse> spaceStates = stream("ListSpaceContentStates",
+                "ListSpaceContentStates", LIST_CAP,
+                s -> s.listSpaceContentStates(ListSpaceContentStatesRequest.newBuilder()
+                        .setSpaceKey(spaceKey).build()),
+                list -> join(list, r -> String.valueOf(r.getState().getId())));
+        unary("GetContentStateSettings", "GetContentStateSettings",
+                s -> s.getContentStateSettings(GetContentStateSettingsRequest.newBuilder()
+                        .setSpaceKey(spaceKey).build()),
+                r -> "states allowed: " + r.getSettings().getContentStatesAllowed());
+        if (spaceStates == null || spaceStates.isEmpty()) {
+            skip("ListContentWithState", "the space suggests no content state");
+        } else {
+            long stateId = spaceStates.get(0).getState().getId();
+            stream("ListContentWithState", "ListContentWithState [first space state]", LIST_CAP,
+                    s -> s.listContentWithState(ListContentWithStateRequest.newBuilder()
+                            .setSpaceKey(spaceKey).setStateId(stateId).setPageSize(2)
+                            .setMaxResults(LIST_CAP).build()),
+                    list -> join(list, r -> r.getContent().getId()));
+        }
+        unary("GetSpaceSettings", "GetSpaceSettings",
+                s -> s.getSpaceSettings(GetSpaceSettingsRequest.newBuilder().setSpaceKey(spaceKey).build()),
+                r -> "route override: " + r.getSettings().getRouteOverrideEnabled());
+        stream("SearchGroups", "SearchGroups [query \"a\", with the total]", LIST_CAP,
+                s -> s.searchGroups(SearchGroupsRequest.newBuilder().setQuery("a").setPageSize(2)
+                        .setMaxResults(LIST_CAP).setReturnTotalSize(true).build()),
+                list -> list.size() + " messages");
+        stream("ListLongRunningTasks", "ListLongRunningTasks", LIST_CAP,
+                s -> s.listLongRunningTasks(ListLongRunningTasksRequest.newBuilder().setPageSize(2)
+                        .setMaxResults(LIST_CAP).build()),
+                list -> "");
+        unary("GetAnonymousUser", "GetAnonymousUser",
+                s -> s.getAnonymousUser(GetAnonymousUserRequest.newBuilder()
+                        .setIncludeOperations(true).build()),
+                r -> r.getUser().getType() + ", " + r.getUser().getOperationsCount() + " operation(s)");
         List<ListSpaceRolesResponse> roles = stream("ListSpaceRoles", "ListSpaceRoles", LIST_CAP,
                 s -> s.listSpaceRoles(ListSpaceRolesRequest.getDefaultInstance()),
                 list -> join(list, r -> r.getRole().getName()));

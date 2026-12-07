@@ -51,7 +51,11 @@ build. Do not change how tests are run.
   (`PermissionsDocTest`).
 - v1 routes are used only where v2 has none (groups and their members,
   attachments upload, labels, `permission/check`, space delete, page copy,
-  page archive, CQL search and the current user's time zone for it).
+  page archive, CQL search and the current user's time zone for it, and the
+  routes of section 1d of the gap analysis: content states, page move with
+  a position, page tree delete, version restore and delete, attachment
+  properties, space update, settings, labels and classic permissions, the
+  group picker, the task list and the anonymous user).
 
 ## Tests
 
@@ -103,7 +107,17 @@ on the test site and both receive its events, so run one change run at a time.
   `permissions_updated:space` just before `deleted:space`, and setting a
   space role assignment that is already held fires nothing; a new
   attachment version fires `updated:attachment`; restoring a blog post from
-  the trash fires `restored:blogpost`.
+  the trash fires `restored:blogpost`; a v1 move with a position
+  (`MovePage`) fires `moved:page`, also when it only reorders siblings;
+  moving a principal to another space role fired no
+  `permissions_updated:space` within three minutes; a content state removal
+  that names no `status` answers 400; an attachment properties update takes
+  version current + 1 and leaves the version where it was; an upload to an
+  attachment id adds a version; a site on space roles refuses the classic
+  space permission removal (400 `InvalidRbacOperationException`), so
+  `AddSpacePermission` and `RemoveSpacePermission` are not proven live;
+  `SetSpaceCustomContentPermissions` is refused to an API token (400, apps
+  only).
 - App property rpcs are served to Forge apps only, so they go through the
   Forge `app-api` trigger (`CONFLUENCE_FORGE_APP_URL` /
   `CONFLUENCE_FORGE_APP_SECRET`).

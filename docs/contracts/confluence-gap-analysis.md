@@ -35,7 +35,8 @@ document (`docs/upstream/atlassian/confluence-v1.json`): `AddLabels` and
 eleventh is the streamed `UploadAttachment`
 (`POST`/`PUT /rest/api/content/{id}/child/attachment`). The v1 read
 `ListGroups` (`GET /rest/api/group`) lists every group of the site.
-`Mutate` streams any unary write.
+`Mutate` streams any unary write. Section 1d adds the v1 routes that have
+no v2 counterpart at all.
 
 | v2 group | Operations | Rpcs |
 |---|---|---|
@@ -186,6 +187,54 @@ page events carry `subType: "live"` for a live doc
 (held). `permissions_updated:attachment`, `:comment` and `:embed` are not
 in the reference but are in the event-to-scope map of `@forge/manifest`,
 so they stay subscribed.
+
+## 1d. REST v1 routes with no v2 counterpart (2026-12-07)
+
+The vendored v1 document has 130 operations. 22 were served before this
+section, 22 more are the same thing as a v2 rpc (restrictions, space
+create, label reads) and 5 are served to apps only (dynamic modules, user
+email). The other 81 get typed rpcs in three groups; the first is in.
+
+| Rpc | v1 route | operationId |
+|---|---|---|
+| `GetContentState` | `GET /rest/api/content/{id}/state` | `getContentState` |
+| `SetContentState` | `PUT /rest/api/content/{id}/state` | `setContentState` |
+| `RemoveContentState` | `DELETE /rest/api/content/{id}/state` | `removeContentState` |
+| `GetAvailableContentStates` | `GET /rest/api/content/{id}/state/available` | `getAvailableContentStates` |
+| `ListCustomContentStates` (stream) | `GET /rest/api/content-states` | `getCustomContentStates` |
+| `ListSpaceContentStates` (stream) | `GET /rest/api/space/{spaceKey}/state` | `getSpaceContentStates` |
+| `GetContentStateSettings` | `GET /rest/api/space/{spaceKey}/state/settings` | `getContentStateSettings` |
+| `ListContentWithState` (stream) | `GET /rest/api/space/{spaceKey}/state/content` | `getContentsWithState` |
+| `MovePage` | `PUT /rest/api/content/{pageId}/move/{position}/{targetId}` | `movePage` |
+| `DeletePageTree` | `DELETE /rest/api/content/{id}/pageTree` | `deletePageTree` |
+| `RestoreContentVersion` | `POST /rest/api/content/{id}/version` | `restoreContentVersion` |
+| `DeleteContentVersion` | `DELETE /rest/api/content/{id}/version/{versionNumber}` | `deleteContentVersion` |
+| `UpdateAttachmentProperties` | `PUT /rest/api/content/{id}/child/attachment/{attachmentId}` | `updateAttachmentProperties` |
+| `UploadAttachment` with `attachment_id` (stream) | `POST /rest/api/content/{id}/child/attachment/{attachmentId}/data` | `updateAttachmentData` |
+| `UpdateSpace` | `PUT /rest/api/space/{spaceKey}` | `updateSpace` |
+| `GetSpaceSettings`, `UpdateSpaceSettings` | `GET`, `PUT /rest/api/space/{spaceKey}/settings` | `getSpaceSettings`, `updateSpaceSettings` |
+| `AddSpaceLabels`, `RemoveSpaceLabel` | `POST`, `DELETE /rest/api/space/{spaceKey}/label` | `addLabelsToSpace`, `deleteLabelFromSpace` |
+| `AddSpacePermission` | `POST /rest/api/space/{spaceKey}/permission` | `addPermissionToSpace` |
+| `SetSpaceCustomContentPermissions` | `POST /rest/api/space/{spaceKey}/permission/custom-content` | `addCustomContentPermissions` |
+| `RemoveSpacePermission` | `DELETE /rest/api/space/{spaceKey}/permission/{id}` | `removePermission` |
+| `SearchGroups` (stream) | `GET /rest/api/group/picker` | `searchGroups` |
+| `ListLongRunningTasks` (stream) | `GET /rest/api/longtask` | `getTasks` |
+| `GetAnonymousUser` | `GET /rest/api/user/anonymous` | `getAnonymousUser` |
+
+`ConfluenceWriteRpcTest` asserts each unary write against the v1 document;
+`ConfluenceV1RoutesRpcTest` calls every rpc of the table against the fake
+server. `SetSpaceCustomContentPermissions` is served by Confluence to the
+app that owns the custom content types only.
+
+Not exposed: `expand=content` of the version restore, the `status` and
+`extensions` properties of the attachment properties body, and
+`contentMode: null` of the space settings update;
+`docs/contracts/confluence-fidelity.md` lists every response property with
+its field.
+
+Not built yet: watches (12 operations), templates (6), relations (5), user
+properties (5), blueprint drafts (2), audit (6), themes (6), look and feel
+and system info (5), body conversion (4), macro body (3), analytics (2).
 
 ## 2. Endpoint-group coverage: before → after
 

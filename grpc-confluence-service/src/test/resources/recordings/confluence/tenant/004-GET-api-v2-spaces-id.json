@@ -1,0 +1,48 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 4,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/spaces/42106994",
+    "query" : [ {
+      "name" : "description-format",
+      "value" : "plain"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "spaceOwnerId" : "account-1",
+        "authorId" : "account-1",
+        "homepageId" : "42107100",
+        "createdAt" : "2026-12-07T14:31:21.430Z",
+        "icon" : null,
+        "description" : {
+          "plain" : {
+            "representation" : "plain",
+            "value" : "Renamed by the live write run pipestream-live-write-20261207T142947Z-532775f2"
+          }
+        },
+        "status" : "current",
+        "name" : "pipestream-live-write-20261207T142947Z-532775f2 renamed",
+        "key" : "LW532775F2",
+        "id" : "42106994",
+        "type" : "global",
+        "_links" : {
+          "webui" : "/spaces/LW532775F2",
+          "base" : "https://site-1.example.invalid/wiki"
+        },
+        "currentActiveAlias" : "LW532775F2"
+      }
+    }
+  }
+}

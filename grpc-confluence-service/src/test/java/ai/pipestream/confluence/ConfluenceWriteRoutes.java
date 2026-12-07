@@ -186,7 +186,35 @@ final class ConfluenceWriteRoutes {
             Map.entry("AddGroupMember", List.of(
                     "POST /rest/api/group/userByGroupId")),
             Map.entry("RemoveGroupMember", List.of(
-                    "DELETE /rest/api/group/userByGroupId")));
+                    "DELETE /rest/api/group/userByGroupId")),
+            Map.entry("SetContentState", List.of(
+                    "PUT /rest/api/content/{id}/state")),
+            Map.entry("RemoveContentState", List.of(
+                    "DELETE /rest/api/content/{id}/state")),
+            Map.entry("MovePage", List.of(
+                    "PUT /rest/api/content/{pageId}/move/{position}/{targetId}")),
+            Map.entry("DeletePageTree", List.of(
+                    "DELETE /rest/api/content/{id}/pageTree")),
+            Map.entry("RestoreContentVersion", List.of(
+                    "POST /rest/api/content/{id}/version")),
+            Map.entry("DeleteContentVersion", List.of(
+                    "DELETE /rest/api/content/{id}/version/{versionNumber}")),
+            Map.entry("UpdateAttachmentProperties", List.of(
+                    "PUT /rest/api/content/{id}/child/attachment/{attachmentId}")),
+            Map.entry("UpdateSpace", List.of(
+                    "PUT /rest/api/space/{spaceKey}")),
+            Map.entry("UpdateSpaceSettings", List.of(
+                    "PUT /rest/api/space/{spaceKey}/settings")),
+            Map.entry("AddSpaceLabels", List.of(
+                    "POST /rest/api/space/{spaceKey}/label")),
+            Map.entry("RemoveSpaceLabel", List.of(
+                    "DELETE /rest/api/space/{spaceKey}/label")),
+            Map.entry("AddSpacePermission", List.of(
+                    "POST /rest/api/space/{spaceKey}/permission")),
+            Map.entry("SetSpaceCustomContentPermissions", List.of(
+                    "POST /rest/api/space/{spaceKey}/permission/custom-content")),
+            Map.entry("RemoveSpacePermission", List.of(
+                    "DELETE /rest/api/space/{spaceKey}/permission/{id}")));
 
     /** Write rpcs whose live steps are in {@link ChangeScenarios}, next to the events they cause. */
     static final Set<String> CHANGE_SUITE = Set.of("CopyPage", "CopyPageHierarchy", "ArchivePages",

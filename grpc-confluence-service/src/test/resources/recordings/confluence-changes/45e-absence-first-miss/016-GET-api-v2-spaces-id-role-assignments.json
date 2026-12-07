@@ -5,7 +5,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/spaces/42074152/role-assignments",
+    "path" : "/wiki/api/v2/spaces/41386201/role-assignments",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
@@ -23,7 +23,7 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "roleId" : "6820786b-b8db-4102-b789-dcb45cba7c83",
+          "roleId" : "0c103ff5-44d0-4b2a-b80d-8690442c95f0",
           "principal" : {
             "principalType" : "USER",
             "principalId" : "account-5"

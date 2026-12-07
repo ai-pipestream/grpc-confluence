@@ -1,0 +1,60 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 9,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/spaces/42106994",
+    "query" : [ {
+      "name" : "include-labels",
+      "value" : "true"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "spaceOwnerId" : "account-1",
+        "authorId" : "account-1",
+        "homepageId" : "42107100",
+        "createdAt" : "2026-12-07T14:31:21.430Z",
+        "labels" : {
+          "results" : [ {
+            "prefix" : "global",
+            "name" : "live-space-532775f2",
+            "id" : "42369074"
+          }, {
+            "prefix" : "global",
+            "name" : "live-space-532775f2-b",
+            "id" : "42369076"
+          } ],
+          "meta" : {
+            "hasMore" : false
+          },
+          "_links" : {
+            "self" : "/api/v2/spaces/42106994/labels"
+          }
+        },
+        "icon" : null,
+        "description" : { },
+        "status" : "current",
+        "name" : "pipestream-live-write-20261207T142947Z-532775f2 renamed",
+        "key" : "LW532775F2",
+        "id" : "42106994",
+        "type" : "global",
+        "_links" : {
+          "webui" : "/spaces/LW532775F2",
+          "base" : "https://site-1.example.invalid/wiki"
+        },
+        "currentActiveAlias" : "LW532775F2"
+      }
+    }
+  }
+}

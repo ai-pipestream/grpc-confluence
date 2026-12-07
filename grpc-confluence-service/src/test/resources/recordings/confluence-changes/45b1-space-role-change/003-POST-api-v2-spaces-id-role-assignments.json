@@ -1,0 +1,44 @@
+{
+  "scenario" : "45b1-space-role-change",
+  "sequence" : 3,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/spaces/41386201/role-assignments",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : [ {
+        "principal" : {
+          "principalType" : "USER",
+          "principalId" : "account-5"
+        },
+        "roleId" : "0c103ff5-44d0-4b2a-b80d-8690442c95f0"
+      } ]
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "roleId" : "0c103ff5-44d0-4b2a-b80d-8690442c95f0",
+          "principal" : {
+            "principalType" : "USER",
+            "principalId" : "account-5"
+          }
+        } ],
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

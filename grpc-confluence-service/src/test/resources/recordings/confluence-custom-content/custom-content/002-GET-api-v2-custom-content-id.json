@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/custom-content/37322836",
+    "path" : "/wiki/api/v2/custom-content/42401795",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -21,18 +21,18 @@
     },
     "body" : {
       "json" : {
-        "id" : "37322836",
+        "id" : "42401795",
         "type" : "forge:d16971ce-921a-40d5-a97b-84b84a4cbfe1:b5506979-43d3-4c0e-9bd5-60f77934bdf3:pipestream-record",
         "status" : "current",
-        "title" : "pipestream-live-write-20261127T182316Z-aa79d29c custom",
-        "createdAt" : "2026-11-27T18:24:06.087Z",
+        "title" : "pipestream-live-write-20261207T142017Z-9dbe6e89 custom",
+        "createdAt" : "2026-12-07T14:21:16.377Z",
         "authorId" : "account-1",
         "spaceId" : "7798786",
-        "pageId" : "37716000",
+        "pageId" : "41255108",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>custom pipestream-live-write-20261127T182316Z-aa79d29c</p>"
+            "value" : "<p>custom pipestream-live-write-20261207T142017Z-9dbe6e89</p>"
           }
         },
         "version" : {
@@ -40,10 +40,10 @@
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-11-27T18:24:06.087Z"
+          "createdAt" : "2026-12-07T14:21:16.377Z"
         },
         "_links" : {
-          "webui" : "/display/CLAUDEGRPC/customcontent/37322836",
+          "webui" : "/display/CLAUDEGRPC/customcontent/42401795",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

@@ -7,7 +7,7 @@
     "path" : "/wiki/rest/api/group/by-id",
     "query" : [ {
       "name" : "id",
-      "value" : "bd38f486-4f5d-4ea4-9db2-a5beefc9a608"
+      "value" : "5d1b61d4-f723-4f14-b4ca-1ec2f012cd75"
     } ],
     "headers" : {
       "accept" : "application/json"
@@ -21,14 +21,14 @@
     },
     "body" : {
       "json" : {
-        "id" : "bd38f486-4f5d-4ea4-9db2-a5beefc9a608",
-        "name" : "pipestream-live-change-20261207T132045Z-df23fc8d-group",
+        "id" : "5d1b61d4-f723-4f14-b4ca-1ec2f012cd75",
+        "name" : "pipestream-live-change-20261207T143829Z-281c81d7-group",
         "managedBy" : "ADMINS",
         "usageType" : "USERBASE_GROUP",
-        "resourceAri" : "ari:cloud:identity::group/bd38f486-4f5d-4ea4-9db2-a5beefc9a608",
+        "resourceAri" : "ari:cloud:identity::group/5d1b61d4-f723-4f14-b4ca-1ec2f012cd75",
         "type" : "group",
         "_links" : {
-          "self" : "https://site-1.example.invalid/wiki/rest/experimental/group/pipestream-live-change-20261207T132045Z-df23fc8d-group",
+          "self" : "https://site-1.example.invalid/wiki/rest/experimental/group/pipestream-live-change-20261207T143829Z-281c81d7-group",
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki"
         }

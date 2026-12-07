@@ -4,7 +4,7 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/footer-comments/41025565",
+    "path" : "/wiki/api/v2/footer-comments/42500124",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"

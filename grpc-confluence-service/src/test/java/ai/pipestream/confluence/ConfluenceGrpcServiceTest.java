@@ -1877,7 +1877,10 @@ class ConfluenceGrpcServiceTest {
 
         assertThat(task).isEqualTo(LongRunningTask.newBuilder().setId("77").setNameKey("space.delete")
                 .setElapsedTimeMs(1234).setPercentageComplete(100).setSuccessful(true).setFinished(true)
-                .setStatus("done").addMessages("Space removed").addErrors("one page skipped").build());
+                .setStatus("done").addMessages("Space removed").addErrors("one page skipped")
+                .addMessageDetails(LongRunningTaskMessage.newBuilder().setTranslation("Space removed"))
+                .addErrorDetails(LongRunningTaskMessage.newBuilder()
+                        .setTranslation("one page skipped")).build());
         assertInvalid(() -> stub.getLongRunningTask(GetLongRunningTaskRequest.getDefaultInstance()));
     }
 

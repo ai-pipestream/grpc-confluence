@@ -49,7 +49,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "lastModified" : "2026-12-07T14:59:18.966Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -79,7 +79,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "lastModified" : "2026-12-07T14:59:18.966Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -87,7 +87,7 @@
             "accountId" : "account-1",
             "accountType" : "atlassian",
             "email" : "user-1@example.invalid",
-            "publicName" : "User 1",
+            "publicName" : "User 2",
             "timeZone" : "America/New_York",
             "profilePicture" : {
               "path" : "/avatars/avatar-1.png",
@@ -95,7 +95,7 @@
               "height" : 48,
               "isDefault" : false
             },
-            "displayName" : "User 1",
+            "displayName" : "User 2",
             "isExternalCollaborator" : false,
             "_expandable" : {
               "operations" : "",
@@ -105,27 +105,27 @@
               "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
             }
           },
-          "title" : "User 1",
+          "title" : "User 2",
           "excerpt" : "",
           "url" : "/people/account-1",
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "lastModified" : "2026-12-07T14:59:18.966Z",
           "score" : 0.0
         }, {
           "user" : {
             "type" : "known",
             "accountId" : "account-7",
             "accountType" : "atlassian",
-            "publicName" : "User 1",
+            "publicName" : "User 2",
             "profilePicture" : {
               "path" : "/avatars/avatar-3.png",
               "width" : 48,
               "height" : 48,
               "isDefault" : false
             },
-            "displayName" : "User 1",
+            "displayName" : "User 2",
             "isExternalCollaborator" : false,
             "_expandable" : {
               "operations" : "",
@@ -135,13 +135,13 @@
               "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-7"
             }
           },
-          "title" : "User 1",
+          "title" : "User 2",
           "excerpt" : "",
           "url" : "/people/account-7",
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "lastModified" : "2026-12-07T14:59:18.966Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -171,7 +171,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "lastModified" : "2026-12-07T14:59:18.966Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -201,7 +201,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "lastModified" : "2026-12-07T14:59:18.966Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -231,7 +231,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "lastModified" : "2026-12-07T14:59:18.966Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -261,7 +261,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "lastModified" : "2026-12-07T14:59:18.966Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -291,7 +291,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "lastModified" : "2026-12-07T14:59:18.966Z",
           "score" : 0.0
         } ],
         "start" : 0,
@@ -299,7 +299,7 @@
         "size" : 9,
         "totalSize" : 9,
         "cqlQuery" : "type = user",
-        "searchDuration" : 88,
+        "searchDuration" : 107,
         "archivedResultCount" : 0,
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki",

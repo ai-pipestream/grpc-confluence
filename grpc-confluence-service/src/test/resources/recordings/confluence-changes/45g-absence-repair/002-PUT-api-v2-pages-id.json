@@ -4,7 +4,7 @@
   "request" : {
     "method" : "PUT",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/42172417",
+    "path" : "/wiki/api/v2/pages/41025685",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -13,12 +13,12 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "id" : "42172417",
+        "id" : "41025685",
         "status" : "current",
-        "title" : "pipestream-live-change-20261207T132045Z-df23fc8d trashed",
+        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 trashed",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>The trashed page of pipestream-live-change-20261207T132045Z-df23fc8d, restored.</p>"
+          "value" : "<p>The trashed page of pipestream-live-change-20261207T143829Z-281c81d7, restored.</p>"
         },
         "version" : {
           "number" : 2
@@ -33,36 +33,36 @@
     },
     "body" : {
       "json" : {
-        "authorId" : "account-1",
         "parentType" : null,
+        "authorId" : "account-1",
         "parentId" : null,
         "ownerId" : null,
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T13:38:11.794Z",
-        "position" : 873,
+        "createdAt" : "2026-12-07T14:58:27.300Z",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T13:38:11.794Z",
+          "createdAt" : "2026-12-07T14:58:27.300Z",
           "ncsStepVersion" : "1"
         },
-        "id" : "42172417",
-        "spaceId" : "42074152",
+        "position" : 1177,
+        "id" : "41025685",
+        "spaceId" : "41386201",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>The trashed page of pipestream-live-change-20261207T132045Z-df23fc8d.</p>"
+            "value" : "<p>The trashed page of pipestream-live-change-20261207T143829Z-281c81d7.</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-change-20261207T132045Z-df23fc8d trashed",
+        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 trashed",
         "_links" : {
-          "editui" : "/spaces/LCDF23FC8D/pages/edit-v2/42172417",
-          "webui" : "/spaces/LCDF23FC8D/pages/42172417/pipestream-live-change-20261207T132045Z-df23fc8d+trashed",
-          "edituiv2" : "/spaces/LCDF23FC8D/pages/edit-v2/42172417",
-          "tinyui" : "/x/AYCDAg",
+          "editui" : "/spaces/LC281C81D7/pages/edit-v2/41025685",
+          "webui" : "/spaces/LC281C81D7/pages/41025685/pipestream-live-change-20261207T143829Z-281c81d7+trashed",
+          "edituiv2" : "/spaces/LC281C81D7/pages/edit-v2/41025685",
+          "tinyui" : "/x/lQByAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

@@ -13,7 +13,7 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "key" : "pipestream-live-write-20261127T182316Z-aa79d29c",
+        "key" : "pipestream-live-write-20261207T142017Z-9dbe6e89",
         "value" : {
           "string" : "one",
           "integer" : 42,
@@ -32,12 +32,12 @@
     "status" : 201,
     "headers" : {
       "content-type" : "application/json",
-      "location" : "https://site-1.example.invalid/wiki/api/v2/spaces/7798786/properties/37716023"
+      "location" : "https://site-1.example.invalid/wiki/api/v2/spaces/7798786/properties/41386141"
     },
     "body" : {
       "json" : {
-        "id" : "37716023",
-        "key" : "pipestream-live-write-20261127T182316Z-aa79d29c",
+        "id" : "41386141",
+        "key" : "pipestream-live-write-20261207T142017Z-9dbe6e89",
         "value" : {
           "string" : "one",
           "integer" : 42,
@@ -49,10 +49,10 @@
             "nested" : false
           }
         },
-        "createdAt" : "2026-11-27T18:24:02.101Z",
+        "createdAt" : "2026-12-07T14:21:12.707Z",
         "authorId" : "account-1",
         "version" : {
-          "createdAt" : "2026-11-27T18:24:02.101Z",
+          "createdAt" : "2026-12-07T14:21:12.707Z",
           "authorId" : "account-1",
           "number" : 1,
           "message" : ""

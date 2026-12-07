@@ -7,7 +7,7 @@
     "path" : "/wiki/rest/api/search",
     "query" : [ {
       "name" : "cql",
-      "value" : "space = \"LCDF23FC8D\" and type = page"
+      "value" : "space = \"LC281C81D7\" and type = page"
     }, {
       "name" : "expand",
       "value" : "content.space,content.version"
@@ -26,22 +26,22 @@
       "json" : {
         "results" : [ {
           "content" : {
-            "id" : "42139681",
+            "id" : "41386377",
             "type" : "page",
-            "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/42139681",
-            "base64EncodedAri" : "opaque-12",
+            "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/41386377",
+            "base64EncodedAri" : "opaque-4",
             "status" : "current",
-            "title" : "pipestream-live-change-20261207T132045Z-df23fc8d kept",
+            "title" : "pipestream-live-change-20261207T143829Z-281c81d7 Home",
             "space" : {
-              "id" : 42074152,
-              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/42074152",
-              "key" : "LCDF23FC8D",
-              "alias" : "LCDF23FC8D",
-              "name" : "pipestream-live-change-20261207T132045Z-df23fc8d",
+              "id" : 41386201,
+              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/41386201",
+              "key" : "LC281C81D7",
+              "alias" : "LC281C81D7",
+              "name" : "pipestream-live-change-20261207T143829Z-281c81d7",
               "type" : "global",
               "status" : "current",
               "_expandable" : {
-                "settings" : "/rest/api/space/LCDF23FC8D/settings",
+                "settings" : "/rest/api/space/LC281C81D7/settings",
                 "metadata" : "",
                 "identifiers" : "",
                 "roles" : "",
@@ -50,14 +50,14 @@
                 "description" : "",
                 "history" : "",
                 "operations" : "",
-                "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LCDF23FC8D",
+                "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LC281C81D7",
                 "permissions" : "",
-                "theme" : "/rest/api/space/LCDF23FC8D/theme",
-                "homepage" : "/rest/api/content/42074258"
+                "theme" : "/rest/api/space/LC281C81D7/theme",
+                "homepage" : "/rest/api/content/41386377"
               },
               "_links" : {
-                "webui" : "/spaces/LCDF23FC8D",
-                "self" : "https://site-1.example.invalid/wiki/rest/api/space/LCDF23FC8D"
+                "webui" : "/spaces/LC281C81D7",
+                "self" : "https://site-1.example.invalid/wiki/rest/api/space/LC281C81D7"
               }
             },
             "version" : {
@@ -66,7 +66,7 @@
                 "accountId" : "account-1",
                 "accountType" : "atlassian",
                 "email" : "user-1@example.invalid",
-                "publicName" : "User 1",
+                "publicName" : "User 2",
                 "timeZone" : "America/New_York",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-1.png",
@@ -74,7 +74,7 @@
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 1",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "locale" : "en_US",
@@ -87,193 +87,193 @@
                   "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
                 }
               },
-              "when" : "2026-12-07T13:38:07.705Z",
-              "friendlyWhen" : "a minute ago",
+              "when" : "2026-12-07T14:51:58.880Z",
+              "friendlyWhen" : "7 minutes ago",
+              "message" : "",
+              "number" : 1,
+              "minorEdit" : false,
+              "confRev" : "confluence$content$41386377.3",
+              "contentTypeModified" : false,
+              "_expandable" : {
+                "collaborators" : "",
+                "content" : "/rest/api/content/41386377"
+              },
+              "_links" : {
+                "self" : "https://site-1.example.invalid/wiki/rest/api/content/41386377/version/1"
+              }
+            },
+            "macroRenderedOutput" : { },
+            "extensions" : {
+              "position" : 601
+            },
+            "_expandable" : {
+              "container" : "/rest/api/space/LC281C81D7",
+              "metadata" : "",
+              "restrictions" : "/rest/api/content/41386377/restriction/byOperation",
+              "history" : "/rest/api/content/41386377/history",
+              "body" : "",
+              "descendants" : "/rest/api/content/41386377/descendant",
+              "childTypes" : "",
+              "schedulePublishInfo" : "",
+              "operations" : "",
+              "schedulePublishDate" : "",
+              "children" : "/rest/api/content/41386377/child",
+              "ancestors" : "",
+              "draftVersion" : ""
+            },
+            "_links" : {
+              "self" : "https://site-1.example.invalid/wiki/rest/api/content/41386377",
+              "tinyui" : "/x/iYF3Ag",
+              "editui" : "/spaces/LC281C81D7/pages/edit-v2/41386377",
+              "webui" : "/spaces/LC281C81D7/overview",
+              "edituiv2" : "/spaces/LC281C81D7/pages/edit-v2/41386377"
+            }
+          },
+          "title" : "pipestream-live-change-20261207T143829Z-281c81d7 Home",
+          "excerpt" : "Welcome to your new space!\nSpaces help your team structure, organize, and share work, so every team member has visibility into institutional knowledge and access to the information they need to do their best work.\nGet started with the basics\nStart editing this content:\nClick the pencil icon ✏️ or e on your keyboard to edit and start typing. You can edit anyw",
+          "url" : "/spaces/LC281C81D7/overview",
+          "resultGlobalContainer" : {
+            "title" : "pipestream-live-change-20261207T143829Z-281c81d7",
+            "displayUrl" : "/spaces/LC281C81D7"
+          },
+          "breadcrumbs" : [ ],
+          "entityType" : "content",
+          "iconCssClass" : "aui-icon content-type-page",
+          "lastModified" : "2026-12-07T14:51:58.000Z",
+          "friendlyLastModified" : "7 minutes ago",
+          "score" : 0.0
+        }, {
+          "content" : {
+            "id" : "41353377",
+            "type" : "page",
+            "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/41353377",
+            "base64EncodedAri" : "opaque-12",
+            "status" : "current",
+            "title" : "pipestream-live-change-20261207T143829Z-281c81d7 kept",
+            "space" : {
+              "id" : 41386201,
+              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/41386201",
+              "key" : "LC281C81D7",
+              "alias" : "LC281C81D7",
+              "name" : "pipestream-live-change-20261207T143829Z-281c81d7",
+              "type" : "global",
+              "status" : "current",
+              "_expandable" : {
+                "settings" : "/rest/api/space/LC281C81D7/settings",
+                "metadata" : "",
+                "identifiers" : "",
+                "roles" : "",
+                "icon" : "",
+                "typeSettings" : "",
+                "description" : "",
+                "history" : "",
+                "operations" : "",
+                "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LC281C81D7",
+                "permissions" : "",
+                "theme" : "/rest/api/space/LC281C81D7/theme",
+                "homepage" : "/rest/api/content/41386377"
+              },
+              "_links" : {
+                "webui" : "/spaces/LC281C81D7",
+                "self" : "https://site-1.example.invalid/wiki/rest/api/space/LC281C81D7"
+              }
+            },
+            "version" : {
+              "by" : {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 2",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              },
+              "when" : "2026-12-07T14:58:24.568Z",
+              "friendlyWhen" : "less than a minute ago",
               "message" : "",
               "number" : 1,
               "minorEdit" : false,
               "ncsStepVersion" : "1",
               "ncsStepVersionSource" : "ncs-ack",
-              "confRev" : "confluence$content$42139681.3",
+              "confRev" : "confluence$content$41353377.3",
               "contentTypeModified" : false,
               "_expandable" : {
                 "collaborators" : "",
-                "content" : "/rest/api/content/42139681"
+                "content" : "/rest/api/content/41353377"
               },
               "_links" : {
-                "self" : "https://site-1.example.invalid/wiki/rest/api/content/42139681/version/1"
+                "self" : "https://site-1.example.invalid/wiki/rest/api/content/41353377/version/1"
               }
             },
             "macroRenderedOutput" : { },
             "extensions" : {
-              "position" : 480
+              "position" : 179
             },
             "_expandable" : {
-              "container" : "/rest/api/space/LCDF23FC8D",
+              "container" : "/rest/api/space/LC281C81D7",
               "metadata" : "",
-              "restrictions" : "/rest/api/content/42139681/restriction/byOperation",
-              "history" : "/rest/api/content/42139681/history",
+              "restrictions" : "/rest/api/content/41353377/restriction/byOperation",
+              "history" : "/rest/api/content/41353377/history",
               "body" : "",
-              "descendants" : "/rest/api/content/42139681/descendant",
+              "descendants" : "/rest/api/content/41353377/descendant",
               "childTypes" : "",
               "schedulePublishInfo" : "",
               "operations" : "",
               "schedulePublishDate" : "",
-              "children" : "/rest/api/content/42139681/child",
+              "children" : "/rest/api/content/41353377/child",
               "ancestors" : "",
               "draftVersion" : ""
             },
             "_links" : {
-              "self" : "https://site-1.example.invalid/wiki/rest/api/content/42139681",
-              "tinyui" : "/x/IQCDAg",
-              "editui" : "/spaces/LCDF23FC8D/pages/edit-v2/42139681",
-              "webui" : "/spaces/LCDF23FC8D/pages/42139681/pipestream-live-change-20261207T132045Z-df23fc8d+kept",
-              "edituiv2" : "/spaces/LCDF23FC8D/pages/edit-v2/42139681"
+              "self" : "https://site-1.example.invalid/wiki/rest/api/content/41353377",
+              "tinyui" : "/x/oQB3Ag",
+              "editui" : "/spaces/LC281C81D7/pages/edit-v2/41353377",
+              "webui" : "/spaces/LC281C81D7/pages/41353377/pipestream-live-change-20261207T143829Z-281c81d7+kept",
+              "edituiv2" : "/spaces/LC281C81D7/pages/edit-v2/41353377"
             }
           },
-          "title" : "pipestream-live-change-20261207T132045Z-df23fc8d kept",
-          "excerpt" : "The kept page of pipestream-live-change-20261207T132045Z-df23fc8d.",
-          "url" : "/spaces/LCDF23FC8D/pages/42139681/pipestream-live-change-20261207T132045Z-df23fc8d+kept",
+          "title" : "pipestream-live-change-20261207T143829Z-281c81d7 kept",
+          "excerpt" : "The kept page of pipestream-live-change-20261207T143829Z-281c81d7.",
+          "url" : "/spaces/LC281C81D7/pages/41353377/pipestream-live-change-20261207T143829Z-281c81d7+kept",
           "resultGlobalContainer" : {
-            "title" : "pipestream-live-change-20261207T132045Z-df23fc8d",
-            "displayUrl" : "/spaces/LCDF23FC8D"
+            "title" : "pipestream-live-change-20261207T143829Z-281c81d7",
+            "displayUrl" : "/spaces/LC281C81D7"
           },
           "breadcrumbs" : [ ],
           "entityType" : "content",
           "iconCssClass" : "aui-icon content-type-page",
-          "lastModified" : "2026-12-07T13:38:07.000Z",
-          "friendlyLastModified" : "a minute ago",
-          "score" : 0.0
-        }, {
-          "content" : {
-            "id" : "42074258",
-            "type" : "page",
-            "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/42074258",
-            "base64EncodedAri" : "opaque-4",
-            "status" : "current",
-            "title" : "pipestream-live-change-20261207T132045Z-df23fc8d Home",
-            "space" : {
-              "id" : 42074152,
-              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/42074152",
-              "key" : "LCDF23FC8D",
-              "alias" : "LCDF23FC8D",
-              "name" : "pipestream-live-change-20261207T132045Z-df23fc8d",
-              "type" : "global",
-              "status" : "current",
-              "_expandable" : {
-                "settings" : "/rest/api/space/LCDF23FC8D/settings",
-                "metadata" : "",
-                "identifiers" : "",
-                "roles" : "",
-                "icon" : "",
-                "typeSettings" : "",
-                "description" : "",
-                "history" : "",
-                "operations" : "",
-                "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LCDF23FC8D",
-                "permissions" : "",
-                "theme" : "/rest/api/space/LCDF23FC8D/theme",
-                "homepage" : "/rest/api/content/42074258"
-              },
-              "_links" : {
-                "webui" : "/spaces/LCDF23FC8D",
-                "self" : "https://site-1.example.invalid/wiki/rest/api/space/LCDF23FC8D"
-              }
-            },
-            "version" : {
-              "by" : {
-                "type" : "known",
-                "accountId" : "account-1",
-                "accountType" : "atlassian",
-                "email" : "user-1@example.invalid",
-                "publicName" : "User 1",
-                "timeZone" : "America/New_York",
-                "profilePicture" : {
-                  "path" : "/avatars/avatar-1.png",
-                  "width" : 48,
-                  "height" : 48,
-                  "isDefault" : false
-                },
-                "displayName" : "User 1",
-                "isExternalCollaborator" : false,
-                "isGuest" : false,
-                "locale" : "en_US",
-                "accountStatus" : "active",
-                "_expandable" : {
-                  "operations" : "",
-                  "personalSpace" : ""
-                },
-                "_links" : {
-                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
-                }
-              },
-              "when" : "2026-12-07T13:34:40.317Z",
-              "friendlyWhen" : "4 minutes ago",
-              "message" : "",
-              "number" : 1,
-              "minorEdit" : false,
-              "confRev" : "confluence$content$42074258.3",
-              "contentTypeModified" : false,
-              "_expandable" : {
-                "collaborators" : "",
-                "content" : "/rest/api/content/42074258"
-              },
-              "_links" : {
-                "self" : "https://site-1.example.invalid/wiki/rest/api/content/42074258/version/1"
-              }
-            },
-            "macroRenderedOutput" : { },
-            "extensions" : {
-              "position" : 853
-            },
-            "_expandable" : {
-              "container" : "/rest/api/space/LCDF23FC8D",
-              "metadata" : "",
-              "restrictions" : "/rest/api/content/42074258/restriction/byOperation",
-              "history" : "/rest/api/content/42074258/history",
-              "body" : "",
-              "descendants" : "/rest/api/content/42074258/descendant",
-              "childTypes" : "",
-              "schedulePublishInfo" : "",
-              "operations" : "",
-              "schedulePublishDate" : "",
-              "children" : "/rest/api/content/42074258/child",
-              "ancestors" : "",
-              "draftVersion" : ""
-            },
-            "_links" : {
-              "self" : "https://site-1.example.invalid/wiki/rest/api/content/42074258",
-              "tinyui" : "/x/kgCCAg",
-              "editui" : "/spaces/LCDF23FC8D/pages/edit-v2/42074258",
-              "webui" : "/spaces/LCDF23FC8D/overview",
-              "edituiv2" : "/spaces/LCDF23FC8D/pages/edit-v2/42074258"
-            }
-          },
-          "title" : "pipestream-live-change-20261207T132045Z-df23fc8d Home",
-          "excerpt" : "Welcome to your new space!\nSpaces help your team structure, organize, and share work, so every team member has visibility into institutional knowledge and access to the information they need to do their best work.\nGet started with the basics\nStart editing this content:\nClick the pencil icon ✏️ or e on your keyboard to edit and start typing. You can edit anyw",
-          "url" : "/spaces/LCDF23FC8D/overview",
-          "resultGlobalContainer" : {
-            "title" : "pipestream-live-change-20261207T132045Z-df23fc8d",
-            "displayUrl" : "/spaces/LCDF23FC8D"
-          },
-          "breadcrumbs" : [ ],
-          "entityType" : "content",
-          "iconCssClass" : "aui-icon content-type-page",
-          "lastModified" : "2026-12-07T13:34:40.000Z",
-          "friendlyLastModified" : "4 minutes ago",
+          "lastModified" : "2026-12-07T14:58:24.000Z",
+          "friendlyLastModified" : "less than a minute ago",
           "score" : 0.0
         } ],
         "start" : 0,
         "limit" : 25,
         "size" : 2,
         "totalSize" : 2,
-        "cqlQuery" : "space = \"LCDF23FC8D\" and type = page",
-        "searchDuration" : 239,
+        "cqlQuery" : "space = \"LC281C81D7\" and type = page",
+        "searchDuration" : 167,
         "archivedResultCount" : 0,
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki",
-          "self" : "https://site-1.example.invalid/wiki/rest/api/search?expand=content.space%2Ccontent.version&cql=space+%3D+%22LCDF23FC8D%22+and+type+%3D+page"
+          "self" : "https://site-1.example.invalid/wiki/rest/api/search?expand=content.space%2Ccontent.version&cql=space+%3D+%22LC281C81D7%22+and+type+%3D+page"
         }
       }
     }

@@ -135,7 +135,8 @@ asks `write:confluence-space` for it (held).
 Seen on the test site when a space is deleted, just before
 `deleted:space:V2` (live change run 47829155301). Creating a space fires
 none, and setting a role assignment the space already holds queued none in
-three minutes; a real change of a space's permissions has no live step yet.
+three minutes. Moving a principal of a space to another role queued none
+in three minutes either (live change run 47843889246).
 
 ## Events the reference does not list
 
