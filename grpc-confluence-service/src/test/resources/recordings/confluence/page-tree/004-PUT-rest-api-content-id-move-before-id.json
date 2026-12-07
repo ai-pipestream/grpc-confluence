@@ -1,0 +1,25 @@
+{
+  "scenario" : "page-tree",
+  "sequence" : 4,
+  "request" : {
+    "method" : "PUT",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/content/41255163/move/before/42336277",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "pageId" : "41255163"
+      }
+    }
+  }
+}

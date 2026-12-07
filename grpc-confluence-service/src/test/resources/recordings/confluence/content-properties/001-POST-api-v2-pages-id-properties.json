@@ -4,7 +4,7 @@
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/37060666/properties",
+    "path" : "/wiki/api/v2/pages/42500097/properties",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -13,7 +13,7 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "key" : "pipestream-live-write-20261127T183356Z-7e950beb-plain",
+        "key" : "pipestream-live-write-20261207T142947Z-532775f2-plain",
         "value" : {
           "string" : "one",
           "integer" : 42,
@@ -40,7 +40,7 @@
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-11-27T18:34:06.540Z"
+          "createdAt" : "2026-12-07T14:29:55.436Z"
         },
         "value" : {
           "string" : "one",
@@ -53,8 +53,8 @@
             "nested" : false
           }
         },
-        "key" : "pipestream-live-write-20261127T183356Z-7e950beb-plain",
-        "id" : "37552163"
+        "key" : "pipestream-live-write-20261207T142947Z-532775f2-plain",
+        "id" : "42434572"
       }
     }
   }

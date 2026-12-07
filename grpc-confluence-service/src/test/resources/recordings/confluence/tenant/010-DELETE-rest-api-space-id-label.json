@@ -1,0 +1,24 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 10,
+  "request" : {
+    "method" : "DELETE",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/space/LW532775F2/label",
+    "query" : [ {
+      "name" : "name",
+      "value" : "live-space-532775f2"
+    }, {
+      "name" : "prefix",
+      "value" : "global"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 204,
+    "headers" : { }
+  }
+}

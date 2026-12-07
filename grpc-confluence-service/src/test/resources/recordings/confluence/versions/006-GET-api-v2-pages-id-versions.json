@@ -1,0 +1,75 @@
+{
+  "scenario" : "versions",
+  "sequence" : 6,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages/41517220/versions",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "number" : 4,
+          "message" : "live write restore",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T14:31:09.563Z",
+          "page" : {
+            "id" : "41517220",
+            "body" : { },
+            "title" : "pipestream-live-write-20261207T142947Z-532775f2 versions"
+          }
+        }, {
+          "number" : 3,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T14:31:09.162Z",
+          "page" : {
+            "id" : "41517220",
+            "body" : { },
+            "title" : "pipestream-live-write-20261207T142947Z-532775f2 versions"
+          }
+        }, {
+          "number" : 2,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T14:31:08.782Z",
+          "page" : {
+            "id" : "41517220",
+            "body" : { },
+            "title" : "pipestream-live-write-20261207T142947Z-532775f2 versions"
+          }
+        }, {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T14:31:08.135Z",
+          "page" : {
+            "id" : "41517220",
+            "body" : { },
+            "title" : "pipestream-live-write-20261207T142947Z-532775f2 versions"
+          }
+        } ],
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

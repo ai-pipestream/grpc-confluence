@@ -14,8 +14,8 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-write-20261127T183356Z-7e950beb folder",
-        "parentId" : "37060645"
+        "title" : "pipestream-live-write-20261207T142947Z-532775f2 folder",
+        "parentId" : "41189811"
       }
     }
   },
@@ -26,29 +26,29 @@
     },
     "body" : {
       "json" : {
-        "id" : "37093406",
+        "id" : "40927374",
         "type" : "folder",
-        "parentId" : "37060645",
-        "title" : "pipestream-live-write-20261127T183356Z-7e950beb folder",
+        "parentId" : "41189811",
+        "title" : "pipestream-live-write-20261207T142947Z-532775f2 folder",
         "parentType" : "page",
-        "position" : 1817,
+        "position" : 1599,
         "authorId" : "account-1",
         "ownerId" : "account-1",
-        "createdAt" : 1795804498611,
+        "createdAt" : 1796653838386,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-11-27T18:34:58.611Z"
+          "createdAt" : "2026-12-07T14:30:38.386Z"
         },
         "status" : "current",
         "spaceId" : "7798786",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/folder/37093406",
-          "webui" : "/spaces/CLAUDEGRPC/folder/37093406",
-          "edituiv2" : "/spaces/CLAUDEGRPC/folder/37093406",
-          "tinyui" : "/x/HgA2Ag",
+          "editui" : "/spaces/CLAUDEGRPC/folder/40927374",
+          "webui" : "/spaces/CLAUDEGRPC/folder/40927374",
+          "edituiv2" : "/spaces/CLAUDEGRPC/folder/40927374",
+          "tinyui" : "/x/joBwAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }
