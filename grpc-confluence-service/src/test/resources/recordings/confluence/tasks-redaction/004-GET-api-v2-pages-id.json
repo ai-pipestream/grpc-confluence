@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/42270756",
+    "path" : "/wiki/api/v2/pages/43024418",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -21,36 +21,36 @@
     },
     "body" : {
       "json" : {
-        "authorId" : "account-1",
         "parentType" : "page",
-        "parentId" : "41189811",
+        "authorId" : "account-1",
+        "parentId" : "43155469",
         "ownerId" : "account-1",
+        "createdAt" : "2026-12-07T16:00:59.262Z",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T14:29:50.541Z",
-        "position" : 747,
         "version" : {
           "number" : 2,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:30:33.966Z",
+          "createdAt" : "2026-12-07T16:01:39.179Z",
           "ncsStepVersion" : "1"
         },
-        "id" : "42270756",
+        "position" : 234,
+        "id" : "43024418",
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<h2>Typed heading</h2><p>alpha REDACTME omega</p><ac:task-list ac:task-list-id=\"0b42aa54-bad8-3061-badb-99f7bec035c7\">\n<ac:task>\n<ac:task-id>1</ac:task-id>\n<ac:task-uuid>926a43a1-2ff4-319c-a67c-4deeaa317ecb</ac:task-uuid>\n<ac:task-status>complete</ac:task-status>\n<ac:task-body><span class=\"placeholder-inline-tasks\">ship it</span></ac:task-body>\n</ac:task>\n</ac:task-list>"
+            "value" : "<h2>Typed heading</h2><p>alpha REDACTME omega</p><ac:task-list ac:task-list-id=\"55b77861-0c3b-3de9-a33d-6538b6eddca1\">\n<ac:task>\n<ac:task-id>1</ac:task-id>\n<ac:task-uuid>0ffe45d6-d5f1-31ff-962c-4131964ba6f2</ac:task-uuid>\n<ac:task-status>complete</ac:task-status>\n<ac:task-body><span class=\"placeholder-inline-tasks\">ship it</span></ac:task-body>\n</ac:task>\n</ac:task-list>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T142947Z-532775f2 adf",
+        "title" : "pipestream-live-write-20261207T160056Z-0faccacc adf",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/42270756",
-          "webui" : "/spaces/CLAUDEGRPC/pages/42270756/pipestream-live-write-20261207T142947Z-532775f2+adf",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/42270756",
-          "tinyui" : "/x/JACFAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43024418",
+          "webui" : "/spaces/CLAUDEGRPC/pages/43024418/pipestream-live-write-20261207T160056Z-0faccacc+adf",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43024418",
+          "tinyui" : "/x/IoCQAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

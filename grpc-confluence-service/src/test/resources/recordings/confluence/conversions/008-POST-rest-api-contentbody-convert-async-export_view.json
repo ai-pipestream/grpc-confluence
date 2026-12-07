@@ -1,0 +1,35 @@
+{
+  "scenario" : "conversions",
+  "sequence" : 8,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/contentbody/convert/async/export_view",
+    "query" : [ {
+      "name" : "contentIdContext",
+      "value" : "43155469"
+    } ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "representation" : "storage",
+        "value" : "<p>conversion of <strong>pipestream-live-write-20261207T160056Z-0faccacc</strong></p>"
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "asyncId" : "account-1_-312431148_1796659349240"
+      }
+    }
+  }
+}

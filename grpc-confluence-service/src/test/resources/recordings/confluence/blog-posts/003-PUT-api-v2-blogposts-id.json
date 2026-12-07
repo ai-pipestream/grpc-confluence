@@ -4,7 +4,7 @@
   "request" : {
     "method" : "PUT",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/blogposts/42074458",
+    "path" : "/wiki/api/v2/blogposts/43286601",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -13,12 +13,12 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "id" : "42074458",
+        "id" : "43286601",
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T142947Z-532775f2 blog edited",
+        "title" : "pipestream-live-write-20261207T160056Z-0faccacc blog edited",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>blog edited REDACTME pipestream-live-write-20261207T142947Z-532775f2</p>"
+          "value" : "<p>blog edited REDACTME pipestream-live-write-20261207T160056Z-0faccacc</p>"
         },
         "version" : {
           "number" : 2
@@ -34,30 +34,30 @@
     "body" : {
       "json" : {
         "authorId" : "account-1",
-        "spaceId" : "7798786",
-        "createdAt" : "2026-12-07T14:30:35.910Z",
+        "createdAt" : "2026-12-07T16:01:40.815Z",
         "version" : {
           "number" : 2,
           "message" : null,
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:30:36.723Z",
+          "createdAt" : "2026-12-07T16:01:41.359Z",
           "ncsStepVersion" : "1"
         },
-        "id" : "42074458",
+        "id" : "43286601",
+        "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>blog edited REDACTME pipestream-live-write-20261207T142947Z-532775f2</p>"
+            "value" : "<p>blog edited REDACTME pipestream-live-write-20261207T160056Z-0faccacc</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T142947Z-532775f2 blog edited",
+        "title" : "pipestream-live-write-20261207T160056Z-0faccacc blog edited",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/blog/edit-v2/42074458",
-          "webui" : "/spaces/CLAUDEGRPC/blog/2026/12/07/42074458/pipestream-live-write-20261207T142947Z-532775f2+blog+edited",
-          "edituiv2" : "/spaces/CLAUDEGRPC/blog/edit-v2/42074458",
-          "tinyui" : "/x/WgGCAg",
+          "editui" : "/spaces/CLAUDEGRPC/blog/edit-v2/43286601",
+          "webui" : "/spaces/CLAUDEGRPC/blog/2026/12/07/43286601/pipestream-live-write-20261207T160056Z-0faccacc+blog+edited",
+          "edituiv2" : "/spaces/CLAUDEGRPC/blog/edit-v2/43286601",
+          "tinyui" : "/x/SYCUAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

@@ -1,0 +1,65 @@
+{
+  "scenario" : "people",
+  "sequence" : 17,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/content/44007475/notification/created",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "200"
+    }, {
+      "name" : "start",
+      "value" : "0"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "type" : "space-watch",
+          "watcher" : {
+            "type" : "known",
+            "profilePicture" : {
+              "path" : "/avatars/avatar-1.png",
+              "width" : 48,
+              "height" : 48,
+              "isDefault" : false
+            },
+            "displayName" : "User 1",
+            "operations" : null,
+            "isExternalCollaborator" : false,
+            "isGuest" : false,
+            "locale" : "en_US",
+            "accountStatus" : "active",
+            "accountId" : "account-1",
+            "accountType" : "atlassian",
+            "email" : "user-1@example.invalid",
+            "publicName" : "User 1",
+            "timeZone" : "America/New_York",
+            "personalSpace" : null,
+            "guest" : false,
+            "externalCollaborator" : false
+          },
+          "spaceKey" : "CLAUDEGRPC"
+        } ],
+        "start" : 0,
+        "limit" : 200,
+        "size" : 1,
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/content/44007475/notification/created"
+        }
+      }
+    }
+  }
+}

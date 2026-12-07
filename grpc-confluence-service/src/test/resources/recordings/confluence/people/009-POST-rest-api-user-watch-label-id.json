@@ -1,0 +1,19 @@
+{
+  "scenario" : "people",
+  "sequence" : 9,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/user/watch/label/live-watch-0faccacc",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "x-atlassian-token" : "no-check"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 204,
+    "headers" : { }
+  }
+}

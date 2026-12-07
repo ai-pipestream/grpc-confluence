@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/spaces/42106994",
+    "path" : "/wiki/api/v2/spaces/43876407",
     "query" : [ {
       "name" : "include-labels",
       "value" : "true"
@@ -23,33 +23,33 @@
       "json" : {
         "spaceOwnerId" : "account-1",
         "authorId" : "account-1",
-        "homepageId" : "42107100",
-        "createdAt" : "2026-12-07T14:31:21.430Z",
+        "homepageId" : "43876647",
+        "createdAt" : "2026-12-07T16:02:33.828Z",
         "icon" : null,
+        "name" : "pipestream-live-write-20261207T160056Z-0faccacc renamed",
+        "key" : "LW0FACCACC",
+        "id" : "43876407",
+        "type" : "global",
         "labels" : {
           "results" : [ {
             "prefix" : "global",
-            "name" : "live-space-532775f2-b",
-            "id" : "42369076"
+            "name" : "live-space-0faccacc-b",
+            "id" : "44204037"
           } ],
           "meta" : {
             "hasMore" : false
           },
           "_links" : {
-            "self" : "/api/v2/spaces/42106994/labels"
+            "self" : "/api/v2/spaces/43876407/labels"
           }
         },
         "description" : { },
         "status" : "current",
-        "name" : "pipestream-live-write-20261207T142947Z-532775f2 renamed",
-        "key" : "LW532775F2",
-        "id" : "42106994",
-        "type" : "global",
         "_links" : {
-          "webui" : "/spaces/LW532775F2",
+          "webui" : "/spaces/LW0FACCACC",
           "base" : "https://site-1.example.invalid/wiki"
         },
-        "currentActiveAlias" : "LW532775F2"
+        "currentActiveAlias" : "LW0FACCACC"
       }
     }
   }

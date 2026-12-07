@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/41418847",
+    "path" : "/wiki/api/v2/pages/44007453",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -23,34 +23,34 @@
       "json" : {
         "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "41189811",
+        "spaceId" : "7798786",
+        "parentId" : "43155469",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T14:31:05.193Z",
-        "position" : 1778,
+        "position" : 1286,
+        "id" : "44007453",
         "version" : {
           "number" : 2,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:31:05.858Z",
+          "createdAt" : "2026-12-07T16:02:08.103Z",
           "ncsStepVersion" : "1"
         },
-        "spaceId" : "7798786",
+        "createdAt" : "2026-12-07T16:02:07.367Z",
+        "status" : "current",
         "body" : {
           "storage" : {
             "representation" : "storage",
             "value" : "<p>content states</p>"
           }
         },
-        "status" : "current",
-        "title" : "pipestream-live-write-20261207T142947Z-532775f2 states",
-        "id" : "41418847",
+        "title" : "pipestream-live-write-20261207T160056Z-0faccacc states",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41418847",
-          "webui" : "/spaces/CLAUDEGRPC/pages/41418847/pipestream-live-write-20261207T142947Z-532775f2+states",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41418847",
-          "tinyui" : "/x/XwB4Ag",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/44007453",
+          "webui" : "/spaces/CLAUDEGRPC/pages/44007453/pipestream-live-write-20261207T160056Z-0faccacc+states",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/44007453",
+          "tinyui" : "/x/HYCfAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

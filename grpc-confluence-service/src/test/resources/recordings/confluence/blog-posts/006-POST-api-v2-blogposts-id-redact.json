@@ -4,7 +4,7 @@
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/blogposts/42074458/redact",
+    "path" : "/wiki/api/v2/blogposts/43286601/redact",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -13,7 +13,7 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "createdAt" : "2026-12-07T14:30:36.723Z",
+        "createdAt" : "2026-12-07T16:01:41.359Z",
         "body" : {
           "redactions" : [ {
             "pointer" : "/content/0/content/0",
