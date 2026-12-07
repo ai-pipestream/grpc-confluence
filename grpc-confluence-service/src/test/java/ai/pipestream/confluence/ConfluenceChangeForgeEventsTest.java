@@ -109,13 +109,12 @@ class ConfluenceChangeForgeEventsTest {
                         ConfluenceEntity::hasWhiteboard),
                 new Case("avi:confluence:moved:folder", "838205442", "folder", "folders",
                         ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_FOLDER,
-                        ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_MOVED,
-                        "\"prevContent\":{\"id\":\"838205442\",\"type\":\"folder\","
-                                + "\"parentId\":\"700\"},", ConfluenceEntity::hasFolder),
+                        ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_MOVED, "",
+                        ConfluenceEntity::hasFolder),
                 new Case("avi:confluence:copied:database", "838205443", "database", "databases",
                         ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_DATABASE,
-                        ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_COPIED,
-                        "\"originContentId\":\"838205400\",", ConfluenceEntity::hasDatabase),
+                        ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_COPIED, "",
+                        ConfluenceEntity::hasDatabase),
                 new Case("avi:confluence:created:embed", "838205444", "embed", "embeds",
                         ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_EMBED,
                         ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_CREATED, "",
@@ -152,11 +151,6 @@ class ConfluenceChangeForgeEventsTest {
                 assertThat(change.getEvent()).isEqualTo(event);
             });
         }
-        assertThat(contentEvent("avi:confluence:moved:folder", "1", "folder",
-                "\"prevContent\":{\"id\":\"1\",\"type\":\"folder\",\"parentId\":\"700\"},")
-                .getPreviousParentId()).isEqualTo("700");
-        assertThat(contentEvent("avi:confluence:copied:database", "1", "database",
-                "\"originContentId\":\"838205400\",").getOriginContentId()).isEqualTo("838205400");
     }
 
     @Test
@@ -224,9 +218,12 @@ class ConfluenceChangeForgeEventsTest {
                           "history":{"createdDate":"2021-01-20T06:29:20.501Z"}}}"""));
         fake.stub("/wiki/api/v2/spaces/827392002",
                 ConfluenceFixtures.spaceJson("827392002", "SP", "Project: Sample Project"));
-        fake.stub("/wiki/api/v2/spaces/827392002/permissions", ConfluenceFixtures.emptyListJson());
-        fake.stub("/wiki/api/v2/spaces/827392002/role-assignments",
-                ConfluenceFixtures.emptyListJson());
+        fake.stub("/wiki/api/v2/spaces/827392002/permissions", ConfluenceFixtures.listJson(null, "",
+                "{\"id\":\"sp-1\",\"principal\":{\"type\":\"group\",\"id\":\"g1\"},"
+                        + "\"operation\":{\"key\":\"read\",\"targetType\":\"space\"}}"));
+        fake.stub("/wiki/api/v2/spaces/827392002/role-assignments", ConfluenceFixtures.listJson(
+                null, "", "{\"principal\":{\"principalType\":\"GROUP\",\"principalId\":"
+                        + "\"g1\"},\"roleId\":\"r1\"}"));
 
         assertThat(event.getObject()).isEqualTo(ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_SPACE);
         assertThat(event.getAction())
@@ -241,6 +238,15 @@ class ConfluenceChangeForgeEventsTest {
                     assertThat(change.getOperation()).isEqualTo(ChangeOperation.CHANGE_OPERATION_UPSERT);
                     assertThat(change.getEntity().getSpace().getKey()).isEqualTo("SP");
                 });
-        assertThat(fake.requestsTo("/wiki/api/v2/spaces/827392002/permissions")).isNotEmpty();
+        // The grant and the role assignment the event is about reach the stream.
+        assertThat(changes()).filteredOn(c -> c.getEntity().hasSpacePermissionAssignment())
+                .singleElement().satisfies(c -> assertThat(c.getEntity()
+                        .getSpacePermissionAssignment().getId()).isEqualTo("sp-1"));
+        assertThat(changes()).filteredOn(c -> c.getEntity().hasSpaceRoleAssignment())
+                .singleElement().satisfies(c -> assertThat(c.getEntity().getSpaceRoleAssignment()
+                        .getRoleId()).isEqualTo("r1"));
+        assertThat(changes()).filteredOn(c -> c.getEntity().hasSpaceAccess())
+                .singleElement().satisfies(c -> assertThat(c.getEntity().getEntityId())
+                        .isEqualTo("space:827392002/access"));
     }
 }

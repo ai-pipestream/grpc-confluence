@@ -69,8 +69,8 @@ public final class ConfluenceChangeGrpcService
     private final ForgeEventQueue queue;
     private final Clock clock;
     private final RereadRetry retry;
-    /** The delete window of each stream's {@link ContentInventory}. */
-    private final int reconcileContainers;
+    /** The window, guards and limit of each stream's {@link ContentInventory}. */
+    private final ContentInventory.Settings inventorySettings;
     /** The failed re-reads of each queued event still waiting, by queue key. */
     private final java.util.Map<String, Attempts> attempts =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -99,7 +99,7 @@ public final class ConfluenceChangeGrpcService
      */
     ConfluenceChangeGrpcService(ConfluenceGrpcService confluence, ForgeEventQueue queue,
             Clock clock, RereadRetry retry) {
-        this(confluence, queue, clock, retry, ContentInventory.DEFAULT_RECONCILE_CONTAINERS);
+        this(confluence, queue, clock, retry, ContentInventory.Settings.DEFAULTS);
     }
 
     /**
@@ -109,21 +109,17 @@ public final class ConfluenceChangeGrpcService
      * @param queue the Forge event queue; {@code null} = timer passes only
      * @param clock time source
      * @param retry when a failed re-read is tried again, and how often
-     * @param reconcileContainers the most pages and blog posts per pass whose
-     *        comments and attachments are listed to find deletes although the
-     *        pass did not crawl them ({@link ContentInventory#windowSize()})
+     * @param inventorySettings the delete window, the delete guards and the
+     *        id limit of each stream's {@link ContentInventory}
      */
     ConfluenceChangeGrpcService(ConfluenceGrpcService confluence, ForgeEventQueue queue,
-            Clock clock, RereadRetry retry, int reconcileContainers) {
+            Clock clock, RereadRetry retry, ContentInventory.Settings inventorySettings) {
         this.confluence = confluence;
         this.queue = queue;
         this.clock = clock;
         this.retry = java.util.Objects.requireNonNull(retry, "retry");
-        if (reconcileContainers < 1) {
-            throw new IllegalArgumentException(ContentInventory.ENV_RECONCILE_CONTAINERS
-                    + " must be at least 1");
-        }
-        this.reconcileContainers = reconcileContainers;
+        this.inventorySettings = java.util.Objects.requireNonNull(inventorySettings,
+                "inventorySettings");
     }
 
     /** The failed attempts of one queued event, and the earliest time of the next. */
@@ -157,7 +153,7 @@ public final class ConfluenceChangeGrpcService
         Context context = Context.current();
         Emitter out = new Emitter(observer, request.getResumeCursor().isBlank()
                 ? request.getSync().getSinceCursor() : request.getResumeCursor(),
-                new ContentInventory(reconcileContainers));
+                new ContentInventory(inventorySettings));
         try {
             Instant nextPass = request.getSkipInitialPass() ? clock.instant().plus(poll)
                     : clock.instant();
@@ -726,7 +722,7 @@ public final class ConfluenceChangeGrpcService
 
         Emitter(StreamObserver<WatchChangesResponse> observer, String cursor) {
             this(observer, cursor,
-                    new ContentInventory(ContentInventory.DEFAULT_RECONCILE_CONTAINERS));
+                    new ContentInventory(ContentInventory.Settings.DEFAULTS));
         }
 
         Emitter(StreamObserver<WatchChangesResponse> observer, String cursor,

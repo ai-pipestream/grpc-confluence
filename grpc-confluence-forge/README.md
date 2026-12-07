@@ -83,9 +83,16 @@ the scopes `read:confluence-content.summary` and
 `read:confluence-space.summary` (both held). A label change moves no content
 version and no CQL `lastmodified`, so no `Sync` pass finds it; these events
 are the only signal. The server re-reads the labelled page or blog post on
-each, and sends a removed label as a delete of its record. The event-to-scope
-map of `@forge/manifest` 13.9.1 does not list label events yet, and their
-delivery is not proven live.
+each, and sends a removed label as a delete of its record. Their delivery is
+not proven live.
+
+The event-to-scope map of `@forge/manifest` 13.10.0, which `forge lint` and
+`forge deploy` check triggers against, does not list the label events, the
+whiteboard, database, folder and Smart Link `created`, `moved` and `copied`
+events, `initialized:page`, `published:page` or
+`permissions_updated:space:V2`; `@forge/manifest` asks no scope for an event
+it does not map. For those events `src/manifest.test.js` is the only check
+of the name and the scopes, against its copy of the reference's table.
 
 ## Whiteboards, databases, folders and Smart Links
 

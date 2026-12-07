@@ -99,6 +99,11 @@ const MAPPED_ONLY = [
   'avi:confluence:permissions_updated:embed',
 ];
 
+/** The event-to-scope map @forge/manifest validates triggers with (Shipyard-generated). */
+const EVENT_MAP = new Map(JSON.parse(readFileSync(join(dirname(require.resolve('@forge/manifest')),
+  'mapping', 'product-event-to-scope-mapping.json'), 'utf8')).mapping
+  .map((entry) => [entry.productEvent, entry.oAuthScopes.current ?? []]));
+
 const manifest = parse(readFileSync(manifestPath, 'utf8'));
 const events = manifest.modules.trigger.flatMap((trigger) => trigger.events);
 const scopes = manifest.permissions.scopes;
@@ -124,6 +129,26 @@ test('the manifest holds every scope the reference names for each subscribed eve
     for (const scope of REFERENCE[event]) {
       assert.ok(scopes.includes(scope), `${event} needs ${scope}`);
     }
+  }
+});
+
+test('the copied reference names every scope the @forge/manifest map names for an event', () => {
+  for (const [event, copied] of Object.entries(REFERENCE)) {
+    for (const scope of EVENT_MAP.get(event) ?? []) {
+      assert.ok(copied.includes(scope), `${event}: the map names ${scope}, the copy does not`);
+    }
+  }
+  for (const event of events) {
+    for (const scope of EVENT_MAP.get(event) ?? []) {
+      assert.ok(scopes.includes(scope), `${event} needs ${scope} by the @forge/manifest map`);
+    }
+  }
+});
+
+test('every event kept only because @forge/manifest maps it is in that map', () => {
+  for (const event of MAPPED_ONLY) {
+    assert.ok(EVENT_MAP.has(event), `${event} is in neither the reference nor the map`);
+    assert.ok(!(event in REFERENCE), `${event} is in the reference now; move it to REFERENCE`);
   }
 });
 

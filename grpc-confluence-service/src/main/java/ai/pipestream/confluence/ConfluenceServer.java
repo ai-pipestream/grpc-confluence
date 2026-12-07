@@ -151,7 +151,7 @@ public final class ConfluenceServer {
         }
         ConfluenceChangeGrpcService changes = new ConfluenceChangeGrpcService(service, queue,
                 java.time.Clock.systemUTC(), RereadRetry.fromEnvironment(System.getenv()),
-                ContentInventory.windowSizeFrom(System.getenv()));
+                ContentInventory.Settings.fromEnvironment(System.getenv()));
         Server server = startNetty(intSetting(System.getenv(), ENV_GRPC_PORT, DEFAULT_GRPC_PORT),
                 service, changes);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {

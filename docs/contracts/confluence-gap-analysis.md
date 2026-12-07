@@ -108,23 +108,38 @@ Forge app still learns that a space, page, blog post, whiteboard, database,
 folder, Smart Link, comment or attachment was trashed, purged or deleted.
 Each stream keeps in memory the ids it has sent and the ids its passes'
 listings showed (`ContentInventory`). When a pass has listed everything it
-covers, every known item that its scope no longer lists is sent as a
-`CHANGE_OPERATION_DELETE` with the identity fields only, as a Forge delete
-is. The listings are the ones each pass already makes: `GET /spaces`,
-`GET /pages` and `GET /blogposts` per space (default statuses `current`
-and `archived`, so a trashed item drops out), and `direct-children` below
-every page. Comments and attachments are listed per page or blog post
-(`footer-comments`, `inline-comments`, `attachments`, ids only): free for
-the items the pass crawls in full, and for the others in a window of at
-most `CONFLUENCE_RECONCILE_CONTAINERS` pages and blog posts per pass
-(default 100, three list calls each), taken in id order where the previous
-pass stopped, so every page and blog post comes round once every
-`(pages + blog posts) / window` passes. A failed listing fails the pass and
-a failed pass sends no delete; a tree listing that answers 404 keeps the
-tree items for that pass; a page or blog post that answers 404 in the
+covers and read its principals, a known item its scope no longer lists
+becomes a suspect, and a suspect that the next pass which checks it does
+not list either is sent as a `CHANGE_OPERATION_DELETE` with the identity
+fields only, as a Forge delete is. Two misses in a row absorb a transient
+short listing and an item moved between spaces or tree nodes while a pass
+walked them. An item the stream deleted that a later listing shows again is
+read again and sent as an upsert, which repairs a delete the listings
+contradict (an attachment moved to a page the window had not listed yet,
+an item restored from the trash). The listings are the ones each pass
+already makes: `GET /spaces`, `GET /pages` and `GET /blogposts` per space
+(default statuses `current` and `archived`, so a trashed item drops out),
+and `direct-children` below every page. Comments and attachments are
+listed per page or blog post (`footer-comments`, `inline-comments` with
+every `resolution-status`, `attachments`, ids only): for the items the pass
+crawls in full, and for the others in a window of at most
+`CONFLUENCE_RECONCILE_CONTAINERS` pages and blog posts per pass (default
+100, three list calls each), in id order where the previous pass stopped.
+The v2 documents give no default for `resolution-status`, so only the
+window's listing checks inline comments, and they give no default for
+`subtype`, so live docs are never deleted by absence.
+
+Guards, each failing the pass with `FAILED_PRECONDITION` and no delete
+sent: any failed listing or principal read; an empty space listing while
+spaces are known (the ledger's rule that an empty crawl proves no absence);
+more deletes than `CONFLUENCE_DELETE_GUARD_PERCENT` (default 5) percent of
+the known items and more than `CONFLUENCE_DELETE_GUARD_MIN` (default 25); a
+change of the connection's site, account or space allowlist while the
+stream runs. A tree listing or tree item read that answers 404 keeps that
+pass from checking tree items. A page or blog post that answers 404 in the
 window is left for a later pass. Comment replies are listed by no pass and
 are not tracked. Losing view access looks the same as a delete, which is
-what a security-trimmed index wants.
+what a security-trimmed index wants, within the guard.
 
 The other ways were checked and not used: v2 list routes with
 `status=trashed` show trash only, never a purge, and comments are deleted
@@ -140,7 +155,7 @@ purges, comment deletes and the tree.
 
 The inventory lives as long as the stream. A stream opened with a resume
 cursor learns what exists from its first pass and finds deletes from its
-second pass on; a delete made while no stream was open is not sent. A full
+third pass on; a delete made while no stream was open is not sent. A full
 `Sync` reconciles the sync-table ledger and the outputs (by run id), as
 before.
 
