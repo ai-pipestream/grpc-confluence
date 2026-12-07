@@ -418,6 +418,12 @@ a `ConnectionContext` with the site's `ConnectorSettings` and
 | `Extract` | One pass of the crawler behind `Sync`, sent as the platform's entities, scope markers and pass marker. See below. |
 | `Fetch`, `Write`, `WatchChanges`, `InvokeAction` | `UNIMPLEMENTED`. `ConfluenceService` and `ConfluenceChangeService` serve this work until they are. |
 
+A failed call ends with the status the connector's own service would answer,
+with the contract's `google.rpc.ErrorInfo` reason where it names one:
+credentials Confluence rejects (401) are `UNAUTHENTICATED` with
+`UPSTREAM_UNAUTHENTICATED`, a throttled request (429) is `RESOURCE_EXHAUSTED`
+with `RATE_LIMITED` and the wait Confluence named as `RetryInfo`.
+
 ### Extract
 
 - Spaces: the space refs in `ExtractRequest.scope` and the keys in

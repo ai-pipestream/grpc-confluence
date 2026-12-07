@@ -483,6 +483,21 @@ class ConfluenceConnectorServiceTest {
                 .isEqualTo(Status.Code.PERMISSION_DENIED);
     }
 
+    @Test
+    void discoverWithCredentialsConfluenceRejectsIsUnauthenticatedWithTheContractsReason() throws Exception {
+        fake.stub(SPACES, new FakeConfluenceServer.Stub(401, "{\"message\": \"bad credentials\"}", Map.of()));
+        ConnectionContext context = catalog.context(connect(settings().build(), "token-123").getConnectionId());
+
+        try {
+            discover(DiscoverRequest.newBuilder().setConnection(context).build());
+            throw new AssertionError("the call did not fail");
+        } catch (StatusRuntimeException e) {
+            assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.UNAUTHENTICATED);
+            assertThat(e.getStatus().getDescription()).doesNotContain("token-123");
+            assertThat(ConnectorErrorsTest.reasons(e)).containsExactly("UPSTREAM_UNAUTHENTICATED");
+        }
+    }
+
     // ======================================================================
     // THE CONNECTION CONTEXT AND THE CALLS NOT SERVED YET
     // ======================================================================

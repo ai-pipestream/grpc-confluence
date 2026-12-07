@@ -126,7 +126,7 @@ public final class ConfluenceConnectorGrpcService extends ConnectorServiceGrpc.C
             observer.onNext(response.build());
             observer.onCompleted();
         } catch (Throwable t) {
-            observer.onError(ConfluenceGrpcService.Failure.of(t).toException());
+            observer.onError(ConnectorErrors.of(t));
         }
     }
 
@@ -163,7 +163,7 @@ public final class ConfluenceConnectorGrpcService extends ConnectorServiceGrpc.C
             }, () -> cap > 0 && sent[0] >= cap);
             observer.onCompleted();
         } catch (Throwable t) {
-            observer.onError(ConfluenceGrpcService.Failure.of(t).toException());
+            observer.onError(ConnectorErrors.of(t));
         }
     }
 
@@ -183,7 +183,7 @@ public final class ConfluenceConnectorGrpcService extends ConnectorServiceGrpc.C
                     event -> observer.onNext(ExtractResponse.newBuilder().setEvent(event).build()), cancelled);
             observer.onCompleted();
         } catch (Throwable t) {
-            observer.onError(ConfluenceGrpcService.Failure.of(t).toException());
+            observer.onError(ConnectorErrors.of(t));
         }
     }
 
