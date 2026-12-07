@@ -29,15 +29,8 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           SERVER: ${{ github.server_url }}
           TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
-        run: |
-          ref=main
-          # Look the branch up on the forge the run is on (the core is private on Forgejo).
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          echo "::add-mask::${auth}"
-          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
-            ref="$BRANCH"
-          fi
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          FALLBACK: main
+        run: service/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration

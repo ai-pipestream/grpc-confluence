@@ -90,20 +90,17 @@ jobs:
       - name: Test live gate branches offline
         run: python3 scripts/test_confluence_live_gate.py
         working-directory: grpc-confluence
+      - name: Test the core ref lookup offline
+        run: python3 scripts/test_core_ref.py
+        working-directory: grpc-confluence
       - id: core
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           SERVER: ${{ github.server_url }}
           TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
-        run: |
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          echo "::add-mask::${auth}"
-          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -154,14 +151,8 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           SERVER: ${{ github.server_url }}
           TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
-        run: |
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          echo "::add-mask::${auth}"
-          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -243,14 +234,8 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           SERVER: ${{ github.server_url }}
           TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
-        run: |
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          echo "::add-mask::${auth}"
-          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -309,14 +294,8 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           SERVER: ${{ github.server_url }}
           TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
-        run: |
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          echo "::add-mask::${auth}"
-          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -393,14 +372,8 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           SERVER: ${{ github.server_url }}
           TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
-        run: |
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          echo "::add-mask::${auth}"
-          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -583,14 +556,8 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           SERVER: ${{ github.server_url }}
           TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
-        run: |
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          echo "::add-mask::${auth}"
-          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -681,14 +648,8 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           SERVER: ${{ github.server_url }}
           TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
-        run: |
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          echo "::add-mask::${auth}"
-          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -750,14 +711,8 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           SERVER: ${{ github.server_url }}
           TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
-        run: |
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          echo "::add-mask::${auth}"
-          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -837,14 +792,8 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           SERVER: ${{ github.server_url }}
           TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
-        run: |
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          echo "::add-mask::${auth}"
-          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
