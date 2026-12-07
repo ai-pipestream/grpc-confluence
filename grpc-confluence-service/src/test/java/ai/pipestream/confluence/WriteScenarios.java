@@ -190,8 +190,7 @@ final class WriteScenarios {
                             "BulkRemoveSpaceAccess");
                     skipAll("needs a Forge app; run by the app property suite", "SetAppProperty",
                             "DeleteAppProperty");
-                    skipAll("changes the whole site; not run without the owner's OK",
-                            "SetAuditRetentionPeriod", "CreateAuditRecord");
+                    auditLog(parent, backend.admin());
                 })),
                 new Scenario(CLEANUP, this::cleanUp));
     }
@@ -2403,6 +2402,79 @@ final class WriteScenarios {
                     + t.getMessage())));
         }
         return false;
+    }
+
+    /** The audit log writes: the retention period set to what it is, and one record of the run. */
+    private void auditLog(Page parent, boolean admin) {
+        if (!admin) {
+            skipAll("tenant-level, not run", "SetAuditRetentionPeriod", "CreateAuditRecord");
+            return;
+        }
+        step("SetAuditRetentionPeriod", "SetAuditRetentionPeriod (to its current value)", () -> {
+            AuditRetentionPeriod current = stub().getAuditRetentionPeriod(
+                    GetAuditRetentionPeriodRequest.getDefaultInstance()).getPeriod();
+            AuditRetentionPeriod answered = stub().setAuditRetentionPeriod(
+                    SetAuditRetentionPeriodRequest.newBuilder().setPeriod(current).build())
+                    .getPeriod();
+            check(answered.equals(current), "the period answered is " + describe(answered));
+            AuditRetentionPeriod read = stub().getAuditRetentionPeriod(
+                    GetAuditRetentionPeriodRequest.getDefaultInstance()).getPeriod();
+            check(read.equals(current), "the period read back is " + describe(read));
+            return "the period stays " + describe(current);
+        });
+        step("CreateAuditRecord", "CreateAuditRecord", () -> {
+            String summary = "Audit record of " + run;
+            Instant before = Instant.now().minusSeconds(120);
+            // The caller's own name: a recording replaces a display name, also in the request.
+            String author = stub().batchGetUsers(BatchGetUsersRequest.newBuilder()
+                    .addAccountIds(parent.getAuthorId()).build()).getUsers(0).getDisplayName();
+            AuditRecord made = stub().createAuditRecord(CreateAuditRecordRequest.newBuilder()
+                    .setAuthorDisplayName(author).setRemoteAddress("203.0.113.7")
+                    .setSummary(summary)
+                    .setDescription("Created by a live test of the Confluence connector.")
+                    .setCategory("Connector live test")
+                    .setAffectedObject(AuditAffectedObject.newBuilder().setName(run)
+                            .setObjectType("Page"))
+                    .addChangedValues(AuditChangedValue.newBuilder().setName("Status")
+                            .setOldValue("draft").setNewValue("current"))
+                    .addAssociatedObjects(AuditAffectedObject.newBuilder().setName(backend.spaceKey())
+                            .setObjectType("Space")).build()).getRecord();
+            check(made.getSummary().equals(summary), "the summary answered is " + made.getSummary());
+            check(made.getCategory().equals("Connector live test"),
+                    "the category answered is " + made.getCategory());
+            String answered = "answered with category \"" + made.getCategory() + "\", "
+                    + made.getChangedValuesCount() + " changed value(s), "
+                    + made.getAssociatedObjectsCount() + " associated object(s), author "
+                    + (made.hasAuthor() ? "set" : "unset") + ", created_at "
+                    + (made.hasCreatedAt() ? "set" : "unset");
+            if (!backend.tape().live()) {
+                return answered;
+            }
+            // Not recorded: the log holds the names and addresses of everyone who acted on the site.
+            backend.tape().mute(true);
+            try {
+                for (int attempt = 0; attempt < 15; attempt++) {
+                    Iterator<ListAuditRecordsResponse> records = stub().listAuditRecords(
+                            ListAuditRecordsRequest.newBuilder()
+                                    .setStartDate(com.google.protobuf.Timestamp.newBuilder()
+                                            .setSeconds(before.getEpochSecond()))
+                                    .setMaxResults(2000).build());
+                    while (records.hasNext()) {
+                        if (records.next().getRecord().getSummary().equals(summary)) {
+                            return answered + "; found in the audit log";
+                        }
+                    }
+                    backend.tape().pause(Duration.ofSeconds(2));
+                }
+            } finally {
+                backend.tape().mute(false);
+            }
+            throw new AssertionError("the record is not in the audit log 30 seconds after the create");
+        });
+    }
+
+    private static String describe(AuditRetentionPeriod period) {
+        return period.getNumber() + " " + period.getUnits().name().substring("AUDIT_TIME_UNIT_".length());
     }
 
     private void skipAll(String reason, String... rpcs) {

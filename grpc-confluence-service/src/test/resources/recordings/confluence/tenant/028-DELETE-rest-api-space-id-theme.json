@@ -4,7 +4,7 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/space/LW0FACCACC/theme",
+    "path" : "/wiki/rest/api/space/LWF43190E9/theme",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -24,13 +24,13 @@
           "valid" : false,
           "errors" : [ {
             "message" : {
-              "translation" : "Space <LW0FACCACC> does not have a Theme set.",
+              "translation" : "Space <LWF43190E9> does not have a Theme set.",
               "args" : [ ]
             }
           } ],
           "successful" : false
         },
-        "message" : "com.atlassian.confluence.api.service.exceptions.api.NotFoundException: Space <LW0FACCACC> does not have a Theme set."
+        "message" : "com.atlassian.confluence.api.service.exceptions.api.NotFoundException: Space <LWF43190E9> does not have a Theme set."
       }
     }
   }

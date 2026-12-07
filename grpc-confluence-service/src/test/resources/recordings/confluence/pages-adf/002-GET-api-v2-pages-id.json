@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/43024418",
+    "path" : "/wiki/api/v2/pages/43843641",
     "query" : [ {
       "name" : "body-format",
       "value" : "atlas_doc_format"
@@ -23,34 +23,34 @@
       "json" : {
         "authorId" : "account-1",
         "parentType" : "page",
-        "parentId" : "43155469",
+        "parentId" : "43024528",
         "ownerId" : "account-1",
-        "createdAt" : "2026-12-07T16:00:59.262Z",
+        "createdAt" : "2026-12-07T18:32:35.285Z",
         "lastOwnerId" : null,
-        "position" : 234,
+        "position" : 310,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T16:00:59.262Z",
+          "createdAt" : "2026-12-07T18:32:35.285Z",
           "ncsStepVersion" : "1"
         },
         "spaceId" : "7798786",
         "body" : {
           "atlas_doc_format" : {
             "representation" : "atlas_doc_format",
-            "value" : "{\"type\":\"doc\",\"content\":[{\"type\":\"heading\",\"attrs\":{\"level\":2},\"content\":[{\"text\":\"Typed heading\",\"type\":\"text\"}]},{\"type\":\"paragraph\",\"content\":[{\"text\":\"alpha REDACTME omega\",\"type\":\"text\"}]},{\"type\":\"taskList\",\"attrs\":{\"localId\":\"55b77861-0c3b-3de9-a33d-6538b6eddca1\"},\"content\":[{\"type\":\"taskItem\",\"attrs\":{\"state\":\"TODO\",\"localId\":\"0ffe45d6-d5f1-31ff-962c-4131964ba6f2\"},\"content\":[{\"text\":\"ship it\",\"type\":\"text\"}]}]}],\"version\":1}"
+            "value" : "{\"type\":\"doc\",\"content\":[{\"type\":\"heading\",\"attrs\":{\"level\":2},\"content\":[{\"text\":\"Typed heading\",\"type\":\"text\"}]},{\"type\":\"paragraph\",\"content\":[{\"text\":\"alpha REDACTME omega\",\"type\":\"text\"}]},{\"type\":\"taskList\",\"attrs\":{\"localId\":\"1d08a13e-c5d3-3de4-a920-29785028dd2e\"},\"content\":[{\"type\":\"taskItem\",\"attrs\":{\"state\":\"TODO\",\"localId\":\"874ed2d9-ff4d-32a9-a7cf-c88374e8eca1\"},\"content\":[{\"text\":\"ship it\",\"type\":\"text\"}]}]}],\"version\":1}"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T160056Z-0faccacc adf",
-        "id" : "43024418",
+        "title" : "pipestream-live-write-20261207T183232Z-f43190e9 adf",
+        "id" : "43843641",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43024418",
-          "webui" : "/spaces/CLAUDEGRPC/pages/43024418/pipestream-live-write-20261207T160056Z-0faccacc+adf",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43024418",
-          "tinyui" : "/x/IoCQAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43843641",
+          "webui" : "/spaces/CLAUDEGRPC/pages/43843641/pipestream-live-write-20261207T183232Z-f43190e9+adf",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43843641",
+          "tinyui" : "/x/OQCdAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

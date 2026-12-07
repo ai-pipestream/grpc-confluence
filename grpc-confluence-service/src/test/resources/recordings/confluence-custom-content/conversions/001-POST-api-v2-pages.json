@@ -14,11 +14,11 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-write-20261207T153607Z-6109b598 macro",
-        "parentId" : "41156776",
+        "title" : "pipestream-live-write-20261207T182003Z-7cfec426 macro",
+        "parentId" : "43417688",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>before the macro</p><ac:structured-macro ac:name=\"info\" ac:schema-version=\"1\"><ac:parameter ac:name=\"title\">live</ac:parameter><ac:rich-text-body><p>macro body of pipestream-live-write-20261207T153607Z-6109b598</p></ac:rich-text-body></ac:structured-macro>"
+          "value" : "<p>before the macro</p><ac:structured-macro ac:name=\"info\" ac:schema-version=\"1\"><ac:parameter ac:name=\"title\">live</ac:parameter><ac:rich-text-body><p>macro body of pipestream-live-write-20261207T182003Z-7cfec426</p></ac:rich-text-body></ac:structured-macro>"
         }
       }
     }
@@ -32,34 +32,34 @@
       "json" : {
         "parentType" : "page",
         "authorId" : "account-1",
-        "spaceId" : "7798786",
-        "parentId" : "41156776",
+        "parentId" : "43417688",
         "ownerId" : "account-1",
+        "createdAt" : "2026-12-07T18:22:08.758Z",
         "lastOwnerId" : null,
-        "position" : 5438,
-        "id" : "43450381",
+        "position" : 7024,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T15:37:45.174Z",
+          "createdAt" : "2026-12-07T18:22:08.758Z",
           "ncsStepVersion" : "1"
         },
-        "createdAt" : "2026-12-07T15:37:45.174Z",
-        "status" : "current",
+        "id" : "44040244",
+        "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>before the macro</p><ac:structured-macro ac:name=\"info\" ac:schema-version=\"1\" ac:macro-id=\"d7c3c022-4ce4-4880-85f0-9f307c053d22\"><ac:parameter ac:name=\"title\">live</ac:parameter><ac:rich-text-body><p>macro body of pipestream-live-write-20261207T153607Z-6109b598</p></ac:rich-text-body></ac:structured-macro>"
+            "value" : "<p>before the macro</p><ac:structured-macro ac:name=\"info\" ac:schema-version=\"1\" ac:macro-id=\"686b2340-0365-439a-be96-b4b7d947d053\"><ac:parameter ac:name=\"title\">live</ac:parameter><ac:rich-text-body><p>macro body of pipestream-live-write-20261207T182003Z-7cfec426</p></ac:rich-text-body></ac:structured-macro>"
           }
         },
-        "title" : "pipestream-live-write-20261207T153607Z-6109b598 macro",
+        "status" : "current",
+        "title" : "pipestream-live-write-20261207T182003Z-7cfec426 macro",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43450381",
-          "webui" : "/spaces/CLAUDEGRPC/pages/43450381/pipestream-live-write-20261207T153607Z-6109b598+macro",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43450381",
-          "tinyui" : "/x/DQCXAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/44040244",
+          "webui" : "/spaces/CLAUDEGRPC/pages/44040244/pipestream-live-write-20261207T182003Z-7cfec426+macro",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/44040244",
+          "tinyui" : "/x/NACgAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

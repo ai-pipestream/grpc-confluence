@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/databases/42762534/fields",
+    "path" : "/wiki/api/v2/databases/43352157/fields",
     "query" : [ {
       "name" : "limit",
       "value" : "25"

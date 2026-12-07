@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/41386503/state/available",
+    "path" : "/wiki/rest/api/content/43483205/state/available",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"

@@ -15,11 +15,11 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-write-20261207T160056Z-0faccacc mutate a",
-        "parentId" : "43155469",
+        "title" : "pipestream-live-write-20261207T183232Z-f43190e9 mutate b",
+        "parentId" : "43024528",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>mutate a</p>"
+          "value" : "<p>mutate b</p>"
         }
       }
     }
@@ -34,33 +34,33 @@
         "parentType" : "page",
         "authorId" : "account-1",
         "spaceId" : "7798786",
-        "parentId" : "43155469",
+        "parentId" : "43024528",
         "ownerId" : "account-1",
-        "createdAt" : "2026-12-07T16:02:05.274Z",
         "lastOwnerId" : null,
-        "position" : 1185,
+        "position" : 919,
+        "id" : "43450492",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T16:02:05.274Z",
+          "createdAt" : "2026-12-07T18:33:31.527Z",
           "ncsStepVersion" : "1"
         },
+        "createdAt" : "2026-12-07T18:33:31.527Z",
+        "status" : "current",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>mutate a</p>"
+            "value" : "<p>mutate b</p>"
           }
         },
-        "status" : "current",
-        "title" : "pipestream-live-write-20261207T160056Z-0faccacc mutate a",
-        "id" : "43712587",
+        "title" : "pipestream-live-write-20261207T183232Z-f43190e9 mutate b",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43712587",
-          "webui" : "/spaces/CLAUDEGRPC/pages/43712587/pipestream-live-write-20261207T160056Z-0faccacc+mutate+a",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43712587",
-          "tinyui" : "/x/SwCbAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43450492",
+          "webui" : "/spaces/CLAUDEGRPC/pages/43450492/pipestream-live-write-20261207T183232Z-f43190e9+mutate+b",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43450492",
+          "tinyui" : "/x/fACXAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

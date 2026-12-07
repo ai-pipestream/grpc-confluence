@@ -1,0 +1,37 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 43,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/space-roles",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "name" : "lw-7cfec426",
+        "description" : "live write run",
+        "spacePermissions" : [ "read/space" ]
+      }
+    }
+  },
+  "response" : {
+    "status" : 201,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "id" : "89c9fb67-e73a-4fc0-a075-e9f82d3197ff",
+        "type" : "CUSTOM",
+        "name" : "lw-7cfec426",
+        "description" : "live write run",
+        "spacePermissions" : [ "read/space" ]
+      }
+    }
+  }
+}

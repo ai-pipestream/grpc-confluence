@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/43647014/labels",
+    "path" : "/wiki/api/v2/pages/43188312/labels",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
@@ -22,13 +22,13 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "name" : "live-write-0faccacc",
-          "id" : "43778075",
-          "prefix" : "global"
+          "prefix" : "global",
+          "name" : "live-write-f43190e9",
+          "id" : "43516034"
         }, {
-          "name" : "live-write-0faccacc-b",
-          "id" : "43778077",
-          "prefix" : "global"
+          "prefix" : "global",
+          "name" : "live-write-f43190e9-b",
+          "id" : "43516036"
         } ],
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki"

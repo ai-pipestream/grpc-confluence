@@ -4,10 +4,10 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/space/LW0FACCACC/label",
+    "path" : "/wiki/rest/api/space/LWF43190E9/label",
     "query" : [ {
       "name" : "name",
-      "value" : "live-space-0faccacc"
+      "value" : "live-space-f43190e9"
     }, {
       "name" : "prefix",
       "value" : "global"

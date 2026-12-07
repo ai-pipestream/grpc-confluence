@@ -129,7 +129,10 @@ on the test site and both receive its events, so run one change run at a time.
   (400 for the array the v1 document types); the test site has no theme, so `SetSpaceTheme` has nothing to set,
   `ResetSpaceTheme` answers 404 and selecting the custom look and feel
   answers 409 ("There is no theme set"), while the custom settings of a
-  space are written and reset.
+  space are written and reset; an audit record keeps the remote address and
+  the author display name the create sends and has no author account id.
+  The live write suite sets the audit retention period to the value it has
+  and adds one audit record a run; the record stays in the site's log.
 - App property rpcs are served to Forge apps only, so they go through the
   Forge `app-api` trigger (`CONFLUENCE_FORGE_APP_URL` /
   `CONFLUENCE_FORGE_APP_SECRET`).

@@ -1162,8 +1162,12 @@ reads comma-joined ids as one id. `StartBodyConversions` sends `expand` of
 an input as one comma-joined text: Confluence answers 400 to the array the
 document types (read coverage runs 47866202650 and 47867195372). The conversions, the macro reads and the
 look and feel of a space were recorded on the test site (live write run
-47860849844); the audit, theme and system info shapes come from the v1
-document and the read coverage run, which records nothing.
+47860849844), and so were the two audit log writes (live write run
+47891661887): Confluence keeps the `remoteAddress` and the author display
+name a `CreateAuditRecord` sends, answers the author without an account
+id, and sets `creationDate` itself when none is sent. The audit read,
+theme and system info shapes come from the v1 document and the read
+coverage run, which records nothing.
 
 ### Forge product events (ConfluenceEvent)
 

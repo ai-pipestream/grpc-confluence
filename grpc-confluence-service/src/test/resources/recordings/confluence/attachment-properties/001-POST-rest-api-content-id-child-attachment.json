@@ -4,7 +4,7 @@
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/43647014/child/attachment",
+    "path" : "/wiki/rest/api/content/43188312/child/attachment",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -21,9 +21,9 @@
         "value" : "true"
       }, {
         "name" : "file",
-        "filename" : "pipestream-live-write-20261207T160056Z-0faccacc-properties.txt",
+        "filename" : "pipestream-live-write-20261207T183232Z-f43190e9-properties.txt",
         "contentType" : "text/plain",
-        "sha256" : "829f8a531b429e7581229b5e1566aa30160373c3c5b4bdee6a34af4e00a6b8c3",
+        "sha256" : "ee1d515ad922e88f15a85fb01e5af7343f5f87d3675839e1fc78f11554e34881",
         "length" : 70
       } ]
     }
@@ -36,12 +36,12 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "id" : "att43417636",
+          "id" : "att43942059",
           "type" : "attachment",
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:attachment/43417636",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:attachment/43942059",
           "base64EncodedAri" : "opaque-6",
           "status" : "current",
-          "title" : "pipestream-live-write-20261207T160056Z-0faccacc-properties.txt",
+          "title" : "pipestream-live-write-20261207T183232Z-f43190e9-properties.txt",
           "version" : {
             "by" : {
               "type" : "known",
@@ -69,7 +69,7 @@
                 "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
               }
             },
-            "when" : "2026-12-07T16:02:12.113Z",
+            "when" : "2026-12-07T18:33:38.868Z",
             "friendlyWhen" : "just a moment ago",
             "message" : "live write run",
             "number" : 1,
@@ -77,46 +77,46 @@
             "contentTypeModified" : false,
             "_expandable" : {
               "collaborators" : "",
-              "content" : "/rest/api/content/att43417636"
+              "content" : "/rest/api/content/att43942059"
             },
             "_links" : {
-              "self" : "https://site-1.example.invalid/wiki/rest/api/content/att43417636/version/1"
+              "self" : "https://site-1.example.invalid/wiki/rest/api/content/att43942059/version/1"
             }
           },
           "container" : {
-            "id" : "43647014",
+            "id" : "43188312",
             "type" : "page",
-            "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/43647014",
+            "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/43188312",
             "base64EncodedAri" : "opaque-2",
             "status" : "current",
-            "title" : "pipestream-live-write-20261207T160056Z-0faccacc retitled",
+            "title" : "pipestream-live-write-20261207T183232Z-f43190e9 retitled",
             "macroRenderedOutput" : { },
             "extensions" : {
-              "position" : 629
+              "position" : 519
             },
             "_expandable" : {
               "container" : "/rest/api/space/CLAUDEGRPC",
               "metadata" : "",
-              "restrictions" : "/rest/api/content/43647014/restriction/byOperation",
-              "history" : "/rest/api/content/43647014/history",
+              "restrictions" : "/rest/api/content/43188312/restriction/byOperation",
+              "history" : "/rest/api/content/43188312/history",
               "body" : "",
               "version" : "",
-              "descendants" : "/rest/api/content/43647014/descendant",
+              "descendants" : "/rest/api/content/43188312/descendant",
               "space" : "/rest/api/space/CLAUDEGRPC",
               "childTypes" : "",
               "schedulePublishInfo" : "",
               "operations" : "",
               "schedulePublishDate" : "",
-              "children" : "/rest/api/content/43647014/child",
+              "children" : "/rest/api/content/43188312/child",
               "ancestors" : "",
               "draftVersion" : ""
             },
             "_links" : {
-              "self" : "https://site-1.example.invalid/wiki/rest/api/content/43647014",
-              "tinyui" : "/x/JgCaAg",
-              "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43647014",
-              "webui" : "/spaces/CLAUDEGRPC/pages/43647014/pipestream-live-write-20261207T160056Z-0faccacc+retitled",
-              "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43647014"
+              "self" : "https://site-1.example.invalid/wiki/rest/api/content/43188312",
+              "tinyui" : "/x/WACTAg",
+              "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43188312",
+              "webui" : "/spaces/CLAUDEGRPC/pages/43188312/pipestream-live-write-20261207T183232Z-f43190e9+retitled",
+              "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43188312"
             }
           },
           "macroRenderedOutput" : { },
@@ -129,8 +129,8 @@
               "limit" : 200,
               "size" : 0,
               "_links" : {
-                "next" : "/rest/api/content/att43417636/label?next=true&limit=200&start=200",
-                "self" : "https://site-1.example.invalid/wiki/rest/api/content/att43417636/label"
+                "next" : "/rest/api/content/att43942059/label?next=true&limit=200&start=200",
+                "self" : "https://site-1.example.invalid/wiki/rest/api/content/att43942059/label"
               }
             },
             "_expandable" : {
@@ -151,27 +151,27 @@
             "fileSize" : 70,
             "comment" : "live write run",
             "mediaTypeDescription" : "Text File",
-            "fileId" : "cb18320a-c410-4d46-9cc8-6cfc1a3a80e7",
-            "collectionName" : "contentId-43647014"
+            "fileId" : "514f7448-0116-40b4-8af1-afa0f15ca76a",
+            "collectionName" : "contentId-43188312"
           },
           "_expandable" : {
             "childTypes" : "",
             "schedulePublishInfo" : "",
             "operations" : "",
             "schedulePublishDate" : "",
-            "children" : "/rest/api/content/att43417636/child",
-            "restrictions" : "/rest/api/content/att43417636/restriction/byOperation",
-            "history" : "/rest/api/content/att43417636/history",
+            "children" : "/rest/api/content/att43942059/child",
+            "restrictions" : "/rest/api/content/att43942059/restriction/byOperation",
+            "history" : "/rest/api/content/att43942059/history",
             "ancestors" : "",
             "body" : "",
             "draftVersion" : "",
-            "descendants" : "/rest/api/content/att43417636/descendant",
+            "descendants" : "/rest/api/content/att43942059/descendant",
             "space" : "/rest/api/space/CLAUDEGRPC"
           },
           "_links" : {
-            "webui" : "/pages/viewpageattachments.action?pageId=43647014&preview=%2F43647014%2F43417636%2Fpipestream-live-write-20261207T160056Z-0faccacc-properties.txt",
-            "self" : "https://site-1.example.invalid/wiki/rest/api/content/att43417636",
-            "download" : "/rest/api/content/43647014/child/attachment/att43417636/download"
+            "webui" : "/pages/viewpageattachments.action?pageId=43188312&preview=%2F43188312%2F43942059%2Fpipestream-live-write-20261207T183232Z-f43190e9-properties.txt",
+            "self" : "https://site-1.example.invalid/wiki/rest/api/content/att43942059",
+            "download" : "/rest/api/content/43188312/child/attachment/att43942059/download"
           }
         } ],
         "size" : 1,

@@ -10,7 +10,7 @@
       "value" : "25"
     }, {
       "name" : "spaceKey",
-      "value" : "LW0FACCACC"
+      "value" : "LWF43190E9"
     }, {
       "name" : "start",
       "value" : "0"
@@ -34,7 +34,7 @@
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki",
-          "self" : "https://site-1.example.invalid/wiki/rest/api/template/page?spaceKey=LW0FACCACC"
+          "self" : "https://site-1.example.invalid/wiki/rest/api/template/page?spaceKey=LWF43190E9"
         }
       }
     }

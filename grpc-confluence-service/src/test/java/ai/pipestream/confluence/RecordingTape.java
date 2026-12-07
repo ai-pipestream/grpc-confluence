@@ -78,6 +78,11 @@ final class RecordingTape extends ExchangeTape {
     }
 
     @Override
+    boolean live() {
+        return true;
+    }
+
+    @Override
     void pause(Duration time) throws InterruptedException {
         Thread.sleep(time);
     }
