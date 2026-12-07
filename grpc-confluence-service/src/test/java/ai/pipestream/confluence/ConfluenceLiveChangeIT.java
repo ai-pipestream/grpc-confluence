@@ -1,7 +1,7 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ConfluenceEvent;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.ObjectNode;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
 import io.grpc.inprocess.InProcessChannelBuilder;
@@ -106,8 +106,8 @@ class ConfluenceLiveChangeIT {
         List<Leftover> left = purge(peek);
         ChangeScenarios.Events events = new ChangeScenarios.Events() {
             @Override
-            public void await(Predicate<ConfluenceEvent> match) throws Exception {
-                ConfluenceLiveChangeIT.await(peek, match);
+            public void await(Predicate<ConfluenceEvent> match, Duration wait) throws Exception {
+                ConfluenceLiveChangeIT.await(peek, match, wait);
             }
 
             @Override
@@ -132,6 +132,8 @@ class ConfluenceLiveChangeIT {
                 Clock.systemUTC());
         ConfluenceChangeGrpcService second = new ConfluenceChangeGrpcService(read, recorded,
                 Clock.systemUTC());
+        ConfluenceChangeGrpcService passes = new ConfluenceChangeGrpcService(read, null,
+                Clock.systemUTC());
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
@@ -139,7 +141,7 @@ class ConfluenceLiveChangeIT {
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
         boolean memberSteps = "1".equals(env(ChangeScenarios.ENV_GROUP_MEMBER));
         ChangeScenarios scenarios = new ChangeScenarios(channel, service, spaceKey, run, memberSteps,
-                events, recorded, second);
+                events, recorded, second, passes, tape);
         Instant started = Instant.now();
         try {
             for (ChangeScenarios.Scenario scenario : scenarios.all()) {
@@ -219,9 +221,9 @@ class ConfluenceLiveChangeIT {
         return left;
     }
 
-    private static void await(ForgeEventQueue queue, Predicate<ConfluenceEvent> match)
-            throws Exception {
-        Instant until = Instant.now().plus(ChangeScenarios.EVENT_WAIT);
+    private static void await(ForgeEventQueue queue, Predicate<ConfluenceEvent> match,
+            Duration wait) throws Exception {
+        Instant until = Instant.now().plus(wait);
         java.util.Set<String> seen = new java.util.TreeSet<>();
         while (Instant.now().isBefore(until)) {
             for (ForgeEventQueue.Queued queued : queue.take(ForgeEventQueue.DEFAULT_TAKE)) {
@@ -233,7 +235,7 @@ class ConfluenceLiveChangeIT {
             TimeUnit.SECONDS.sleep(15);
         }
         throw new AssertionError("Forge queued no matching event within "
-                + ChangeScenarios.EVENT_WAIT + "; queued types seen " + seen);
+                + wait + "; queued types seen " + seen);
     }
 
     private static void awaitQueued(ForgeEventQueue queue, int count) throws Exception {

@@ -1,15 +1,21 @@
 [versions]
 # Shared core: ai-pipestream/grpc-integration (composite build or Forgejo registry).
 integration = "0.1.0-SNAPSHOT"
-grpc = "1.69.0"
-protobuf = "4.29.3"
-jackson = "2.18.2"
-log4j = "2.24.3"
-junit = "5.11.4"
-assertj = "3.27.3"
-kafka = "3.9.0"
-protobufPlugin = "0.9.6"
-mcp = "2.0.1"
+grpc = "1.86.0"
+protobuf = "4.36.2"
+jackson = "3.3.0"
+# Jackson 2 still reaches the classpath through the shared core (grpc-okf,
+# grpc-mcp); its BOM keeps those modules on one 2.x release.
+jackson2 = "2.23.0"
+log4j = "2.26.1"
+junit = "6.1.3"
+assertj = "3.27.7"
+kafka = "4.4.0"
+protobufPlugin = "0.10.1"
+mcp = "2.2.0"
+# mcp-core 2.2.0 declares reactor-core 3.9.0-RC1; the GA release train
+# replaces it.
+reactor = "2026.0.0"
 
 [libraries]
 integration-sync-api = { module = "ai.pipestream.integration:grpc-sync-api", version.ref = "integration" }
@@ -20,14 +26,17 @@ integration-output-filesystem = { module = "ai.pipestream.integration:grpc-outpu
 integration-output-s3 = { module = "ai.pipestream.integration:grpc-output-s3", version.ref = "integration" }
 integration-mcp = { module = "ai.pipestream.integration:grpc-mcp", version.ref = "integration" }
 integration-connect = { module = "ai.pipestream.integration:grpc-connect", version.ref = "integration" }
+grpc-bom = { module = "io.grpc:grpc-bom", version.ref = "grpc" }
 grpc-netty-shaded = { module = "io.grpc:grpc-netty-shaded", version.ref = "grpc" }
 grpc-protobuf = { module = "io.grpc:grpc-protobuf", version.ref = "grpc" }
 grpc-stub = { module = "io.grpc:grpc-stub", version.ref = "grpc" }
 grpc-services = { module = "io.grpc:grpc-services", version.ref = "grpc" }
 grpc-inprocess = { module = "io.grpc:grpc-inprocess", version.ref = "grpc" }
 protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "protobuf" }
+protobuf-bom = { module = "com.google.protobuf:protobuf-bom", version.ref = "protobuf" }
 tomcat-annotations = { module = "org.apache.tomcat:annotations-api", version = "6.0.53" }
-jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
+jackson2-bom = { module = "com.fasterxml.jackson:jackson-bom", version.ref = "jackson2" }
 log4j-core = { module = "org.apache.logging.log4j:log4j-core", version.ref = "log4j" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
@@ -35,6 +44,8 @@ assertj = { module = "org.assertj:assertj-core", version.ref = "assertj" }
 kafka-clients = { module = "org.apache.kafka:kafka-clients", version.ref = "kafka" }
 kafka-connect-api = { module = "org.apache.kafka:connect-api", version.ref = "kafka" }
 mcp-core = { module = "io.modelcontextprotocol.sdk:mcp-core", version.ref = "mcp" }
+mcp-bom = { module = "io.modelcontextprotocol.sdk:mcp-bom", version.ref = "mcp" }
+reactor-bom = { module = "io.projectreactor:reactor-bom", version.ref = "reactor" }
 
 [plugins]
 protobuf = { id = "com.google.protobuf", version.ref = "protobufPlugin" }

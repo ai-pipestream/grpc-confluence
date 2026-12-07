@@ -2,10 +2,10 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.PropertyEntry;
 import ai.pipestream.confluence.v1.PropertyValue;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -29,7 +29,7 @@ final class PropertyJson {
      */
     static JsonNode toJson(PropertyValue value, String field) {
         return switch (value.getValueCase()) {
-            case STRING_VALUE -> NODES.textNode(value.getStringValue());
+            case STRING_VALUE -> NODES.stringNode(value.getStringValue());
             case INTEGER_VALUE -> NODES.numberNode(value.getIntegerValue());
             case BOOL_VALUE -> NODES.booleanNode(value.getBoolValue());
             case DOUBLE_VALUE -> {

@@ -14,10 +14,10 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-change-20261125T093638Z-b48677b9 parent",
+        "title" : "pipestream-live-change-20261207T132045Z-df23fc8d parent",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>Parent for pipestream-live-change-20261125T093638Z-b48677b9.</p>"
+          "value" : "<p>Parent for pipestream-live-change-20261207T132045Z-df23fc8d.</p>"
         }
       }
     }
@@ -29,36 +29,36 @@
     },
     "body" : {
       "json" : {
-        "authorId" : "account-1",
         "parentType" : "page",
-        "spaceId" : "7798786",
+        "authorId" : "account-1",
         "parentId" : "7798963",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-11-25T09:36:42.016Z",
+        "createdAt" : "2026-12-07T13:20:52.361Z",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-11-25T09:36:42.016Z",
+          "createdAt" : "2026-12-07T13:20:52.361Z",
           "ncsStepVersion" : "1"
         },
-        "position" : 1268,
+        "position" : 1396,
+        "id" : "40927282",
+        "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Parent for pipestream-live-change-20261125T093638Z-b48677b9.</p>"
+            "value" : "<p>Parent for pipestream-live-change-20261207T132045Z-df23fc8d.</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-change-20261125T093638Z-b48677b9 parent",
-        "id" : "36470939",
+        "title" : "pipestream-live-change-20261207T132045Z-df23fc8d parent",
         "_links" : {
-          "editui" : "/pages/resumedraft.action?draftId=36470939",
-          "webui" : "/spaces/CLAUDEGRPC/pages/36470939/pipestream-live-change-20261125T093638Z-b48677b9+parent",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/36470939",
-          "tinyui" : "/x/m4AsAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/40927282",
+          "webui" : "/spaces/CLAUDEGRPC/pages/40927282/pipestream-live-change-20261207T132045Z-df23fc8d+parent",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/40927282",
+          "tinyui" : "/x/MoBwAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

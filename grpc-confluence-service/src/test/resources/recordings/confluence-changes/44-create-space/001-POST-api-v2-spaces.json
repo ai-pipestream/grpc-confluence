@@ -13,10 +13,10 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "name" : "pipestream-live-change-20261125T093638Z-b48677b9",
-        "key" : "LCB48677B9",
+        "name" : "pipestream-live-change-20261207T132045Z-df23fc8d",
+        "key" : "LCDF23FC8D",
         "description" : {
-          "value" : "Created by the live change run pipestream-live-change-20261125T093638Z-b48677b9",
+          "value" : "Created by the live change run pipestream-live-change-20261207T132045Z-df23fc8d",
           "representation" : "plain"
         }
       }
@@ -26,30 +26,30 @@
     "status" : 201,
     "headers" : {
       "content-type" : "application/json",
-      "location" : "/wiki/api/v2/spaces/36569301"
+      "location" : "/wiki/api/v2/spaces/42074152"
     },
     "body" : {
       "json" : {
         "authorId" : "account-1",
-        "homepageId" : "36569504",
-        "createdAt" : "2026-11-25T09:46:06.673Z",
+        "homepageId" : "42074258",
+        "createdAt" : "2026-12-07T13:34:39.354Z",
         "icon" : null,
+        "name" : "pipestream-live-change-20261207T132045Z-df23fc8d",
+        "key" : "LCDF23FC8D",
+        "id" : "42074152",
+        "type" : "global",
         "description" : {
           "plain" : {
             "representation" : "plain",
-            "value" : "Created by the live change run pipestream-live-change-20261125T093638Z-b48677b9"
+            "value" : "Created by the live change run pipestream-live-change-20261207T132045Z-df23fc8d"
           }
         },
         "status" : "current",
-        "name" : "pipestream-live-change-20261125T093638Z-b48677b9",
-        "key" : "LCB48677B9",
-        "id" : "36569301",
-        "type" : "global",
         "_links" : {
-          "webui" : "/spaces/LCB48677B9",
+          "webui" : "/spaces/LCDF23FC8D",
           "base" : "https://site-1.example.invalid/wiki"
         },
-        "currentActiveAlias" : "LCB48677B9"
+        "currentActiveAlias" : "LCDF23FC8D"
       }
     }
   }

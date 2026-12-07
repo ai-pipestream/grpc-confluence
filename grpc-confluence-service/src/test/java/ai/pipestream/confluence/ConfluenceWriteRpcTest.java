@@ -2,8 +2,8 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.FakeConfluenceServer.RecordedRequest;
 import ai.pipestream.confluence.v1.*;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Descriptors.EnumDescriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
@@ -192,13 +192,13 @@ class ConfluenceWriteRpcTest {
                 Map.entry("root-level", "true"));
         assertThat(request.header("content-type")).isEqualTo("application/json");
         JsonNode body = JSON.readTree(request.body());
-        assertThat(body.path("spaceId").asText()).isEqualTo("100");
-        assertThat(body.path("status").asText()).isEqualTo("draft");
-        assertThat(body.path("title").asText()).isEqualTo("Release notes");
-        assertThat(body.path("parentId").asText()).isEqualTo("7");
-        assertThat(body.path("subtype").asText()).isEqualTo("live");
-        assertThat(body.path("body").path("representation").asText()).isEqualTo("atlas_doc_format");
-        assertThat(JSON.readTree(body.path("body").path("value").asText())).isEqualTo(JSON.readTree("""
+        assertThat(body.path("spaceId").asString()).isEqualTo("100");
+        assertThat(body.path("status").asString()).isEqualTo("draft");
+        assertThat(body.path("title").asString()).isEqualTo("Release notes");
+        assertThat(body.path("parentId").asString()).isEqualTo("7");
+        assertThat(body.path("subtype").asString()).isEqualTo("live");
+        assertThat(body.path("body").path("representation").asString()).isEqualTo("atlas_doc_format");
+        assertThat(JSON.readTree(body.path("body").path("value").asString())).isEqualTo(JSON.readTree("""
                 {"version":1,"type":"doc","content":[
                   {"type":"paragraph","content":[{"type":"text","text":"Shipped."}]}]}"""));
     }
@@ -1193,7 +1193,7 @@ class ConfluenceWriteRpcTest {
 
     private static Set<String> texts(JsonNode array) {
         Set<String> texts = new TreeSet<>();
-        array.forEach(item -> texts.add(item.asText()));
+        array.forEach(item -> texts.add(item.asString()));
         return texts;
     }
 

@@ -3,8 +3,8 @@ package ai.pipestream.confluence;
 import ai.pipestream.confluence.v1.SyncRequest;
 import ai.pipestream.confluence.v1.UnresolvedReason;
 import ai.pipestream.confluence.v1.WatchChangesResponse;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import org.junit.jupiter.api.AfterEach;
@@ -101,8 +101,8 @@ class ConfluenceChangeDrainTest {
         List<String> keys = new ArrayList<>();
         for (FakeConfluenceServer.RecordedRequest request : fake.requestsTo(QUEUE)) {
             JsonNode body = JSON.readTree(request.body());
-            if (body.path("action").asText().equals("ack")) {
-                body.path("keys").forEach(key -> keys.add(key.asText()));
+            if (body.path("action").asString().equals("ack")) {
+                body.path("keys").forEach(key -> keys.add(key.asString()));
             }
         }
         return keys;

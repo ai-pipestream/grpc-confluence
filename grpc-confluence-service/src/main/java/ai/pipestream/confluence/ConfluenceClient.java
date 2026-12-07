@@ -1,10 +1,14 @@
 package ai.pipestream.confluence;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.cfg.JsonNodeFeature;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadConstraints;
+import tools.jackson.core.StreamWriteConstraints;
+import tools.jackson.core.json.JsonFactory;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.JsonNodeFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -128,6 +132,23 @@ public final class ConfluenceClient implements AutoCloseable {
     }
 
     /**
+     * Deepest JSON nesting read from or written to Confluence and the Forge
+     * app: 1000 levels, the Jackson 2 default the service was built and
+     * recorded against. Jackson 3 lowers its default to 500 for both reading
+     * and writing. Content property values are arbitrary app JSON mapped at
+     * every depth, and one value past the limit fails the whole response
+     * (the read throws an {@link IOException}), so the limit keeps its
+     * Jackson 2 value.
+     */
+    static final int MAX_JSON_DEPTH = 1000;
+
+    /** JSON factory with the read and write nesting limit, shared by every mapper on the wire. */
+    static final JsonFactory JSON_FACTORY = JsonFactory.builder()
+            .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(MAX_JSON_DEPTH).build())
+            .streamWriteConstraints(StreamWriteConstraints.builder().maxNestingDepth(MAX_JSON_DEPTH).build())
+            .build();
+
+    /**
      * Response parser. Floating-point numbers parse as exact
      * {@link java.math.BigDecimal}s with their scale kept, and integers
      * beyond int64 as {@link java.math.BigInteger}s, so no numeric value is
@@ -135,7 +156,7 @@ public final class ConfluenceClient implements AutoCloseable {
      * decimal. {@code doubleValue()} and integral accessors on these nodes
      * return the same values the default double parse gave.
      */
-    private static final ObjectMapper JSON = JsonMapper.builder()
+    private static final ObjectMapper JSON = JsonMapper.builder(JSON_FACTORY)
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
             .disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
             .build();
@@ -241,7 +262,7 @@ public final class ConfluenceClient implements AutoCloseable {
             throws IOException, InterruptedException {
         ForgeApp app = forgeApp;
         URI target = URI.create(url);
-        com.fasterxml.jackson.databind.node.ObjectNode call = JSON.createObjectNode();
+        tools.jackson.databind.node.ObjectNode call = JSON.createObjectNode();
         call.put("method", method);
         call.put("path", target.getRawQuery() == null ? target.getRawPath()
                 : target.getRawPath() + "?" + target.getRawQuery());
@@ -256,14 +277,14 @@ public final class ConfluenceClient implements AutoCloseable {
         if (response.statusCode() >= 400) {
             throw new IOException("the Forge app trigger answered " + response.statusCode());
         }
-        JsonNode answer = JSON.readTree(response.body() == null || response.body().isBlank()
+        JsonNode answer = parse(JSON, response.body() == null || response.body().isBlank()
                 ? "{}" : response.body());
         int status = answer.path("status").asInt(0);
         JsonNode answered = answer.path("body");
         if (status < 200 || status >= 300) {
             // A 3xx is no answer either: nothing here follows it.
             throw new ConfluenceApiException(status == 0 ? 502 : status,
-                    answered.isMissingNode() || answered.isNull() ? "" : answered.toString());
+                    answered.isMissingNode() || answered.isNull() ? "" : writeJson(answered));
         }
         return new JsonResponse(status, answered.isObject() || answered.isArray() ? answered
                 : JSON.createObjectNode());
@@ -874,8 +895,8 @@ public final class ConfluenceClient implements AutoCloseable {
      */
     public Optional<String> nextPageUrl(JsonNode body) {
         JsonNode next = body.path("_links").path("next");
-        if (next.isTextual() && !next.asText().isBlank()) {
-            return Optional.of(resolveRelative(next.asText()));
+        if (next.isString() && !next.asString().isBlank()) {
+            return Optional.of(resolveRelative(next.asString()));
         }
         return Optional.empty();
     }
@@ -957,6 +978,22 @@ public final class ConfluenceClient implements AutoCloseable {
                     + describe(body) + ", which has no " + field);
         }
 
+        /**
+         * A 2xx answer of {@code route} whose integer {@code field} does not fit
+         * the {@code type} the typed field carries.
+         *
+         * @param route the route or URL that answered
+         * @param field the JSON member
+         * @param type the Java type it must fit, such as {@code int}
+         * @param body the answer
+         * @return the failure
+         */
+        static MalformedResponseException outOfRange(String route, String field, String type, JsonNode body) {
+            return new MalformedResponseException("Confluence answered " + pathOf(route) + " with "
+                    + describe(body) + ", whose " + field + " " + writeJson(body.path(field))
+                    + " does not fit in an " + type);
+        }
+
         /** The path of a route or URL, without its query (a cursor is long and opaque). */
         private static String pathOf(String route) {
             int query = route.indexOf('?');
@@ -973,7 +1010,7 @@ public final class ConfluenceClient implements AutoCloseable {
             if (body == null || body.isMissingNode() || (body.isObject() && body.isEmpty())) {
                 return "an empty body";
             }
-            String text = body.toString();
+            String text = writeJson(body);
             return "the body " + (text.length() <= 200 ? text : text.substring(0, 200) + "...");
         }
     }
@@ -1277,6 +1314,33 @@ public final class ConfluenceClient implements AutoCloseable {
         if (body == null || body.isBlank()) {
             return JSON.createObjectNode();
         }
-        return JSON.readTree(body);
+        return parse(JSON, body);
+    }
+
+    /**
+     * Writes {@code node} as compact JSON text with the client's nesting limit.
+     * Jackson 3's {@code JsonNode.toString()} writes through Jackson's shared
+     * default mapper, whose write limit is 500 levels, so every JSON text this
+     * service builds from a tree goes through here instead.
+     *
+     * @param node the tree
+     * @return its JSON text
+     */
+    static String writeJson(JsonNode node) {
+        return JSON.writeValueAsString(node);
+    }
+
+    /**
+     * Parses a response body. Jackson 3 reports unreadable JSON with an
+     * unchecked {@link JacksonException}; an answer that is not JSON is an
+     * I/O failure of the call, like a dropped connection, so it is rethrown
+     * as an {@link IOException} carrying the parser's message.
+     */
+    static JsonNode parse(ObjectMapper mapper, String body) throws IOException {
+        try {
+            return mapper.readTree(body);
+        } catch (JacksonException e) {
+            throw new IOException(e.getMessage(), e);
+        }
     }
 }

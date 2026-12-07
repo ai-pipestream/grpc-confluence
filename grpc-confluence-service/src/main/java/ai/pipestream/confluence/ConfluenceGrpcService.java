@@ -10,7 +10,7 @@ import ai.pipestream.sync.v1.ConnectionServiceGrpc;
 import ai.pipestream.sync.v1.GetConnectionRequest;
 import ai.pipestream.sync.v1.GetSettingsRequest;
 import ai.pipestream.sync.v1.RecordProbeRequest;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.CodedOutputStream;
 import com.google.protobuf.Message;
@@ -108,8 +108,8 @@ public final class ConfluenceGrpcService
     static final int MUTATE_CONCURRENCY = 8;
 
     private static final ConfluenceValidator VALIDATOR = ConfluenceValidator.create();
-    private static final com.fasterxml.jackson.databind.ObjectMapper JSON =
-            new com.fasterxml.jackson.databind.ObjectMapper();
+    private static final tools.jackson.databind.ObjectMapper JSON =
+            new tools.jackson.databind.ObjectMapper();
 
     private static final Set<String> PAGE_INCLUDES = Set.of("include-labels",
             "include-properties", "include-operations", "include-likes", "include-versions",
@@ -437,11 +437,11 @@ public final class ConfluenceGrpcService
                 JsonNode found = session.client.getList("/api/v2/spaces",
                         new Query().put("keys", key).put("limit", "1").map())
                         .path("results").path(0);
-                if (!found.isObject() || found.path("id").asText("").isEmpty()) {
+                if (!found.isObject() || found.path("id").asString("").isEmpty()) {
                     throw Status.NOT_FOUND.withDescription("no space with key " + key)
                             .asRuntimeException();
                 }
-                id = found.path("id").asText();
+                id = found.path("id").asString();
             }
             SpaceIncludes include = request.getInclude();
             Query query = new Query()
@@ -1217,8 +1217,8 @@ public final class ConfluenceGrpcService
                 path = null;
                 if (batch.size() >= MAX_LIMIT) {
                     JsonNode top = batch.getFirst();
-                    String segment = ancestorSegment(top.path("type").asText(""));
-                    String id = top.path("id").asText("");
+                    String segment = ancestorSegment(top.path("type").asString(""));
+                    String id = top.path("id").asString("");
                     if (segment != null && !id.isEmpty() && seen.add(segment + "/" + id)) {
                         path = "/api/v2/" + segment + "/" + id;
                     }
@@ -1531,8 +1531,8 @@ public final class ConfluenceGrpcService
             List<String> ids = distinctNonBlank(request.getAccountIdsList());
             BatchGetUsersResponse.Builder response = BatchGetUsersResponse.newBuilder();
             for (int from = 0; from < ids.size(); from += USERS_BULK_MAX_IDS) {
-                com.fasterxml.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
-                com.fasterxml.jackson.databind.node.ArrayNode accountIds = body.putArray("accountIds");
+                tools.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
+                tools.jackson.databind.node.ArrayNode accountIds = body.putArray("accountIds");
                 ids.subList(from, Math.min(ids.size(), from + USERS_BULK_MAX_IDS))
                         .forEach(accountIds::add);
                 JsonNode result = session.client.post("/api/v2/users-bulk", body);
@@ -1615,7 +1615,7 @@ public final class ConfluenceGrpcService
                 default -> throw invalid("content or space_id is required");
             }
             JsonNode node = session.client.get(path, query.map());
-            if (node.path("id").asText("").isEmpty()) {
+            if (node.path("id").asString("").isEmpty()) {
                 throw Status.NOT_FOUND.withDescription("no classification level applied")
                         .asRuntimeException();
             }
@@ -1713,7 +1713,7 @@ public final class ConfluenceGrpcService
                     || request.getOperation() == ContentPermissionOperation.UNRECOGNIZED) {
                 throw invalid("operation must be READ or UPDATE");
             }
-            com.fasterxml.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
+            tools.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
             body.putObject("subject").put("type", type)
                     .put("identifier", requireId(request.getSubject().getPrincipalId(), "subject.principal_id"));
             body.put("operation", apiValue(request.getOperation(), "CONTENT_PERMISSION_OPERATION_"));
@@ -1724,10 +1724,12 @@ public final class ConfluenceGrpcService
             for (JsonNode error : node.path("errors")) {
                 JsonNode message = error.path("message");
                 PermissionCheckReason.Builder reason = PermissionCheckReason.newBuilder()
-                        .setKey(message.path("key").asText(""))
-                        .setTranslation(message.path("translation").asText(""));
+                        .setKey(message.path("key").asString(""))
+                        .setTranslation(message.path("translation").asString(""));
+                // Verbatim: a string argument is its text, any other value
+                // (null, number, boolean, object, array) is its JSON text.
                 for (JsonNode arg : message.path("args")) {
-                    reason.addArgs(arg.isValueNode() ? arg.asText() : arg.toString());
+                    reason.addArgs(arg.isString() ? arg.asString() : ConfluenceClient.writeJson(arg));
                 }
                 response.addReasons(reason);
             }
@@ -1875,7 +1877,7 @@ public final class ConfluenceGrpcService
             ContentRef content = request.getContent();
             String path = ConfluenceRoutes.contentPath(content, ConfluenceRoutes.PERMISSION_TARGETS,
                     "GetContentAccess");
-            String spaceId = session.client.get(path).path("spaceId").asText("");
+            String spaceId = session.client.get(path).path("spaceId").asString("");
             if (spaceId.isEmpty()) {
                 throw Status.INTERNAL.withDescription("GetContentAccess: " + path
                         + " answered without a spaceId").asRuntimeException();
@@ -2022,14 +2024,14 @@ public final class ConfluenceGrpcService
             List<String> ids = distinctNonBlank(request.getIdsList());
             ResolveContentTypesResponse.Builder response = ResolveContentTypesResponse.newBuilder();
             for (int from = 0; from < ids.size(); from += CONVERT_IDS_MAX_IDS) {
-                com.fasterxml.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
-                com.fasterxml.jackson.databind.node.ArrayNode contentIds = body.putArray("contentIds");
+                tools.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
+                tools.jackson.databind.node.ArrayNode contentIds = body.putArray("contentIds");
                 ids.subList(from, Math.min(ids.size(), from + CONVERT_IDS_MAX_IDS))
                         .forEach(contentIds::add);
                 JsonNode results = session.client.post("/api/v2/content/convert-ids-to-types", body)
                         .path("results");
                 for (Map.Entry<String, JsonNode> entry : results.properties()) {
-                    String wire = entry.getValue().asText("");
+                    String wire = entry.getValue().asString("");
                     if (wire.isEmpty()) {
                         continue;
                     }
@@ -2246,7 +2248,7 @@ public final class ConfluenceGrpcService
                 Query query = limit(session).put("cursor", cursor);
                 JsonNode page = session.client.getList(path, query.map());
                 com.google.protobuf.Timestamp generatedAt =
-                        ConfluenceMapper.timestamp(page.path("generatedAt").asText(""));
+                        ConfluenceMapper.timestamp(page.path("generatedAt").asString(""));
                 for (JsonNode node : page.path("results")) {
                     ListSpacePermissionTransitionCombinationsResponse.Builder out =
                             ListSpacePermissionTransitionCombinationsResponse.newBuilder()
@@ -2257,7 +2259,7 @@ public final class ConfluenceGrpcService
                     observer.onNext(out.build());
                 }
                 JsonNode next = page.path("cursor");
-                cursor = next.isTextual() && !next.asText().isBlank() ? next.asText() : null;
+                cursor = next.isString() && !next.asString().isBlank() ? next.asString() : null;
                 if (cursor != null && !seen.add(cursor)) {
                     throw Status.INTERNAL.withDescription("GET " + path
                             + " repeated the cursor " + cursor + "; refusing to loop").asRuntimeException();
@@ -2350,19 +2352,19 @@ public final class ConfluenceGrpcService
             List<String> emails = distinctNonBlank(request.getEmailsList());
             CheckAccessByEmailResponse.Builder response = CheckAccessByEmailResponse.newBuilder();
             for (int from = 0; from < emails.size(); from += CHECK_ACCESS_MAX_EMAILS) {
-                com.fasterxml.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
-                com.fasterxml.jackson.databind.node.ArrayNode chunk = body.putArray("emails");
+                tools.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
+                tools.jackson.databind.node.ArrayNode chunk = body.putArray("emails");
                 emails.subList(from, Math.min(emails.size(), from + CHECK_ACCESS_MAX_EMAILS))
                         .forEach(chunk::add);
                 JsonNode result = session.client.post("/api/v2/user/access/check-access-by-email", body);
                 result.path("emailsWithoutAccess").forEach(email -> {
-                    if (email.isTextual()) {
-                        response.addEmailsWithoutAccess(email.asText());
+                    if (email.isString()) {
+                        response.addEmailsWithoutAccess(email.asString());
                     }
                 });
                 result.path("invalidEmails").forEach(email -> {
-                    if (email.isTextual()) {
-                        response.addInvalidEmails(email.asText());
+                    if (email.isString()) {
+                        response.addInvalidEmails(email.asString());
                     }
                 });
             }
@@ -3246,7 +3248,7 @@ public final class ConfluenceGrpcService
      */
     private static Attachment storedAttachment(Session session, JsonNode stored)
             throws IOException, InterruptedException {
-        String id = stored.path("id").asText("");
+        String id = stored.path("id").asString("");
         for (String candidate : id.startsWith("att") ? List.of(id, id.substring(3)) : List.of(id)) {
             if (candidate.isEmpty()) {
                 continue;
@@ -3263,10 +3265,10 @@ public final class ConfluenceGrpcService
         JsonNode extensions = stored.path("extensions");
         return Attachment.newBuilder()
                 .setId(id)
-                .setTitle(stored.path("title").asText(""))
-                .setMediaType(extensions.path("mediaType").asText(""))
+                .setTitle(stored.path("title").asString(""))
+                .setMediaType(extensions.path("mediaType").asString(""))
                 .setFileSize(extensions.path("fileSize").asLong(0))
-                .setComment(extensions.path("comment").asText(""))
+                .setComment(extensions.path("comment").asString(""))
                 .build();
     }
 

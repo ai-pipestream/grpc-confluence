@@ -1,7 +1,7 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.*;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.google.protobuf.ByteString;
 import io.grpc.Channel;
 import io.grpc.Status;

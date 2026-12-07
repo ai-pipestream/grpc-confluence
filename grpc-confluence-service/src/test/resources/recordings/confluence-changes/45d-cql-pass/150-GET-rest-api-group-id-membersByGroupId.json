@@ -1,0 +1,40 @@
+{
+  "scenario" : "45d-cql-pass",
+  "sequence" : 150,
+  "unordered" : 2,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/group/fa5c444c-c8cb-4cb5-8949-6ae6b5c7a1bd/membersByGroupId",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    }, {
+      "name" : "start",
+      "value" : "0"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ ],
+        "start" : 0,
+        "limit" : 25,
+        "size" : 0,
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/group/fa5c444c-c8cb-4cb5-8949-6ae6b5c7a1bd/membersByGroupId"
+        }
+      }
+    }
+  }
+}

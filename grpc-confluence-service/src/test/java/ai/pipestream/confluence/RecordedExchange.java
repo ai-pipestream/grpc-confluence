@@ -1,10 +1,10 @@
 package ai.pipestream.confluence;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.net.URI;
 import java.net.URLDecoder;
@@ -128,7 +128,7 @@ final class RecordedExchange {
             try {
                 described.set("json", JSON.readTree(decoded));
                 return true;
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 // Not JSON after all: kept as text.
             }
         }
@@ -243,7 +243,7 @@ final class RecordedExchange {
     /** The file name of an exchange: {@code NNN-METHOD-short-route.json}. */
     static String fileName(int sequence, JsonNode request) {
         StringBuilder route = new StringBuilder();
-        for (String segment : request.path("path").asText().split("/")) {
+        for (String segment : request.path("path").asString().split("/")) {
             if (segment.isEmpty() || segment.equals("wiki") || route.length() > 60) {
                 continue;
             }
@@ -254,6 +254,6 @@ final class RecordedExchange {
             route.append(route.isEmpty() ? "" : "-").append(id || !plain ? "id" : segment);
         }
         return String.format(Locale.ROOT, "%03d-%s-%s.json", sequence,
-                request.path("method").asText(), route.isEmpty() ? "root" : route);
+                request.path("method").asString(), route.isEmpty() ? "root" : route);
     }
 }

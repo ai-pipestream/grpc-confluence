@@ -48,10 +48,12 @@ pages). Its type id is `forge:<app id>:<environment id>:pipestream-record`.
 
 ## Deploy (once per site)
 
+With Forge CLI 16 or later:
+
 ```sh
 npm install
 forge register                     # writes the real app id into manifest.yml
-forge variables set --encrypt QUEUE_SECRET <secret>
+forge variables set --encrypt QUEUE_SECRET   # prompts for it; --read-secret-value reads stdin
 forge deploy -e development
 forge install -e development --product confluence --site <site>.atlassian.net
 forge webtrigger                   # prints the queue and app-api URLs
@@ -83,8 +85,8 @@ the scopes `read:confluence-content.summary` and
 `read:confluence-space.summary` (both held). A label change moves no content
 version and no CQL `lastmodified`, so no `Sync` pass finds it; these events
 are the only signal. The server re-reads the labelled page or blog post on
-each, and sends a removed label as a delete of its record. Their delivery is
-not proven live.
+each, and sends a removed label as a delete of its record. Both were
+delivered on the test site (live change run 47829155301).
 
 The event-to-scope map of `@forge/manifest` 13.10.0, which `forge lint` and
 `forge deploy` check triggers against, does not list the label events, the
@@ -105,6 +107,12 @@ event for any of them: their deletes reach the change feed from the
 server's deletes by absence (`ContentInventory`), which every
 `WatchChanges` pass runs with or without this app.
 
+Delivered on the test site (live change run 47829155301): `created` and
+`permissions_updated` of a folder, a whiteboard and a database, and
+`created` of a Smart Link. Not seen: `permissions_updated:embed` (no live
+step yet) and every `moved` and `copied` event (no REST route moves or
+copies these items).
+
 ## Live docs
 
 `avi:confluence:initialized:page` (a live doc was created),
@@ -113,11 +121,21 @@ server's deletes by absence (`ContentInventory`), which every
 of a live doc carry `subType: "live"`, which the server keeps in
 `ConfluenceEvent.content_sub_type`. Each is resolved by re-reading the page.
 
+A live doc created through REST fires `initialized:page` and
+`started:page` at the same time, both with `subType: "live"`, and no
+`created:page` (live change run 47829155301). `snapshotted` and
+`published` need an editing session and have not been seen.
+
 ## Space permissions
 
 `avi:confluence:permissions_updated:space:V2` is subscribed; the server
 re-reads the space with its permission and role assignments. The reference
 asks `write:confluence-space` for it (held).
+
+Seen on the test site when a space is deleted, just before
+`deleted:space:V2` (live change run 47829155301). Creating a space fires
+none, and setting a role assignment the space already holds queued none in
+three minutes; a real change of a space's permissions has no live step yet.
 
 ## Events the reference does not list
 

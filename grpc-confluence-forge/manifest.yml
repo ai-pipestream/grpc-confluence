@@ -103,7 +103,7 @@ resources:
 app:
   id: ari:cloud:ecosystem::app/d16971ce-921a-40d5-a97b-84b84a4cbfe1
   runtime:
-    name: nodejs22.x
+    name: nodejs24.x
 permissions:
   scopes:
     - storage:app

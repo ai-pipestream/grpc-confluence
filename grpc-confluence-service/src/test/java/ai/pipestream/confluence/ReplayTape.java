@@ -1,7 +1,7 @@
 package ai.pipestream.confluence;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -138,7 +138,7 @@ final class ReplayTape extends ExchangeTape {
         Map<String, List<String>> headerValues = new HashMap<>();
         response.path("headers").properties().forEach(header -> headerValues.put(header.getKey(),
                 // A recorded wait is not waited again.
-                List.of(header.getKey().equals("retry-after") ? "0" : header.getValue().asText())));
+                List.of(header.getKey().equals("retry-after") ? "0" : header.getValue().asString())));
         HttpHeaders headers = HttpHeaders.of(headerValues, (name, value) -> true);
         byte[] body = body(response.path("body"), file);
         HttpResponse.BodySubscriber<T> subscriber = handler.apply(new HttpResponse.ResponseInfo() {
@@ -189,8 +189,8 @@ final class ReplayTape extends ExchangeTape {
     private Recorded match(ObjectNode actual) throws IOException {
         Recorded next = exchanges.stream().filter(recorded -> !recorded.served).findFirst()
                 .orElse(null);
-        String sent = actual.path("method").asText() + " " + actual.path("host").asText()
-                + actual.path("path").asText();
+        String sent = actual.path("method").asString() + " " + actual.path("host").asString()
+                + actual.path("path").asString();
         if (next == null) {
             throw violation(scenario + ": " + sent + " was sent after the last recorded exchange");
         }
@@ -230,15 +230,15 @@ final class ReplayTape extends ExchangeTape {
             return RecordedExchange.JSON.writeValueAsBytes(body.get("json"));
         }
         if (body.has("text")) {
-            return body.get("text").asText().getBytes(StandardCharsets.UTF_8);
+            return body.get("text").asString().getBytes(StandardCharsets.UTF_8);
         }
         if (body.has("file")) {
-            return Files.readAllBytes(file.resolveSibling(body.get("file").asText()));
+            return Files.readAllBytes(file.resolveSibling(body.get("file").asString()));
         }
         if (body.has("sha256")) {
             byte[] bytes;
             synchronized (this) {
-                bytes = payloads.get(body.get("sha256").asText());
+                bytes = payloads.get(body.get("sha256").asString());
             }
             if (bytes == null) {
                 throw violation(scenario + ": " + file.getFileName()

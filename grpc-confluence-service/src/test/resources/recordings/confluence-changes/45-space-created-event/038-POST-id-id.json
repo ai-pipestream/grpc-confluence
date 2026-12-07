@@ -1,0 +1,31 @@
+{
+  "scenario" : "45-space-created-event",
+  "sequence" : 38,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-2.example.invalid",
+    "path" : "/x1/token-1",
+    "query" : [ ],
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "authorized" : false,
+    "body" : {
+      "json" : {
+        "action" : "ack",
+        "keys" : [ "evt:001796650486097:a1bd7654-0f34-4641-bc66-6ca0a3cbb149", "evt:001796650486130:7e73987d-bb5a-4ff8-b359-df55f6d20ec7", "evt:001796650486146:8037fe08-a26a-44cb-94d7-79c958098226", "evt:001796650486160:e931a6e5-5449-4722-a3e3-db95b07335c5", "evt:001796650486186:fbf023e9-d5a6-4110-bdef-b8cf46d28010", "evt:001796650486277:d11a2206-da1a-4e0d-bfef-23f82729b2f0", "evt:001796650486289:9d550c5d-7031-40af-acd6-b09c73fbb806" ]
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "acked" : 7
+      }
+    }
+  }
+}

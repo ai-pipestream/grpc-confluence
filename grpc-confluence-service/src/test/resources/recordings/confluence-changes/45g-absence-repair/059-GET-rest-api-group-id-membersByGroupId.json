@@ -1,0 +1,64 @@
+{
+  "scenario" : "45g-absence-repair",
+  "sequence" : 59,
+  "unordered" : 5,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/group/f5d7e5f7-a829-4db3-bd23-bb00a95c1ca4/membersByGroupId",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    }, {
+      "name" : "start",
+      "value" : "0"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "type" : "known",
+          "accountId" : "account-6",
+          "accountType" : "atlassian",
+          "email" : "",
+          "publicName" : "User 3",
+          "profilePicture" : {
+            "path" : "/avatars/avatar-2.png",
+            "width" : 48,
+            "height" : 48,
+            "isDefault" : false
+          },
+          "displayName" : "User 3",
+          "isExternalCollaborator" : false,
+          "isGuest" : false,
+          "locale" : "en_US",
+          "accountStatus" : "active",
+          "_expandable" : {
+            "operations" : "",
+            "personalSpace" : ""
+          },
+          "_links" : {
+            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-6"
+          }
+        } ],
+        "start" : 0,
+        "limit" : 25,
+        "size" : 1,
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/group/f5d7e5f7-a829-4db3-bd23-bb00a95c1ca4/membersByGroupId"
+        }
+      }
+    }
+  }
+}

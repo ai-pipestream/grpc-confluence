@@ -3,10 +3,11 @@ package ai.pipestream.confluence;
 import ai.pipestream.confluence.v1.ConfluenceEvent;
 import ai.pipestream.confluence.v1.ConfluenceEventAction;
 import ai.pipestream.confluence.v1.ConfluenceEventObject;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import com.google.protobuf.Timestamp;
 
 import java.io.IOException;
@@ -43,7 +44,7 @@ final class ForgeEventQueue {
     /** Longest wait between attempts. */
     static final Duration MAX_WAIT = Duration.ofSeconds(60);
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = JsonMapper.builder(ConfluenceClient.JSON_FACTORY).build();
 
     /** Waits between attempts. */
     interface Sleeper {
@@ -112,10 +113,10 @@ final class ForgeEventQueue {
         JsonNode answer = post(body);
         List<Queued> out = new ArrayList<>();
         for (JsonNode item : answer.path("events")) {
-            String key = item.path("key").asText("");
+            String key = item.path("key").asString("");
             if (!key.isBlank()) {
                 out.add(new Queued(key, event(key, item.path("event")),
-                        instant(item.path("expireTime").asText(""))));
+                        instant(item.path("expireTime").asString(""))));
             }
         }
         return out;
@@ -136,7 +137,7 @@ final class ForgeEventQueue {
         HttpRequest request = HttpRequest.newBuilder(url).timeout(Duration.ofSeconds(30))
                 .header("content-type", "application/json")
                 .header(SECRET_HEADER, secret)
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
+                .POST(HttpRequest.BodyPublishers.ofString(ConfluenceClient.writeJson(body))).build();
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
         for (int attempt = 1; busy(response.statusCode()) && attempt < ATTEMPTS; attempt++) {
             sleeper.sleep(wait(response, attempt));
@@ -149,7 +150,7 @@ final class ForgeEventQueue {
             throw busy(response.statusCode()) ? new Busy(message) : new IOException(message);
         }
         String text = response.body();
-        return text == null || text.isBlank() ? JSON.createObjectNode() : JSON.readTree(text);
+        return text == null || text.isBlank() ? JSON.createObjectNode() : ConfluenceClient.parse(JSON, text);
     }
 
     private static boolean busy(int status) {
@@ -168,7 +169,7 @@ final class ForgeEventQueue {
 
     /** Maps one Forge product event to the typed contract. */
     static ConfluenceEvent event(String key, JsonNode event) {
-        String type = event.path("eventType").asText("");
+        String type = event.path("eventType").asString("");
         String[] parts = type.split(":", -1);
         String action = parts.length > 2 ? parts[2] : "";
         String object = parts.length > 3 ? parts[3] : "";
@@ -179,16 +180,16 @@ final class ForgeEventQueue {
                 .setAction(action(action))
                 .setObject(object(object))
                 .setContentId(text(subject.path("id")))
-                .setContentType(subject.path("type").asText(""))
-                .setContentSubType(subject.path("subType").asText(""))
-                .setUpdateTrigger(event.path("updateTrigger").asText(""))
-                .setTitle(subject.path("title").asText(subject.path("name").asText("")))
+                .setContentType(subject.path("type").asString(""))
+                .setContentSubType(subject.path("subType").asString(""))
+                .setUpdateTrigger(event.path("updateTrigger").asString(""))
+                .setTitle(subject.path("title").asString(subject.path("name").asString("")))
                 .setVersionNumber(subject.path("version").path("number").asInt(0))
-                .setActorAccountId(event.path("atlassianId").asText(""))
+                .setActorAccountId(event.path("atlassianId").asString(""))
                 .setSelfGenerated(event.path("selfGenerated").asBoolean(false))
                 .setContainerId(text(subject.path("container").path("id")))
-                .setContainerType(subject.path("container").path("type").asText(""))
-                .setLabelName(event.path("label").path("name").asText(""))
+                .setContainerType(subject.path("container").path("type").asString(""))
+                .setLabelName(event.path("label").path("name").asString(""))
                 .setLabelId(text(event.path("label").path("id")))
                 .setOriginContentId(text(event.path("originContentId")))
                 .setPreviousParentId(text(event.path("prevContent").path("parentId")));
@@ -196,8 +197,8 @@ final class ForgeEventQueue {
         if (out.getObject() == ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_SPACE) {
             space = subject;
         }
-        out.setSpaceId(text(space.path("id"))).setSpaceKey(space.path("key").asText(""));
-        Timestamp at = timestamp(event.path("eventCreatedDate").asText(""));
+        out.setSpaceId(text(space.path("id"))).setSpaceKey(space.path("key").asString(""));
+        Timestamp at = timestamp(event.path("eventCreatedDate").asString(""));
         if (at != null) {
             out.setOccurredAt(at);
         }
@@ -216,7 +217,7 @@ final class ForgeEventQueue {
     }
 
     private static String text(JsonNode node) {
-        return node.isMissingNode() || node.isNull() ? "" : node.asText("");
+        return node.isMissingNode() || node.isNull() ? "" : node.asString("");
     }
 
     static ConfluenceEventAction action(String name) {

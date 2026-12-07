@@ -8,7 +8,7 @@ import ai.pipestream.confluence.v1.ConfluenceEventAction;
 import ai.pipestream.confluence.v1.ConfluenceEventObject;
 import ai.pipestream.confluence.v1.SyncRequest;
 import ai.pipestream.confluence.v1.WatchChangesResponse;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.grpc.stub.StreamObserver;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

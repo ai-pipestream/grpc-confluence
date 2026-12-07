@@ -1656,10 +1656,10 @@ class ConfluenceGrpcServiceTest {
         assertThat(response.getUsers(0).getAccountType()).isEqualTo(AccountType.ACCOUNT_TYPE_ATLASSIAN);
         List<FakeConfluenceServer.RecordedRequest> calls = fake.requestsTo("/wiki/api/v2/users-bulk");
         assertThat(calls).hasSize(2).allSatisfy(c -> assertThat(c.method()).isEqualTo("POST"));
-        com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
+        tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
         assertThat(json.readTree(calls.get(0).body()).path("accountIds")).hasSize(250);
         assertThat(json.readTree(calls.get(1).body()).path("accountIds")).hasSize(50);
-        assertThat(json.readTree(calls.get(1).body()).path("accountIds").get(0).asText())
+        assertThat(json.readTree(calls.get(1).body()).path("accountIds").get(0).asString())
                 .isEqualTo("acc-250");
     }
 
@@ -1895,7 +1895,7 @@ class ConfluenceGrpcServiceTest {
         List<FakeConfluenceServer.RecordedRequest> calls =
                 fake.requestsTo("/wiki/api/v2/content/convert-ids-to-types");
         assertThat(calls).hasSize(2);
-        com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
+        tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
         assertThat(json.readTree(calls.get(0).body()).path("contentIds")).hasSize(100);
         assertThat(json.readTree(calls.get(1).body()).path("contentIds")).hasSize(50);
         assertThat(response.getResultsList().subList(0, 3)).extracting(
@@ -2334,7 +2334,7 @@ class ConfluenceGrpcServiceTest {
         List<FakeConfluenceServer.RecordedRequest> calls =
                 fake.requestsTo("/wiki/api/v2/user/access/check-access-by-email");
         assertThat(calls).hasSize(2).allSatisfy(c -> assertThat(c.method()).isEqualTo("POST"));
-        com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
+        tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
         assertThat(json.readTree(calls.get(0).body()).path("emails")).hasSize(100);
         assertThat(json.readTree(calls.get(1).body()).path("emails")).hasSize(50);
     }

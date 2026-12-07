@@ -1,6 +1,6 @@
 package ai.pipestream.confluence;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
 import io.grpc.inprocess.InProcessChannelBuilder;
@@ -49,7 +49,7 @@ class ConfluenceAclReplayTest {
         ReplayTape tape = new ReplayTape(recordings);
         JsonNode run = tape.run();
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                .baseUrl(run.path("baseUrl").asText()).email("replay@" + RecordingScrubber.PLACEHOLDER_DOMAIN)
+                .baseUrl(run.path("baseUrl").asString()).email("replay@" + RecordingScrubber.PLACEHOLDER_DOMAIN)
                 .apiToken("replay").pageSize(25).build();
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
                 Duration.ZERO, tape);
@@ -59,7 +59,7 @@ class ConfluenceAclReplayTest {
                 .build().start();
         channel = InProcessChannelBuilder.forName(name).build();
         AclScenarios scenarios = new AclScenarios(channel, new AclScenarios.Backend(
-                run.path("spaceKey").asText(), run.path("run").asText(), List.of(), tape, ""));
+                run.path("spaceKey").asString(), run.path("run").asString(), List.of(), tape, ""));
         for (AclScenarios.Scenario scenario : scenarios.scenarios()) {
             tape.scenario(scenario.name());
             scenario.body().run();
@@ -90,8 +90,8 @@ class ConfluenceAclReplayTest {
         }
         assertThat(scenarios.rows()).as("FAIL rows").noneMatch(row -> row.outcome().equals("FAIL"));
         List<String> recorded = new ArrayList<>();
-        run.path("outcomes").forEach(row -> recorded.add(row.path("rpc").asText() + " | "
-                + row.path("step").asText() + " | " + row.path("outcome").asText()));
+        run.path("outcomes").forEach(row -> recorded.add(row.path("rpc").asString() + " | "
+                + row.path("step").asString() + " | " + row.path("outcome").asString()));
         assertThat(scenarios.rows().stream().map(row -> row.rpc() + " | " + row.label() + " | " + row.outcome())
                 .toList()).as("the outcome of every step, as recorded").isEqualTo(recorded);
     }

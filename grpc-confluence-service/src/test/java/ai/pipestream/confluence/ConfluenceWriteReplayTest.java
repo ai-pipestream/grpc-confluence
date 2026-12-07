@@ -1,6 +1,6 @@
 package ai.pipestream.confluence;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
 import io.grpc.inprocess.InProcessChannelBuilder;
@@ -109,12 +109,12 @@ class ConfluenceWriteReplayTest {
     private WriteScenarios start(ReplayTape tape, JsonNode run, boolean appProperties)
             throws IOException {
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                .baseUrl(run.path("baseUrl").asText()).email("replay@" + RecordingScrubber.PLACEHOLDER_DOMAIN)
+                .baseUrl(run.path("baseUrl").asString()).email("replay@" + RecordingScrubber.PLACEHOLDER_DOMAIN)
                 .apiToken("replay").pageSize(25).build();
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
                 config.apiToken(), Duration.ZERO, tape);
         client.forgeApp(appProperties
-                ? new ConfluenceClient.ForgeApp(run.path("forgeAppUrl").asText(), "replay") : null);
+                ? new ConfluenceClient.ForgeApp(run.path("forgeAppUrl").asString(), "replay") : null);
         String name = InProcessServerBuilder.generateName();
         server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
@@ -128,15 +128,15 @@ class ConfluenceWriteReplayTest {
 
     /** The backend the recording was made with. */
     static WriteScenarios.Backend backend(ExchangeTape tape, JsonNode run) {
-        return new WriteScenarios.Backend(run.path("spaceKey").asText(), run.path("run").asText(),
-                run.path("admin").asBoolean(), run.path("customContentType").asText(null),
-                run.path("inviteEmail").asText(null), List.of(), tape, 0);
+        return new WriteScenarios.Backend(run.path("spaceKey").asString(), run.path("run").asString(),
+                run.path("admin").asBoolean(), run.path("customContentType").asString(null),
+                run.path("inviteEmail").asString(null), List.of(), tape, 0);
     }
 
     /** Whether the recorded run went through a scenario that made no request. */
     private static boolean recordedWithoutRequests(JsonNode run, String scenario) {
         for (JsonNode name : run.path("scenarios")) {
-            if (name.asText().equals(scenario)) {
+            if (name.asString().equals(scenario)) {
                 return true;
             }
         }
@@ -149,8 +149,8 @@ class ConfluenceWriteReplayTest {
 
     private static List<String> recordedOutcomes(JsonNode run) {
         List<String> outcomes = new ArrayList<>();
-        run.path("outcomes").forEach(row -> outcomes.add(row.path("rpc").asText() + " | "
-                + row.path("step").asText() + " | " + row.path("outcome").asText()));
+        run.path("outcomes").forEach(row -> outcomes.add(row.path("rpc").asString() + " | "
+                + row.path("step").asString() + " | " + row.path("outcome").asString()));
         return outcomes;
     }
 }

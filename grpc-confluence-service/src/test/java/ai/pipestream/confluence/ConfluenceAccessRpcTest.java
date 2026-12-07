@@ -227,7 +227,8 @@ class ConfluenceAccessRpcTest {
     void checkContentPermissionAsksConfluenceAndKeepsItsReasons() {
         String path = "/wiki/rest/api/content/300/permission/check";
         fake.stub(path, "{\"hasPermission\":false,\"errors\":[{\"message\":{\"key\":"
-                + "\"no.space.permission\",\"args\":[\"acc-1\",{\"id\":7}],\"translation\":\"No access\"}}]}");
+                + "\"no.space.permission\",\"args\":[\"acc-1\",{\"id\":7},null,3,true,\"\"],"
+                + "\"translation\":\"No access\"}}]}");
 
         CheckContentPermissionResponse response = stub.checkContentPermission(CheckContentPermissionRequest
                 .newBuilder().setContentId("300").setOperation(ContentPermissionOperation.CONTENT_PERMISSION_OPERATION_READ)
@@ -238,7 +239,8 @@ class ConfluenceAccessRpcTest {
         assertThat(response.getHasPermission()).isFalse();
         assertThat(response.getReasonsList()).singleElement().satisfies(reason -> {
             assertThat(reason.getKey()).isEqualTo("no.space.permission");
-            assertThat(reason.getArgsList()).containsExactly("acc-1", "{\"id\":7}");
+            // A JSON null stays the text null, so it differs from an empty string argument.
+            assertThat(reason.getArgsList()).containsExactly("acc-1", "{\"id\":7}", "null", "3", "true", "");
             assertThat(reason.getTranslation()).isEqualTo("No access");
         });
         var request = fake.lastTo(path);

@@ -21,10 +21,11 @@ import ai.pipestream.confluence.v1.SpaceType;
 import ai.pipestream.confluence.v1.User;
 import ai.pipestream.confluence.v1.UserKind;
 import ai.pipestream.confluence.v1.Version;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import com.google.protobuf.Timestamp;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -67,7 +68,7 @@ final class CqlSearch {
      */
     static final int RENDERED_BODY_PAGE_LIMIT = 25;
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = JsonMapper.builder(ConfluenceClient.JSON_FACTORY).build();
     private static final Set<ContentStatus> CONTEXT_STATUSES = EnumSet.of(
             ContentStatus.CONTENT_STATUS_CURRENT, ContentStatus.CONTENT_STATUS_DRAFT,
             ContentStatus.CONTENT_STATUS_ARCHIVED, ContentStatus.CONTENT_STATUS_HISTORICAL,
@@ -158,10 +159,10 @@ final class CqlSearch {
     static String message(ConfluenceClient.ConfluenceApiException e) {
         String body = e.body();
         try {
-            JsonNode node = JSON.readTree(body);
-            if (node != null && node.path("message").isTextual()
-                    && !node.path("message").asText().isBlank()) {
-                return node.path("message").asText();
+            JsonNode node = ConfluenceClient.parse(JSON, body);
+            if (node != null && node.path("message").isString()
+                    && !node.path("message").asString().isBlank()) {
+                return node.path("message").asString();
             }
         } catch (IOException notJson) {
             // The body is not JSON: it is the message.
@@ -365,7 +366,7 @@ final class CqlSearch {
             throw invalid("cql_context is set but names no space_key, content_id or "
                     + "content_statuses");
         }
-        return node.toString();
+        return ConfluenceClient.writeJson(node);
     }
 
     private static StatusRuntimeException invalid(String description) {
@@ -381,7 +382,8 @@ final class CqlSearch {
      * document marks required must be there: a missing one fails as a
      * malformed answer naming it, not as a 0.
      *
-     * @throws ConfluenceClient.MalformedResponseException when a required member is missing
+     * @throws ConfluenceClient.MalformedResponseException when a required member is missing,
+     *     or an integer member does not fit its typed field
      */
     static SearchPage toPage(JsonNode body, String route, String pageCursor, String nextCursor)
             throws ConfluenceClient.MalformedResponseException {
@@ -390,7 +392,15 @@ final class CqlSearch {
                 throw ConfluenceClient.MalformedResponseException.missing(route, number, body);
             }
         }
-        if (!body.path("cqlQuery").isTextual()) {
+        for (String number : List.of("start", "limit", "size", "totalSize")) {
+            if (!body.path(number).canConvertToInt()) {
+                throw ConfluenceClient.MalformedResponseException.outOfRange(route, number, "int", body);
+            }
+        }
+        if (!body.path("searchDuration").canConvertToLong()) {
+            throw ConfluenceClient.MalformedResponseException.outOfRange(route, "searchDuration", "long", body);
+        }
+        if (!body.path("cqlQuery").isString()) {
             throw ConfluenceClient.MalformedResponseException.missing(route, "cqlQuery", body);
         }
         SearchPage.Builder page = SearchPage.newBuilder()
@@ -398,11 +408,15 @@ final class CqlSearch {
                 .setLimit(body.path("limit").asInt())
                 .setSize(body.path("size").asInt())
                 .setTotalSize(body.path("totalSize").asInt())
-                .setCqlQuery(body.path("cqlQuery").asText())
+                .setCqlQuery(body.path("cqlQuery").asString())
                 .setSearchDuration(body.path("searchDuration").asLong())
                 .setNextCursor(nextCursor)
                 .setPageCursor(pageCursor);
         if (body.path("archivedResultCount").isNumber()) {
+            if (!body.path("archivedResultCount").canConvertToInt()) {
+                throw ConfluenceClient.MalformedResponseException.outOfRange(route, "archivedResultCount",
+                        "int", body);
+            }
             page.setArchivedResultCount(body.path("archivedResultCount").asInt());
         }
         return page.build();
@@ -416,12 +430,12 @@ final class CqlSearch {
      */
     SearchResult toResult(JsonNode node) {
         SearchResult.Builder result = SearchResult.newBuilder()
-                .setTitle(node.path("title").asText(""))
-                .setExcerpt(node.path("excerpt").asText(""))
-                .setUrl(node.path("url").asText(""))
-                .setEntityType(node.path("entityType").asText(""))
-                .setIconCssClass(node.path("iconCssClass").asText(""))
-                .setFriendlyLastModified(node.path("friendlyLastModified").asText(""));
+                .setTitle(node.path("title").asString(""))
+                .setExcerpt(node.path("excerpt").asString(""))
+                .setUrl(node.path("url").asString(""))
+                .setEntityType(node.path("entityType").asString(""))
+                .setIconCssClass(node.path("iconCssClass").asString(""))
+                .setFriendlyLastModified(node.path("friendlyLastModified").asString(""));
         if (node.path("content").isObject()) {
             result.setContent(toContent(node.path("content")));
         } else if (node.path("space").isObject()) {
@@ -437,11 +451,11 @@ final class CqlSearch {
         }
         for (JsonNode crumb : node.path("breadcrumbs")) {
             result.addBreadcrumbs(SearchBreadcrumb.newBuilder()
-                    .setLabel(crumb.path("label").asText(""))
-                    .setUrl(crumb.path("url").asText(""))
-                    .setSeparator(crumb.path("separator").asText("")));
+                    .setLabel(crumb.path("label").asString(""))
+                    .setUrl(crumb.path("url").asString(""))
+                    .setSeparator(crumb.path("separator").asString("")));
         }
-        Timestamp modified = ConfluenceMapper.timestamp(node.path("lastModified").asText(""));
+        Timestamp modified = ConfluenceMapper.timestamp(node.path("lastModified").asString(""));
         if (modified != null) {
             result.setLastModified(modified);
         }
@@ -453,8 +467,8 @@ final class CqlSearch {
 
     private static SearchContainer toContainer(JsonNode node) {
         return SearchContainer.newBuilder()
-                .setTitle(node.path("title").asText(""))
-                .setDisplayUrl(node.path("displayUrl").asText(""))
+                .setTitle(node.path("title").asString(""))
+                .setDisplayUrl(node.path("displayUrl").asString(""))
                 .build();
     }
 
@@ -462,25 +476,25 @@ final class CqlSearch {
     CqlContent toContent(JsonNode node) {
         CqlContent.Builder content = CqlContent.newBuilder()
                 .setId(scalar(node.path("id")))
-                .setType(node.path("type").asText(""))
+                .setType(node.path("type").asString(""))
                 .setStatus(ConfluenceMapper.wireEnum(ContentStatus.class, "CONTENT_STATUS_",
-                        node.path("status").asText(""), ContentStatus.CONTENT_STATUS_UNSPECIFIED))
-                .setTitle(node.path("title").asText(""));
+                        node.path("status").asString(""), ContentStatus.CONTENT_STATUS_UNSPECIFIED))
+                .setTitle(node.path("title").asString(""));
         JsonNode space = node.path("space");
         if (space.isObject()) {
-            content.setSpaceKey(space.path("key").asText("")).setSpaceId(scalar(space.path("id")));
+            content.setSpaceKey(space.path("key").asString("")).setSpaceId(scalar(space.path("id")));
         } else {
-            content.setSpaceKey(lastSegment(node.path("_expandable").path("space").asText(""),
+            content.setSpaceKey(lastSegment(node.path("_expandable").path("space").asString(""),
                     "/space/"));
         }
         JsonNode version = node.path("version");
         if (version.isObject()) {
             Version.Builder v = Version.newBuilder()
                     .setNumber(version.path("number").asInt(0))
-                    .setMessage(version.path("message").asText(""))
+                    .setMessage(version.path("message").asString(""))
                     .setMinorEdit(version.path("minorEdit").asBoolean(false))
-                    .setAuthorId(version.path("by").path("accountId").asText(""));
-            Timestamp when = ConfluenceMapper.timestamp(version.path("when").asText(""));
+                    .setAuthorId(version.path("by").path("accountId").asString(""));
+            Timestamp when = ConfluenceMapper.timestamp(version.path("when").asString(""));
             if (when != null) {
                 v.setCreatedAt(when);
             }
@@ -488,8 +502,8 @@ final class CqlSearch {
         }
         JsonNode history = node.path("history");
         if (history.isObject()) {
-            content.setCreatedByAccountId(history.path("createdBy").path("accountId").asText(""));
-            Timestamp created = ConfluenceMapper.timestamp(history.path("createdDate").asText(""));
+            content.setCreatedByAccountId(history.path("createdBy").path("accountId").asString(""));
+            Timestamp created = ConfluenceMapper.timestamp(history.path("createdDate").asString(""));
             if (created != null) {
                 content.setCreatedAt(created);
             }
@@ -500,8 +514,8 @@ final class CqlSearch {
         JsonNode container = node.path("container");
         if (container.isObject()) {
             content.setContainerId(scalar(container.path("id")))
-                    .setContainerType(container.path("type").asText(""))
-                    .setContainerTitle(container.path("title").asText(""));
+                    .setContainerType(container.path("type").asString(""))
+                    .setContainerTitle(container.path("title").asString(""));
         }
         JsonNode body = node.path("body");
         if (body.isObject()) {
@@ -511,8 +525,8 @@ final class CqlSearch {
             content.addLabels(mapper.toLabel(label));
         }
         JsonNode links = node.path("_links");
-        content.setWebUrl(mapper.absolute(links.path("webui").asText("")))
-                .setTinyUrl(mapper.absolute(links.path("tinyui").asText("")));
+        content.setWebUrl(mapper.absolute(links.path("webui").asString("")))
+                .setTinyUrl(mapper.absolute(links.path("tinyui").asString("")));
         return content.build();
     }
 
@@ -525,7 +539,7 @@ final class CqlSearch {
             if (entry.getKey().startsWith("_") || !value.isObject()) {
                 return; // _expandable and _links are hypermedia, not a body
             }
-            String text = value.path("value").asText("");
+            String text = value.path("value").asString("");
             switch (entry.getKey()) {
                 case "storage" -> out.setStorage(bodyType(BodyFormat.BODY_FORMAT_STORAGE_XHTML, text));
                 case "atlas_doc_format" -> out.setAtlasDocFormat(
@@ -554,16 +568,16 @@ final class CqlSearch {
     private Space toSpace(JsonNode node) {
         Space.Builder space = Space.newBuilder()
                 .setId(scalar(node.path("id")))
-                .setKey(node.path("key").asText(""))
-                .setName(node.path("name").asText(""))
-                .setCurrentActiveAlias(node.path("alias").asText(""))
+                .setKey(node.path("key").asString(""))
+                .setName(node.path("name").asString(""))
+                .setCurrentActiveAlias(node.path("alias").asString(""))
                 .setType(ConfluenceMapper.wireEnum(SpaceType.class, "SPACE_TYPE_",
-                        node.path("type").asText(""), SpaceType.SPACE_TYPE_UNSPECIFIED))
+                        node.path("type").asString(""), SpaceType.SPACE_TYPE_UNSPECIFIED))
                 .setStatus(ConfluenceMapper.wireEnum(SpaceStatus.class, "SPACE_STATUS_",
-                        node.path("status").asText(""), SpaceStatus.SPACE_STATUS_UNSPECIFIED))
-                .setWebUrl(mapper.absolute(node.path("_links").path("webui").asText("")));
+                        node.path("status").asString(""), SpaceStatus.SPACE_STATUS_UNSPECIFIED))
+                .setWebUrl(mapper.absolute(node.path("_links").path("webui").asString("")));
         if (node.path("icon").isObject()) {
-            space.setIcon(SpaceIcon.newBuilder().setPath(node.path("icon").path("path").asText("")));
+            space.setIcon(SpaceIcon.newBuilder().setPath(node.path("icon").path("path").asString("")));
         }
         return space.build();
     }
@@ -572,7 +586,7 @@ final class CqlSearch {
     User toUser(JsonNode node) {
         User.Builder user = mapper.toUser(node).toBuilder()
                 .setKind(ConfluenceMapper.wireEnum(UserKind.class, "USER_KIND_",
-                        node.path("type").asText(""), UserKind.USER_KIND_UNSPECIFIED))
+                        node.path("type").asString(""), UserKind.USER_KIND_UNSPECIFIED))
                 .setIsGuest(node.path("isGuest").asBoolean(false));
         JsonNode personalSpace = node.path("personalSpace");
         if (personalSpace.isObject() && !scalar(personalSpace.path("id")).isEmpty()) {
@@ -583,7 +597,7 @@ final class CqlSearch {
 
     /** A JSON string or number as text; empty for anything else. */
     private static String scalar(JsonNode node) {
-        return node.isTextual() || node.isNumber() ? node.asText() : "";
+        return node.isString() || node.isNumber() ? node.asString() : "";
     }
 
     /** The part of {@code link} after the last {@code marker}; empty when absent. */

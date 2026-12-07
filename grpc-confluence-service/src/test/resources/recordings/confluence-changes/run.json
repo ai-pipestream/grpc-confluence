@@ -2,7 +2,7 @@
   "baseUrl" : "https://site-1.example.invalid/wiki",
   "queueUrl" : "https://site-2.example.invalid/x1/token-1",
   "spaceKey" : "CLAUDEGRPC",
-  "run" : "pipestream-live-change-20261125T093638Z-b48677b9",
+  "run" : "pipestream-live-change-20261207T132045Z-df23fc8d",
   "groupMembers" : true,
   "outcomes" : [ {
     "step" : "01-watch-start",
@@ -21,6 +21,18 @@
     "outcome" : "PASS"
   }, {
     "step" : "06-updated-event",
+    "outcome" : "PASS"
+  }, {
+    "step" : "06a-add-label",
+    "outcome" : "PASS"
+  }, {
+    "step" : "06b-label-added-event",
+    "outcome" : "PASS"
+  }, {
+    "step" : "06c-remove-label",
+    "outcome" : "PASS"
+  }, {
+    "step" : "06d-label-removed-event",
     "outcome" : "PASS"
   }, {
     "step" : "07-move-page",
@@ -74,6 +86,12 @@
     "step" : "16-attachment-created-event",
     "outcome" : "PASS"
   }, {
+    "step" : "16a-update-attachment",
+    "outcome" : "PASS"
+  }, {
+    "step" : "16b-attachment-updated-event",
+    "outcome" : "PASS"
+  }, {
     "step" : "17-trash-attachment",
     "outcome" : "PASS"
   }, {
@@ -98,7 +116,13 @@
     "step" : "24-unrestricted-event",
     "outcome" : "PASS"
   }, {
-    "step" : "24a-restrict-folder",
+    "step" : "24a-create-folder",
+    "outcome" : "PASS"
+  }, {
+    "step" : "24a1-folder-created-event",
+    "outcome" : "PASS"
+  }, {
+    "step" : "24a2-restrict-folder",
     "outcome" : "PASS"
   }, {
     "step" : "24b-folder-restricted-event",
@@ -110,7 +134,13 @@
     "step" : "24d-folder-unrestricted-event",
     "outcome" : "PASS"
   }, {
-    "step" : "24e-restrict-whiteboard",
+    "step" : "24e-create-whiteboard",
+    "outcome" : "PASS"
+  }, {
+    "step" : "24e1-whiteboard-created-event",
+    "outcome" : "PASS"
+  }, {
+    "step" : "24e2-restrict-whiteboard",
     "outcome" : "PASS"
   }, {
     "step" : "24f-whiteboard-restricted-event",
@@ -122,7 +152,13 @@
     "step" : "24h-whiteboard-unrestricted-event",
     "outcome" : "PASS"
   }, {
-    "step" : "24i-restrict-database",
+    "step" : "24i-create-database",
+    "outcome" : "PASS"
+  }, {
+    "step" : "24i1-database-created-event",
+    "outcome" : "PASS"
+  }, {
+    "step" : "24i2-restrict-database",
     "outcome" : "PASS"
   }, {
     "step" : "24j-database-restricted-event",
@@ -132,6 +168,12 @@
     "outcome" : "PASS"
   }, {
     "step" : "24l-database-unrestricted-event",
+    "outcome" : "PASS"
+  }, {
+    "step" : "24m-create-smart-link",
+    "outcome" : "PASS"
+  }, {
+    "step" : "24n-smart-link-created-event",
     "outcome" : "PASS"
   }, {
     "step" : "25-complete-task",
@@ -152,6 +194,18 @@
     "step" : "30-blog-updated-event",
     "outcome" : "PASS"
   }, {
+    "step" : "30a-restrict-blog",
+    "outcome" : "PASS"
+  }, {
+    "step" : "30b-blog-restricted-event",
+    "outcome" : "PASS"
+  }, {
+    "step" : "30c-unrestrict-blog",
+    "outcome" : "PASS"
+  }, {
+    "step" : "30d-blog-unrestricted-event",
+    "outcome" : "PASS"
+  }, {
     "step" : "31-blog-comment",
     "outcome" : "PASS"
   }, {
@@ -162,6 +216,12 @@
     "outcome" : "PASS"
   }, {
     "step" : "34-blog-trashed-event",
+    "outcome" : "PASS"
+  }, {
+    "step" : "34a-restore-blog",
+    "outcome" : "PASS"
+  }, {
+    "step" : "34b-blog-restored-event",
     "outcome" : "PASS"
   }, {
     "step" : "35-purge-blog",
@@ -191,10 +251,40 @@
     "step" : "43-deleted-event",
     "outcome" : "PASS"
   }, {
+    "step" : "43a-create-live-doc",
+    "outcome" : "PASS"
+  }, {
+    "step" : "43b-live-doc-event",
+    "outcome" : "PASS"
+  }, {
     "step" : "44-create-space",
     "outcome" : "PASS"
   }, {
     "step" : "45-space-created-event",
+    "outcome" : "PASS"
+  }, {
+    "step" : "45a-space-roles",
+    "outcome" : "PASS"
+  }, {
+    "step" : "45b-space-permissions-event",
+    "outcome" : "LOST"
+  }, {
+    "step" : "45c-pass-setup",
+    "outcome" : "PASS"
+  }, {
+    "step" : "45d-cql-pass",
+    "outcome" : "PASS"
+  }, {
+    "step" : "45e-absence-first-miss",
+    "outcome" : "PASS"
+  }, {
+    "step" : "45f-absence-deletes",
+    "outcome" : "PASS"
+  }, {
+    "step" : "45g-absence-repair",
+    "outcome" : "PASS"
+  }, {
+    "step" : "45h-search",
     "outcome" : "PASS"
   }, {
     "step" : "46-delete-space",
@@ -207,7 +297,7 @@
     "outcome" : "PASS"
   }, {
     "step" : "47b-group-created-event",
-    "outcome" : "LOST"
+    "outcome" : "PASS"
   }, {
     "step" : "47c-group-members",
     "outcome" : "PASS"
@@ -224,5 +314,5 @@
     "step" : "48-watch-stop",
     "outcome" : "PASS"
   } ],
-  "scenarios" : [ "01-watch-start", "02-create-pages", "03-created-event", "04-event-expiry", "05-update-page", "06-updated-event", "07-move-page", "08-moved-event", "08a-copy-page", "08b-copied-event", "08c-archive-copy", "08d-archived-event", "08e-update-archived", "08f-copy-hierarchy", "08g-hierarchy-copied-event", "09-create-comment", "10-comment-created-event", "11-update-comment", "12-comment-updated-event", "13-delete-comment", "14-comment-deleted-event", "15-upload-attachment", "16-attachment-created-event", "17-trash-attachment", "18-attachment-trashed-event", "19-purge-attachment", "20-attachment-deleted-event", "21-restrict-page", "22-restricted-event", "23-unrestrict-page", "24-unrestricted-event", "24a-restrict-folder", "24b-folder-restricted-event", "24c-unrestrict-folder", "24d-folder-unrestricted-event", "24e-restrict-whiteboard", "24f-whiteboard-restricted-event", "24g-unrestrict-whiteboard", "24h-whiteboard-unrestricted-event", "24i-restrict-database", "24j-database-restricted-event", "24k-unrestrict-database", "24l-database-unrestricted-event", "25-complete-task", "26-task-event", "27-create-blog", "28-blog-created-event", "29-update-blog", "30-blog-updated-event", "31-blog-comment", "32-blog-comment-event", "33-trash-blog", "34-blog-trashed-event", "35-purge-blog", "36-blog-deleted-event", "37-backlog", "38-trash-page", "39-trashed-event", "40-restore-page", "41-restored-event", "42-purge-page", "43-deleted-event", "44-create-space", "45-space-created-event", "46-delete-space", "47-space-deleted-event", "47a-create-group", "47b-group-created-event", "47c-group-members", "47d-delete-group", "47e-group-deleted-event", "47f-two-collectors", "48-watch-stop", "cleanup" ]
+  "scenarios" : [ "01-watch-start", "02-create-pages", "03-created-event", "04-event-expiry", "05-update-page", "06-updated-event", "06a-add-label", "06b-label-added-event", "06c-remove-label", "06d-label-removed-event", "07-move-page", "08-moved-event", "08a-copy-page", "08b-copied-event", "08c-archive-copy", "08d-archived-event", "08e-update-archived", "08f-copy-hierarchy", "08g-hierarchy-copied-event", "09-create-comment", "10-comment-created-event", "11-update-comment", "12-comment-updated-event", "13-delete-comment", "14-comment-deleted-event", "15-upload-attachment", "16-attachment-created-event", "16a-update-attachment", "16b-attachment-updated-event", "17-trash-attachment", "18-attachment-trashed-event", "19-purge-attachment", "20-attachment-deleted-event", "21-restrict-page", "22-restricted-event", "23-unrestrict-page", "24-unrestricted-event", "24a-create-folder", "24a1-folder-created-event", "24a2-restrict-folder", "24b-folder-restricted-event", "24c-unrestrict-folder", "24d-folder-unrestricted-event", "24e-create-whiteboard", "24e1-whiteboard-created-event", "24e2-restrict-whiteboard", "24f-whiteboard-restricted-event", "24g-unrestrict-whiteboard", "24h-whiteboard-unrestricted-event", "24i-create-database", "24i1-database-created-event", "24i2-restrict-database", "24j-database-restricted-event", "24k-unrestrict-database", "24l-database-unrestricted-event", "24m-create-smart-link", "24n-smart-link-created-event", "25-complete-task", "26-task-event", "27-create-blog", "28-blog-created-event", "29-update-blog", "30-blog-updated-event", "30a-restrict-blog", "30b-blog-restricted-event", "30c-unrestrict-blog", "30d-blog-unrestricted-event", "31-blog-comment", "32-blog-comment-event", "33-trash-blog", "34-blog-trashed-event", "34a-restore-blog", "34b-blog-restored-event", "35-purge-blog", "36-blog-deleted-event", "37-backlog", "38-trash-page", "39-trashed-event", "40-restore-page", "41-restored-event", "42-purge-page", "43-deleted-event", "43a-create-live-doc", "43b-live-doc-event", "44-create-space", "45-space-created-event", "45a-space-roles", "45b-space-permissions-event", "45c-pass-setup", "45d-cql-pass", "45e-absence-first-miss", "45f-absence-deletes", "45g-absence-repair", "45h-search", "46-delete-space", "47-space-deleted-event", "47a-create-group", "47b-group-created-event", "47c-group-members", "47d-delete-group", "47e-group-deleted-event", "47f-two-collectors", "48-watch-stop", "cleanup" ]
 }

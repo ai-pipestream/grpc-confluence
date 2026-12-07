@@ -193,9 +193,23 @@ contract models them anyway, and the mapper fills them through the shared
      numeric value, not the source spelling (`1.50` becomes the double 1.5),
      and `-0.0` maps to `0.0` because `BigDecimal` has no signed zero.
      Jackson's default 1000-character limit on number tokens still applies.
+   - Parser limits (`ConfluenceClient.JSON_FACTORY`, used for every
+     response, request body and Forge queue answer, and through
+     `ConfluenceClient.writeJson` for every JSON text built from a tree,
+     such as an ADF `value`; Jackson 3's `JsonNode.toString()` would use the
+     default 500): nesting depth is set
+     to 1000 for reading and writing, the Jackson 2 default; Jackson 3's
+     own default is 500. A property value deeper than the limit fails the
+     whole response read with an `IOException`, so the limit keeps its
+     Jackson 2 value (`aResponseNestedToTheLimitParsesAndOneLevelDeeperFailsTheCall`,
+     `aRequestBodyNestedToTheLimitIsSentAndOneLevelDeeperIsNot`). A string
+     value can be up to 100,000,000 characters (Jackson 3's default; Jackson
+     2 allowed 20,000,000). Content after the JSON value of a response
+     fails the call as an `IOException`
+     (`contentAfterTheJsonValueFailsTheCall`).
    - Switching the parser changes no other mapper output: `doubleValue()`,
-     `asDouble()`, `intValue()`, `longValue()`, `asLong()` and
-     `isIntegralNumber()` give the same results for in-range numbers
+     `asDouble()`, `intValueOpt()`, `longValueOpt()`, `asInt()`, `asLong()`
+     and `isIntegralNumber()` give the same results for in-range numbers
      (covered by `bigDecimalParsingLeavesOtherNumericReadsUnchanged`). The
      one visible difference is the serialized `atlas_doc_format` text of an
      ADF document, which now repeats a number like `1e3` or a 20-digit
@@ -1018,8 +1032,8 @@ required by the v1 document: an answer missing one fails the rpc (and the
 CQL step's pass) with `INTERNAL` naming it, as an answer without `results`
 does.
 
-Not proven against a live site: the shapes above come from the v1 document
-and fake-server tests.
+`SearchContent` and `SearchUsers` pass on the test site and are replayed
+from its recording (change suite, run 47829155301).
 
 ### Forge product events (ConfluenceEvent)
 

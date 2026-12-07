@@ -74,7 +74,9 @@ on:
 # workspace: actions/checkout cannot write outside it. The core is private
 # on Forgejo, where the run token cannot read another repository, so the
 # core checkout uses the CICD_TOKEN org secret; GitHub has no such secret
-# and the core is public there, so the run token is used instead.
+# and the core is public there, so the run token is used instead. The core
+# branch of the same name is looked up on the forge the run is on, so a
+# Forgejo-only core branch is picked up by the Forgejo run.
 env:
   INTEGRATION_REF: main
 
@@ -88,16 +90,17 @@ jobs:
       - name: Test live gate branches offline
         run: python3 scripts/test_confluence_live_gate.py
         working-directory: grpc-confluence
+      - name: Test the core ref lookup offline
+        run: python3 scripts/test_core_ref.py
+        working-directory: grpc-confluence
       - id: core
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -105,7 +108,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -146,12 +149,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -231,12 +232,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -244,7 +243,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -293,12 +292,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -306,7 +303,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -338,13 +335,13 @@ jobs:
           else
             echo "No live write report was written." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: live-write-report
           path: grpc-confluence/grpc-confluence-service/build/live-write.md
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: confluence-recordings
@@ -373,12 +370,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -386,7 +381,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -408,7 +403,7 @@ jobs:
           fi
           npm ci --no-audit --no-fund
           npm test
-          npm install -g --no-audit --no-fund @forge/cli@15.1.0
+          npm install -g --no-audit --no-fund @forge/cli@16.1.0
           forge settings set usage-analytics false
           site=$(python3 -c 'import os,urllib.parse;print(urllib.parse.urlparse(os.environ["CONFLUENCE_BASE_URL"]).hostname)')
           if grep -q 'app/00000000-0000-0000-0000-000000000000' manifest.yml; then
@@ -424,7 +419,8 @@ jobs:
           cp manifest.yml "$RUNNER_TEMP/manifest.yml"
           secret=$(openssl rand -hex 32)
           echo "::add-mask::${secret}"
-          forge variables set -e "${FORGE_ENVIRONMENT}" --encrypt QUEUE_SECRET "${secret}"
+          # CLI 16 takes an encrypted value on stdin only, so it stays out of the process list.
+          printf '%s' "${secret}" | forge variables set -e "${FORGE_ENVIRONMENT}" --encrypt --read-secret-value QUEUE_SECRET
           # A scope change is a major version; the install --upgrade below consents to it.
           forge deploy -e "${FORGE_ENVIRONMENT}" --non-interactive --approve MAJOR_VERSION_RULE
           if ! forge install -e "${FORGE_ENVIRONMENT}" --product confluence --site "${site}" --non-interactive --confirm-scopes --verbose; then
@@ -521,13 +517,13 @@ jobs:
           else
             echo "No live change report was written." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: forge-manifest
           path: ${{ runner.temp }}/manifest.yml
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: live-changes-report
@@ -535,7 +531,7 @@ jobs:
             grpc-confluence/grpc-confluence-service/build/live-changes.md
             grpc-confluence/grpc-confluence-service/build/test-results/liveChangesTest/
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: confluence-recordings
@@ -558,12 +554,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -575,7 +569,7 @@ jobs:
         run: |
           rm -rf grpc-confluence/grpc-confluence-service/src/test/resources/recordings/confluence \
             grpc-confluence/grpc-confluence-service/src/test/resources/recordings/confluence-changes
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: confluence-recordings
           run-id: ${{ inputs.import_recordings_run_id }}
@@ -605,7 +599,7 @@ jobs:
           fi
           echo "site host mentions: $(grep -rIlE --exclude=README.md 'atlassian\.net' . | wc -l) files"
           exit $fail
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -652,12 +646,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -665,7 +657,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -694,7 +686,7 @@ jobs:
           else
             echo "No live ACL report was written." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: confluence-acl-recordings
@@ -717,12 +709,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -732,7 +722,7 @@ jobs:
           persist-credentials: false
       - name: Drop the previous ACL recordings
         run: rm -rf grpc-confluence/grpc-confluence-service/src/test/resources/recordings/confluence-acl
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: confluence-acl-recordings
           run-id: ${{ inputs.import_acl_recordings_run_id }}
@@ -760,7 +750,7 @@ jobs:
           fi
           echo "site host mentions: $(grep -rIlE 'atlassian\.net' . | wc -l) files"
           exit $fail
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -800,12 +790,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -813,7 +801,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
