@@ -906,7 +906,36 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.probe_confluence_account
     runs-on: ubuntu-latest
     steps:
+      - name: Report what the scoped token is served (read-only, prints no names)
+        if: inputs.live_scoped_token
+        env:
+          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
+          SCOPED_EMAIL: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
+          SCOPED_TOKEN: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+        shell: bash
+        run: |
+          site="${CONFLUENCE_BASE_URL:-https://pipestreamai.atlassian.net/wiki}"
+          origin=$(python3 -c 'import sys,urllib.parse;u=urllib.parse.urlsplit(sys.argv[1]);print(u.scheme+"://"+u.netloc)' "$site")
+          cloud_id=$(curl -sSf "$origin/_edge/tenant_info" | jq -r '.cloudId // empty')
+          echo "::add-mask::$cloud_id"
+          gateway="https://api.atlassian.com/ex/confluence/$cloud_id"
+          probe() {
+            status=$(curl -sS -o "$RUNNER_TEMP/probe.json" -w '%{http_code}' -u "$SCOPED_EMAIL:$SCOPED_TOKEN" -H 'Accept: application/json' "$2")
+            reason=$(jq -r '(.message // .errorMessages // .errors[0].title // .error // "") | tostring' "$RUNNER_TEMP/probe.json" 2>/dev/null | head -c 200 || true)
+            results=$(jq -r 'if (.results | type) == "array" then "results " + (.results | length | tostring) else "" end' "$RUNNER_TEMP/probe.json" 2>/dev/null || true)
+            echo "$1: HTTP $status $results $reason"
+          }
+          probe "gateway v2 spaces" "$gateway/wiki/api/v2/spaces?limit=5"
+          probe "gateway v2 spaces by key" "$gateway/wiki/api/v2/spaces?keys=CLAUDEGRPC"
+          probe "gateway v2 pages" "$gateway/wiki/api/v2/pages?limit=1"
+          probe "gateway v1 current user" "$gateway/wiki/rest/api/user/current"
+          probe "gateway v1 space" "$gateway/wiki/rest/api/space/CLAUDEGRPC"
+          probe "gateway v1 search" "$gateway/wiki/rest/api/search?cql=type%3Dpage&limit=1"
+          probe "gateway v1 groups" "$gateway/wiki/rest/api/group?limit=1"
+          probe "gateway without /wiki, v2 spaces" "$gateway/api/v2/spaces?limit=1"
+          probe "site host v2 spaces" "$site/api/v2/spaces?limit=1"
       - name: Report the account's rights (read-only)
+        if: ${{ !inputs.live_scoped_token }}
         env:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           CONFLUENCE_EMAIL: ${{ inputs.live_minimal_account && secrets.CONFLUENCE_MIN_EMAIL || secrets.CONFLUENCE_EMAIL }}
