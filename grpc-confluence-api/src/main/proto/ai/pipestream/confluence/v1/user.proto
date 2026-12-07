@@ -39,6 +39,21 @@ enum AccountStatus {
   ACCOUNT_STATUS_UNKNOWN = 4;
 }
 
+// The REST v1 type of a user (`type`), which REST v1 routes such as the
+// user search send.
+enum UserKind {
+  // Zero value; the route sent no type (REST v2 routes never do).
+  USER_KIND_UNSPECIFIED = 0;
+  // known: a user with an Atlassian account.
+  USER_KIND_KNOWN = 1;
+  // unknown: a user Confluence cannot resolve.
+  USER_KIND_UNKNOWN = 2;
+  // anonymous: the anonymous user.
+  USER_KIND_ANONYMOUS = 3;
+  // user: a user, as some routes word it.
+  USER_KIND_USER = 4;
+}
+
 // An icon. If used as a profilePicture, this may be returned as null,
 // depending on the user's privacy setting.
 message Icon {
@@ -76,6 +91,10 @@ message User {
   // What the user may do in Confluence, such as `use` on target type
   // `application` for a licensed user; empty when not read.
   repeated Operation operations = 11;
+  // The REST v1 type of the user; UNSPECIFIED on REST v2 reads.
+  UserKind kind = 12;
+  // Whether the user is a guest (`isGuest`); REST v1 reads only.
+  bool is_guest = 13;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }

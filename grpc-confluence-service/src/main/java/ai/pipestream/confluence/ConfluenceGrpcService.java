@@ -2291,6 +2291,60 @@ public final class ConfluenceGrpcService
     }
 
     @Override
+    public void searchContent(SearchContentRequest request,
+            StreamObserver<SearchContentResponse> observer) {
+        handle(observer, () -> {
+            Map<String, String> query = CqlSearch.contentQuery(request);
+            Session session = session(request.getConnectionId());
+            CqlSearch search = new CqlSearch(session.client, session.mapper);
+            searchPages(search, CqlSearch.CONTENT_ROUTE, query, request.getCursor(),
+                    request.getMaxResults(),
+                    node -> observer.onNext(SearchContentResponse.newBuilder()
+                            .setResult(search.toResult(node)).build()),
+                    page -> observer.onNext(SearchContentResponse.newBuilder().setPage(page).build()));
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void searchUsers(SearchUsersRequest request,
+            StreamObserver<SearchUsersResponse> observer) {
+        handle(observer, () -> {
+            Map<String, String> query = CqlSearch.userQuery(request);
+            Session session = session(request.getConnectionId());
+            CqlSearch search = new CqlSearch(session.client, session.mapper);
+            searchPages(search, CqlSearch.USER_ROUTE, query, "", request.getMaxResults(),
+                    node -> observer.onNext(SearchUsersResponse.newBuilder()
+                            .setResult(search.toResult(node)).build()),
+                    page -> observer.onNext(SearchUsersResponse.newBuilder().setPage(page).build()));
+            observer.onCompleted();
+        });
+    }
+
+    /**
+     * Streams the results of a search page by page, each page followed by
+     * its {@link SearchPage}, until the last page or {@code maxResults}
+     * results (0 = no cap).
+     */
+    private static void searchPages(CqlSearch search, String route, Map<String, String> query,
+            String cursor, int maxResults, Consumer<JsonNode> onResult, Consumer<SearchPage> onPage)
+            throws IOException, InterruptedException {
+        long[] sent = {0};
+        search.walk(route, query, cursor, (results, page) -> {
+            requireNotCancelled();
+            for (JsonNode node : results) {
+                if (maxResults > 0 && sent[0] == maxResults) {
+                    break;
+                }
+                onResult.accept(node);
+                sent[0]++;
+            }
+            onPage.accept(page);
+            return maxResults == 0 || sent[0] < maxResults;
+        });
+    }
+
+    @Override
     public void checkAccessByEmail(CheckAccessByEmailRequest request,
             StreamObserver<CheckAccessByEmailResponse> observer) {
         handle(observer, () -> {
@@ -2339,6 +2393,15 @@ public final class ConfluenceGrpcService
 
     @Override
     public void sync(SyncRequest request, StreamObserver<SyncResponse> observer) {
+        sync(request, observer, null);
+    }
+
+    /**
+     * A Sync whose passes find deletes by absence against {@code inventory}
+     * ({@link ConfluenceCrawler#reconcileWith}); {@code null} = none.
+     */
+    void sync(SyncRequest request, StreamObserver<SyncResponse> observer,
+            ContentInventory inventory) {
         try {
             Session session = session(request.getConnectionId());
             ConfluenceConnectorConfig effective = request.getSpaceKeysList().isEmpty()
@@ -2384,6 +2447,9 @@ public final class ConfluenceGrpcService
             ChangeSink sink = extras.size() == 1 ? extras.get(0) : new CompositeChangeSink(extras);
             ConfluenceCrawler crawler = new ConfluenceCrawler(effective, session.client, sink,
                     limits.crawlWorkers());
+            if (inventory != null) {
+                crawler.reconcileWith(inventory);
+            }
             try {
                 String resumeCursor;
                 if (request.getSinceCursor().isBlank()) {
@@ -2398,7 +2464,8 @@ public final class ConfluenceGrpcService
                             && !runId.get().isEmpty();
                     sink.completeRun(runId.get(), fullSweep);
                 } else {
-                    resumeCursor = crawler.crawlIncremental(request.getSinceCursor());
+                    resumeCursor = crawler.crawlIncremental(request.getSinceCursor(),
+                            request.getCqlChangeStep());
                     // The outputs still write their end-of-run artifacts for
                     // an incremental pass; nothing is reconciled.
                     sink.completeRun(request.getSinceCursor(), false);

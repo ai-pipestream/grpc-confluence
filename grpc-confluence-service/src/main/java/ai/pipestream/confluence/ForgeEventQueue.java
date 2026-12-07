@@ -181,6 +181,8 @@ final class ForgeEventQueue {
                 .setObject(object(object))
                 .setContentId(text(subject.path("id")))
                 .setContentType(subject.path("type").asString(""))
+                .setContentSubType(subject.path("subType").asString(""))
+                .setUpdateTrigger(event.path("updateTrigger").asString(""))
                 .setTitle(subject.path("title").asString(subject.path("name").asString("")))
                 .setVersionNumber(subject.path("version").path("number").asInt(0))
                 .setActorAccountId(event.path("atlassianId").asString(""))
@@ -188,6 +190,7 @@ final class ForgeEventQueue {
                 .setContainerId(text(subject.path("container").path("id")))
                 .setContainerType(subject.path("container").path("type").asString(""))
                 .setLabelName(event.path("label").path("name").asString(""))
+                .setLabelId(text(event.path("label").path("id")))
                 .setOriginContentId(text(event.path("originContentId")))
                 .setPreviousParentId(text(event.path("prevContent").path("parentId")));
         JsonNode space = subject.has("space") ? subject.path("space") : event.path("space");
@@ -233,6 +236,9 @@ final class ForgeEventQueue {
             case "unarchived" -> ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_UNARCHIVED;
             case "published" -> ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_PUBLISHED;
             case "children_reordered" -> ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_CHILDREN_REORDERED;
+            case "initialized" -> ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_INITIALIZED;
+            case "started" -> ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_STARTED;
+            case "snapshotted" -> ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_SNAPSHOTTED;
             default -> ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_UNSPECIFIED;
         };
     }

@@ -7,6 +7,8 @@ import ai.pipestream.confluence.v1.ConfluenceChangeServiceGrpc;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ConfluenceEvent;
 import ai.pipestream.confluence.v1.ConfluenceEventAction;
+import ai.pipestream.confluence.v1.ConfluenceEventObject;
+import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 import ai.pipestream.confluence.v1.PassCompleted;
 import ai.pipestream.confluence.v1.PassTrigger;
@@ -34,8 +36,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -65,6 +69,24 @@ public final class ConfluenceChangeGrpcService
     private final ForgeEventQueue queue;
     private final Clock clock;
     private final RereadRetry retry;
+    /** Whether streams find deletes by absence, and how their {@link ContentInventory} works. */
+    private final ContentInventory.Settings inventorySettings;
+    /**
+     * What each connection and space scope's streams know to exist, kept
+     * after a stream ends so that the next one goes on from it, and dropped
+     * after {@link ContentInventory.Settings#idle} with no stream on it.
+     */
+    private final java.util.Map<String, Kept> inventories = new java.util.HashMap<>();
+
+    /**
+     * One scope's inventory.
+     *
+     * @param inventory what the scope's streams know to exist
+     * @param leased whether an open stream uses it
+     * @param since when the last stream on it ended; {@code null} while leased
+     */
+    private record Kept(ContentInventory inventory, boolean leased, Instant since) {
+    }
     /** The failed re-reads of each queued event still waiting, by queue key. */
     private final java.util.Map<String, Attempts> attempts =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -93,10 +115,27 @@ public final class ConfluenceChangeGrpcService
      */
     ConfluenceChangeGrpcService(ConfluenceGrpcService confluence, ForgeEventQueue queue,
             Clock clock, RereadRetry retry) {
+        this(confluence, queue, clock, retry, ContentInventory.Settings.DEFAULTS);
+    }
+
+    /**
+     * Creates the service with an explicit retry policy and delete window.
+     *
+     * @param confluence the read service whose Sync each pass runs
+     * @param queue the Forge event queue; {@code null} = timer passes only
+     * @param clock time source
+     * @param retry when a failed re-read is tried again, and how often
+     * @param inventorySettings whether streams find deletes by absence, and
+     *        the window, read budget and id limit of their {@link ContentInventory}
+     */
+    ConfluenceChangeGrpcService(ConfluenceGrpcService confluence, ForgeEventQueue queue,
+            Clock clock, RereadRetry retry, ContentInventory.Settings inventorySettings) {
         this.confluence = confluence;
         this.queue = queue;
         this.clock = clock;
         this.retry = java.util.Objects.requireNonNull(retry, "retry");
+        this.inventorySettings = java.util.Objects.requireNonNull(inventorySettings,
+                "inventorySettings");
     }
 
     /** The failed attempts of one queued event, and the earliest time of the next. */
@@ -128,8 +167,17 @@ public final class ConfluenceChangeGrpcService
             return;
         }
         Context context = Context.current();
+        String scope = inventoryScope(request.getSync());
+        ContentInventory inventory = lease(scope);
+        boolean ownsLease = inventory != null;
+        if (!ownsLease) {
+            LOG.log(System.Logger.Level.WARNING, "another WatchChanges stream of connection and "
+                    + "spaces {0} is open; this one finds deletes by absence from its own memory, "
+                    + "which ends with it", scope);
+            inventory = new ContentInventory(inventorySettings);
+        }
         Emitter out = new Emitter(observer, request.getResumeCursor().isBlank()
-                ? request.getSync().getSinceCursor() : request.getResumeCursor());
+                ? request.getSync().getSinceCursor() : request.getResumeCursor(), inventory);
         try {
             Instant nextPass = request.getSkipInitialPass() ? clock.instant().plus(poll)
                     : clock.instant();
@@ -165,7 +213,50 @@ public final class ConfluenceChangeGrpcService
             if (!context.isCancelled()) {
                 observer.onError(ConfluenceGrpcService.Failure.of(t).toException());
             }
+        } finally {
+            if (ownsLease) {
+                release(scope);
+            }
         }
+    }
+
+    /**
+     * The kept inventory of {@code scope}, now leased to the calling stream;
+     * a new one when none is kept; {@code null} when another open stream has
+     * the lease. Drops first every inventory no stream has used for longer
+     * than {@link ContentInventory.Settings#idle}.
+     */
+    synchronized ContentInventory lease(String scope) {
+        Instant now = clock.instant();
+        inventories.values().removeIf(kept -> !kept.leased()
+                && Duration.between(kept.since(), now).compareTo(inventorySettings.idle()) > 0);
+        Kept kept = inventories.get(scope);
+        if (kept != null && kept.leased()) {
+            return null;
+        }
+        ContentInventory inventory = kept == null ? new ContentInventory(inventorySettings)
+                : kept.inventory();
+        inventories.put(scope, new Kept(inventory, true, null));
+        return inventory;
+    }
+
+    /** Ends the calling stream's lease on {@code scope}'s inventory. */
+    synchronized void release(String scope) {
+        Kept kept = inventories.get(scope);
+        if (kept != null) {
+            inventories.put(scope, new Kept(kept.inventory(), false, clock.instant()));
+        }
+    }
+
+    /** How many scopes have an inventory kept. */
+    synchronized int keptInventories() {
+        return inventories.size();
+    }
+
+    /** The connection and space scope a stream's inventory belongs to. */
+    static String inventoryScope(SyncRequest sync) {
+        return sync.getConnectionId() + "|"
+                + String.join(",", new java.util.TreeSet<>(sync.getSpaceKeysList()));
     }
 
     /**
@@ -199,13 +290,16 @@ public final class ConfluenceChangeGrpcService
         AtomicReference<Throwable> failure = new AtomicReference<>();
         AtomicReference<String> next = new AtomicReference<>();
         String resume = out.cursor();
-        confluence.sync(scope.toBuilder().setSinceCursor(resume).build(), new StreamObserver<>() {
+        confluence.sync(scope.toBuilder().setSinceCursor(resume).setCqlChangeStep(true).build(),
+                new StreamObserver<SyncResponse>() {
             @Override
             public void onNext(SyncResponse value) {
                 switch (value.getEventCase()) {
                     case CHANGE -> {
-                        out.change(value.getChange());
-                        changes.incrementAndGet();
+                        if (out.firstSend(value.getChange())) {
+                            out.change(value.getChange());
+                            changes.incrementAndGet();
+                        }
                     }
                     case SNAPSHOT -> out.snapshot(value.getSnapshot());
                     case RESUME_CURSOR -> next.set(value.getResumeCursor());
@@ -224,16 +318,21 @@ public final class ConfluenceChangeGrpcService
             public void onCompleted() {
                 // The resume cursor arrived in onNext.
             }
-        });
+        }, out.inventory());
         if (failure.get() != null) {
             throw failure.get();
         }
         if (next.get() != null && !next.get().isBlank()) {
             out.cursor(next.get());
+            out.forgetModifiedBefore(next.get());
         }
+        ContentInventory inventory = out.inventory();
         out.passCompleted(PassCompleted.newBuilder().setPass(pass).setTrigger(trigger)
                 .setChangeCount(changes.get()).setStartedAt(timestamp(started))
-                .setCompletedAt(timestamp(clock.instant())).build());
+                .setCompletedAt(timestamp(clock.instant()))
+                .setHeldDeleteCount(inventory.lastHeld())
+                .setHeldRepairCount(inventory.pendingRepairs())
+                .setAbsenceDeletesOff(!inventory.active()).build());
     }
 
     /**
@@ -430,7 +529,10 @@ public final class ConfluenceChangeGrpcService
         if (target.isBlank() || event.getEventType().isBlank()) {
             return null;
         }
-        return event.getEventType() + "|" + target;
+        // Each label of an item has its own record, so label events coalesce per label.
+        String label = event.getObject() == ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_LABEL
+                ? "|" + event.getLabelId() + "|" + event.getLabelName() : "";
+        return event.getEventType() + "|" + target + label;
     }
 
     /** Sends what one event resolves to; a failure to send is an {@link OutsideReadException}. */
@@ -514,6 +616,14 @@ public final class ConfluenceChangeGrpcService
                         == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_ATTACHMENT;
                 boolean comment = event.getObject()
                         == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_COMMENT;
+                String owner = labelOwner(event);
+                if (owner != null) {
+                    sink.emit(delete(ConfluenceEntity.newBuilder()
+                            .setEntityId(owner + "/label/" + event.getLabelId())
+                            .setLabel(Label.newBuilder()
+                                    .setId(event.getLabelId()).setName(event.getLabelName())),
+                            cursor));
+                }
                 if (gone && attachment) {
                     sink.emit(delete(ConfluenceEntity.newBuilder().setEntityId(id)
                             .setAttachment(Attachment.newBuilder().setId(id)), cursor));
@@ -605,6 +715,24 @@ public final class ConfluenceChangeGrpcService
         };
     }
 
+    /**
+     * The owner prefix ({@code page:<id>} or {@code blogpost:<id>}) of the
+     * label record a {@code removed:label} event takes away, as the crawl keys
+     * it; {@code null} for any other event, and for a label removed from
+     * anything else (the crawl emits labels of pages and blog posts only).
+     */
+    private static String labelOwner(ConfluenceEvent event) {
+        if (event.getObject() != ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_LABEL
+                || event.getAction() != ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_REMOVED
+                || event.getLabelId().isBlank()) {
+            return null;
+        }
+        String type = containerType(event);
+        String id = container(event);
+        return id.isBlank() || !(type.equals("page") || type.equals("blogpost")) ? null
+                : type + ":" + id;
+    }
+
     /** The page or blog post an attachment, comment or label event belongs to. */
     private static String container(ConfluenceEvent event) {
         if (!event.getContainerId().isBlank()) {
@@ -649,10 +777,35 @@ public final class ConfluenceChangeGrpcService
         private final StreamObserver<WatchChangesResponse> observer;
         private final AtomicLong sequence = new AtomicLong();
         private volatile String cursor;
+        /**
+         * The CQL hits this stream sent, by entity id, with the operation
+         * and {@code modified_at} of the last one sent. It lives as long as
+         * the stream: a new stream starts with none.
+         */
+        private final Map<String, Sent> modifiedSent = new ConcurrentHashMap<>();
+
+        /** The operation and {@code modified_at} of the last CQL hit sent for an entity. */
+        private record Sent(ChangeOperation operation, Timestamp modifiedAt) {
+        }
+
+        /** What the stream's sent changes and its passes' listings show to exist. */
+        private final ContentInventory inventory;
 
         Emitter(StreamObserver<WatchChangesResponse> observer, String cursor) {
+            this(observer, cursor,
+                    new ContentInventory(ContentInventory.Settings.DEFAULTS));
+        }
+
+        Emitter(StreamObserver<WatchChangesResponse> observer, String cursor,
+                ContentInventory inventory) {
             this.observer = observer;
             this.cursor = cursor;
+            this.inventory = inventory;
+        }
+
+        /** What this stream knows to exist; its passes find deletes against it. */
+        ContentInventory inventory() {
+            return inventory;
         }
 
         String cursor() {
@@ -665,6 +818,37 @@ public final class ConfluenceChangeGrpcService
 
         void change(ConfluenceChange change) {
             send(WatchChangesResponse.newBuilder().setChange(change));
+            inventory.sent(change);
+        }
+
+        /**
+         * Whether a pass's change is to be sent: false only for a CQL hit
+         * (a change with {@code modified_at}) this stream already sent with
+         * the same operation and {@code modified_at}, which the overlap of
+         * the next pass's cursor finds again. A delete of a hit sent as an
+         * upsert is sent, although Confluence reports the same
+         * {@code lastModified} for both.
+         */
+        boolean firstSend(ConfluenceChange change) {
+            if (!change.hasModifiedAt()) {
+                return true;
+            }
+            Sent sent = new Sent(change.getOperation(), change.getModifiedAt());
+            return !sent.equals(modifiedSent.put(change.getEntity().getEntityId(), sent));
+        }
+
+        /**
+         * Forgets the CQL hits modified before {@code cursor}: the next pass
+         * starts at that cursor and leaves them out.
+         */
+        void forgetModifiedBefore(String cursor) {
+            Timestamp at = ConfluenceMapper.timestamp(cursor);
+            if (at == null) {
+                return;
+            }
+            modifiedSent.values().removeIf(sent -> sent.modifiedAt().getSeconds() < at.getSeconds()
+                    || sent.modifiedAt().getSeconds() == at.getSeconds()
+                            && sent.modifiedAt().getNanos() < at.getNanos());
         }
 
         void snapshot(ConfluenceSnapshot snapshot) {

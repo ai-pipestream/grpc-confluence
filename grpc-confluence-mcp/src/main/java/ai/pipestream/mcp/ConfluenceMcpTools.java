@@ -6,9 +6,16 @@ import ai.pipestream.confluence.v1.GetPageRequest;
 import ai.pipestream.confluence.v1.ListAttachmentsRequest;
 import ai.pipestream.confluence.v1.ListAttachmentsResponse;
 import ai.pipestream.confluence.v1.ProbeConnectionRequest;
+import ai.pipestream.confluence.v1.SearchContentRequest;
+import ai.pipestream.confluence.v1.SearchContentResponse;
+import ai.pipestream.confluence.v1.SearchPage;
+import ai.pipestream.confluence.v1.SearchResult;
+import ai.pipestream.confluence.v1.SearchUsersRequest;
+import ai.pipestream.confluence.v1.SearchUsersResponse;
 import ai.pipestream.confluence.v1.StreamSpacesRequest;
 import ai.pipestream.confluence.v1.SyncRequest;
 import ai.pipestream.confluence.v1.SyncResponse;
+import io.grpc.Context;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 
@@ -25,7 +32,7 @@ public final class ConfluenceMcpTools {
     }
 
     /**
-     * Confluence list/get/sync tools plus {@code connection_test}, which
+     * Confluence list/get/search/sync tools plus {@code connection_test}, which
      * probes a catalog (or inline) connection through
      * {@code ConfluenceService.ProbeConnection}.
      *
@@ -34,8 +41,8 @@ public final class ConfluenceMcpTools {
      */
     public static List<McpServerFeatures.SyncToolSpecification> of(
             ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub) {
-        return List.of(spaces(stub), page(stub), attachments(stub), sync(stub),
-                connectionTest(stub));
+        return List.of(spaces(stub), page(stub), attachments(stub), search(stub),
+                searchUsers(stub), sync(stub), connectionTest(stub));
     }
 
     private static McpServerFeatures.SyncToolSpecification spaces(
@@ -114,6 +121,103 @@ public final class ConfluenceMcpTools {
                     }
                     return text(McpJson.write(Map.of("attachments", items, "count", items.size())));
                 });
+    }
+
+    private static McpServerFeatures.SyncToolSpecification search(
+            ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub) {
+        return tool("confluence_search",
+                "Search Confluence content with CQL (ConfluenceService.SearchContent); "
+                        + "returns one page of results and the cursor of the next page",
+                McpJson.objectSchema(Map.of(
+                        "cql", McpJson.stringProp("CQL query, e.g. type = page and text ~ \"release\""),
+                        "limit", McpJson.intProp("Results per page; 0 = the API default (25)"),
+                        "cursor", McpJson.stringProp("nextCursor of an earlier call; empty = first page"),
+                        "connectionId", McpJson.stringProp("Catalog connection; empty = default")),
+                        List.of("cql")),
+                (exchange, request) -> {
+                    Map<String, Object> args = request.arguments();
+                    List<Map<String, Object>> results = new ArrayList<>();
+                    SearchPage[] page = new SearchPage[1];
+                    // One page per call: the stream is read up to the end of its first
+                    // page and then cancelled, so nextCursor is the cursor right after
+                    // the results returned and no result is skipped or repeated.
+                    Context.CancellableContext call = Context.current().withCancellation();
+                    try {
+                        call.run(() -> {
+                            Iterator<SearchContentResponse> stream = stub.searchContent(
+                                    SearchContentRequest.newBuilder()
+                                            .setCql(McpJson.argString(args, "cql", ""))
+                                            .setPageSize(McpJson.argInt(args, "limit", 0))
+                                            .setCursor(McpJson.argString(args, "cursor", ""))
+                                            .setConnectionId(McpJson.argString(args, "connectionId", ""))
+                                            .build());
+                            while (page[0] == null && stream.hasNext()) {
+                                SearchContentResponse message = stream.next();
+                                if (message.hasResult()) {
+                                    results.add(row(message.getResult()));
+                                } else {
+                                    page[0] = message.getPage();
+                                }
+                            }
+                        });
+                    } finally {
+                        call.cancel(null);
+                    }
+                    SearchPage last = page[0] == null ? SearchPage.getDefaultInstance() : page[0];
+                    return text(McpJson.write(Map.of("results", results, "count", results.size(),
+                            "totalSize", last.getTotalSize(), "nextCursor", last.getNextCursor())));
+                });
+    }
+
+    private static McpServerFeatures.SyncToolSpecification searchUsers(
+            ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub) {
+        return tool("confluence_search_users",
+                "Search Confluence users with CQL (ConfluenceService.SearchUsers)",
+                McpJson.objectSchema(Map.of(
+                        "cql", McpJson.stringProp("CQL user query, e.g. user.fullname ~ \"ada\""),
+                        "limit", McpJson.intProp("Max users; 0 = 25"),
+                        "connectionId", McpJson.stringProp("Catalog connection; empty = default")),
+                        List.of("cql")),
+                (exchange, request) -> {
+                    Map<String, Object> args = request.arguments();
+                    int limit = McpJson.argInt(args, "limit", 0);
+                    Iterator<SearchUsersResponse> stream = stub.searchUsers(SearchUsersRequest.newBuilder()
+                            .setCql(McpJson.argString(args, "cql", ""))
+                            .setMaxResults(limit == 0 ? 25 : limit)
+                            .setConnectionId(McpJson.argString(args, "connectionId", ""))
+                            .build());
+                    List<Map<String, Object>> users = new ArrayList<>();
+                    while (stream.hasNext()) {
+                        SearchUsersResponse message = stream.next();
+                        if (message.hasResult()) {
+                            var user = message.getResult().getUser();
+                            users.add(Map.of("accountId", user.getAccountId(),
+                                    "displayName", user.getDisplayName(),
+                                    "publicName", user.getPublicName()));
+                        }
+                    }
+                    return text(McpJson.write(Map.of("users", users, "count", users.size())));
+                });
+    }
+
+    /** The fields of one search result an MCP caller reads. */
+    private static Map<String, Object> row(SearchResult result) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("entityType", result.getEntityType());
+        row.put("title", result.getTitle());
+        row.put("excerpt", result.getExcerpt());
+        row.put("url", result.getUrl());
+        if (result.hasContent()) {
+            row.put("id", result.getContent().getId());
+            row.put("type", result.getContent().getType());
+            row.put("spaceKey", result.getContent().getSpaceKey());
+            row.put("webUrl", result.getContent().getWebUrl());
+        } else if (result.hasSpace()) {
+            row.put("spaceKey", result.getSpace().getKey());
+        } else if (result.hasUser()) {
+            row.put("accountId", result.getUser().getAccountId());
+        }
+        return row;
     }
 
     private static McpServerFeatures.SyncToolSpecification sync(

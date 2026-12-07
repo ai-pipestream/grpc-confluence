@@ -1,0 +1,237 @@
+syntax = "proto3";
+
+package ai.pipestream.confluence.v1;
+
+import "ai/pipestream/confluence/v1/common.proto";
+import "ai/pipestream/confluence/v1/label.proto";
+import "ai/pipestream/confluence/v1/space.proto";
+import "ai/pipestream/confluence/v1/user.proto";
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "ai.pipestream.confluence.v1";
+
+// ============================================================================
+// CQL SEARCH - the results of the REST v1 search routes. REST v2 has no CQL
+// search, so SearchContent reads GET /rest/api/search and SearchUsers reads
+// GET /rest/api/search/user.
+// ============================================================================
+
+// How Confluence builds the excerpt of each content search result
+// (`excerpt`).
+enum SearchExcerpt {
+  // Zero value; no excerpt parameter is sent, so the API default (highlight)
+  // applies.
+  SEARCH_EXCERPT_UNSPECIFIED = 0;
+  // highlight: the matched terms highlighted, HTML-escaped.
+  SEARCH_EXCERPT_HIGHLIGHT = 1;
+  // indexed: the indexed excerpt of the content, HTML-escaped.
+  SEARCH_EXCERPT_INDEXED = 2;
+  // none: no excerpt.
+  SEARCH_EXCERPT_NONE = 3;
+  // highlight_unescaped: the matched terms highlighted, not escaped.
+  SEARCH_EXCERPT_HIGHLIGHT_UNESCAPED = 4;
+  // indexed_unescaped: the indexed excerpt, not escaped.
+  SEARCH_EXCERPT_INDEXED_UNESCAPED = 5;
+}
+
+// A property of each matched content item that a content search expands
+// (`expand`). Each one fills the CqlContent fields named on it.
+enum SearchContentExpansion {
+  // Zero value; not a valid expansion.
+  SEARCH_CONTENT_EXPANSION_UNSPECIFIED = 0;
+  // content.space: fills space_key and space_id.
+  SEARCH_CONTENT_EXPANSION_SPACE = 1;
+  // content.version: fills version.
+  SEARCH_CONTENT_EXPANSION_VERSION = 2;
+  // content.history: fills created_by_account_id and created_at.
+  SEARCH_CONTENT_EXPANSION_HISTORY = 3;
+  // content.ancestors: fills ancestor_ids.
+  SEARCH_CONTENT_EXPANSION_ANCESTORS = 4;
+  // content.container: fills container_id, container_type and
+  // container_title.
+  SEARCH_CONTENT_EXPANSION_CONTAINER = 5;
+  // content.body.storage: fills body.storage. Confluence then answers at
+  // most 50 results per call whatever page_size asks, without saying so;
+  // the stream still follows the next links.
+  SEARCH_CONTENT_EXPANSION_BODY_STORAGE = 6;
+  // content.body.atlas_doc_format: fills body.atlas_doc_format.
+  SEARCH_CONTENT_EXPANSION_BODY_ATLAS_DOC_FORMAT = 7;
+  // content.body.view: fills body.view.
+  SEARCH_CONTENT_EXPANSION_BODY_VIEW = 8;
+  // content.body.export_view: fills body.export_view. Confluence then
+  // answers at most 25 results per call, so page_size must be 25 or less.
+  SEARCH_CONTENT_EXPANSION_BODY_EXPORT_VIEW = 9;
+  // content.body.styled_view: fills body.styled_view. Confluence then
+  // answers at most 25 results per call, so page_size must be 25 or less.
+  SEARCH_CONTENT_EXPANSION_BODY_STYLED_VIEW = 10;
+  // content.metadata.labels: fills labels.
+  SEARCH_CONTENT_EXPANSION_LABELS = 11;
+}
+
+// A property of each matched user that a user search expands (`expand`).
+enum SearchUserExpansion {
+  // Zero value; not a valid expansion.
+  SEARCH_USER_EXPANSION_UNSPECIFIED = 0;
+  // operations: fills User.operations.
+  SEARCH_USER_EXPANSION_OPERATIONS = 1;
+  // personalSpace: fills User.personal_space_id.
+  SEARCH_USER_EXPANSION_PERSONAL_SPACE = 2;
+}
+
+// Which kinds of user a user search returns (`sitePermissionTypeFilter`).
+enum SitePermissionTypeFilter {
+  // Zero value; the parameter is not sent, so the API default (none:
+  // licensed users) applies.
+  SITE_PERMISSION_TYPE_FILTER_UNSPECIFIED = 0;
+  // none: licensed users.
+  SITE_PERMISSION_TYPE_FILTER_NONE = 1;
+  // externalCollaborator: external and guest users.
+  SITE_PERMISSION_TYPE_FILTER_EXTERNAL_COLLABORATOR = 2;
+  // all: every permission type.
+  SITE_PERMISSION_TYPE_FILTER_ALL = 3;
+}
+
+// The space, content and content statuses a content search runs against
+// (`cqlcontext`).
+message CqlContext {
+  // Key of the space to search against; empty = not set.
+  string space_key = 1;
+  // ID of the content to search against; empty = not set. Confluence wants
+  // it to be in the space named by space_key.
+  string content_id = 2;
+  // Content statuses to search against; empty = not set. CURRENT, DRAFT,
+  // ARCHIVED, HISTORICAL and TRASHED are accepted.
+  repeated ContentStatus content_statuses = 3;
+}
+
+// A container summary of a search result (`resultParentContainer`,
+// `resultGlobalContainer`).
+message SearchContainer {
+  // Title of the container.
+  string title = 1;
+  // Display URL of the container, as Confluence sends it.
+  string display_url = 2;
+}
+
+// One breadcrumb of a search result.
+message SearchBreadcrumb {
+  // Label of the breadcrumb.
+  string label = 1;
+  // URL of the breadcrumb, as Confluence sends it.
+  string url = 2;
+  // Separator Confluence shows after the breadcrumb.
+  string separator = 3;
+}
+
+// A piece of content a CQL search matched: the REST v1 content shape, with
+// the properties the requested SearchContentExpansion values fill.
+message CqlContent {
+  // ID of the content.
+  string id = 1;
+  // Content type: page, blogpost, comment, attachment, whiteboard, database,
+  // embed, folder, or a custom content type.
+  string type = 2;
+  // Status of the content.
+  ContentStatus status = 3;
+  // Title of the content.
+  string title = 4;
+  // Key of the space the content is in: from content.space when expanded,
+  // else from the space link Confluence sends in its place.
+  string space_key = 5;
+  // ID of the space the content is in; set when content.space is expanded.
+  string space_id = 6;
+  // The current version; set when content.version is expanded.
+  Version version = 7;
+  // Account ID of the creator; set when content.history is expanded.
+  string created_by_account_id = 8;
+  // When the content was created; set when content.history is expanded.
+  google.protobuf.Timestamp created_at = 9;
+  // IDs of the ancestors, root first; set when content.ancestors is
+  // expanded.
+  repeated string ancestor_ids = 10;
+  // ID of the container (the page or blog post of a comment or
+  // attachment); set when content.container is expanded.
+  string container_id = 11;
+  // Type of the container (page, blogpost, ...); set when content.container
+  // is expanded.
+  string container_type = 12;
+  // Title of the container; set when content.container is expanded.
+  string container_title = 13;
+  // The body in each expanded format.
+  Body body = 14;
+  // Labels of the content; set when content.metadata.labels is expanded.
+  repeated Label labels = 15;
+  // Absolute URL of the content in the Confluence UI (`_links.webui`).
+  string web_url = 16;
+  // Absolute short URL of the content (`_links.tinyui`).
+  string tiny_url = 17;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One result of a CQL search.
+message SearchResult {
+  // What the result is; unset when Confluence sent none of content, space
+  // and user (the v1 schema makes all three optional).
+  oneof entity {
+    // A matched piece of content.
+    CqlContent content = 1;
+    // A matched space (REST v1 space shape: id, key, alias as
+    // current_active_alias, name, type, status, icon path and web URL).
+    Space space = 2;
+    // A matched user.
+    User user = 3;
+  }
+  // Title of the result.
+  string title = 4;
+  // Excerpt of the result, built by the requested SearchExcerpt.
+  string excerpt = 5;
+  // URL of the result, as Confluence sends it.
+  string url = 6;
+  // The parent container of the result.
+  SearchContainer result_parent_container = 7;
+  // The global container (the space) of the result.
+  SearchContainer result_global_container = 8;
+  // Breadcrumbs of the result.
+  repeated SearchBreadcrumb breadcrumbs = 9;
+  // Entity type Confluence reports (content, space, user).
+  string entity_type = 10;
+  // CSS class of the result's icon.
+  string icon_css_class = 11;
+  // When the result was last modified.
+  google.protobuf.Timestamp last_modified = 12;
+  // The last modification time as Confluence words it for display.
+  string friendly_last_modified = 13;
+  // Search score of the result; unset when Confluence sent none.
+  optional double score = 14;
+}
+
+// The page-level facts of one page of search results, sent after the page's
+// results.
+message SearchPage {
+  // The `start` of the page.
+  int32 start = 1;
+  // The `limit` Confluence applied to the page.
+  int32 limit = 2;
+  // The number of results on the page.
+  int32 size = 3;
+  // The number of results the query matched, as Confluence counts them.
+  int32 total_size = 4;
+  // The CQL Confluence ran.
+  string cql_query = 5;
+  // How long the search took (`searchDuration`), as Confluence reports it;
+  // the v1 document types it as an integer and does not state the unit.
+  int64 search_duration = 6;
+  // The number of matches in archived spaces; unset when Confluence sent
+  // none.
+  optional int32 archived_result_count = 7;
+  // The cursor of the next page, taken from its `next` link; empty on the
+  // last page and on routes whose `next` link carries no cursor. Pass it
+  // as SearchContentRequest.cursor to continue after this page.
+  string next_cursor = 8;
+  // The cursor this page was read with; empty for the first page. When
+  // max_results ends a stream inside a page, resuming from it reads that
+  // page again.
+  string page_cursor = 9;
+}

@@ -67,7 +67,9 @@ lesser account):
 | `RedactPage`, `RedactBlogPost` | Edit on the content. Atlassian Guard Premium | Not run |
 | `ListAppProperties`, `GetAppProperty`, `SetAppProperty`, `DeleteAppProperty` | A Forge app: Confluence serves them to apps only. They go through the `app-api` trigger of `grpc-confluence-forge` (`CONFLUENCE_FORGE_APP_URL`, `CONFLUENCE_FORGE_APP_SECRET`) | Proven: passed through the app, `PERMISSION_DENIED` with the token alone (run 46045053396) |
 | `ListDataPolicySpaces`, `GetDataPolicyMetadata` | An app credential; no route for an API token | Proven: refused with the token (`NOT_FOUND`, run 46045053396). Not served today |
-| `WatchChanges` | The Forge app's event queue (`CONFLUENCE_FORGE_QUEUE_URL`, `CONFLUENCE_FORGE_QUEUE_SECRET`), and for the service user what the reads above need | Passed as admin, on the app's development and production environments |
+| `SearchContent` | Product access (OAuth scope `search:confluence`). Confluence answers only the content the account can view | Not run against a real site: fake-server tests only |
+| `SearchUsers` | Product access (OAuth scope `read:content-details:confluence`); some profile fields stay empty under the users' privacy settings | Not run against a real site: fake-server tests only |
+| `WatchChanges` | The Forge app's event queue (`CONFLUENCE_FORGE_QUEUE_URL`, `CONFLUENCE_FORGE_QUEUE_SECRET`), and for the service user what the reads above need plus what `SearchContent` needs: every incremental pass runs the CQL step (`GET /rest/api/search`, `GET /rest/api/user/current`), and lists the comments and attachments of the pages and blog posts in its delete window (`footer-comments`, `inline-comments`, `attachments`, which need view access to the page or blog post). Without the queue the stream still sends deletes, found by absence and confirmed by a direct read of the item (`GET /spaces/{id}`, `/pages/{id}`, `/attachments/{id}`, ...): anything the service user cannot view (403) or that is deleted (404) is sent as a delete after two passes miss it. The CQL step and the deletes by absence are not proven live | Passed as admin, on the app's development and production environments |
 
 ## The Forge app
 
@@ -80,7 +82,14 @@ holds these scopes (`manifest.yml`): `storage:app`,
 `write:app-data:confluence`, `read:custom-content:confluence`,
 `write:custom-content:confluence`, `delete:custom-content:confluence`. A
 scope change needs a new major version of the app and an upgrade of the
-install. Whether each scope is needed was not tried one by one.
+install. Whether each scope is needed was not tried one by one. The Forge
+events reference asks `read:confluence-content.summary` for the whiteboard,
+database, Smart Link, folder and live doc events, and
+`read:confluence-space.summary` plus `write:confluence-space` for
+`permissions_updated:space:V2`; all are held, so subscribing to them changed
+no scope. `npm test` in `grpc-confluence-forge` checks the manifest with
+`@forge/manifest` and checks every subscribed event's scopes against the
+reference.
 
 ## Open
 

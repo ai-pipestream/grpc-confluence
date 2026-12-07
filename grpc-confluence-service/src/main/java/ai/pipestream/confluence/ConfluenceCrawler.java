@@ -35,12 +35,16 @@ import ai.pipestream.confluence.v1.User;
 import ai.pipestream.confluence.ConfluenceClient.CursorGuard;
 import tools.jackson.databind.JsonNode;
 import com.google.protobuf.Timestamp;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -50,6 +54,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -59,6 +64,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 /**
  * The crawl orchestration: enumerate spaces (or the configured allowlist),
@@ -73,7 +79,15 @@ import java.util.concurrent.atomic.AtomicReference;
  * cursor. {@link #crawlIncremental(String)} lists pages and blog posts with
  * {@code sort=-modified-date} (a v2 list-endpoint parameter per the spec's
  * PageSortOrder/BlogPostSortOrder), walks newest-first, stops at the stored
- * cursor timestamp, and emits {@code source=CQL_INCREMENTAL}.</p>
+ * cursor timestamp, and emits {@code source=CQL_INCREMENTAL}. Comments and
+ * attachments do not change the version of the page or blog post they are
+ * on, so with the CQL step ({@link #crawlIncremental(String, boolean)}) the
+ * pass then runs a CQL search ({@link CqlChanges}) for the
+ * comments and attachments modified since the cursor and re-reads each one
+ * whose page or blog post the walk did not crawl in full. A label add or
+ * removal changes no version and no {@code lastmodified}, so neither CQL
+ * nor the walk sees it: labels reach the change feed through the Forge
+ * {@code avi:confluence:added:label} and {@code removed:label} events.</p>
  *
  * <p>The resume cursor of a pass is the time the pass began, less
  * {@link #CURSOR_OVERLAP}, read before the first list call. It is never
@@ -126,6 +140,9 @@ public final class ConfluenceCrawler {
      */
     public static final Duration CURSOR_OVERLAP = Duration.ofMinutes(5);
 
+    /** Every resolution status of an inline comment, as the v2 listings name them. */
+    private static final String INLINE_RESOLUTIONS = "resolved,open,dangling,reopened";
+
     /** The most ancestors one {@code ancestors} read returns. */
     private static final int ANCESTORS_LIMIT = 250;
 
@@ -140,8 +157,14 @@ public final class ConfluenceCrawler {
     private final Set<String> groupIds = ConcurrentHashMap.newKeySet();
     /** Account ids named by a permission this run. */
     private final Set<String> accountIds = ConcurrentHashMap.newKeySet();
+    /** The pages and blog posts crawled in full (comments and attachments included) this run. */
+    private final Set<String> fullyCrawled = ConcurrentHashMap.newKeySet();
     /** The security reads of each owner this run, by {@code <segment>/<id>}. */
     private final Map<String, CompletableFuture<OwnerRead>> ownerReads = new ConcurrentHashMap<>();
+    /** What the stream this crawler serves knows to exist; {@code null} = no deletes by absence. */
+    private volatile ContentInventory inventory;
+    /** The listings of the running pass for {@link #inventory}; {@code null} without one. */
+    private volatile ContentInventory.Pass pass;
 
     /** The restriction state and direct permissions of one owner, and whether both were read in full. */
     private record OwnerRead(RestrictionState state, List<ContentPermission> permissions, boolean complete) {
@@ -213,6 +236,19 @@ public final class ConfluenceCrawler {
     }
 
     /**
+     * Makes every later pass find deletes by absence against {@code inventory}:
+     * once a pass has listed everything it covers, it lists the comments and
+     * attachments of the pages and blog posts in the inventory's window,
+     * then emits a delete for each item {@link ContentInventory#reconcile}
+     * finds gone, before the principals.
+     *
+     * @param inventory what the change stream knows to exist
+     */
+    void reconcileWith(ContentInventory inventory) {
+        this.inventory = Objects.requireNonNull(inventory, "inventory");
+    }
+
+    /**
      * The resume cursor of a pass that begins now. Call it before the pass
      * lists anything.
      */
@@ -239,11 +275,17 @@ public final class ConfluenceCrawler {
         groupIds.clear();
         accountIds.clear();
         ownerReads.clear();
-        for (Space space : spacesInScope()) {
+        fullyCrawled.clear();
+        startPass();
+        List<Space> spaces = spacesInScope();
+        observe(p -> p.spaces(spaces));
+        for (Space space : spaces) {
             crawlSpace(space, runId, ChangeSource.CHANGE_SOURCE_CRAWL, null, runId, resume);
             swept = true;
         }
+        listWindow();
         crawlPrincipals(ChangeSource.CHANGE_SOURCE_CRAWL, runId);
+        reconcile(ChangeSource.CHANGE_SOURCE_CRAWL, runId);
         return swept ? rfc3339(resume) : "";
     }
 
@@ -252,6 +294,20 @@ public final class ConfluenceCrawler {
      * modified after {@code sinceRfc3339} are emitted in full, walking the v2
      * list endpoints newest-first via {@code sort=-modified-date} and
      * stopping at the cursor.
+     *
+     * <p>A comment or attachment added to or changed on unchanged content
+     * does not bump that content's version either. With
+     * the CQL step ({@link #crawlIncremental(String, boolean)}) the pass then
+     * searches with CQL for the comments and attachments
+     * modified at or after the cursor ({@link CqlChanges}) and emits each
+     * one, read again through REST v2, unless its page or blog post was
+     * crawled in full this pass. Each such change carries the hit's
+     * {@code lastModified} in {@code modified_at}. CQL answers current
+     * content only, so a removal is found only when the search index still
+     * lists a hit whose REST v2 read answers 404 (sent as a delete); other
+     * removals reach the feed through the Forge delete and trash events or
+     * a full {@code Sync}. Labels change no {@code lastmodified} and are not
+     * found this way.</p>
      *
      * <p>Security-trimming data does not bump a content version, so every
      * run also re-reads it for every in-scope owner: the space (permission
@@ -272,17 +328,44 @@ public final class ConfluenceCrawler {
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
     public String crawlIncremental(String sinceRfc3339) throws IOException, InterruptedException {
+        return crawlIncremental(sinceRfc3339, false);
+    }
+
+    /**
+     * An incremental sync, as {@link #crawlIncremental(String)}, and with
+     * {@code cqlChangeStep} also the CQL search for the comments and
+     * attachments modified at or after the cursor.
+     *
+     * @param sinceRfc3339 the cursor a previous pass returned (an RFC3339
+     *        timestamp)
+     * @param cqlChangeStep whether to run the CQL step
+     * @return the new cursor: the time this pass began less
+     *         {@link #CURSOR_OVERLAP}, as RFC3339, whatever the pass saw
+     * @throws IOException if a REST call fails
+     * @throws InterruptedException if the calling thread is interrupted while waiting
+     */
+    public String crawlIncremental(String sinceRfc3339, boolean cqlChangeStep)
+            throws IOException, InterruptedException {
         Objects.requireNonNull(sinceRfc3339, "sinceRfc3339");
         Timestamp since = ConfluenceMapper.timestamp(sinceRfc3339);
         Timestamp resume = passCursor();
         groupIds.clear();
         accountIds.clear();
         ownerReads.clear();
-        for (Space space : spacesInScope()) {
+        fullyCrawled.clear();
+        startPass();
+        List<Space> spaces = spacesInScope();
+        observe(p -> p.spaces(spaces));
+        for (Space space : spaces) {
             crawlSpace(space, UUID.randomUUID().toString(),
                     ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, since, sinceRfc3339, resume);
         }
+        if (cqlChangeStep) {
+            crawlCqlChanges(spaces, since, sinceRfc3339);
+        }
+        listWindow();
         crawlPrincipals(ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, sinceRfc3339);
+        reconcile(ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, sinceRfc3339);
         return rfc3339(resume);
     }
 
@@ -475,6 +558,9 @@ public final class ConfluenceCrawler {
                         break;
                     }
                     crawled.add(node.path("id").asString(""));
+                    fullyCrawled.add(node.path("id").asString(""));
+                    observe(p -> p.listed(node.path("id").asString(""), !"page".equals(kind),
+                            space.getId(), live(node)));
                     submitWorker(executor, failure, () -> {
                         if ("page".equals(kind)) {
                             crawlPage(node, source, changeCursor, counts, seenTree, stopAt);
@@ -494,6 +580,536 @@ public final class ConfluenceCrawler {
         if (failure.get() != null) {
             rethrow(failure.get());
         }
+    }
+
+    /** A comment or attachment the CQL step found. */
+    private record CqlHit(String id, String type, String spaceKey, String containerId,
+            String containerType, Timestamp modified, String location) {
+    }
+
+    /**
+     * The CQL step of an incremental pass: the comments and attachments
+     * Confluence last modified at or after {@code since}, in the swept
+     * spaces, each re-read through REST v2 and emitted with its
+     * {@code lastModified} in {@code modified_at}. A hit is left out when its
+     * exact {@code lastModified} is before {@code since} (the query starts
+     * on a whole minute, before the cursor), when it was already handled
+     * this pass, when it is on something other than a page or blog post
+     * (no Sync crawls those comments and attachments), or when its page or
+     * blog post was crawled in full this pass. A hit that is gone when it is
+     * read (404) is emitted as a delete. Every page of hits is read; a
+     * refused or unreadable page fails the pass.
+     */
+    private void crawlCqlChanges(List<Space> spaces, Timestamp since, String changeCursor)
+            throws IOException, InterruptedException {
+        if (spaces.isEmpty()) {
+            return;
+        }
+        Set<String> keys = new HashSet<>();
+        spaces.forEach(space -> keys.add(space.getKey()));
+        Instant sinceAt = Instant.ofEpochSecond(since.getSeconds(), since.getNanos());
+        String cql = CqlChanges.query(sinceAt, searchZone(),
+                config.hasSpaceAllowlist() ? spaces.stream().map(Space::getKey).toList() : List.of());
+        Map<String, String> query = new TreeMap<>();
+        query.put("cql", cql);
+        query.put("limit", String.valueOf(config.pageSize()));
+        query.put("expand", "content.space,content.container");
+        CqlSearch search = new CqlSearch(client, mapper);
+        Set<String> seen = new HashSet<>();
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        ConfluenceClient.Usage usage = client.measure();
+        long[] hits = {0, 0};
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            try {
+                search.walk(CqlSearch.CONTENT_ROUTE, query, "", (results, page) -> {
+                    for (JsonNode node : results) {
+                        hits[0]++;
+                        CqlHit hit = cqlHit(node);
+                        if (compare(hit.modified(), since) < 0 || !seen.add(hit.id())
+                                || !keys.contains(hit.spaceKey())
+                                || !("page".equals(hit.containerType())
+                                        || "blogpost".equals(hit.containerType()))
+                                || fullyCrawled.contains(hit.containerId())) {
+                            continue;
+                        }
+                        hits[1]++;
+                        submitWorker(executor, failure, () -> emitCqlHit(hit, changeCursor));
+                    }
+                    return failure.get() == null;
+                });
+            } catch (StatusRuntimeException e) {
+                throw Status.INTERNAL.withDescription("the incremental pass's CQL query "
+                        + cql + " was refused: " + e.getStatus().getDescription())
+                        .withCause(e).asRuntimeException();
+            } finally {
+                executor.shutdown();
+                awaitTermination(executor);
+            }
+        } finally {
+            usage.close();
+            LOG.log(System.Logger.Level.INFO, "CQL change step: {0} hits, {1} re-read; {2} "
+                    + "requests, {3} answered 429, {4} ms waited for the request budget",
+                    String.valueOf(hits[0]), String.valueOf(hits[1]),
+                    String.valueOf(usage.requests()), String.valueOf(usage.throttled()),
+                    String.valueOf(usage.waited().toMillis()));
+        }
+        if (failure.get() != null) {
+            rethrow(failure.get());
+        }
+    }
+
+    /**
+     * The time zone CQL dates are read in: the calling user's, from
+     * {@code GET /rest/api/user/current}; {@code null} when the profile does
+     * not show one or it is not a zone id.
+     */
+    private ZoneId searchZone() throws IOException, InterruptedException {
+        String zone = client.get("/rest/api/user/current", Map.of()).path("timeZone").asString("");
+        if (!zone.isBlank()) {
+            try {
+                return ZoneId.of(zone);
+            } catch (DateTimeException e) {
+                LOG.log(System.Logger.Level.WARNING, "the calling user''s time zone {0} is not a "
+                        + "zone id; the CQL change step reaches back {1} more", zone,
+                        CqlChanges.WIDEST_WEST_OFFSET);
+                return null;
+            }
+        }
+        LOG.log(System.Logger.Level.WARNING, "the calling user''s profile shows no time zone; the "
+                + "CQL change step reaches back {0} more", CqlChanges.WIDEST_WEST_OFFSET);
+        return null;
+    }
+
+    /** One result of the CQL step, with every field the step relies on. */
+    private static CqlHit cqlHit(JsonNode result) throws ConfluenceClient.MalformedResponseException {
+        JsonNode content = result.path("content");
+        String route = CqlSearch.CONTENT_ROUTE;
+        if (!content.isObject()) {
+            throw ConfluenceClient.MalformedResponseException.missing(route, "content", result);
+        }
+        String id = content.path("id").asString("");
+        String type = content.path("type").asString("");
+        String spaceKey = content.path("space").path("key").asString("");
+        String containerId = content.path("container").path("id").asString("");
+        String containerType = content.path("container").path("type").asString("");
+        Timestamp modified = ConfluenceMapper.timestamp(result.path("lastModified").asString(""));
+        for (String[] required : new String[][] {{"content.id", id}, {"content.type", type},
+                {"content.space.key", spaceKey}, {"content.container.id", containerId},
+                {"content.container.type", containerType}}) {
+            if (required[1].isEmpty()) {
+                throw ConfluenceClient.MalformedResponseException.missing(route, required[0], result);
+            }
+        }
+        if (modified == null) {
+            throw ConfluenceClient.MalformedResponseException.missing(route, "lastModified", result);
+        }
+        if (!CqlChanges.TYPES.contains(type)) {
+            throw ConfluenceClient.MalformedResponseException.missing(route,
+                    "content.type comment or attachment", result);
+        }
+        return new CqlHit(id, type, spaceKey, containerId, containerType, modified,
+                content.path("extensions").path("location").asString(""));
+    }
+
+    /** Re-reads one CQL hit and emits it, or a delete when it is gone. */
+    private void emitCqlHit(CqlHit hit, String changeCursor)
+            throws IOException, InterruptedException {
+        ChangeSource source = ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL;
+        if ("attachment".equals(hit.type())) {
+            JsonNode node;
+            try {
+                node = client.get("/api/v2/attachments/" + hit.id(), Map.of());
+            } catch (ConfluenceClient.ConfluenceApiException e) {
+                if (e.status() != 404) {
+                    throw e;
+                }
+                emitDelete(entity(hit.id()).setAttachment(Attachment.newBuilder().setId(hit.id())),
+                        source, changeCursor, hit.modified());
+                return;
+            }
+            emit(entity(hit.id()).setAttachment(mapper.toAttachment(node)).build(), source,
+                    changeCursor, hit.modified());
+            return;
+        }
+        List<CommentKind> kinds = switch (hit.location()) {
+            case "footer" -> List.of(CommentKind.COMMENT_KIND_FOOTER);
+            case "inline" -> List.of(CommentKind.COMMENT_KIND_INLINE);
+            default -> List.of(CommentKind.COMMENT_KIND_FOOTER, CommentKind.COMMENT_KIND_INLINE);
+        };
+        for (CommentKind kind : kinds) {
+            String route = kind == CommentKind.COMMENT_KIND_FOOTER ? "footer-comments"
+                    : "inline-comments";
+            JsonNode node;
+            try {
+                node = client.get("/api/v2/" + route + "/" + hit.id(),
+                        Map.of("body-format", config.bodyFormat()));
+            } catch (ConfluenceClient.ConfluenceApiException e) {
+                if (e.status() != 404) {
+                    throw e;
+                }
+                continue;
+            }
+            emit(entity(hit.id()).setComment(mapper.toComment(node, kind)).build(), source,
+                    changeCursor, hit.modified());
+            return;
+        }
+        emitDelete(entity(hit.id()).setComment(Comment.newBuilder().setId(hit.id())), source,
+                changeCursor, hit.modified());
+    }
+
+    /** Whether a page listing entry is a live doc ({@code subtype} live). */
+    private static boolean live(JsonNode node) {
+        return "live".equals(node.path("subtype").asString(""));
+    }
+
+    /**
+     * Starts collecting this pass's listings when an inventory is set and
+     * finds deletes by absence, after tying the inventory to this crawl's
+     * site, account and space allowlist.
+     */
+    private void startPass() {
+        ContentInventory known = inventory;
+        pass = null;
+        if (known == null || !known.settings().enabled()) {
+            return;
+        }
+        if (known.overLimit()) {
+            LOG.log(System.Logger.Level.ERROR, "deletes by absence are off for this change feed: it "
+                    + "tracked more than {0}={1} ids. No delete by absence is sent; raise the limit "
+                    + "and restart the server, or set {2}=off, and run a full Sync to reconcile the "
+                    + "ledger and the outputs", ContentInventory.ENV_MAX_IDS,
+                    String.valueOf(known.settings().maxIds()), ContentInventory.ENV_ENABLED);
+            return;
+        }
+        if (known.pinScope(config.baseUrl() + "|" + config.email() + "|"
+                + String.join(",", new TreeSet<>(config.spaces())))) {
+            LOG.log(System.Logger.Level.WARNING, "deletes by absence start again: the connection''s "
+                    + "site, account or space allowlist changed. Content only the old scope "
+                    + "covered gets no delete from this feed; run a full Sync to reconcile the "
+                    + "ledger and the outputs");
+        }
+        pass = known.begin();
+    }
+
+    /** Gives {@code what} the running pass's listings, when an inventory is set. */
+    private void observe(Consumer<ContentInventory.Pass> what) {
+        ContentInventory.Pass running = pass;
+        if (running != null) {
+            what.accept(running);
+        }
+    }
+
+    /**
+     * The deletes by absence of a pass that has listed everything it covers
+     * and read its principals: asks the inventory for its plan, reads again
+     * and sends as upserts at most {@code repairReads} listed items it does
+     * not know, confirms at most {@code confirmReads} due items with a direct
+     * read (others through their confirmed space, page or blog post), sends a
+     * delete for each confirmed one, and only then applies the plan. Reads go
+     * to the items read longest ago first. A due item or repair whose read
+     * fails or that the budget does not reach waits for a later pass, logged
+     * at WARN and counted on the pass. Nothing happens without an inventory.
+     */
+    private void reconcile(ChangeSource source, String changeCursor)
+            throws IOException, InterruptedException {
+        ContentInventory.Pass running = pass;
+        if (running == null) {
+            return;
+        }
+        running.finish();
+        ContentInventory.Plan plan = inventory.plan(running);
+        if (inventory.overLimit()) {
+            LOG.log(System.Logger.Level.ERROR, "deletes by absence turned off for this change feed: "
+                    + "it would track more than {0}={1} ids. No delete by absence is sent from now "
+                    + "on; raise the limit (about 250 bytes of heap per id) and restart the "
+                    + "server, or set {2}=off, and run a full Sync to reconcile the ledger and the "
+                    + "outputs", ContentInventory.ENV_MAX_IDS,
+                    String.valueOf(inventory.settings().maxIds()), ContentInventory.ENV_ENABLED);
+            inventory.apply(plan, ContentInventory.Outcome.none());
+            return;
+        }
+        ConfluenceClient.Usage usage = client.measure();
+        Set<String> repaired = new HashSet<>();
+        Set<String> read = new HashSet<>();
+        List<ContentInventory.Candidate> deleted = new ArrayList<>();
+        Set<String> existing = new HashSet<>();
+        List<ContentInventory.Candidate> held = new ArrayList<>();
+        int[] forbidden = {0};
+        try {
+            int budget = inventory.settings().repairReads();
+            for (ContentInventory.Repair repair : plan.repairs()) {
+                if (read.size() >= budget) {
+                    break;
+                }
+                read.add(repair.id());
+                if (repair(repair, source, changeCursor)) {
+                    repaired.add(repair.id());
+                }
+            }
+            confirm(plan.candidates(), deleted, existing, held, read, forbidden);
+        } finally {
+            usage.close();
+        }
+        for (ContentInventory.Candidate gone : deleted) {
+            sink.emit(ConfluenceChange.newBuilder()
+                    .setChangeId(UUID.randomUUID().toString())
+                    .setOperation(ChangeOperation.CHANGE_OPERATION_DELETE)
+                    .setEntity(gone.identity().setIngestedAt(timestamp(Instant.now())))
+                    .setCursor(changeCursor)
+                    .setSource(source)
+                    .setOccurredAt(timestamp(Instant.now()))
+                    .build());
+        }
+        inventory.apply(plan, new ContentInventory.Outcome(deleted, existing, held, repaired,
+                read));
+        int pendingRepairs = plan.repairs().size() - repaired.size();
+        boolean warn = running.treeMisses() > 0 || !held.isEmpty() || pendingRepairs > 0;
+        LOG.log(warn ? System.Logger.Level.WARNING : System.Logger.Level.INFO,
+                "deletes by absence: {0} due, {1} deleted ({2} confirmed by a 403: the service user "
+                        + "may not view them), {3} still exist, {4} kept for a later pass (their "
+                        + "read failed or passed {5}={6}), {7} of {8} repairs done (the rest wait for "
+                        + "a later pass, {9}={10}) ({11} requests); {12} tree listings or reads "
+                        + "answered 404, so this pass checked no tree item it did not find when "
+                        + "that is above 0",
+                String.valueOf(plan.candidates().size()), String.valueOf(deleted.size()),
+                String.valueOf(forbidden[0]), String.valueOf(existing.size()),
+                String.valueOf(held.size()), ContentInventory.ENV_CONFIRM_READS,
+                String.valueOf(inventory.settings().confirmReads()),
+                String.valueOf(repaired.size()), String.valueOf(plan.repairs().size()),
+                ContentInventory.ENV_REPAIR_READS,
+                String.valueOf(inventory.settings().repairReads()),
+                String.valueOf(usage.requests()), String.valueOf(running.treeMisses()));
+    }
+
+    /** What a direct read of a due item showed. */
+    private enum Confirmed {
+        /** 404, or a status outside current and archived. */
+        GONE,
+        /** 403: the service user may not view it, which reads as deleted. */
+        FORBIDDEN,
+        /** It exists. */
+        EXISTS,
+        /** The read failed; a later pass tries again. */
+        FAILED
+    }
+
+    /**
+     * Confirms due items, in the plan's order: a page, blog post or tree item
+     * of a confirmed space and a comment or attachment of a confirmed page or
+     * blog post need no read; every other item is read directly, at most
+     * {@code confirmReads} times per pass. Each item ends in exactly one of
+     * {@code deleted}, {@code existing} or {@code held}, except an item due
+     * only through its container, which is left out when the container is
+     * not confirmed. The ids read go to {@code read}; the 403 answers are
+     * counted in {@code forbidden}.
+     */
+    private void confirm(List<ContentInventory.Candidate> candidates,
+            List<ContentInventory.Candidate> deleted, Set<String> existing,
+            List<ContentInventory.Candidate> held, Set<String> read, int[] forbidden)
+            throws InterruptedException {
+        Set<String> goneSpaces = new HashSet<>();
+        Set<String> goneContainers = new HashSet<>();
+        int reads = 0;
+        for (ContentInventory.Candidate item : candidates) {
+            boolean inherited = !item.container().isEmpty() && goneContainers.contains(item.container())
+                    || item.kind() != ContentInventory.Kind.SPACE && item.container().isEmpty()
+                            && goneSpaces.contains(item.spaceId());
+            if (item.followsOnly() && !inherited) {
+                continue;
+            }
+            Confirmed result;
+            if (inherited) {
+                result = Confirmed.GONE;
+            } else if (reads >= inventory.settings().confirmReads()) {
+                held.add(item);
+                continue;
+            } else {
+                reads++;
+                read.add(item.id());
+                result = read(item);
+            }
+            switch (result) {
+                case GONE, FORBIDDEN -> {
+                    if (result == Confirmed.FORBIDDEN) {
+                        forbidden[0]++;
+                    }
+                    deleted.add(item);
+                    if (item.kind() == ContentInventory.Kind.SPACE) {
+                        goneSpaces.add(item.id());
+                    } else if (item.kind() == ContentInventory.Kind.PAGE
+                            || item.kind() == ContentInventory.Kind.BLOG_POST) {
+                        goneContainers.add(item.id());
+                    }
+                }
+                case EXISTS -> existing.add(item.id());
+                case FAILED -> held.add(item);
+            }
+        }
+    }
+
+    /** The v2 route of one item of {@code kind}. */
+    private static String itemPath(ContentInventory.Kind kind, String id) {
+        return "/api/v2/" + switch (kind) {
+            case SPACE -> "spaces";
+            case PAGE -> "pages";
+            case BLOG_POST -> "blogposts";
+            case WHITEBOARD -> "whiteboards";
+            case DATABASE -> "databases";
+            case FOLDER -> "folders";
+            case EMBED -> "embeds";
+            case ATTACHMENT -> "attachments";
+            case INLINE_COMMENT -> "inline-comments";
+            case FOOTER_COMMENT -> "footer-comments";
+        } + "/" + id;
+    }
+
+    /** One direct read of a due item. */
+    private Confirmed read(ContentInventory.Candidate item) throws InterruptedException {
+        try {
+            String status = client.get(itemPath(item.kind(), item.id()), Map.of()).path("status")
+                    .asString("current");
+            return status.equals("current") || status.equals("archived") ? Confirmed.EXISTS
+                    : Confirmed.GONE;
+        } catch (ConfluenceClient.ConfluenceApiException e) {
+            if (e.status() == 404) {
+                return Confirmed.GONE;
+            }
+            if (e.status() == 403) {
+                return Confirmed.FORBIDDEN;
+            }
+            LOG.log(System.Logger.Level.WARNING, "the read that confirms the delete of {0} {1} "
+                    + "failed; the delete waits for a later pass: {2}", item.kind(), item.id(),
+                    e.getMessage());
+            return Confirmed.FAILED;
+        } catch (IOException e) {
+            LOG.log(System.Logger.Level.WARNING, "the read that confirms the delete of {0} {1} "
+                    + "failed; the delete waits for a later pass: {2}", item.kind(), item.id(),
+                    e.toString());
+            return Confirmed.FAILED;
+        }
+    }
+
+    /**
+     * Reads one listed item the inventory does not know again and sends it
+     * as an upsert. Whether the repair is done: true when it was sent, or
+     * when the read answered 404 or 403 (deleted, or not viewable by the
+     * service user, as a confirmed delete reads it), so that it is not sent;
+     * false when the read failed, so a later pass tries again (logged at
+     * WARN).
+     */
+    private boolean repair(ContentInventory.Repair repair, ChangeSource source, String cursor)
+            throws InterruptedException {
+        String id = repair.id();
+        try {
+            switch (repair.kind()) {
+                case SPACE -> rereadSpace(id, source, cursor);
+                case PAGE -> reread(false, id, source, cursor);
+                case BLOG_POST -> reread(true, id, source, cursor);
+                case WHITEBOARD, DATABASE, FOLDER, EMBED ->
+                        rereadTreeItem(repair.kind().treeType(), id, source, cursor);
+                case ATTACHMENT -> emit(entity(id).setAttachment(mapper.toAttachment(
+                        client.get(itemPath(repair.kind(), id), Map.of()))).build(), source, cursor);
+                case FOOTER_COMMENT, INLINE_COMMENT -> {
+                    CommentKind kind = repair.kind() == ContentInventory.Kind.INLINE_COMMENT
+                            ? CommentKind.COMMENT_KIND_INLINE : CommentKind.COMMENT_KIND_FOOTER;
+                    emit(entity(id).setComment(mapper.toComment(client.get(itemPath(repair.kind(),
+                            id), Map.of("body-format", config.bodyFormat())), kind)).build(),
+                            source, cursor);
+                }
+            }
+            return true;
+        } catch (ConfluenceClient.ConfluenceApiException e) {
+            if (e.status() == 404 || e.status() == 403) {
+                LOG.log(System.Logger.Level.INFO, "{0} {1} is listed but its read answered {2}; "
+                        + "it is not sent", repair.kind(), id, String.valueOf(e.status()));
+                return true;
+            }
+            LOG.log(System.Logger.Level.WARNING, "the read that repairs {0} {1} failed; a later "
+                    + "pass tries again: {2}", repair.kind(), id, e.getMessage());
+            return false;
+        } catch (IOException e) {
+            LOG.log(System.Logger.Level.WARNING, "the read that repairs {0} {1} failed; a later "
+                    + "pass tries again: {2}", repair.kind(), id, e.toString());
+            return false;
+        }
+    }
+
+    /**
+     * Lists the root footer and inline comments (every resolution status)
+     * and the attachments (ids only, no bodies) of each page or blog post of
+     * the inventory's window, and only the inline comments of one the pass
+     * crawled in full. A page or blog post that answers 404 went away
+     * after the pass listed it and is left out; any other failure fails the
+     * pass. Nothing happens without an inventory.
+     */
+    private void listWindow() throws IOException, InterruptedException {
+        ContentInventory.Pass running = pass;
+        if (running == null) {
+            return;
+        }
+        List<ContentInventory.Container> window = running.window(Set.copyOf(fullyCrawled));
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        ConfluenceClient.Usage usage = client.measure();
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (ContentInventory.Container container : window) {
+                if (failure.get() != null) {
+                    break;
+                }
+                submitWorker(executor, failure, () -> listContainer(running, container));
+            }
+            executor.shutdown();
+            awaitTermination(executor);
+        } finally {
+            usage.close();
+            LOG.log(System.Logger.Level.INFO, "delete window: {0} pages and blog posts had their "
+                    + "comments and attachments listed; {1} requests, {2} answered 429, {3} ms "
+                    + "waited for the request budget", String.valueOf(window.size()),
+                    String.valueOf(usage.requests()), String.valueOf(usage.throttled()),
+                    String.valueOf(usage.waited().toMillis()));
+        }
+        if (failure.get() != null) {
+            rethrow(failure.get());
+        }
+    }
+
+    /**
+     * The comment and attachment listings of one page or blog post of the
+     * window; only the inline comments of one the pass crawled in full.
+     */
+    private void listContainer(ContentInventory.Pass running, ContentInventory.Container container)
+            throws IOException, InterruptedException {
+        String path = "/api/v2/" + (container.blogPost() ? "blogposts" : "pages") + "/"
+                + container.id();
+        String limit = String.valueOf(config.pageSize());
+        Map<String, List<String>> ids = new TreeMap<>();
+        try {
+            for (String route : container.inlineOnly() ? List.of("inline-comments")
+                    : List.of("footer-comments", "inline-comments", "attachments")) {
+                Map<String, String> query = route.equals("inline-comments")
+                        ? Map.of("limit", limit, "resolution-status", INLINE_RESOLUTIONS)
+                        : Map.of("limit", limit);
+                List<String> listed = new ArrayList<>();
+                for (JsonNode node : listAll(path + "/" + route, query)) {
+                    String id = node.path("id").asString("");
+                    if (id.isEmpty()) {
+                        throw ConfluenceClient.MalformedResponseException.missing(
+                                path + "/" + route, "id", node);
+                    }
+                    listed.add(id);
+                }
+                ids.put(route, listed);
+            }
+        } catch (ConfluenceClient.ConfluenceApiException e) {
+            if (e.status() != 404) {
+                throw e;
+            }
+            LOG.log(System.Logger.Level.INFO, "{0} answered 404 in the delete window; its "
+                    + "comments and attachments are listed in a later pass", path);
+            return;
+        }
+        running.children(container.id(), ids.getOrDefault("footer-comments", List.of()),
+                ids.get("inline-comments"), ids.getOrDefault("attachments", List.of()),
+                !container.inlineOnly(), true);
     }
 
     /** The walk of one page or blog post. */
@@ -548,6 +1164,7 @@ public final class ConfluenceCrawler {
             params = Map.of();
             for (JsonNode node : resultPage.body().path("results")) {
                 String id = node.path("id").asString("");
+                observe(p -> p.listed(id, !"page".equals(kind), space.getId(), live(node)));
                 if (id.isEmpty() || !crawled.add(id)) {
                     continue; // already crawled in full this run
                 }
@@ -588,9 +1205,12 @@ public final class ConfluenceCrawler {
                     page.getSpaceId(), source, cursor, counts);
             emit(entity(page.getId()).setPage(page).setSecurityCompleteness(security).build(),
                     source, cursor);
-            crawlComments("/api/v2/pages/" + page.getId(), source, cursor, counts);
-            crawlSubEntities("/api/v2/pages/" + page.getId(), "page:" + page.getId(), source,
-                    cursor, counts);
+            CommentIds comments = crawlComments("/api/v2/pages/" + page.getId(), source, cursor,
+                    counts);
+            List<String> attachments = crawlSubEntities("/api/v2/pages/" + page.getId(),
+                    "page:" + page.getId(), source, cursor, counts);
+            observe(p -> p.children(page.getId(), comments.footer(), comments.inline(),
+                    attachments, true, false));
         }
     }
 
@@ -699,9 +1319,12 @@ public final class ConfluenceCrawler {
         emit(entity(page.getId()).setPage(page).setSecurityCompleteness(security).build(), source,
                 changeCursor);
         count(counts, "page");
-        crawlComments("/api/v2/pages/" + page.getId(), source, changeCursor, counts);
-        crawlSubEntities("/api/v2/pages/" + page.getId(), "page:" + page.getId(), source,
+        CommentIds comments = crawlComments("/api/v2/pages/" + page.getId(), source,
                 changeCursor, counts);
+        List<String> attachments = crawlSubEntities("/api/v2/pages/" + page.getId(),
+                "page:" + page.getId(), source, changeCursor, counts);
+        observe(p -> p.children(page.getId(), comments.footer(), comments.inline(), attachments,
+                true, false));
         crawlTreeChildren("pages", page.getId(), page.getSpaceId(), source, changeCursor, counts,
                 seenTree, stopAt);
     }
@@ -714,14 +1337,28 @@ public final class ConfluenceCrawler {
         emit(entity(blogPost.getId()).setBlogPost(blogPost).setSecurityCompleteness(security)
                 .build(), source, changeCursor);
         count(counts, "blogpost");
-        crawlComments("/api/v2/blogposts/" + blogPost.getId(), source, changeCursor, counts);
-        crawlSubEntities("/api/v2/blogposts/" + blogPost.getId(), "blogpost:" + blogPost.getId(),
-                source, changeCursor, counts);
+        CommentIds comments = crawlComments("/api/v2/blogposts/" + blogPost.getId(), source,
+                changeCursor, counts);
+        List<String> attachments = crawlSubEntities("/api/v2/blogposts/" + blogPost.getId(),
+                "blogpost:" + blogPost.getId(), source, changeCursor, counts);
+        observe(p -> p.children(blogPost.getId(), comments.footer(), comments.inline(),
+                attachments, true, false));
     }
 
-    /** Footer plus inline comments of one page or blog post. */
-    private void crawlComments(String contentPath, ChangeSource source, String changeCursor,
-            Map<String, Long> counts) throws IOException, InterruptedException {
+    /**
+     * The ids of the root comments one crawl of a page or blog post listed.
+     *
+     * @param footer the footer comments
+     * @param inline the inline comments, as the listing's default resolution statuses show them
+     */
+    private record CommentIds(List<String> footer, List<String> inline) {
+    }
+
+    /** Footer plus inline comments of one page or blog post; their ids. */
+    private CommentIds crawlComments(String contentPath, ChangeSource source,
+            String changeCursor, Map<String, Long> counts)
+            throws IOException, InterruptedException {
+        CommentIds ids = new CommentIds(new ArrayList<>(), new ArrayList<>());
         for (CommentKind commentKind : List.of(CommentKind.COMMENT_KIND_FOOTER,
                 CommentKind.COMMENT_KIND_INLINE)) {
             String route = commentKind == CommentKind.COMMENT_KIND_FOOTER
@@ -732,25 +1369,30 @@ public final class ConfluenceCrawler {
                 Comment comment = mapper.toComment(node, commentKind);
                 emit(entity(comment.getId()).setComment(comment).build(), source, changeCursor);
                 count(counts, "comment");
+                (commentKind == CommentKind.COMMENT_KIND_FOOTER ? ids.footer() : ids.inline())
+                        .add(comment.getId());
             }
         }
+        return ids;
     }
 
     /**
-     * Attachments (metadata only), labels and content properties of one page or blog post.
-     * A label is shared by every item that carries it, so its record is keyed
+     * Attachments (metadata only), labels and content properties of one page or blog post;
+     * the ids of the attachments. A label is shared by every item that carries it, so its record is keyed
      * {@code <owner>/label/<labelId>}: one record per (item, label) pair keeps the
      * association and the entity ids unique within a run.
      */
-    private void crawlSubEntities(String contentPath, String owner, ChangeSource source,
+    private List<String> crawlSubEntities(String contentPath, String owner, ChangeSource source,
             String changeCursor,
             Map<String, Long> counts) throws IOException, InterruptedException {
+        List<String> attachments = new ArrayList<>();
         for (JsonNode node : listAll(contentPath + "/attachments",
                 Map.of("limit", String.valueOf(config.pageSize())))) {
             Attachment attachment = mapper.toAttachment(node);
             emit(entity(attachment.getId()).setAttachment(attachment).build(), source,
                     changeCursor);
             count(counts, "attachment");
+            attachments.add(attachment.getId());
         }
         for (JsonNode node : listAll(contentPath + "/labels",
                 Map.of("limit", String.valueOf(config.pageSize())))) {
@@ -765,6 +1407,7 @@ public final class ConfluenceCrawler {
                     changeCursor);
             count(counts, "content_property");
         }
+        return attachments;
     }
 
 
@@ -1084,7 +1727,8 @@ public final class ConfluenceCrawler {
             String changeCursor, Map<String, Long> counts, Set<String> seenTree, Timestamp stopAt)
             throws IOException, InterruptedException {
         for (JsonNode child : listAllOptional("/api/v2/" + segment + "/" + id + "/direct-children",
-                Map.of("limit", String.valueOf(config.pageSize())), "direct children")) {
+                Map.of("limit", String.valueOf(config.pageSize())), "direct children",
+                () -> observe(ContentInventory.Pass::treeIncomplete))) {
             String type = child.path("type").asString("");
             String childId = child.path("id").asString("");
             String childSegment = switch (type) {
@@ -1099,8 +1743,11 @@ public final class ConfluenceCrawler {
             }
             JsonNode node = getOptional("/api/v2/" + childSegment + "/" + childId, type);
             if (node == null) {
+                // What hangs below the node was not walked.
+                observe(ContentInventory.Pass::treeIncomplete);
                 continue;
             }
+            observe(p -> p.treeItem(childId, ContentInventory.Kind.ofTreeType(type), spaceId));
             Timestamp modified = ConfluenceMapper.timestamp(
                     node.path("version").path("createdAt").asString(""));
             boolean changed = stopAt == null || modified == null || compare(modified, stopAt) > 0;
@@ -1133,13 +1780,14 @@ public final class ConfluenceCrawler {
         String path = "/api/v2/databases/" + databaseId;
         String owner = "database:" + databaseId;
         Map<String, String> limit = Map.of("limit", String.valueOf(config.pageSize()));
-        for (JsonNode node : listAllOptional(path + "/fields", limit, "database fields")) {
+        for (JsonNode node : listAllOptional(path + "/fields", limit, "database fields", () -> { })) {
             DatabaseField field = mapper.toDatabaseField(node);
             emit(entity(owner + "/field/" + field.getId()).setDatabaseFieldDefinition(field).build(),
                     source, changeCursor);
             count(counts, "database_field");
         }
-        for (JsonNode node : listAllOptional(path + "/entries", limit, "database entries")) {
+        for (JsonNode node : listAllOptional(path + "/entries", limit, "database entries",
+                () -> { })) {
             DatabaseEntry entry = mapper.toDatabaseEntry(node);
             emit(entity(owner + "/entry/" + entry.getId()).setDatabaseEntry(entry).build(),
                     source, changeCursor);
@@ -1241,10 +1889,11 @@ public final class ConfluenceCrawler {
      * route, or the owner is not visible to us; empty, logged at INFO. Any
      * other failure, and a 404 after the first page, fails the crawl: what
      * hangs below {@code path} could not be read, and a pass that ended OK
-     * without it would be taken for the whole of the space.
+     * without it would be taken for the whole of the space. {@code notServed}
+     * runs on that first-page 404.
      */
-    private List<JsonNode> listAllOptional(String path, Map<String, String> query, String what)
-            throws IOException, InterruptedException {
+    private List<JsonNode> listAllOptional(String path, Map<String, String> query, String what,
+            Runnable notServed) throws IOException, InterruptedException {
         List<JsonNode> results = new ArrayList<>();
         String url = path;
         Map<String, String> params = query;
@@ -1257,6 +1906,7 @@ public final class ConfluenceCrawler {
             } catch (ConfluenceClient.ConfluenceApiException e) {
                 if (first && e.status() == 404) {
                     LOG.log(System.Logger.Level.INFO, "{0} not served at {1}: HTTP 404", what, path);
+                    notServed.run();
                     return List.of();
                 }
                 throw e.reading(what, path);
@@ -1321,13 +1971,38 @@ public final class ConfluenceCrawler {
     }
 
     private void emit(ConfluenceEntity entity, ChangeSource source, String cursor) {
-        ConfluenceChange change = ConfluenceChange.newBuilder()
+        emit(entity, source, cursor, null);
+    }
+
+    /** Emits an upsert; {@code modified} (may be null) becomes its {@code modified_at}. */
+    private void emit(ConfluenceEntity entity, ChangeSource source, String cursor,
+            Timestamp modified) {
+        ConfluenceChange.Builder change = ConfluenceChange.newBuilder()
                 .setChangeId(UUID.randomUUID().toString())
                 .setOperation(ChangeOperation.CHANGE_OPERATION_UPSERT)
                 .setEntity(entity)
                 .setCursor(cursor)
                 .setSource(source)
+                .setOccurredAt(timestamp(Instant.now()));
+        if (modified != null) {
+            change.setModifiedAt(modified);
+        }
+        ConfluenceChange built = change.build();
+        ConfluenceValidator.create().requireValid(built);
+        sink.emit(built);
+    }
+
+    /** Emits a delete of the entity {@code identity} names, with its {@code modified_at}. */
+    private void emitDelete(ConfluenceEntity.Builder identity, ChangeSource source, String cursor,
+            Timestamp modified) {
+        ConfluenceChange change = ConfluenceChange.newBuilder()
+                .setChangeId(UUID.randomUUID().toString())
+                .setOperation(ChangeOperation.CHANGE_OPERATION_DELETE)
+                .setEntity(identity)
+                .setCursor(cursor)
+                .setSource(source)
                 .setOccurredAt(timestamp(Instant.now()))
+                .setModifiedAt(modified)
                 .build();
         ConfluenceValidator.create().requireValid(change);
         sink.emit(change);

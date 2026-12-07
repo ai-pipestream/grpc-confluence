@@ -14,6 +14,10 @@ modules:
         - avi:confluence:deleted:page
         - avi:confluence:archived:page
         - avi:confluence:unarchived:page
+        - avi:confluence:initialized:page
+        - avi:confluence:started:page
+        - avi:confluence:snapshotted:page
+        - avi:confluence:published:page
         - avi:confluence:created:blogpost
         - avi:confluence:updated:blogpost
         - avi:confluence:permissions_updated:blogpost
@@ -38,15 +42,30 @@ modules:
         - avi:confluence:trashed:custom_content
         - avi:confluence:restored:custom_content
         - avi:confluence:deleted:custom_content
+        - avi:confluence:added:label
+        - avi:confluence:removed:label
+        - avi:confluence:created:whiteboard
+        - avi:confluence:moved:whiteboard
+        - avi:confluence:copied:whiteboard
         - avi:confluence:permissions_updated:whiteboard
+        - avi:confluence:created:database
+        - avi:confluence:moved:database
+        - avi:confluence:copied:database
         - avi:confluence:permissions_updated:database
+        - avi:confluence:created:embed
+        - avi:confluence:moved:embed
+        - avi:confluence:copied:embed
         - avi:confluence:permissions_updated:embed
+        - avi:confluence:created:folder
+        - avi:confluence:moved:folder
+        - avi:confluence:copied:folder
         - avi:confluence:permissions_updated:folder
         - avi:confluence:created:task
         - avi:confluence:updated:task
         - avi:confluence:removed:task
         - avi:confluence:created:space:V2
         - avi:confluence:updated:space:V2
+        - avi:confluence:permissions_updated:space:V2
         - avi:confluence:deleted:space:V2
         - avi:confluence:created:user
         - avi:confluence:deleted:user

@@ -72,18 +72,70 @@ and `CONFLUENCE_FORGE_QUEUE_SECRET` set to the same secret.
 ## Scopes
 
 `write:confluence-content` and `write:confluence-space` are required by Forge
-to receive trashed/deleted events; the app makes no content or space writes.
+to receive trashed/deleted events, and `write:confluence-space` also for
+`permissions_updated:space:V2`; the app makes no content or space writes.
 `read:app-data:confluence` and `write:app-data:confluence` cover the app
 property forwarding.
 
-## Not subscribed
+## Labels
 
-Label events and whiteboard, database, folder and smart link
-create/update/delete are not in the event list this app uses. They are picked
-up by the timer `Sync` pass.
+The app subscribes to `avi:confluence:added:label` and
+`avi:confluence:removed:label`, which the Forge events reference lists with
+the scopes `read:confluence-content.summary` and
+`read:confluence-space.summary` (both held). A label change moves no content
+version and no CQL `lastmodified`, so no `Sync` pass finds it; these events
+are the only signal. The server re-reads the labelled page or blog post on
+each, and sends a removed label as a delete of its record. Their delivery is
+not proven live.
+
+The event-to-scope map of `@forge/manifest` 13.10.0, which `forge lint` and
+`forge deploy` check triggers against, does not list the label events, the
+whiteboard, database, folder and Smart Link `created`, `moved` and `copied`
+events, `initialized:page`, `published:page` or
+`permissions_updated:space:V2`; `@forge/manifest` asks no scope for an event
+it does not map. For those events `src/manifest.test.js` is the only check
+of the name and the scopes, against its copy of the reference's table.
+
+## Whiteboards, databases, folders and Smart Links
+
+The app subscribes to `created`, `moved` and `copied` of `whiteboard`,
+`database`, `folder` and `embed` (Smart Links), and to
+`permissions_updated` of the first three (and of `embed`, which
+`@forge/manifest` maps although the reference does not list it). The server
+re-reads the item on each. Forge has no `updated`, `trashed` or `deleted`
+event for any of them: their deletes reach the change feed from the
+server's deletes by absence (`ContentInventory`), which every
+`WatchChanges` pass runs with or without this app.
+
+## Live docs
+
+`avi:confluence:initialized:page` (a live doc was created),
+`started:page` and `snapshotted:page` (an editing session ended) and
+`published:page` (converted to a page) are subscribed. Other page events
+of a live doc carry `subType: "live"`, which the server keeps in
+`ConfluenceEvent.content_sub_type`. Each is resolved by re-reading the page.
+
+## Space permissions
+
+`avi:confluence:permissions_updated:space:V2` is subscribed; the server
+re-reads the space with its permission and role assignments. The reference
+asks `write:confluence-space` for it (held).
+
+## Events the reference does not list
+
+`permissions_updated:attachment`, `permissions_updated:comment` and
+`permissions_updated:embed` are not in the Forge events reference but are
+in the event-to-scope map of `@forge/manifest`, so Forge accepts them; they
+stay subscribed (issue #32 tracks events Forge never sends).
 
 ## Test
 
 ```sh
 npm test
 ```
+
+Besides the queue, `src/manifest.test.js` validates `manifest.yml` with
+`@forge/manifest` (full and product trigger validation) and checks that
+every subscribed event is in the Forge events reference (or the
+`@forge/manifest` event map) and that the manifest holds the scopes the
+reference names for it.

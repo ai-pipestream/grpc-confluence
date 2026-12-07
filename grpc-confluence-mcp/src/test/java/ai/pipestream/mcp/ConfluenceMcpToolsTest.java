@@ -3,7 +3,15 @@ package ai.pipestream.mcp;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
 import ai.pipestream.confluence.v1.GetPageRequest;
 import ai.pipestream.confluence.v1.GetPageResponse;
+import ai.pipestream.confluence.v1.CqlContent;
 import ai.pipestream.confluence.v1.Page;
+import ai.pipestream.confluence.v1.SearchContentRequest;
+import ai.pipestream.confluence.v1.SearchContentResponse;
+import ai.pipestream.confluence.v1.SearchPage;
+import ai.pipestream.confluence.v1.SearchResult;
+import ai.pipestream.confluence.v1.SearchUsersRequest;
+import ai.pipestream.confluence.v1.SearchUsersResponse;
+import ai.pipestream.confluence.v1.User;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.StreamSpacesRequest;
 import ai.pipestream.confluence.v1.StreamSpacesResponse;
@@ -22,6 +30,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -54,6 +65,7 @@ class ConfluenceMcpToolsTest {
 
     @Test
     void confluenceToolsCallStreamingStubs() throws Exception {
+        List<SearchContentRequest> searched = new CopyOnWriteArrayList<>();
         String name = InProcessServerBuilder.generateName();
         grpc = InProcessServerBuilder.forName(name)
                 .directExecutor()
@@ -66,6 +78,57 @@ class ConfluenceMcpToolsTest {
                                         .setId("100")
                                         .setKey("ENG")
                                         .setName("Engineering"))
+                                .build());
+                        observer.onCompleted();
+                    }
+
+                    /**
+                     * Seven matches, paged as the service pages them: page_size per page
+                     * (0 = 25), from the offset the cursor names, each page followed by its
+                     * SearchPage, and the stream cut at max_results inside a page.
+                     */
+                    @Override
+                    public void searchContent(SearchContentRequest request,
+                            StreamObserver<SearchContentResponse> observer) {
+                        searched.add(request);
+                        int size = request.getPageSize() == 0 ? 25 : request.getPageSize();
+                        int at = request.getCursor().isEmpty() ? 0 : Integer.parseInt(request.getCursor());
+                        int sent = 0;
+                        while (at < 7) {
+                            int end = Math.min(7, at + size);
+                            for (int i = at; i < end; i++) {
+                                if (request.getMaxResults() > 0 && sent == request.getMaxResults()) {
+                                    break;
+                                }
+                                observer.onNext(SearchContentResponse.newBuilder()
+                                        .setResult(SearchResult.newBuilder().setTitle("Doc " + (i + 1))
+                                                .setEntityType("content")
+                                                .setContent(CqlContent.newBuilder()
+                                                        .setId(String.valueOf(i + 1))
+                                                        .setType("page").setSpaceKey("ENG")))
+                                        .build());
+                                sent++;
+                            }
+                            observer.onNext(SearchContentResponse.newBuilder()
+                                    .setPage(SearchPage.newBuilder().setTotalSize(7)
+                                            .setSize(end - at)
+                                            .setPageCursor(at == 0 ? "" : String.valueOf(at))
+                                            .setNextCursor(end < 7 ? String.valueOf(end) : ""))
+                                    .build());
+                            if (request.getMaxResults() > 0 && sent == request.getMaxResults()) {
+                                break;
+                            }
+                            at = end;
+                        }
+                        observer.onCompleted();
+                    }
+
+                    @Override
+                    public void searchUsers(SearchUsersRequest request,
+                            StreamObserver<SearchUsersResponse> observer) {
+                        observer.onNext(SearchUsersResponse.newBuilder()
+                                .setResult(SearchResult.newBuilder().setUser(User.newBuilder()
+                                        .setAccountId("acc-1").setDisplayName("Ada Lovelace")))
                                 .build());
                         observer.onCompleted();
                     }
@@ -103,7 +166,8 @@ class ConfluenceMcpToolsTest {
             assertThat(client.listTools().tools())
                     .extracting(McpSchema.Tool::name)
                     .contains("confluence_list_spaces", "confluence_get_page",
-                            "confluence_list_attachments", "confluence_sync", "connection_test");
+                            "confluence_list_attachments", "confluence_search",
+                            "confluence_search_users", "confluence_sync", "connection_test");
 
             McpSchema.CallToolResult spaces = client.callTool(McpSchema.CallToolRequest.builder("confluence_list_spaces")
                     .arguments(Map.of("limit", 1))
@@ -116,6 +180,45 @@ class ConfluenceMcpToolsTest {
                     .build());
             assertThat(page.isError()).isFalse();
             assertThat(page.content().get(0).toString()).contains("Design");
+
+            // Page through all seven matches three at a time: every result once, none skipped.
+            List<String> ids = new ArrayList<>();
+            String cursor = "";
+            for (int call = 0; call < 5; call++) {
+                McpSchema.CallToolResult search = client.callTool(McpSchema.CallToolRequest
+                        .builder("confluence_search")
+                        .arguments(Map.of("cql", "type = page", "limit", 3, "cursor", cursor))
+                        .build());
+                assertThat(search.isError()).isFalse();
+                String body = ((McpSchema.TextContent) search.content().get(0)).text();
+                assertThat(body).contains("\"totalSize\":7");
+                Matcher id = Pattern.compile("\"id\":\"(\\d+)\"")
+                        .matcher(body);
+                while (id.find()) {
+                    ids.add(id.group(1));
+                }
+                Matcher next = Pattern
+                        .compile("\"nextCursor\":\"([^\"]*)\"").matcher(body);
+                assertThat(next.find()).isTrue();
+                cursor = next.group(1);
+                if (cursor.isEmpty()) {
+                    break;
+                }
+            }
+            assertThat(ids).containsExactly("1", "2", "3", "4", "5", "6", "7");
+            assertThat(searched).hasSize(3).allSatisfy(request -> {
+                assertThat(request.getCql()).isEqualTo("type = page");
+                assertThat(request.getPageSize()).isEqualTo(3);
+            });
+            assertThat(searched).extracting(SearchContentRequest::getCursor)
+                    .containsExactly("", "3", "6");
+
+            McpSchema.CallToolResult users = client.callTool(McpSchema.CallToolRequest
+                    .builder("confluence_search_users")
+                    .arguments(Map.of("cql", "type = user"))
+                    .build());
+            assertThat(users.isError()).isFalse();
+            assertThat(users.content().get(0).toString()).contains("Ada Lovelace");
         }
     }
 }

@@ -981,6 +981,82 @@ Routes: POST /users-bulk
 | `profilePicture.path` | `Icon.path` | yes |
 | `profilePicture.isDefault` | `Icon.is_default` | yes |
 
+### Search results (REST v1)
+
+Routes: GET /rest/api/search (`SearchContent`), GET /rest/api/search/user
+(`SearchUsers`). Checked against the v1 document's
+`SearchPageResponseSearchResult`, `SearchResult`, `ContainerSummary`,
+`Breadcrumb`, `Content`, `Version`, `User` and `Space` schemas.
+
+| Spec property | Proto field | Mapped? |
+|---|---|---|
+| `results[]` | one `SearchResult` message each | yes |
+| `start`, `limit`, `size`, `totalSize`, `cqlQuery`, `searchDuration`, `archivedResultCount` | `SearchPage` fields of the same names (`searchDuration` as `search_duration`, unit not stated by the document) | yes |
+| `_links.next` | followed; its `cursor` is `SearchPage.next_cursor` | yes |
+| `_links.base`, `context`, `self`, `prev` | | dropped: hypermedia |
+| `content` | `SearchResult.content` (`CqlContent`) | yes |
+| `user` | `SearchResult.user` (`User`) | yes |
+| `space` | `SearchResult.space` (`Space`) | yes |
+| `title`, `excerpt`, `url`, `entityType`, `iconCssClass`, `friendlyLastModified` | `SearchResult` fields of the same names | yes |
+| `resultParentContainer`, `resultGlobalContainer` (`title`, `displayUrl`) | `SearchContainer` | yes |
+| `breadcrumbs[]` (`label`, `url`, `separator`) | `SearchBreadcrumb` | yes |
+| `lastModified` | `SearchResult.last_modified` | yes |
+| `score` | `SearchResult.score` (optional) | yes |
+| `content.id`, `type`, `status`, `title` | `CqlContent.id`, `type`, `status`, `title` | yes |
+| `content.space` (expand) | `CqlContent.space_key`, `space_id`; without the expansion the key comes from `_expandable.space` | yes (key and id; the space's own properties are read with `GetSpace`) |
+| `content.version` (expand): `number`, `when`, `message`, `minorEdit`, `by.accountId` | `CqlContent.version` (`Version`) | yes |
+| `content.version.friendlyWhen`, `collaborators`, `contentTypeModified`, `confRev`, `syncRev`, `syncRevSource`, `content` | | not mapped: no expansion requests them |
+| `content.history` (expand): `createdBy.accountId`, `createdDate` | `CqlContent.created_by_account_id`, `created_at` | yes |
+| `content.ancestors` (expand) | `CqlContent.ancestor_ids` | yes (ids) |
+| `content.container` (expand): `id`, `type`, `title` | `CqlContent.container_id`, `container_type`, `container_title` | yes |
+| `content.body.storage`, `atlas_doc_format`, `view`, `export_view`, `styled_view` (expand) | `CqlContent.body` slots | yes; a body under any other key fails the rpc with `INTERNAL` |
+| `content.metadata.labels` (expand) | `CqlContent.labels` | yes |
+| `content._links.webui`, `tinyui` | `CqlContent.web_url`, `tiny_url` | yes |
+| `content.operations`, `children`, `childTypes`, `descendants`, `restrictions`, `macroRenderedOutput`, `extensions`, other `metadata` | | not mapped: no expansion requests them, and the v1 document types `extensions` as a free-form object; the typed records come from `GetAttachment`, `GetComment`, `ListChildren` and the permission rpcs |
+| `user.type` | `User.kind` (`UserKind`) | added (proto + mapper) |
+| `user.isGuest` | `User.is_guest` | added (proto + mapper) |
+| `user.accountId`, `accountType`, `email`, `publicName`, `displayName`, `timeZone`, `isExternalCollaborator`, `profilePicture` | `User` fields as for `POST /users-bulk` | yes |
+| `user.operations` (expand) | `User.operations` | yes |
+| `user.personalSpace` (expand) | `User.personal_space_id` (its `id`) | yes (id) |
+| `user.externalCollaborator` | | dropped: deprecated alias of `isExternalCollaborator` |
+| `user.username`, `userKey` | | dropped: removed from Cloud for privacy; not sent |
+| `user.details` | | not mapped: no expansion requests it |
+| `space.id`, `key`, `name`, `alias`, `type`, `status`, `icon.path`, `_links.webui` | `Space.id`, `key`, `name`, `current_active_alias`, `type`, `status`, `icon.path`, `web_url` | yes |
+| `space.icon.width`, `height`, `isDefault` | | not mapped: `SpaceIcon` has no slot (v2 sends none) |
+
+`start`, `limit`, `size`, `totalSize`, `cqlQuery` and `searchDuration` are
+required by the v1 document: an answer missing one fails the rpc (and the
+CQL step's pass) with `INTERNAL` naming it, as an answer without `results`
+does.
+
+Not proven against a live site: the shapes above come from the v1 document
+and fake-server tests.
+
+### Forge product events (ConfluenceEvent)
+
+Source: the Forge Confluence events reference
+(`developer.atlassian.com/platform/forge/events-reference/confluence/`),
+as `ForgeEventQueue.event` maps each queued event. Page, live doc, blog
+post, whiteboard, database, Smart Link and folder events share one payload.
+
+| Payload property | Proto field | Mapped? |
+|---|---|---|
+| `eventType` | `ConfluenceEvent.event_type`; its action part `action` (`ConfluenceEventAction`, including `INITIALIZED`, `STARTED`, `SNAPSHOTTED`, `PUBLISHED` of live docs), its object part `object` | yes |
+| `atlassianId` | `actor_account_id` | yes |
+| `eventCreatedDate` | `occurred_at` | yes |
+| `selfGenerated` | `self_generated` | yes |
+| `suppressNotifications` | | not mapped: a notification setting, not a change |
+| `updateTrigger` | `update_trigger` | yes |
+| `content.id`, `type`, `title`, `version.number` | `content_id`, `content_type`, `title`, `version_number` | yes |
+| `content.subType` (`live`) | `content_sub_type` | yes |
+| `content.space.id`, `key` (and `space` of space events) | `space_id`, `space_key` | yes |
+| `content.status`, `history`, `version.by`, `version.when` | | not mapped: the event is resolved by re-reading the item, whose record carries them |
+| `prevContent.parentId` (moved) | `previous_parent_id` | yes |
+| `originContentId` (copied) | `origin_content_id` | yes |
+| `oldSortedChildPageIds`, `newSortedChildPageIds` (children_reordered) | | not mapped: the re-read page carries its position |
+| `label.id`, `label.name` | `label_id`, `label_name` | yes |
+| `attachment.container`, `comment.container` (`id`, `type`) | `container_id`, `container_type` | yes |
+
 ### ClassificationLevel
 
 Routes: GET /classification-levels, GET /pages/{id}/classification-level, GET /spaces/{id}/classification-level/default
@@ -1440,6 +1516,19 @@ which are app-defined objects by definition (the spec types `value` as
 | 149 | GET | `/attachments/{id}/thumbnail/download` | `getAttachmentThumbnailById` | DownloadAttachmentThumbnail - new | covered |
 | 150 | GET | `/app/properties` | `getForgeAppProperties` | ListAppProperties - new (Forge app credentials only upstream) | covered |
 | 151 | GET | `/app/properties/{propertyKey}` | `getForgeAppProperty` | GetAppProperty - new (Forge app credentials only upstream) | covered |
+
+### REST v1 routes read beside the v2 table
+
+The table above covers the v2 document. These v1 reads have rpcs as well
+(the v1 group, attachment, label and copy routes are listed in the gap
+analysis, section 1a):
+
+| Method | Path | operationId | rpc | Status |
+|---|---|---|---|---|
+| GET | `/rest/api/search` | `searchByCQL` | SearchContent; the CQL step of an incremental Sync | covered |
+| GET | `/rest/api/search/user` | `searchUser` | SearchUsers | covered |
+| GET | `/rest/api/content/search` | `searchContentByCQL` | SearchContent answers the same content through `/rest/api/search` | covered via `/rest/api/search` |
+| GET | `/rest/api/user/current` | `getCurrentUser` | the CQL step (the time zone CQL reads dates in) | used internally |
 
 ### Route coverage open questions
 

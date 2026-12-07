@@ -150,7 +150,8 @@ public final class ConfluenceServer {
             LOG.log(System.Logger.Level.INFO, "confluence-proxy Forge event queue on");
         }
         ConfluenceChangeGrpcService changes = new ConfluenceChangeGrpcService(service, queue,
-                java.time.Clock.systemUTC(), RereadRetry.fromEnvironment(System.getenv()));
+                java.time.Clock.systemUTC(), RereadRetry.fromEnvironment(System.getenv()),
+                ContentInventory.Settings.fromEnvironment(System.getenv()));
         Server server = startNetty(intSetting(System.getenv(), ENV_GRPC_PORT, DEFAULT_GRPC_PORT),
                 service, changes);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {

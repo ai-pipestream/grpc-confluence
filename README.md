@@ -98,6 +98,14 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # CONFLUENCE_CHANGE_RETRY_INITIAL_SECONDS=15
 # CONFLUENCE_CHANGE_RETRY_MAX_DELAY_SECONDS=900
 # CONFLUENCE_CHANGE_RETRY_MAX_ATTEMPTS=10
+# optional: pages and blog posts per WatchChanges pass whose comments and attachments are listed to find deletes
+# CONFLUENCE_RECONCILE_CONTAINERS=100
+# optional: deletes by absence in WatchChanges (on/off), the direct reads one pass makes to confirm them, and the ids one scope tracks
+# CONFLUENCE_DELETES_BY_ABSENCE=on
+# CONFLUENCE_DELETE_CONFIRM_READS=200
+# CONFLUENCE_REPAIR_READS=200
+# CONFLUENCE_INVENTORY_IDLE_MINUTES=1440
+# CONFLUENCE_RECONCILE_MAX_IDS=2000000
 CONFLUENCE_GRPC_PORT=9095
 # optional: the most bytes in one message of a download stream; a larger chunk_bytes is lowered to it
 # CONFLUENCE_DOWNLOAD_MAX_CHUNK_BYTES=4194299
@@ -140,7 +148,8 @@ it needs, and which of that is proven against a real site.
 
 RPCs: `ListSpaces`, `GetPage`, `GetBlogPost`, `ListPages`, `ListBlogPosts`,
 `GetAttachment` (`include_content`, optional `CONFLUENCE_ATTACHMENT_MAX_BYTES` cap), `ListAttachments` (stream),
-`Sync` (stream), `ProbeConnection`. Handlers run on virtual threads.
+`SearchContent` and `SearchUsers` (CQL, streams; below), `Sync` (stream),
+`ProbeConnection`. Handlers run on virtual threads.
 `ProbeConnection` reports a failed probe in-band (`ok=false` +
 `error_message`); only catalog-resolution problems (unknown connection,
 wrong kind, missing credentials) fail the rpc.
@@ -163,6 +172,129 @@ emits again whatever changed inside the overlap, so consumers must treat a
 change as an upsert. A cursor stored by an older version may already be
 past edits that version skipped; one full `Sync` (empty `since_cursor`)
 picks them up.
+
+CQL search goes through REST v1, since REST v2 has no CQL search:
+`SearchContent` reads `GET /rest/api/search` and `SearchUsers`
+`GET /rest/api/search/user`. Both stream one message per result, and after
+each page of results a `SearchPage` with the page's counts and the cursor of
+the next page (`next_cursor`; hand it back as `SearchContentRequest.cursor`
+to continue). The stream follows the `next` link of each answer, adding any
+parameter of the first call that the link leaves out; it never sends a
+`start` offset. An empty `cql`, a negative `page_size` or `max_results`, an
+unset expansion, a context status the route does not take, and a
+`page_size` over 25 with a rendered body (`BODY_EXPORT_VIEW`,
+`BODY_STYLED_VIEW`) fail with `INVALID_ARGUMENT` naming the field before any
+call. A query Confluence cannot parse fails with `INVALID_ARGUMENT` whose
+description starts `cql:` and carries Confluence's message; 401 and 403 are
+`PERMISSION_DENIED`, and a 429 that outlasts the client's retries is
+`RESOURCE_EXHAUSTED` with `RetryInfo`.
+
+Comments and attachments do not change the version of the page or blog
+post they are on, so the newest-first walk of an incremental pass does not
+see them. With `SyncRequest.cql_change_step` (always on for the passes of
+`WatchChanges`), an incremental pass then searches
+`type in (comment, attachment) and lastmodified >= "<cursor>"` and emits
+each hit, read again through REST v2, unless its page or blog post was
+crawled in full in the same pass; a hit gone by then is emitted as a delete.
+CQL answers current content only, so other deletions reach the feed through
+the Forge delete and trash events or a full `Sync`.
+CQL takes a date to the minute in the calling user's time zone, so the
+query starts at the cursor's minute in that zone (from
+`GET /rest/api/user/current`; twelve hours earlier, written as UTC, when the
+profile shows none), and every hit whose exact `lastModified` is before the
+cursor is dropped. Such a change carries `modified_at`, and `WatchChanges`
+sends one change per entity, operation and `modified_at` within one stream, so
+a hit inside the overlap of two passes is sent once (a delete after an upsert
+is still sent); a new stream, a resume included, starts without that memory. A label change moves no version and no
+`lastmodified`, so CQL cannot see it: `WatchChanges` gets labels from the
+Forge `avi:confluence:added:label` and `removed:label` events, and a removed
+label is sent as a delete of its `page:<id>/label/<label id>` record. Any
+refused or unreadable page of the search fails the pass.
+
+`WatchChanges` finds deletes without the Forge app. The server keeps in
+memory what each connection and space scope's streams sent and what their
+passes' listings showed (spaces, pages and blog posts per space, the
+whiteboards, databases, folders and Smart Links below every page, and the
+root comments and attachments of each page or blog post). Once a pass has
+listed everything it covers and read its principals, a known item it would
+have listed and did not becomes a suspect, and a suspect that the next pass
+which checks it does not list either is due. A due item is deleted only
+when a direct read confirms it: `GET /spaces/{id}`, `/pages/{id}`,
+`/attachments/{id}` and so on answer 404 or 403, or a status other than
+`current` or `archived`. A page, blog post or tree item of a confirmed
+space, and a comment or attachment of a confirmed page or blog post, go
+with it without a read of their own, so one read confirms a deleted space
+or a space the service user can no longer view, however large. A read that
+shows the item exists clears it, so a short or empty listing deletes
+nothing. A confirmed item is sent as a delete (identity only, with the
+pass's source and cursor, no `modified_at`) before the pass completes. A
+403 means the service user may not view the item, which a
+security-trimmed index reads as deleted; the pass log counts the deletes
+a 403 confirmed.
+
+From a scope's second pass on, a listed item the memory does not know (one
+the stream deleted, restored from the trash, moved into the scope, or
+visible again) is read again and sent as an upsert, at most
+`CONFLUENCE_REPAIR_READS` (default 200) per pass; one whose read fails or
+that the budget does not reach stays unknown and is read by a later pass
+(`PassCompleted.held_repair_count`). A 404 or 403 on that read means the
+item is not sent. A comment or attachment counts as unknown only under a
+page or blog post whose comments and attachments an earlier pass listed,
+so the first listing of a page learns its comments without reading them.
+Both budgets are spent on the items read longest ago first, items never
+read before them, so an item whose read keeps failing cannot hold back the
+others: each due item and each repair is read within a bounded number of
+passes.
+
+Nothing confirmed is dropped. A due item whose read fails (401, a lasting
+429 or 5xx) or that the pass's read budget (`CONFLUENCE_DELETE_CONFIRM_READS`,
+default 200) does not reach waits: it remains a suspect, the pass
+completes, `PassCompleted.held_delete_count` counts it and a WARN line names
+it, and the next pass that misses it reads it again. What the server
+remembers outlives the stream: a stream opened again for the same
+connection and spaces, after a failure or a disconnect, goes on with the
+same suspects. A second stream of the same scope opened while the first is
+open keeps its own memory, which ends with it. A scope no stream has used
+for `CONFLUENCE_INVENTORY_IDLE_MINUTES` (default 1440, one day) is dropped
+when the next stream opens, and a stream opened for it later starts from
+its first pass. A process restart drops the memory as well: a stream opened after it
+learns from its first pass and sends deletes from its third pass on, and
+deletes made while the process was down are not sent; run a full `Sync`
+to reconcile the ledger and the outputs (stream and Kafka consumers get
+those deletes only from the Forge queue). When the connection's site,
+account or space allowlist changes, the memory starts again from the next
+pass, with a WARN line; content only the old scope covered gets no delete
+here, so run a full `Sync`.
+
+Comments and attachments are listed for the pages and blog posts the pass
+crawls in full and, for the rest, in a window of at most
+`CONFLUENCE_RECONCILE_CONTAINERS` (default 100) per pass, three list calls
+each (the inline comments with every resolution status), continuing in id
+order where the last pass stopped; for a page the pass crawled in full the
+window lists only its inline comments, the only listing that checks inline
+comments. With 100,000 pages, the default window and the default 15-minute
+poll, a page comes round every 1,000 passes, about 10 days, so a comment or
+attachment deleted from an unchanged page is sent as a delete after about
+10 to 20 days; raise the window to shorten that. A tree listing or tree
+item read that answers 404 keeps the pass from checking tree items, logged
+at WARN with the count. A live doc is not deleted by absence: the v2 page
+listing does not document whether it lists live docs. Comment replies are
+not tracked. The v2 document gives no default for the `status` of
+`GET /spaces` either; if it leaves archived spaces out, their content is
+read every other pass and found to exist, which the order of reads keeps
+from delaying any real delete by more than a few passes.
+
+The memory is about 200 to 250 bytes of heap per tracked id (an estimate):
+1,000,000 pages, comments and attachments take about 250 MB. When a scope
+would track more than `CONFLUENCE_RECONCILE_MAX_IDS` (default 2,000,000),
+deletes by absence turn off for it: its memory is dropped, every later
+pass logs an ERROR naming the setting, `PassCompleted.absence_deletes_off`
+is true, and the stream goes on with Forge events and upserts. Raise the
+limit and restart, or set `CONFLUENCE_DELETES_BY_ABSENCE=off` to run
+without them, and run a full `Sync` to reconcile the ledger and outputs. A
+plain `Sync` and the Kafka Connect source (direct and `grpc.target` mode)
+keep nothing between passes, so they find no deletes by absence; their
+incremental passes have the related CQL step gaps of issues #11 and #12.
 
 With the Kafka sink on, every change and snapshot of a pass has to reach
 its topic. The producer retries on its own (`delivery.timeout.ms`); a record
@@ -319,6 +451,8 @@ the server's classpath the endpoint adds:
 
 ```
 confluence_list_spaces / confluence_get_page / confluence_list_attachments
+confluence_search      # ConfluenceService.SearchContent (CQL)
+confluence_search_users # ConfluenceService.SearchUsers (CQL)
 confluence_sync
 connection_test        # ConfluenceService.ProbeConnection
 ```

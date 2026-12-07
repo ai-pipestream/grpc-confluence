@@ -17,6 +17,36 @@ option java_package = "ai.pipestream.confluence.v1";
 // server is configured with the companion Forge app's event queue, drains
 // that queue between passes and re-reads each changed object at once. The
 // server only calls out to the queue; nothing needs to reach the server.
+// Every incremental pass runs with SyncRequest.cql_change_step, so comments
+// and attachments changed on content whose version did not move are found
+// by CQL. Within one stream, a CQL hit already sent with the same operation
+// and ConfluenceChange.modified_at is not sent again; a new stream (a resume
+// included) starts with no such memory and sends the hits of its first
+// overlap again. CQL answers current content only: deletions reach the
+// stream through the queue's delete and trash events, a CQL hit whose
+// re-read answers 404, or a full Sync. Label changes are not visible to CQL
+// and arrive only through the queue's label events.
+//
+// Deletes are found with or without the queue: the server remembers what
+// the stream sent and what its passes listed. Once a pass has listed
+// everything it covers, a remembered space, page, blog post, whiteboard,
+// database, folder, Smart Link, comment or attachment its scope no longer
+// lists becomes a suspect, and a suspect the next check does not list either
+// is due. A due item is sent as a CHANGE_OPERATION_DELETE before the pass
+// completes once a direct read confirms it (404, 403, or a trashed status),
+// or its space, page or blog post is confirmed; a read that shows it exists
+// clears it. A due item whose read fails is kept for a later pass
+// (PassCompleted.held_delete_count). A listed item the server does not know
+// (deleted earlier, restored, moved in, visible again) is read and sent as
+// an upsert. Reads go to the items read longest ago first. Live docs are
+// never deleted this way.
+// What the server remembers belongs to the connection and space scope of
+// the stream and outlives it: a stream opened again goes on from it, unless
+// another stream of the same scope is open. It is dropped after a day with
+// no stream (CONFLUENCE_INVENTORY_IDLE_MINUTES) and when the process
+// restarts. The comments and attachments of pages and blog posts the pass
+// did not crawl in full are listed a window at a time, so a deleted comment
+// or attachment can take many passes to be found.
 //
 // A queue feeds one stream. An event one stream has acknowledged is not
 // delivered to another, so two streams on one queue each get part of the
@@ -34,7 +64,8 @@ service ConfluenceChangeService {
 // Request to watch changes continuously.
 message WatchChangesRequest {
   // The scope and options of every Sync pass. Its since_cursor is the
-  // starting point when resume_cursor is empty.
+  // starting point when resume_cursor is empty. Its cql_change_step is
+  // ignored: every incremental pass of the watch runs the CQL step.
   SyncRequest sync = 1;
   // Resume cursor from an earlier WatchChangesResponse; empty = start from
   // sync.since_cursor.
@@ -70,6 +101,20 @@ message PassCompleted {
   google.protobuf.Timestamp started_at = 4;
   // When the pass completed.
   google.protobuf.Timestamp completed_at = 5;
+  // Deletes by absence this pass found due and did not send, because the
+  // read that confirms them failed or the pass's read budget
+  // (CONFLUENCE_DELETE_CONFIRM_READS) ran out; a later pass tries them again.
+  int64 held_delete_count = 6;
+  // Listed items the stream does not know (deleted earlier, restored, moved
+  // into the scope or visible again) whose read this pass failed or did not
+  // reach (CONFLUENCE_REPAIR_READS); a later pass reads them and sends them
+  // as upserts.
+  int64 held_repair_count = 7;
+  // True when the stream finds no deletes by absence: they are turned off
+  // (CONFLUENCE_DELETES_BY_ABSENCE=off), or the stream passed its id limit
+  // (CONFLUENCE_RECONCILE_MAX_IDS). Deletes then reach the stream only
+  // through the Forge queue; a full Sync reconciles the ledger and outputs.
+  bool absence_deletes_off = 8;
 }
 
 // Why a queued event was sent unresolved.

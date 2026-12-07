@@ -119,6 +119,29 @@ jobs:
       - run: ./gradlew --no-daemon build -PintegrationDir=../grpc-integration
         working-directory: grpc-confluence
 
+  # The Forge app's own tests (queue, app API, manifest validation), with
+  # no secrets: they never call Atlassian. Node is the major of the app's
+  # Forge runtime.
+  forge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: runtime
+        name: Read the Node major of the Forge runtime from manifest.yml
+        run: |
+          node=$(python3 scripts/forge_node_major.py grpc-confluence-forge/manifest.yml) || exit 1
+          echo "node=$node" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ steps.runtime.outputs.node }}
+      - name: Test the Node major reader
+        run: python3 scripts/test_forge_node_major.py
+      - name: npm test
+        working-directory: grpc-confluence-forge
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+
   buf:
     runs-on: ubuntu-latest
     steps:
@@ -390,9 +413,14 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: gradle
+      - id: runtime
+        name: Read the Node major of the Forge runtime from manifest.yml
+        run: |
+          node=$(python3 grpc-confluence/scripts/forge_node_major.py grpc-confluence/grpc-confluence-forge/manifest.yml) || exit 1
+          echo "node=$node" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
-          node-version: "24"
+          node-version: ${{ steps.runtime.outputs.node }}
       - name: Deploy the Forge app and open its queue
         working-directory: grpc-confluence/grpc-confluence-forge
         run: |
