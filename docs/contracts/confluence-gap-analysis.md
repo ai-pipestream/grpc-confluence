@@ -95,6 +95,64 @@ the v1 routes in use. Label changes are not visible to CQL (no version, no
 `lastmodified`); the change feed takes them from the Forge
 `avi:confluence:added:label` / `removed:label` events.
 
+## 1c. Deletes without the Forge app, and the Forge events used
+
+A `WatchChanges` stream finds deletes by absence, so a site without the
+Forge app still learns that a space, page, blog post, whiteboard, database,
+folder, Smart Link, comment or attachment was trashed, purged or deleted.
+Each stream keeps in memory the ids it has sent and the ids its passes'
+listings showed (`ContentInventory`). When a pass has listed everything it
+covers, every known item that its scope no longer lists is sent as a
+`CHANGE_OPERATION_DELETE` with the identity fields only, as a Forge delete
+is. The listings are the ones each pass already makes: `GET /spaces`,
+`GET /pages` and `GET /blogposts` per space (default statuses `current`
+and `archived`, so a trashed item drops out), and `direct-children` below
+every page. Comments and attachments are listed per page or blog post
+(`footer-comments`, `inline-comments`, `attachments`, ids only): free for
+the items the pass crawls in full, and for the others in a window of at
+most `CONFLUENCE_RECONCILE_CONTAINERS` pages and blog posts per pass
+(default 100, three list calls each), taken in id order where the previous
+pass stopped, so every page and blog post comes round once every
+`(pages + blog posts) / window` passes. A failed listing fails the pass and
+a failed pass sends no delete; a tree listing that answers 404 keeps the
+tree items for that pass; a page or blog post that answers 404 in the
+window is left for a later pass. Comment replies are listed by no pass and
+are not tracked. Losing view access looks the same as a delete, which is
+what a security-trimmed index wants.
+
+The other ways were checked and not used: v2 list routes with
+`status=trashed` show trash only, never a purge, and comments are deleted
+for good (v2 has no trash for them); whiteboards, databases, folders and
+Smart Links have no list route with a status filter. CQL has no `status`
+field (`pageStatus` is the page's workflow status, such as "Rough draft");
+`cqlcontext` can name content statuses, but a purged item is in no status,
+and a search index can miss an item that exists, which would read as a
+delete. The audit log (`GET /rest/api/audit`) needs Confluence
+administrator permission and records administration events, not every
+content delete. Only a set difference against REST v2 listings sees
+purges, comment deletes and the tree.
+
+The inventory lives as long as the stream. A stream opened with a resume
+cursor learns what exists from its first pass and finds deletes from its
+second pass on; a delete made while no stream was open is not sent. A full
+`Sync` reconciles the sync-table ledger and the outputs (by run id), as
+before.
+
+Forge events (`grpc-confluence-forge/manifest.yml`), checked against
+`developer.atlassian.com/platform/forge/events-reference/confluence/`:
+whiteboards, databases and folders have `created`, `moved`, `copied` and
+`permissions_updated`; Smart Links have `created`, `moved` and `copied`. No
+`updated`, `trashed` or `deleted` event exists for any of the four, so
+their deletes come from the inventory above. Live docs have
+`initialized:page` (created), `started:page` and `snapshotted:page` (end of
+an editing session) and `published:page` (converted to a page); the other
+page events carry `subType: "live"` for a live doc
+(`ConfluenceEvent.content_sub_type`). Space permission changes are
+`permissions_updated:space:V2`, which needs `write:confluence-space`
+(held). `permissions_updated:attachment`, `:comment` and `:embed` are not
+in the reference but are in the event-to-scope map of `@forge/manifest`,
+so they stay subscribed.
+
 ## 1. Scope: reads and writes
 
 `ConfluenceService` covers both directions. Every v2 **read** route family gets one rpc, and the **write** routes are typed rpcs too: create, update, delete, move, and restore of content, comments, attachments, labels, and properties, plus classification, redaction, admin key, restriction, permission, and role mutation. Which writes are proven against a live site, and which the test tenant refuses, is listed in the live write report (`liveWriteTest`). Permission **reads** matter for search security trimming: the direct restriction state, the direct user/group grants, the space permission assignments and the space role assignments are what effective visibility is computed from.

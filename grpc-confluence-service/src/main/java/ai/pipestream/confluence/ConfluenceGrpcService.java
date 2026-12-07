@@ -2391,6 +2391,15 @@ public final class ConfluenceGrpcService
 
     @Override
     public void sync(SyncRequest request, StreamObserver<SyncResponse> observer) {
+        sync(request, observer, null);
+    }
+
+    /**
+     * A Sync whose passes find deletes by absence against {@code inventory}
+     * ({@link ConfluenceCrawler#reconcileWith}); {@code null} = none.
+     */
+    void sync(SyncRequest request, StreamObserver<SyncResponse> observer,
+            ContentInventory inventory) {
         try {
             Session session = session(request.getConnectionId());
             ConfluenceConnectorConfig effective = request.getSpaceKeysList().isEmpty()
@@ -2436,6 +2445,9 @@ public final class ConfluenceGrpcService
             ChangeSink sink = extras.size() == 1 ? extras.get(0) : new CompositeChangeSink(extras);
             ConfluenceCrawler crawler = new ConfluenceCrawler(effective, session.client, sink,
                     limits.crawlWorkers());
+            if (inventory != null) {
+                crawler.reconcileWith(inventory);
+            }
             try {
                 String resumeCursor;
                 if (request.getSinceCursor().isBlank()) {

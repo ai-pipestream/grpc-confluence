@@ -1016,6 +1016,31 @@ Routes: GET /rest/api/search (`SearchContent`), GET /rest/api/search/user
 Not proven against a live site: the shapes above come from the v1 document
 and fake-server tests.
 
+### Forge product events (ConfluenceEvent)
+
+Source: the Forge Confluence events reference
+(`developer.atlassian.com/platform/forge/events-reference/confluence/`),
+as `ForgeEventQueue.event` maps each queued event. Page, live doc, blog
+post, whiteboard, database, Smart Link and folder events share one payload.
+
+| Payload property | Proto field | Mapped? |
+|---|---|---|
+| `eventType` | `ConfluenceEvent.event_type`; its action part `action` (`ConfluenceEventAction`, including `INITIALIZED`, `STARTED`, `SNAPSHOTTED`, `PUBLISHED` of live docs), its object part `object` | yes |
+| `atlassianId` | `actor_account_id` | yes |
+| `eventCreatedDate` | `occurred_at` | yes |
+| `selfGenerated` | `self_generated` | yes |
+| `suppressNotifications` | | not mapped: a notification setting, not a change |
+| `updateTrigger` | `update_trigger` | yes |
+| `content.id`, `type`, `title`, `version.number` | `content_id`, `content_type`, `title`, `version_number` | yes |
+| `content.subType` (`live`) | `content_sub_type` | yes |
+| `content.space.id`, `key` (and `space` of space events) | `space_id`, `space_key` | yes |
+| `content.status`, `history`, `version.by`, `version.when` | | not mapped: the event is resolved by re-reading the item, whose record carries them |
+| `prevContent.parentId` (moved) | `previous_parent_id` | yes |
+| `originContentId` (copied) | `origin_content_id` | yes |
+| `oldSortedChildPageIds`, `newSortedChildPageIds` (children_reordered) | | not mapped: the re-read page carries its position |
+| `label.id`, `label.name` | `label_id`, `label_name` | yes |
+| `attachment.container`, `comment.container` (`id`, `type`) | `container_id`, `container_type` | yes |
+
 ### ClassificationLevel
 
 Routes: GET /classification-levels, GET /pages/{id}/classification-level, GET /spaces/{id}/classification-level/default

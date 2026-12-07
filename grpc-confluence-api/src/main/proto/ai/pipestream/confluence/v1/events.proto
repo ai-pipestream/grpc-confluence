@@ -114,10 +114,16 @@ enum ConfluenceEventAction {
   CONFLUENCE_EVENT_ACTION_ARCHIVED = 11;
   // unarchived.
   CONFLUENCE_EVENT_ACTION_UNARCHIVED = 12;
-  // published (live docs).
+  // published: a live doc was converted to a page.
   CONFLUENCE_EVENT_ACTION_PUBLISHED = 13;
   // children_reordered.
   CONFLUENCE_EVENT_ACTION_CHILDREN_REORDERED = 14;
+  // initialized: a live doc was created.
+  CONFLUENCE_EVENT_ACTION_INITIALIZED = 15;
+  // started: the first editing session of a live doc ended.
+  CONFLUENCE_EVENT_ACTION_STARTED = 16;
+  // snapshotted: a later editing session of a live doc ended.
+  CONFLUENCE_EVENT_ACTION_SNAPSHOTTED = 17;
 }
 
 // What kind of object a Confluence product event is about.
@@ -194,4 +200,11 @@ message ConfluenceEvent {
   string container_type = 18;
   // Label id, for label events.
   string label_id = 19;
+  // Subtype of the content Confluence reported: "live" for a live doc;
+  // empty for anything else.
+  string content_sub_type = 20;
+  // Why Confluence sent an update (`updateTrigger`, for example edit_page),
+  // for the update events and the live doc started, snapshotted and
+  // published events; empty when absent.
+  string update_trigger = 21;
 }

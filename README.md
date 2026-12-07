@@ -98,6 +98,8 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # CONFLUENCE_CHANGE_RETRY_INITIAL_SECONDS=15
 # CONFLUENCE_CHANGE_RETRY_MAX_DELAY_SECONDS=900
 # CONFLUENCE_CHANGE_RETRY_MAX_ATTEMPTS=10
+# optional: pages and blog posts per WatchChanges pass whose comments and attachments are listed to find deletes
+# CONFLUENCE_RECONCILE_CONTAINERS=100
 CONFLUENCE_GRPC_PORT=9095
 # optional: the most bytes in one message of a download stream; a larger chunk_bytes is lowered to it
 # CONFLUENCE_DOWNLOAD_MAX_CHUNK_BYTES=4194299
@@ -199,6 +201,24 @@ two passes is sent once. A label change moves no version and no
 Forge `avi:confluence:added:label` and `removed:label` events, and a removed
 label is sent as a delete of its `page:<id>/label/<label id>` record. Any
 refused or unreadable page of the search fails the pass.
+
+`WatchChanges` finds deletes without the Forge app. Each stream keeps in
+memory what it has sent and what its passes' listings showed (spaces, pages
+and blog posts per space, the whiteboards, databases, folders and Smart
+Links below every page, and the root comments and attachments of each page
+or blog post). Once a pass has listed everything it covers, every known
+item its scope no longer lists is sent as a delete (identity only, with
+the pass's source and cursor, no `modified_at`), before the pass completes: trashed,
+purged and deleted items alike, and anything the service user can no longer
+view. Comments and attachments are listed for the pages and blog posts the
+pass crawls in full and, for the rest, in a window of at most
+`CONFLUENCE_RECONCILE_CONTAINERS` (default 100) per pass, three list calls
+each, continuing in id order where the last pass stopped. A listing that
+fails fails the pass, and a failed pass sends no delete; a tree listing
+that answers 404 keeps that pass from deleting tree items. A stream opened
+with a resume cursor finds deletes from its second pass on; deletes made
+while no stream was open are not sent (a full `Sync` still reconciles the
+ledger and the outputs). Comment replies are not tracked.
 
 With the Kafka sink on, every change and snapshot of a pass has to reach
 its topic. The producer retries on its own (`delivery.timeout.ms`); a record

@@ -23,6 +23,17 @@ option java_package = "ai.pipestream.confluence.v1";
 // is not sent again. Label changes are not visible to CQL and arrive only
 // through the queue's label events.
 //
+// Deletes are found with or without the queue: the stream remembers what it
+// sent and what its passes listed, and once a pass has listed everything it
+// covers, each remembered space, page, blog post, whiteboard, database,
+// folder, Smart Link, comment or attachment that its scope no longer lists
+// is sent as a CHANGE_OPERATION_DELETE before the pass completes. A pass
+// whose listing failed fails and sends no delete. The comments and
+// attachments of pages and blog posts the pass did not crawl in full are
+// listed a window at a time, so a deleted comment or attachment can take
+// several passes to be found. The memory is the stream's own: a stream
+// opened with a resume cursor finds deletes from its second pass on.
+//
 // A queue feeds one stream. An event one stream has acknowledged is not
 // delivered to another, so two streams on one queue each get part of the
 // events; the Sync passes of each still cover everything.

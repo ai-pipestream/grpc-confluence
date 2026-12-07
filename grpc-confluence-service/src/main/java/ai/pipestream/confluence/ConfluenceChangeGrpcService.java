@@ -67,6 +67,8 @@ public final class ConfluenceChangeGrpcService
     private final ForgeEventQueue queue;
     private final Clock clock;
     private final RereadRetry retry;
+    /** The delete window of each stream's {@link ContentInventory}. */
+    private final int reconcileContainers;
     /** The failed re-reads of each queued event still waiting, by queue key. */
     private final java.util.Map<String, Attempts> attempts =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -95,10 +97,31 @@ public final class ConfluenceChangeGrpcService
      */
     ConfluenceChangeGrpcService(ConfluenceGrpcService confluence, ForgeEventQueue queue,
             Clock clock, RereadRetry retry) {
+        this(confluence, queue, clock, retry, ContentInventory.DEFAULT_RECONCILE_CONTAINERS);
+    }
+
+    /**
+     * Creates the service with an explicit retry policy and delete window.
+     *
+     * @param confluence the read service whose Sync each pass runs
+     * @param queue the Forge event queue; {@code null} = timer passes only
+     * @param clock time source
+     * @param retry when a failed re-read is tried again, and how often
+     * @param reconcileContainers the most pages and blog posts per pass whose
+     *        comments and attachments are listed to find deletes although the
+     *        pass did not crawl them ({@link ContentInventory#windowSize()})
+     */
+    ConfluenceChangeGrpcService(ConfluenceGrpcService confluence, ForgeEventQueue queue,
+            Clock clock, RereadRetry retry, int reconcileContainers) {
         this.confluence = confluence;
         this.queue = queue;
         this.clock = clock;
         this.retry = java.util.Objects.requireNonNull(retry, "retry");
+        if (reconcileContainers < 1) {
+            throw new IllegalArgumentException(ContentInventory.ENV_RECONCILE_CONTAINERS
+                    + " must be at least 1");
+        }
+        this.reconcileContainers = reconcileContainers;
     }
 
     /** The failed attempts of one queued event, and the earliest time of the next. */
@@ -131,7 +154,8 @@ public final class ConfluenceChangeGrpcService
         }
         Context context = Context.current();
         Emitter out = new Emitter(observer, request.getResumeCursor().isBlank()
-                ? request.getSync().getSinceCursor() : request.getResumeCursor());
+                ? request.getSync().getSinceCursor() : request.getResumeCursor(),
+                new ContentInventory(reconcileContainers));
         try {
             Instant nextPass = request.getSkipInitialPass() ? clock.instant().plus(poll)
                     : clock.instant();
@@ -202,7 +226,7 @@ public final class ConfluenceChangeGrpcService
         AtomicReference<String> next = new AtomicReference<>();
         String resume = out.cursor();
         confluence.sync(scope.toBuilder().setSinceCursor(resume).setCqlChangeStep(true).build(),
-                new StreamObserver<>() {
+                new StreamObserver<SyncResponse>() {
             @Override
             public void onNext(SyncResponse value) {
                 switch (value.getEventCase()) {
@@ -229,7 +253,7 @@ public final class ConfluenceChangeGrpcService
             public void onCompleted() {
                 // The resume cursor arrived in onNext.
             }
-        });
+        }, out.inventory());
         if (failure.get() != null) {
             throw failure.get();
         }
@@ -691,9 +715,24 @@ public final class ConfluenceChangeGrpcService
         private final java.util.Map<String, Timestamp> modifiedSent =
                 new java.util.concurrent.ConcurrentHashMap<>();
 
+        /** What the stream's sent changes and its passes' listings show to exist. */
+        private final ContentInventory inventory;
+
         Emitter(StreamObserver<WatchChangesResponse> observer, String cursor) {
+            this(observer, cursor,
+                    new ContentInventory(ContentInventory.DEFAULT_RECONCILE_CONTAINERS));
+        }
+
+        Emitter(StreamObserver<WatchChangesResponse> observer, String cursor,
+                ContentInventory inventory) {
             this.observer = observer;
             this.cursor = cursor;
+            this.inventory = inventory;
+        }
+
+        /** What this stream knows to exist; its passes find deletes against it. */
+        ContentInventory inventory() {
+            return inventory;
         }
 
         String cursor() {
@@ -706,6 +745,7 @@ public final class ConfluenceChangeGrpcService
 
         void change(ConfluenceChange change) {
             send(WatchChangesResponse.newBuilder().setChange(change));
+            inventory.sent(change);
         }
 
         /**

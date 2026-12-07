@@ -180,6 +180,8 @@ final class ForgeEventQueue {
                 .setObject(object(object))
                 .setContentId(text(subject.path("id")))
                 .setContentType(subject.path("type").asText(""))
+                .setContentSubType(subject.path("subType").asText(""))
+                .setUpdateTrigger(event.path("updateTrigger").asText(""))
                 .setTitle(subject.path("title").asText(subject.path("name").asText("")))
                 .setVersionNumber(subject.path("version").path("number").asInt(0))
                 .setActorAccountId(event.path("atlassianId").asText(""))
@@ -233,6 +235,9 @@ final class ForgeEventQueue {
             case "unarchived" -> ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_UNARCHIVED;
             case "published" -> ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_PUBLISHED;
             case "children_reordered" -> ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_CHILDREN_REORDERED;
+            case "initialized" -> ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_INITIALIZED;
+            case "started" -> ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_STARTED;
+            case "snapshotted" -> ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_SNAPSHOTTED;
             default -> ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_UNSPECIFIED;
         };
     }
