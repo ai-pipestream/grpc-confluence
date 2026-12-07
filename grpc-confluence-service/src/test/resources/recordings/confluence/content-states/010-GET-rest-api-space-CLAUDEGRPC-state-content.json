@@ -28,39 +28,39 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "id" : "44007453",
+          "id" : "44171327",
           "type" : "page",
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/44007453",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/44171327",
           "base64EncodedAri" : "opaque-4",
           "status" : "current",
-          "title" : "pipestream-live-write-20261207T160056Z-0faccacc states",
+          "title" : "pipestream-live-write-20261207T183232Z-f43190e9 states",
           "macroRenderedOutput" : { },
           "extensions" : {
-            "position" : 1286
+            "position" : 1520
           },
           "_expandable" : {
             "container" : "/rest/api/space/CLAUDEGRPC",
             "metadata" : "",
-            "restrictions" : "/rest/api/content/44007453/restriction/byOperation",
-            "history" : "/rest/api/content/44007453/history",
+            "restrictions" : "/rest/api/content/44171327/restriction/byOperation",
+            "history" : "/rest/api/content/44171327/history",
             "body" : "",
             "version" : "",
-            "descendants" : "/rest/api/content/44007453/descendant",
+            "descendants" : "/rest/api/content/44171327/descendant",
             "space" : "/rest/api/space/CLAUDEGRPC",
             "childTypes" : "",
             "schedulePublishInfo" : "",
             "operations" : "",
             "schedulePublishDate" : "",
-            "children" : "/rest/api/content/44007453/child",
+            "children" : "/rest/api/content/44171327/child",
             "ancestors" : "",
             "draftVersion" : ""
           },
           "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/api/content/44007453",
-            "tinyui" : "/x/HYCfAg",
-            "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/44007453",
-            "webui" : "/spaces/CLAUDEGRPC/pages/44007453/pipestream-live-write-20261207T160056Z-0faccacc+states",
-            "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/44007453"
+            "self" : "https://site-1.example.invalid/wiki/rest/api/content/44171327",
+            "tinyui" : "/x/PwCiAg",
+            "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/44171327",
+            "webui" : "/spaces/CLAUDEGRPC/pages/44171327/pipestream-live-write-20261207T183232Z-f43190e9+states",
+            "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/44171327"
           }
         } ],
         "start" : 0,

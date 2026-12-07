@@ -1,11 +1,11 @@
 {
   "scenario" : "mutate",
-  "sequence" : 2,
+  "sequence" : 4,
   "unordered" : 1,
   "request" : {
     "method" : "PUT",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/43647014",
+    "path" : "/wiki/api/v2/pages/43188312",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -14,9 +14,9 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "id" : "43647014",
+        "id" : "43188312",
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T160056Z-0faccacc retitled",
+        "title" : "pipestream-live-write-20261207T183232Z-f43190e9 retitled",
         "body" : {
           "representation" : "storage",
           "value" : "<p>stale</p>"

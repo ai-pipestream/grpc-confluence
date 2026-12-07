@@ -7,7 +7,7 @@
     "path" : "/wiki/rest/api/settings/lookandfeel/custom",
     "query" : [ {
       "name" : "spaceKey",
-      "value" : "LW0FACCACC"
+      "value" : "LWF43190E9"
     } ],
     "headers" : {
       "accept" : "application/json"

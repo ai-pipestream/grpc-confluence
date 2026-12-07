@@ -25,19 +25,19 @@
           "roleId" : "6820786b-b8db-4102-b789-dcb45cba7c83",
           "principal" : {
             "principalType" : "USER",
-            "principalId" : "account-5"
-          }
-        }, {
-          "roleId" : "6820786b-b8db-4102-b789-dcb45cba7c83",
-          "principal" : {
-            "principalType" : "USER",
-            "principalId" : "account-4"
+            "principalId" : "account-3"
           }
         }, {
           "roleId" : "6820786b-b8db-4102-b789-dcb45cba7c83",
           "principal" : {
             "principalType" : "USER",
             "principalId" : "account-2"
+          }
+        }, {
+          "roleId" : "6820786b-b8db-4102-b789-dcb45cba7c83",
+          "principal" : {
+            "principalType" : "USER",
+            "principalId" : "account-4"
           }
         }, {
           "roleId" : "0c103ff5-44d0-4b2a-b80d-8690442c95f0",
@@ -49,7 +49,7 @@
           "roleId" : "6820786b-b8db-4102-b789-dcb45cba7c83",
           "principal" : {
             "principalType" : "USER",
-            "principalId" : "account-3"
+            "principalId" : "account-5"
           }
         }, {
           "roleId" : "6820786b-b8db-4102-b789-dcb45cba7c83",

@@ -4,7 +4,7 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/space/LW0FACCACC",
+    "path" : "/wiki/rest/api/space/LWF43190E9",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,10 +18,10 @@
     },
     "body" : {
       "json" : {
-        "id" : "43941973",
-        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/43941973",
+        "id" : "44236896",
+        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/44236896",
         "links" : {
-          "status" : "/rest/api/longtask/43941973"
+          "status" : "/rest/api/longtask/44236896"
         }
       }
     }

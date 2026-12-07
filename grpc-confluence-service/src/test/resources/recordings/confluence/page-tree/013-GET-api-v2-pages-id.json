@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/44073000",
+    "path" : "/wiki/api/v2/pages/43876669",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -24,23 +24,23 @@
     },
     "body" : {
       "json" : {
-        "authorId" : "account-1",
         "parentType" : null,
+        "authorId" : "account-1",
+        "spaceId" : "7798786",
         "parentId" : null,
         "ownerId" : "account-1",
-        "createdAt" : "2026-12-07T16:02:16.012Z",
+        "createdAt" : "2026-12-07T18:33:42.673Z",
         "lastOwnerId" : null,
         "position" : null,
-        "id" : "44073000",
+        "id" : "43876669",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T16:02:16.012Z",
+          "createdAt" : "2026-12-07T18:33:42.673Z",
           "ncsStepVersion" : "1"
         },
-        "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
@@ -48,12 +48,12 @@
           }
         },
         "status" : "trashed",
-        "title" : "pipestream-live-write-20261207T160056Z-0faccacc tree b",
+        "title" : "pipestream-live-write-20261207T183232Z-f43190e9 tree b",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/44073000",
-          "webui" : "/spaces/CLAUDEGRPC/pages/44073000/pipestream-live-write-20261207T160056Z-0faccacc+tree+b",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/44073000",
-          "tinyui" : "/x/KICgAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43876669",
+          "webui" : "/spaces/CLAUDEGRPC/pages/43876669/pipestream-live-write-20261207T183232Z-f43190e9+tree+b",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43876669",
+          "tinyui" : "/x/PYGdAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

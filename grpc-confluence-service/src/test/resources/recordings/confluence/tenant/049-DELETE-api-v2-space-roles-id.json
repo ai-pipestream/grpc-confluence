@@ -4,7 +4,7 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/space-roles/98d99add-bf4c-488d-bcda-f8660c02527a",
+    "path" : "/wiki/api/v2/space-roles/392f1f65-62df-41ea-b9d7-5322eacdbccd",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,7 +18,7 @@
     },
     "body" : {
       "json" : {
-        "taskId" : "43122699"
+        "taskId" : "43122794"
       }
     }
   }

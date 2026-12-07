@@ -14,10 +14,10 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-write-20261207T160056Z-0faccacc blog",
+        "title" : "pipestream-live-write-20261207T183232Z-f43190e9 blog",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>blog REDACTME pipestream-live-write-20261207T160056Z-0faccacc</p>"
+          "value" : "<p>blog REDACTME pipestream-live-write-20261207T183232Z-f43190e9</p>"
         }
       }
     }
@@ -30,30 +30,30 @@
     "body" : {
       "json" : {
         "authorId" : "account-1",
-        "createdAt" : "2026-12-07T16:01:40.815Z",
+        "createdAt" : "2026-12-07T18:33:07.596Z",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T16:01:40.815Z",
+          "createdAt" : "2026-12-07T18:33:07.596Z",
           "ncsStepVersion" : "1"
         },
-        "id" : "43286601",
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>blog REDACTME pipestream-live-write-20261207T160056Z-0faccacc</p>"
+            "value" : "<p>blog REDACTME pipestream-live-write-20261207T183232Z-f43190e9</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T160056Z-0faccacc blog",
+        "title" : "pipestream-live-write-20261207T183232Z-f43190e9 blog",
+        "id" : "43352134",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/blog/edit-v2/43286601",
-          "webui" : "/spaces/CLAUDEGRPC/blog/2026/12/07/43286601/pipestream-live-write-20261207T160056Z-0faccacc+blog",
-          "edituiv2" : "/spaces/CLAUDEGRPC/blog/edit-v2/43286601",
-          "tinyui" : "/x/SYCUAg",
+          "editui" : "/spaces/CLAUDEGRPC/blog/edit-v2/43352134",
+          "webui" : "/spaces/CLAUDEGRPC/blog/2026/12/07/43352134/pipestream-live-write-20261207T183232Z-f43190e9+blog",
+          "edituiv2" : "/spaces/CLAUDEGRPC/blog/edit-v2/43352134",
+          "tinyui" : "/x/RoCVAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

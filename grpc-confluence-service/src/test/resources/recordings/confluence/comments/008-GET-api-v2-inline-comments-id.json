@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/inline-comments/43941936",
+    "path" : "/wiki/api/v2/inline-comments/42762548",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -21,33 +21,33 @@
     },
     "body" : {
       "json" : {
-        "id" : "43941936",
+        "id" : "42762548",
         "status" : "current",
-        "title" : "Re: pipestream-live-write-20261207T160056Z-0faccacc retitled",
-        "pageId" : "43647014",
+        "title" : "Re: pipestream-live-write-20261207T183232Z-f43190e9 retitled",
+        "pageId" : "43188312",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T16:01:30.186Z",
+          "createdAt" : "2026-12-07T18:32:57.462Z",
           "contributorIds" : [ ]
         },
         "resolutionStatus" : "open",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>inline pipestream-live-write-20261207T160056Z-0faccacc</p>"
+            "value" : "<p>inline pipestream-live-write-20261207T183232Z-f43190e9</p>"
           }
         },
         "properties" : {
-          "inlineMarkerRef" : "6273b302-4df9-45f9-8334-77638be3076c",
+          "inlineMarkerRef" : "173f93b3-0ac8-4918-af71-c29de5b108dd",
           "inlineOriginalSelection" : "inlinetarget",
           "inline-original-selection" : "inlinetarget",
-          "inline-marker-ref" : "6273b302-4df9-45f9-8334-77638be3076c"
+          "inline-marker-ref" : "173f93b3-0ac8-4918-af71-c29de5b108dd"
         },
         "_links" : {
-          "webui" : "/spaces/CLAUDEGRPC/pages/43647014/pipestream-live-write-20261207T160056Z-0faccacc+retitled?focusedCommentId=43941936",
+          "webui" : "/spaces/CLAUDEGRPC/pages/43188312/pipestream-live-write-20261207T183232Z-f43190e9+retitled?focusedCommentId=42762548",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

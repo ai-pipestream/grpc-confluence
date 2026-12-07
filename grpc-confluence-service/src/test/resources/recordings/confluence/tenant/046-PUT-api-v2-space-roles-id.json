@@ -4,7 +4,7 @@
   "request" : {
     "method" : "PUT",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/space-roles/98d99add-bf4c-488d-bcda-f8660c02527a",
+    "path" : "/wiki/api/v2/space-roles/392f1f65-62df-41ea-b9d7-5322eacdbccd",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -13,7 +13,7 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "name" : "lw-0faccacc",
+        "name" : "lw-f43190e9",
         "description" : "live write run, edited",
         "spacePermissions" : [ "read/space" ]
       }
@@ -26,9 +26,9 @@
     },
     "body" : {
       "json" : {
-        "id" : "98d99add-bf4c-488d-bcda-f8660c02527a",
+        "id" : "392f1f65-62df-41ea-b9d7-5322eacdbccd",
         "type" : "CUSTOM",
-        "name" : "lw-0faccacc",
+        "name" : "lw-f43190e9",
         "description" : "live write run, edited",
         "taskId" : null
       }

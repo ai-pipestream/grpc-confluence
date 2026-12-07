@@ -5,7 +5,7 @@
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/43647014/label",
+    "path" : "/wiki/rest/api/content/43188312/label",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -28,14 +28,14 @@
       "json" : {
         "results" : [ {
           "prefix" : "global",
+          "name" : "live-write-f43190e9-b",
+          "id" : "43516036",
+          "label" : "live-write-f43190e9-b"
+        }, {
+          "prefix" : "global",
           "name" : "live-write-mutate",
           "id" : "28770311",
           "label" : "live-write-mutate"
-        }, {
-          "prefix" : "global",
-          "name" : "live-write-0faccacc-b",
-          "id" : "43778077",
-          "label" : "live-write-0faccacc-b"
         } ],
         "start" : 0,
         "limit" : 200,

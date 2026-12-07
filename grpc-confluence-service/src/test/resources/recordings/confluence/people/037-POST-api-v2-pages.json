@@ -15,8 +15,8 @@
       "json" : {
         "spaceId" : "7798786",
         "status" : "draft",
-        "title" : "pipestream-live-write-20261207T160056Z-0faccacc legacy draft",
-        "parentId" : "43155469",
+        "title" : "pipestream-live-write-20261207T183232Z-f43190e9 legacy draft",
+        "parentId" : "43024528",
         "body" : {
           "representation" : "storage",
           "value" : "<p>a draft to publish</p>"
@@ -31,22 +31,23 @@
     },
     "body" : {
       "json" : {
-        "authorId" : "account-1",
         "parentType" : "page",
-        "parentId" : "43155469",
+        "authorId" : "account-1",
+        "spaceId" : "7798786",
+        "parentId" : "43024528",
         "ownerId" : "account-1",
+        "createdAt" : "2026-12-07T18:33:52Z",
         "lastOwnerId" : null,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T16:02:25.097Z",
+          "createdAt" : "2026-12-07T18:33:52.000Z",
           "ncsStepVersion" : "1"
         },
-        "position" : 4702,
-        "createdAt" : "2026-12-07T16:02:25.097Z",
-        "spaceId" : "7798786",
+        "position" : 4718,
+        "id" : "43417745",
         "body" : {
           "storage" : {
             "representation" : "storage",
@@ -54,13 +55,12 @@
           }
         },
         "status" : "draft",
-        "title" : "pipestream-live-write-20261207T160056Z-0faccacc legacy draft",
-        "id" : "43909156",
+        "title" : "pipestream-live-write-20261207T183232Z-f43190e9 legacy draft",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43909156?draftShareId=2092e6d6-f3b6-4c81-82eb-12fb7ed11360",
-          "webui" : "/pages/resumedraft.action?draftId=43909156&draftShareId=2092e6d6-f3b6-4c81-82eb-12fb7ed11360",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43909156?draftShareId=2092e6d6-f3b6-4c81-82eb-12fb7ed11360",
-          "tinyui" : "/x/JACeAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43417745?draftShareId=8cb1f0e3-232c-4aa3-a7a0-779a1e2b436c",
+          "webui" : "/pages/resumedraft.action?draftId=43417745&draftShareId=8cb1f0e3-232c-4aa3-a7a0-779a1e2b436c",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43417745?draftShareId=8cb1f0e3-232c-4aa3-a7a0-779a1e2b436c",
+          "tinyui" : "/x/kYCWAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

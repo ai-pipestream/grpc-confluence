@@ -4,7 +4,7 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/spaces/7798786/properties/43024440",
+    "path" : "/wiki/api/v2/spaces/7798786/properties/42959006",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -21,7 +21,7 @@
         "errors" : [ {
           "status" : 404,
           "code" : "NOT_FOUND",
-          "title" : "Cannot delete space property: JsonSpaceProperty{id='JsonContentPropertyId{id=43024440}', key='null', space=ExpandedReference{idProperties={}, of=some(Space{key='null', name='null'})}, version=null}",
+          "title" : "Cannot delete space property: JsonSpaceProperty{id='JsonContentPropertyId{id=42959006}', key='null', space=ExpandedReference{idProperties={}, of=some(Space{key='null', name='null'})}, version=null}",
           "detail" : null
         } ]
       }
