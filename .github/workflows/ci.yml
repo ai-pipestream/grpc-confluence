@@ -941,6 +941,8 @@ jobs:
           echo "gateway v1 current user with no credential: HTTP $status"
           status=$(curl -sS -o "$RUNNER_TEMP/me.json" -w '%{http_code}' -u "$SCOPED_EMAIL:$SCOPED_TOKEN" -H 'Accept: application/json' https://api.atlassian.com/me)
           echo "api.atlassian.com/me: HTTP $status $(jq -r --arg email "$SCOPED_EMAIL" '"email " + (if ((.email // "") | ascii_downcase) == ($email | ascii_downcase) then "matches the secret" else "differs from the secret or is absent" end) + ", type " + (.account_type // "?") + ", status " + (.account_status // "?")' "$RUNNER_TEMP/me.json" 2>/dev/null || true)"
+          status=$(curl -sS -o /dev/null -w '%{http_code}' -u "$ADMIN_EMAIL:$SCOPED_TOKEN" -H 'Accept: application/json' "$gateway/wiki/rest/api/user/current")
+          echo "gateway v1 current user, the scoped token with the admin account email: HTTP $status"
           [ "$SCOPED_EMAIL" = "$ADMIN_EMAIL" ] && echo "the scoped account email equals the admin account email" || echo "the scoped account email differs from the admin account email"
           [ "$SCOPED_EMAIL" = "$(printf '%s' "$SCOPED_EMAIL" | tr -d '[:space:]')" ] || echo "the scoped account email secret contains whitespace"
           [ "$SCOPED_TOKEN" = "$(printf '%s' "$SCOPED_TOKEN" | tr -d '[:space:]')" ] || echo "the scoped token secret contains whitespace"
