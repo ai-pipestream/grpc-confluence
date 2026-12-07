@@ -125,7 +125,8 @@ on the test site and both receive its events, so run one change run at a time.
   Cloud answers 501 (`UNIMPLEMENTED`) for the lists of favourite relations
   and serves a single one; a draft page made through v2 publishes through
   both blueprint routes; the bulk conversion read takes `ids` once for each
-  id; the test site has no theme, so `SetSpaceTheme` has nothing to set,
+  id, and the bulk conversion start takes `expand` as one comma-joined text
+  (400 for the array the v1 document types); the test site has no theme, so `SetSpaceTheme` has nothing to set,
   `ResetSpaceTheme` answers 404 and selecting the custom look and feel
   answers 409 ("There is no theme set"), while the custom settings of a
   space are written and reset.

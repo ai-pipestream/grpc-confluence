@@ -1140,7 +1140,7 @@ and the two analytics answers.
 | `AsyncContentBody.value`, `representation` | `BodyConversion.body.body` (`BodyType`) | yes |
 | `embeddedContent[]` (`entityId`, `entityType`, `entity`) | `ConvertedBody.embedded_content` (`EmbeddedContent`; `entity` is a `PropertyValue`) | yes; a property the document does not name is dropped |
 | `webresource` (`keys`, `contexts`, `uris`, `tags`, `superbatch`) | `ConvertedBody.web_resources` (`BodyWebResources`) | yes |
-| `mediaToken` (`collectionIds`, `contentId`, `expiryDateTime`, `fileIds`, `token`) | `ConvertedBody.media_token` (`MediaToken`) | yes; `expiryDateTime` stays text as Confluence writes it: the document gives it no format |
+| `mediaToken` (`collectionIds`, `contentId`, `expiryDateTime`, `fileIds`, `token`) | `ConvertedBody.media_token` (`MediaToken`; `expires_at` is a `Timestamp`: the site answers an ISO instant) | yes |
 | `macroRenderedOutput` | | not requested: the document names the expansion, but `ContentBody` and `AsyncContentBody` have no such property |
 | a converted body in `editor2` | | refused: `BodyFormat` does not name it, so the read fails with `INTERNAL` instead of answering without the format |
 | `MacroInstance.name`, `body`, `parameters` | `MacroInstance.name`, `body`, `parameters` (`PropertyObject`) | yes |
@@ -1158,7 +1158,9 @@ document lists no other source, so a wiki or raw body is refused with
 unset, as a read answers them. `StartBodyConversions` takes at most
 10 inputs and `BatchGetBodyConversions` at most 50 ids, as the document
 states. `BatchGetBodyConversions` sends `ids` once for each id: Confluence
-reads comma-joined ids as one id. The conversions, the macro reads and the
+reads comma-joined ids as one id. `StartBodyConversions` sends `expand` of
+an input as one comma-joined text: Confluence answers 400 to the array the
+document types (read coverage runs 47866202650 and 47867195372). The conversions, the macro reads and the
 look and feel of a space were recorded on the test site (live write run
 47860849844); the audit, theme and system info shapes come from the v1
 document and the read coverage run, which records nothing.
