@@ -28,6 +28,72 @@ public interface ChangeSink {
     void emit(ConfluenceChange change);
 
     /**
+     * Where a record a pass emits sits in the site.
+     *
+     * @param spaceId the id of the space the record is in; empty when the
+     *        record belongs to no space or the pass does not know it
+     * @param ownerKind the kind of the content item the record hangs on, as
+     *        entity ids name it ({@code page}, {@code blogpost}); empty when
+     *        there is none
+     * @param ownerId the id of that item; empty when there is none
+     */
+    record Origin(String spaceId, String ownerKind, String ownerId) {
+
+        /** A record of no space. */
+        public static final Origin NONE = new Origin("", "", "");
+
+        /**
+         * A record of a space that hangs on no content item.
+         *
+         * @param spaceId the space id
+         * @return the origin
+         */
+        public static Origin ofSpace(String spaceId) {
+            return new Origin(spaceId, "", "");
+        }
+
+        /**
+         * This origin's space, for a record on a content item.
+         *
+         * @param kind the kind of the item
+         * @param id the id of the item
+         * @return the origin
+         */
+        public Origin on(String kind, String id) {
+            return new Origin(spaceId, kind, id);
+        }
+    }
+
+    /**
+     * One upsert or delete with where the record sits. The default leaves
+     * the origin out.
+     *
+     * @param change the change to emit
+     * @param origin the space and the content item of the record
+     */
+    default void emit(ConfluenceChange change, Origin origin) {
+        emit(change);
+    }
+
+    /** What a pass could not list because the site does not serve the route. */
+    enum Gap {
+        /** The children of a content item or one of them: whiteboards, databases, folders and Smart Links may be missing. */
+        TREE,
+        /** The fields or entries of a database. */
+        DATABASE_DATA
+    }
+
+    /**
+     * A listing of the running sweep was skipped, so the sweep does not hold
+     * everything of the kinds the gap names. The default ignores it.
+     *
+     * @param origin the space the listing belongs to
+     * @param gap what is missing
+     */
+    default void skipped(Origin origin, Gap gap) {
+    }
+
+    /**
      * The full-sync marker for one completed space crawl.
      *
      * @param snapshot the snapshot to emit

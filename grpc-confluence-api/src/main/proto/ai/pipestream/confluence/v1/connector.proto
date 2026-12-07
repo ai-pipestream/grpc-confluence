@@ -63,3 +63,18 @@ message DiscoverOptions {
   // Include each space's icon.
   bool include_icon = 10;
 }
+
+// Options of ACTION_EXTRACT, for every kind a pass emits.
+message ExtractOptions {
+  // Space keys to cover, beside the spaces ExtractRequest.scope names. With
+  // neither, the pass covers the connection's space_keys.
+  repeated string space_keys = 1;
+  // Body representation read for pages, blog posts and comments:
+  // STORAGE_XHTML or ATLAS_DOC_FORMAT. UNSPECIFIED = the connection's
+  // body_format. Another format than the connection's marks those entities
+  // partial.
+  BodyFormat body_format = 2;
+  // On a pass from a cursor, also search with CQL for the comments and
+  // attachments changed since the cursor (Sync's cql_change_step).
+  bool cql_change_step = 3;
+}

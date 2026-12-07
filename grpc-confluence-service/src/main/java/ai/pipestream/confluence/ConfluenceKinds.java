@@ -4,15 +4,18 @@ import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.confluence.v1.DiscoverOptions;
+import ai.pipestream.confluence.v1.ExtractOptions;
 import ai.pipestream.integration.v1.Action;
 import ai.pipestream.integration.v1.ActionSupport;
 import ai.pipestream.integration.v1.ConnectorDescriptor;
 import ai.pipestream.integration.v1.EntityKind;
+import ai.pipestream.integration.v1.KindCapabilities;
 import ai.pipestream.integration.v1.KindRole;
 import com.google.protobuf.DescriptorProtos.FileDescriptorSet;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.Descriptors.FileDescriptor;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -39,7 +42,61 @@ final class ConfluenceKinds {
     private static final Set<String> CONTENT_OF_THE_SITE = Set.of(SPACE, "classification_level", "app_property",
             "data_policy", "admin_key");
 
+    /** The kinds an Extract pass emits. */
+    static final Set<String> EXTRACTED = Set.of(SPACE, "page", "blog_post", "comment", "attachment", "label",
+            "whiteboard", "database", "folder", "smart_link", "content_property", "space_property",
+            "database_entry", "database_field_definition", "content_permission", "restriction_state",
+            "access_chain", "space_access", "space_permission_assignment", "space_role_assignment", "user",
+            "group", "group_member");
+
+    /** The kinds a pass with security sets {@code Entity.access} on, beside the access controls. */
+    private static final Set<String> GUARDED_CONTENT = Set.of(SPACE, "page", "blog_post", "comment", "attachment",
+            "label", "whiteboard", "database", "folder", "smart_link", "content_property", "space_property",
+            "database_entry", "database_field_definition");
+    /** The kinds {@code Entity.parents} of a kind may name. */
+    private static final Map<String, List<String>> PARENT_KINDS = Map.ofEntries(
+            Map.entry("page", List.of(SPACE, "page", "whiteboard", "database", "folder", "smart_link")),
+            Map.entry("whiteboard", List.of(SPACE, "page", "whiteboard", "database", "folder", "smart_link")),
+            Map.entry("database", List.of(SPACE, "page", "whiteboard", "database", "folder", "smart_link")),
+            Map.entry("folder", List.of(SPACE, "page", "whiteboard", "database", "folder", "smart_link")),
+            Map.entry("smart_link", List.of(SPACE, "page", "whiteboard", "database", "folder", "smart_link")),
+            Map.entry("blog_post", List.of(SPACE)),
+            Map.entry("comment", List.of("page", "blog_post", "comment", "attachment", "custom_content", SPACE)),
+            Map.entry("attachment", List.of("page", "blog_post", "custom_content", SPACE)),
+            Map.entry("label", List.of("page", "blog_post", SPACE)),
+            Map.entry("content_property", List.of("page", "blog_post", SPACE)),
+            Map.entry("space_property", List.of(SPACE)),
+            Map.entry("database_entry", List.of("database")),
+            Map.entry("database_field_definition", List.of("database")),
+            Map.entry("content_permission", List.of("page", "blog_post", "whiteboard", "database", "folder")),
+            Map.entry("restriction_state", List.of("page", "blog_post", "whiteboard", "database", "folder")),
+            Map.entry("access_chain", List.of("page", "blog_post", "whiteboard", "database", "folder")),
+            Map.entry("space_access", List.of(SPACE)),
+            Map.entry("space_permission_assignment", List.of(SPACE)),
+            Map.entry("space_role_assignment", List.of(SPACE)),
+            Map.entry("group_member", List.of("group")));
+
     private ConfluenceKinds() {
+    }
+
+    /**
+     * Whether entities of a kind live in a space and carry it as their scope.
+     *
+     * @param kind the kind id
+     * @return true for the content and access controls of a space
+     */
+    static boolean scoped(String kind) {
+        return CONTENT_OF_A_SPACE.contains(kind) || ACCESS_CONTROLS.contains(kind);
+    }
+
+    /**
+     * Whether a pass that reads security sets {@code Entity.access} on a kind.
+     *
+     * @param kind the kind id
+     * @return true for the access controls and the content they guard
+     */
+    static boolean reportsAccess(String kind) {
+        return ACCESS_CONTROLS.contains(kind) || GUARDED_CONTENT.contains(kind);
     }
 
     /**
@@ -69,17 +126,30 @@ final class ConfluenceKinds {
                 .setDisplayName(variant.getMessageType().getName())
                 .setPayloadType(variant.getMessageType().getFullName())
                 .setRole(role(id))
-                .setScoped(CONTENT_OF_A_SPACE.contains(id) || ACCESS_CONTROLS.contains(id))
+                .setScoped(scoped(id))
+                .addAllParentKinds(PARENT_KINDS.getOrDefault(id, List.of()))
+                .setCapabilities(KindCapabilities.newBuilder().setReportsAccess(reportsAccess(id)))
                 .setTopLevel(id.equals(SPACE))
                 .setBinary(id.equals("attachment"));
         if (id.equals(SPACE)) {
             kind.addActions(ActionSupport.newBuilder().setAction(Action.ACTION_DISCOVER)
                     .setOptionsType(DiscoverOptions.getDescriptor().getFullName()));
         }
+        if (EXTRACTED.contains(id)) {
+            kind.addActions(ActionSupport.newBuilder().setAction(Action.ACTION_EXTRACT)
+                    .setOptionsType(ExtractOptions.getDescriptor().getFullName()));
+        }
         return kind.build();
     }
 
-    private static KindRole role(String kind) {
+    /**
+     * The role of a kind.
+     *
+     * @param kind the kind id
+     * @return its role
+     * @throws IllegalStateException when the kind has none
+     */
+    static KindRole role(String kind) {
         if (ACCESS_CONTROLS.contains(kind)) {
             return KindRole.KIND_ROLE_ACCESS_CONTROL;
         }
