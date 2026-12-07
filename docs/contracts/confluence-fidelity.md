@@ -1070,8 +1070,8 @@ Checked against the v1 document's `ContentStateResponse`, `ContentState`,
 Request properties with no field: `AttachmentPropertiesUpdateBody.status`
 and `extensions` (the document gives them no meaning for this route), and
 `contentMode: null` of the space settings update (UNSPECIFIED leaves the
-mode as it is). The shapes above come from the v1 document and fake-server
-tests until the live write run.
+mode as it is). The writes and the reads they check were recorded on the
+test site (live write run 47842370199).
 
 ### REST v1 watches, templates, relations, user properties and blueprint drafts
 
@@ -1107,8 +1107,11 @@ and the `status` query of the publish (always `draft`, its only documented
 value); `ContentTemplateCreate.templateType` (always `page`, the only value
 the update takes). Template bodies are written in storage format only, as
 the document asks. `sourceStatus` and `targetStatus` are `ContentStatus`
-values. A user property value is an object, as the document types it. The shapes above come from the v1 document and fake-server
-tests until the live write run.
+values. A user property value is an object, as the document types it. The
+writes and the reads they check were recorded on the test site (live write
+run 47860849844). Confluence Cloud answers 501 for the list of a user's
+favourites and of who holds a page as one, which the rpcs answer as
+`UNIMPLEMENTED`; a single favourite is created, read and deleted.
 
 ### REST v1 audit log, themes, look and feel, system info, body conversion, macro bodies and analytics
 
@@ -1154,8 +1157,11 @@ document lists no other source, so a wiki or raw body is refused with
 `backgroundImage` and `backgroundSize` of an area as null when they are
 unset, as a read answers them. `StartBodyConversions` takes at most
 10 inputs and `BatchGetBodyConversions` at most 50 ids, as the document
-states. The shapes above come from the v1 document and fake-server tests
-until the live write run.
+states. `BatchGetBodyConversions` sends `ids` once for each id: Confluence
+reads comma-joined ids as one id. The conversions, the macro reads and the
+look and feel of a space were recorded on the test site (live write run
+47860849844); the audit, theme and system info shapes come from the v1
+document and the read coverage run, which records nothing.
 
 ### Forge product events (ConfluenceEvent)
 

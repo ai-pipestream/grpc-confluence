@@ -120,7 +120,15 @@ on the test site and both receive its events, so run one change run at a time.
   space permission removal (400 `InvalidRbacOperationException`), so
   `AddSpacePermission` and `RemoveSpacePermission` are not proven live;
   `SetSpaceCustomContentPermissions` is refused to an API token (400, apps
-  only).
+  only); a content state removal sent right after a state change of the
+  same page can answer 409 (`ABORTED`) and passes on a retry; Confluence
+  Cloud answers 501 (`UNIMPLEMENTED`) for the lists of favourite relations
+  and serves a single one; a draft page made through v2 publishes through
+  both blueprint routes; the bulk conversion read takes `ids` once for each
+  id; the test site has no theme, so `SetSpaceTheme` has nothing to set,
+  `ResetSpaceTheme` answers 404 and selecting the custom look and feel
+  answers 409 ("There is no theme set"), while the custom settings of a
+  space are written and reset.
 - App property rpcs are served to Forge apps only, so they go through the
   Forge `app-api` trigger (`CONFLUENCE_FORGE_APP_URL` /
   `CONFLUENCE_FORGE_APP_SECRET`).

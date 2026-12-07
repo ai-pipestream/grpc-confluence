@@ -1336,6 +1336,7 @@ class ConfluenceLiveCoverageIT {
             skip("GetBodyConversion", "no conversion started");
         } else {
             awaitConversion(started.getAsyncId());
+            mediaTokenExpiry(started.getAsyncId());
             unary("GetBodyConversion", "GetBodyConversion [the task started]",
                     s -> s.getBodyConversion(GetBodyConversionRequest.newBuilder()
                             .setAsyncId(started.getAsyncId()).build()),
@@ -1348,11 +1349,12 @@ class ConfluenceLiveCoverageIT {
                                     + r.getConversion().getBody().getMediaToken()
                                             .getExpiryDateTime() + "\""));
         }
+        BodyConversionInput plain = input.toBuilder().clearExpand().build();
         StartBodyConversionsResponse bulk = unary("StartBodyConversions",
                 "StartBodyConversions [2 bodies]",
-                s -> s.startBodyConversions(StartBodyConversionsRequest.newBuilder().addInputs(input)
-                        .addInputs(input.toBuilder().clearExpand()
-                                .setTo(BodyFormat.BODY_FORMAT_RENDERED_XHTML)).build()),
+                s -> s.startBodyConversions(StartBodyConversionsRequest.newBuilder().addInputs(plain)
+                        .addInputs(plain.toBuilder().setTo(BodyFormat.BODY_FORMAT_RENDERED_XHTML))
+                        .build()),
                 r -> r.getAsyncIdsCount() + " task(s)").response();
         if (bulk == null || bulk.getAsyncIdsCount() == 0) {
             skip("BatchGetBodyConversions", "no conversions started");
@@ -1365,6 +1367,16 @@ class ConfluenceLiveCoverageIT {
                             .map(c -> c.getStatus().name()
                                     .substring("BODY_CONVERSION_STATUS_".length()))
                             .collect(java.util.stream.Collectors.joining(", ")));
+        }
+        for (ConvertedBodyExpansion expansion : List.of(
+                ConvertedBodyExpansion.CONVERTED_BODY_EXPANSION_EMBEDDED_CONTENT,
+                ConvertedBodyExpansion.CONVERTED_BODY_EXPANSION_URIS_CSS,
+                ConvertedBodyExpansion.CONVERTED_BODY_EXPANSION_MEDIA_TOKEN)) {
+            unary("StartBodyConversions", "StartBodyConversions [expand "
+                            + expansion.name().substring("CONVERTED_BODY_EXPANSION_".length()) + "]",
+                    s -> s.startBodyConversions(StartBodyConversionsRequest.newBuilder()
+                            .addInputs(plain.toBuilder().addExpand(expansion)).build()),
+                    r -> r.getAsyncIdsCount() + " task(s)");
         }
         skip("GetMacroBody", "needs a page with a known macro id; read in the write suite");
         skip("ConvertMacroBody", "needs a page with a known macro id; read in the write suite");
@@ -1381,6 +1393,37 @@ class ConfluenceLiveCoverageIT {
                 s -> s.getContentViewers(GetContentViewersRequest.newBuilder().setContentId(pageId)
                         .setFromDate(weekAgo).build()),
                 r -> r.getCount() + " viewer(s)");
+    }
+
+    /** A row that names the form of a media token's expiry time, never the time or the token. */
+    private void mediaTokenExpiry(String asyncId) {
+        try {
+            String expiry = stub().getBodyConversion(GetBodyConversionRequest.newBuilder()
+                    .setAsyncId(asyncId).build()).getConversion().getBody().getMediaToken()
+                    .getExpiryDateTime();
+            String form;
+            if (expiry.isEmpty()) {
+                form = "absent";
+            } else if (expiry.chars().allMatch(Character::isDigit)) {
+                form = expiry.length() + " digits";
+            } else {
+                try {
+                    Instant.parse(expiry);
+                    form = "an ISO instant";
+                } catch (java.time.format.DateTimeParseException e) {
+                    try {
+                        java.time.OffsetDateTime.parse(expiry);
+                        form = "an ISO time with an offset";
+                    } catch (java.time.format.DateTimeParseException e2) {
+                        form = "other text of " + expiry.length() + " characters";
+                    }
+                }
+            }
+            rows.add(new Row("GetBodyConversion", "GetBodyConversion [media token expiry: " + form
+                    + "]", "OK", "", false));
+        } catch (StatusRuntimeException e) {
+            error("GetBodyConversion", "GetBodyConversion [media token expiry]", e);
+        }
     }
 
     /** Waits, for at most 20 seconds, until a conversion task is no longer queued or working. */
