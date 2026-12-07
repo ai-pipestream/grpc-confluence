@@ -1,7 +1,7 @@
 {
   "baseUrl" : "https://site-1.example.invalid/wiki",
   "spaceKey" : "CLAUDEGRPC",
-  "run" : "pipestream-live-write-20261127T183356Z-7e950beb",
+  "run" : "pipestream-live-write-20261207T142947Z-532775f2",
   "admin" : true,
   "customContentType" : null,
   "inviteEmail" : null,
@@ -242,9 +242,109 @@
     "step" : "DeletePage (trash, then purge)",
     "outcome" : "PASS"
   }, {
+    "rpc" : "GetContentStateSettings",
+    "step" : "GetContentStateSettings",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "SetContentState",
+    "step" : "SetContentState (a new state by name and color)",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "GetContentState",
+    "step" : "GetContentState",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "GetAvailableContentStates",
+    "step" : "GetAvailableContentStates",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "ListCustomContentStates",
+    "step" : "ListCustomContentStates",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "ListSpaceContentStates",
+    "step" : "ListSpaceContentStates",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "SetContentState",
+    "step" : "SetContentState (a state the space suggests, by id)",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "ListContentWithState",
+    "step" : "ListContentWithState",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "RemoveContentState",
+    "step" : "RemoveContentState",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "RestoreContentVersion",
+    "step" : "RestoreContentVersion (version 1 becomes the latest)",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "DeleteContentVersion",
+    "step" : "DeleteContentVersion (a historical version)",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "UpdateAttachmentProperties",
+    "step" : "UpdateAttachmentProperties (file name and comment)",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "UploadAttachment",
+    "step" : "UploadAttachment (attachment_id adds a version)",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "MovePage",
+    "step" : "MovePage (before a sibling)",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "MovePage",
+    "step" : "MovePage (append under another page)",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "DeletePageTree",
+    "step" : "DeletePageTree",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "ListLongRunningTasks",
+    "step" : "ListLongRunningTasks",
+    "outcome" : "PASS"
+  }, {
     "rpc" : "CreateSpace",
     "step" : "CreateSpace",
     "outcome" : "PASS"
+  }, {
+    "rpc" : "UpdateSpace",
+    "step" : "UpdateSpace (name and description)",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "GetSpaceSettings",
+    "step" : "GetSpaceSettings",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "UpdateSpaceSettings",
+    "step" : "UpdateSpaceSettings (route override)",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "AddSpaceLabels",
+    "step" : "AddSpaceLabels",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "RemoveSpaceLabel",
+    "step" : "RemoveSpaceLabel",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "RemoveSpacePermission",
+    "step" : "RemoveSpacePermission",
+    "outcome" : "SKIPPED"
+  }, {
+    "rpc" : "AddSpacePermission",
+    "step" : "AddSpacePermission (the removed one again)",
+    "outcome" : "SKIPPED"
+  }, {
+    "rpc" : "SetSpaceCustomContentPermissions",
+    "step" : "SetSpaceCustomContentPermissions",
+    "outcome" : "SKIPPED"
   }, {
     "rpc" : "DeleteSpace",
     "step" : "DeleteSpace",
@@ -294,5 +394,5 @@
     "step" : "DeleteAppProperty",
     "outcome" : "SKIPPED"
   } ],
-  "scenarios" : [ "setup", "pages-adf", "page-lifecycle", "labels", "content-properties", "comments", "attachments", "permissions", "classification", "tasks-redaction", "space-properties", "blog-posts", "custom-content", "tree-nodes", "mutate", "delete-purge", "tenant", "cleanup" ]
+  "scenarios" : [ "setup", "pages-adf", "page-lifecycle", "labels", "content-properties", "comments", "attachments", "permissions", "classification", "tasks-redaction", "space-properties", "blog-posts", "custom-content", "tree-nodes", "mutate", "delete-purge", "content-states", "versions", "attachment-properties", "page-tree", "tenant", "cleanup" ]
 }

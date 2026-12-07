@@ -61,6 +61,10 @@ message Icon {
   string path = 1;
   // Whether the icon is the default icon.
   bool is_default = 2;
+  // Width of the icon in pixels; 0 when Confluence answers none.
+  int32 width = 3;
+  // Height of the icon in pixels; 0 when Confluence answers none.
+  int32 height = 4;
 }
 
 // A Confluence user (the v2 user shape).
@@ -97,4 +101,16 @@ message User {
   bool is_guest = 13;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
+}
+
+// How the site shows anonymous users.
+message AnonymousUser {
+  // The user type Confluence answers ("anonymous").
+  string type = 1;
+  // The display name shown for anonymous users.
+  string display_name = 2;
+  // The profile picture shown for anonymous users.
+  Icon profile_picture = 3;
+  // What an anonymous user may do; read only when asked for.
+  repeated Operation operations = 4;
 }

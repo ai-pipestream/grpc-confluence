@@ -1,0 +1,64 @@
+{
+  "scenario" : "versions",
+  "sequence" : 8,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages/41910345/versions",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "number" : 3,
+          "message" : "live write restore",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T14:21:49.254Z",
+          "page" : {
+            "id" : "41910345",
+            "body" : { },
+            "title" : "pipestream-live-write-20261207T142017Z-9dbe6e89 versions"
+          }
+        }, {
+          "number" : 2,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T14:21:48.943Z",
+          "page" : {
+            "id" : "41910345",
+            "body" : { },
+            "title" : "pipestream-live-write-20261207T142017Z-9dbe6e89 versions"
+          }
+        }, {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T14:21:47.997Z",
+          "page" : {
+            "id" : "41910345",
+            "body" : { },
+            "title" : "pipestream-live-write-20261207T142017Z-9dbe6e89 versions"
+          }
+        } ],
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

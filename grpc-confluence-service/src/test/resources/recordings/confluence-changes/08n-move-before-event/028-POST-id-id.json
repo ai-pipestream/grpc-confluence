@@ -1,0 +1,31 @@
+{
+  "scenario" : "08n-move-before-event",
+  "sequence" : 28,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-2.example.invalid",
+    "path" : "/x1/token-1",
+    "query" : [ ],
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "authorized" : false,
+    "body" : {
+      "json" : {
+        "action" : "ack",
+        "keys" : [ "evt:001796654412843:80beed8c-e2fe-4bdd-864b-e9badbbb23af", "evt:001796654412895:e84617d2-2410-4c99-8c44-b80988f9fef5" ]
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "acked" : 2
+      }
+    }
+  }
+}

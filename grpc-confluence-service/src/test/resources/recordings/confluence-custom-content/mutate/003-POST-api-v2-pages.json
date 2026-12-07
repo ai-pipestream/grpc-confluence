@@ -1,0 +1,69 @@
+{
+  "scenario" : "mutate",
+  "sequence" : 3,
+  "unordered" : 1,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "spaceId" : "7798786",
+        "title" : "pipestream-live-write-20261207T142017Z-9dbe6e89 mutate b",
+        "parentId" : "41255108",
+        "body" : {
+          "representation" : "storage",
+          "value" : "<p>mutate b</p>"
+        }
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "parentType" : "page",
+        "authorId" : "account-1",
+        "parentId" : "41255108",
+        "ownerId" : "account-1",
+        "lastOwnerId" : null,
+        "createdAt" : "2026-12-07T14:21:42.540Z",
+        "position" : 2342,
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T14:21:42.540Z",
+          "ncsStepVersion" : "1"
+        },
+        "id" : "41877565",
+        "spaceId" : "7798786",
+        "body" : {
+          "storage" : {
+            "representation" : "storage",
+            "value" : "<p>mutate b</p>"
+          }
+        },
+        "status" : "current",
+        "title" : "pipestream-live-write-20261207T142017Z-9dbe6e89 mutate b",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41877565",
+          "webui" : "/spaces/CLAUDEGRPC/pages/41877565/pipestream-live-write-20261207T142017Z-9dbe6e89+mutate+b",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41877565",
+          "tinyui" : "/x/PQB-Ag",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

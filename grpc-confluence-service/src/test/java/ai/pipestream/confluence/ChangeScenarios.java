@@ -190,6 +190,8 @@ final class ChangeScenarios {
     private boolean blogRestored;
     private Page liveDoc;
     private boolean rolesSet;
+    private boolean roleChanged;
+    private Page sibling;
     private Page keptPage;
     private Page purgedPage;
     private Page trashedPage;
@@ -262,6 +264,13 @@ final class ChangeScenarios {
                         this::labelRemovedEvent),
                 new Scenario("07-move-page", "UpdatePage (new parent)", this::movePage),
                 new Scenario("08-moved-event", "page moved event resolved", this::movedEvent),
+                new Scenario("08m-move-before", "MovePage (before a page, under its parent)",
+                        this::moveBefore),
+                new Scenario("08n-move-before-event", "page moved event resolved (move with a position)",
+                        this::moveBeforeEvent),
+                new Scenario("08o-move-after", "MovePage (after its sibling)", this::moveAfter),
+                new Scenario("08p-reordered-event", "children reordered event resolved",
+                        this::reorderedEvent),
                 new Scenario("08a-copy-page", "CopyPage", this::copyPage),
                 new Scenario("08b-copied-event", "page copied event resolved", this::copiedEvent),
                 new Scenario("08c-archive-copy", "ArchivePages", this::archiveCopy),
@@ -396,6 +405,12 @@ final class ChangeScenarios {
                         this::setSpaceRoles),
                 new Scenario("45b-space-permissions-event", "space permissions event resolved",
                         this::spacePermissionsEvent),
+                new Scenario("45b1-space-role-change",
+                        "SetSpaceRoleAssignments (own throwaway space, another role for one principal)",
+                        this::changeSpaceRole),
+                new Scenario("45b2-space-role-change-event",
+                        "space permissions event resolved (after a role change)",
+                        this::spaceRoleChangeEvent),
                 new Scenario("45c-pass-setup",
                         "CreatePage, CreateFooterComment, UploadAttachment, CreateFolder (own space)",
                         this::passSetup),
@@ -538,6 +553,63 @@ final class ChangeScenarios {
                 c -> c.getEntity().hasPage() && c.getEntity().getEntityId().equals(page.getId())
                         && c.getEntity().getPage().getParentId().equals(parent.getId()));
         return event(change) + " -> page upsert under the new parent";
+    }
+
+    private String moveBefore() {
+        sibling = stub().createPage(CreatePageRequest.newBuilder().setSpaceId(space.getId())
+                .setParentId(page.getId()).setTitle(run + " sibling")
+                .setBody(storage("<p>Moved by " + run + ".</p>")).build()).getPage();
+        String id = sibling.getId();
+        cleanups.add(() -> purgePage(id));
+        stub().movePage(MovePageRequest.newBuilder().setPageId(id)
+                .setPosition(MovePagePosition.MOVE_PAGE_POSITION_BEFORE).setTargetId(page.getId()).build());
+        String readParent = stub().getPage(GetPageRequest.newBuilder().setId(id).build()).getPage()
+                .getParentId();
+        check(readParent.equals(parent.getId()), "the parent read back is " + readParent);
+        return "page " + id + " moved from under the page to before it; parent read back";
+    }
+
+    private String moveBeforeEvent() throws Exception {
+        if (sibling == null) {
+            throw new Skip("no page was moved");
+        }
+        String id = sibling.getId();
+        ConfluenceChange change = expectUnsure(event -> isAbout(event,
+                ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_PAGE,
+                ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_MOVED, id)
+                || isAbout(event, ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_PAGE,
+                        ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_UPDATED, id),
+                "page moved",
+                c -> c.getEntity().hasPage() && c.getEntity().getEntityId().equals(id)
+                        && c.getEntity().getPage().getParentId().equals(parent.getId()));
+        return event(change) + " -> page upsert under the new parent";
+    }
+
+    private String moveAfter() throws Skip {
+        if (sibling == null) {
+            throw new Skip("no page was moved");
+        }
+        stub().movePage(MovePageRequest.newBuilder().setPageId(sibling.getId())
+                .setPosition(MovePagePosition.MOVE_PAGE_POSITION_AFTER).setTargetId(page.getId()).build());
+        return "page " + sibling.getId() + " moved to after its sibling";
+    }
+
+    /** A new order of a page's children arrives as an event about the parent or the moved page. */
+    private String reorderedEvent() throws Exception {
+        if (sibling == null) {
+            throw new Skip("no page was moved");
+        }
+        Set<String> ids = Set.of(parent.getId(), sibling.getId(), page.getId());
+        ConfluenceChange change = expectUnsure(event -> event.getObject()
+                == ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_PAGE
+                && ids.contains(event.getContentId())
+                && (event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_CHILDREN_REORDERED
+                        || event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_MOVED),
+                "children reordered",
+                c -> c.getEntity().hasPage() && ids.contains(c.getEntity().getEntityId()));
+        return event(change) + " -> page upsert of "
+                + (change.getEntity().getEntityId().equals(parent.getId()) ? "the parent"
+                        : "the moved page or its sibling");
     }
 
     private String createComment() {
@@ -1699,6 +1771,63 @@ final class ChangeScenarios {
         }
         rolesSet = true;
         return "one of " + existing.size() + " assignment(s) set again; " + answered + " answered";
+    }
+
+    /** Gives one principal of the own space, not the caller, another role. */
+    private String changeSpaceRole() throws Skip {
+        if (ownSpace == null) {
+            throw new Skip("the own space was not created");
+        }
+        try {
+            List<SpaceRoleAssignment> existing = new ArrayList<>();
+            stub().listSpaceRoleAssignments(ListSpaceRoleAssignmentsRequest.newBuilder()
+                    .setSpaceId(ownSpace.getId()).build())
+                    .forEachRemaining(next -> existing.add(next.getAssignment()));
+            SpaceRoleAssignment target = null;
+            for (SpaceRoleAssignment assignment : existing) {
+                if (!assignment.getPrincipal().getPrincipalId().equals(page.getAuthorId())) {
+                    target = assignment;
+                    break;
+                }
+            }
+            if (target == null) {
+                throw new Skip("the space has no role assignment of another principal");
+            }
+            String other = null;
+            for (Iterator<ListSpaceRolesResponse> roles = stub().listSpaceRoles(
+                    ListSpaceRolesRequest.getDefaultInstance()); roles.hasNext();) {
+                String id = roles.next().getRole().getId();
+                if (!id.equals(target.getRoleId())) {
+                    other = id;
+                    break;
+                }
+            }
+            if (other == null) {
+                throw new Skip("the site has no second space role");
+            }
+            stub().setSpaceRoleAssignments(SetSpaceRoleAssignmentsRequest.newBuilder()
+                    .setSpaceId(ownSpace.getId())
+                    .addAssignments(target.toBuilder().setRoleId(other)).build());
+            roleChanged = true;
+            return "a " + target.getPrincipal().getPrincipalType() + " moved from role "
+                    + target.getRoleId() + " to role " + other;
+        } catch (StatusRuntimeException e) {
+            throw new Skip("the site refused: " + e.getStatus().getCode() + " "
+                    + e.getStatus().getDescription());
+        }
+    }
+
+    private String spaceRoleChangeEvent() throws Exception {
+        if (!roleChanged) {
+            throw new Skip("no role assignment was changed");
+        }
+        ConfluenceChange change = expectUnsure(event -> isSpace(event,
+                ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_PERMISSIONS_UPDATED),
+                "space permissions",
+                c -> c.getEntity().hasSpace() && c.getEntity().getEntityId().equals(ownSpace.getId()));
+        check(change.getOperation() == ChangeOperation.CHANGE_OPERATION_UPSERT,
+                "operation " + change.getOperation());
+        return event(change) + " -> space upsert with its permissions read again";
     }
 
     private String spacePermissionsEvent() throws Exception {

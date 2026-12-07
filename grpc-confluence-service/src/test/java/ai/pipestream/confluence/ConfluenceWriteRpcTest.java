@@ -1075,6 +1075,22 @@ class ConfluenceWriteRpcTest {
     }
 
     @Test
+    void uploadWithAnAttachmentIdPostsItsDataRoute() throws Exception {
+        fake.stub("POST", "/wiki/rest/api/content/501/child/attachment/att78/data", 200,
+                "{\"id\":\"att78\",\"title\":\"a.bin\","
+                        + "\"extensions\":{\"mediaType\":\"application/octet-stream\",\"fileSize\":3}}");
+
+        List<UploadAttachmentResponse> events = upload(header("501", "a.bin")
+                .setAttachmentId("att78").setReplaceExisting(true).build(), List.of("xyz"), true);
+
+        Attachment stored = events.getLast().getAttachment();
+        assertThat(stored.getId()).isEqualTo("att78");
+        assertThat(stored.getFileSize()).isEqualTo(3);
+        assertThat(fake.lastTo("POST", "/wiki/rest/api/content/501/child/attachment/att78/data")
+                .body()).contains("Content-Type: application/octet-stream\r\n\r\nxyz\r\n");
+    }
+
+    @Test
     void uploadFailuresReachTheCaller() throws Exception {
         fake.stub("POST", "/wiki/rest/api/content/501/child/attachment", 400,
                 "{\"message\":\"Cannot add a new attachment with same file name\"}");
@@ -1300,7 +1316,8 @@ class ConfluenceWriteRpcTest {
         StringBuilder path = new StringBuilder();
         for (String segment : route.split("/")) {
             if (!segment.isEmpty()) {
-                path.append('/').append(segment.startsWith("{") ? "77" : segment);
+                path.append('/').append(segment.equals("{position}") ? "before"
+                        : segment.startsWith("{") ? "77" : segment);
             }
         }
         return path.toString();
@@ -1328,6 +1345,8 @@ class ConfluenceWriteRpcTest {
     private static Object value(Message.Builder owner, FieldDescriptor field, String route) {
         return switch (field.getJavaType()) {
             case STRING -> "77";
+            case INT -> 77;
+            case LONG -> 77L;
             case ENUM -> {
                 EnumDescriptor type = field.getEnumType();
                 yield switch (type.getName()) {
@@ -1359,6 +1378,7 @@ class ConfluenceWriteRpcTest {
             case "databases" -> ContentType.CONTENT_TYPE_DATABASE;
             case "folders" -> ContentType.CONTENT_TYPE_FOLDER;
             case "embeds" -> ContentType.CONTENT_TYPE_SMART_LINK;
+            case "rest" -> ContentType.CONTENT_TYPE_PAGE;
             default -> throw new AssertionError("no content kind for " + route);
         };
     }

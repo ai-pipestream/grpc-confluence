@@ -1,0 +1,30 @@
+{
+  "scenario" : "content-states",
+  "sequence" : 5,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/content/41418847/state",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "lastUpdated" : "2026-12-07T14:31:05.935Z",
+        "contentState" : {
+          "id" : 41517148,
+          "name" : "pipestream-live",
+          "color" : "#2684ff"
+        }
+      }
+    }
+  }
+}

@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/databases/41844750/restriction-state",
+    "path" : "/wiki/api/v2/databases/41353356/restriction-state",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -19,7 +19,7 @@
     "body" : {
       "json" : {
         "state" : "EDIT_RESTRICTED",
-        "createdAt" : "2026-12-07T13:28:31.052Z",
+        "createdAt" : "2026-12-07T14:46:21.606Z",
         "createdByAaid" : "account-1",
         "createdBy" : "account-1"
       }

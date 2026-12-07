@@ -1,0 +1,59 @@
+{
+  "scenario" : "08n-move-before-event",
+  "sequence" : 15,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages/41975884",
+    "query" : [ {
+      "name" : "body-format",
+      "value" : "storage"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "parentType" : "page",
+        "authorId" : "account-1",
+        "parentId" : "41615525",
+        "ownerId" : "account-1",
+        "lastOwnerId" : null,
+        "createdAt" : "2026-12-07T14:40:07.424Z",
+        "position" : 314068841,
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T14:40:07.424Z",
+          "ncsStepVersion" : "1"
+        },
+        "spaceId" : "7798786",
+        "body" : {
+          "storage" : {
+            "representation" : "storage",
+            "value" : "<p>Moved by pipestream-live-change-20261207T143829Z-281c81d7.</p>"
+          }
+        },
+        "status" : "current",
+        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 sibling",
+        "id" : "41975884",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41975884",
+          "webui" : "/spaces/CLAUDEGRPC/pages/41975884/pipestream-live-change-20261207T143829Z-281c81d7+sibling",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41975884",
+          "tinyui" : "/x/TICAAg",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

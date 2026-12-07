@@ -1,0 +1,48 @@
+{
+  "scenario" : "attachment-properties",
+  "sequence" : 10,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/attachments/att41844877",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "mediaTypeDescription" : "Text File",
+        "webuiLink" : "/pages/viewpageattachments.action?pageId=41386117&preview=%2F41386117%2F41844877%2Fpipestream-live-write-20261207T142017Z-9dbe6e89-renamed.txt",
+        "downloadLink" : "/rest/api/content/41386117/child/attachment/att41844877/download",
+        "createdAt" : "2026-12-07T14:21:53.324Z",
+        "version" : {
+          "number" : 2,
+          "message" : "live write run",
+          "minorEdit" : true,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T14:21:53.324Z"
+        },
+        "comment" : "live write run",
+        "fileId" : "f5f366e6-572f-4246-8fda-8dc8042d70ce",
+        "mediaType" : "text/plain",
+        "pageId" : "41386117",
+        "status" : "current",
+        "title" : "pipestream-live-write-20261207T142017Z-9dbe6e89-renamed.txt",
+        "fileSize" : 69,
+        "id" : "att41844877",
+        "_links" : {
+          "download" : "/rest/api/content/41386117/child/attachment/att41844877/download",
+          "webui" : "/pages/viewpageattachments.action?pageId=41386117&preview=%2F41386117%2F41844877%2Fpipestream-live-write-20261207T142017Z-9dbe6e89-renamed.txt",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

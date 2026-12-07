@@ -13,10 +13,10 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "pageId" : "37322816",
+        "pageId" : "41386117",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>footer pipestream-live-write-20261127T182316Z-aa79d29c</p>"
+          "value" : "<p>footer pipestream-live-write-20261207T142017Z-9dbe6e89</p>"
         }
       }
     }
@@ -25,30 +25,30 @@
     "status" : 201,
     "headers" : {
       "content-type" : "application/json",
-      "location" : "/wiki/api/v2/footer-comments/37716021"
+      "location" : "/wiki/api/v2/footer-comments/41386139"
     },
     "body" : {
       "json" : {
-        "id" : "37716021",
+        "id" : "41386139",
         "status" : "current",
-        "title" : "Re: pipestream-live-write-20261127T182316Z-aa79d29c retitled",
-        "pageId" : "37322816",
+        "title" : "Re: pipestream-live-write-20261207T142017Z-9dbe6e89 retitled",
+        "pageId" : "41386117",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-11-27T18:23:46.338Z",
+          "createdAt" : "2026-12-07T14:20:57.532Z",
           "contributorIds" : [ ]
         },
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>footer pipestream-live-write-20261127T182316Z-aa79d29c</p>"
+            "value" : "<p>footer pipestream-live-write-20261207T142017Z-9dbe6e89</p>"
           }
         },
         "_links" : {
-          "webui" : "/spaces/CLAUDEGRPC/pages/37322816/pipestream-live-write-20261127T182316Z-aa79d29c+retitled?focusedCommentId=37716021",
+          "webui" : "/spaces/CLAUDEGRPC/pages/41386117/pipestream-live-write-20261207T142017Z-9dbe6e89+retitled?focusedCommentId=41386139",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

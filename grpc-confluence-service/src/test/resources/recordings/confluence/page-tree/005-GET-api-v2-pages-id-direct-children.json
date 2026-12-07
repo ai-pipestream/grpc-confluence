@@ -1,0 +1,43 @@
+{
+  "scenario" : "page-tree",
+  "sequence" : 5,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages/41550113/direct-children",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "id" : "41255163",
+          "status" : "current",
+          "title" : "pipestream-live-write-20261207T142947Z-532775f2 tree b",
+          "childPosition" : 218,
+          "type" : "page"
+        }, {
+          "id" : "42336277",
+          "status" : "current",
+          "title" : "pipestream-live-write-20261207T142947Z-532775f2 tree a",
+          "childPosition" : 286,
+          "type" : "page"
+        } ],
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

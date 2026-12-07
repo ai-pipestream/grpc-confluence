@@ -5,7 +5,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/42172417/ancestors",
+    "path" : "/wiki/api/v2/pages/41877651/ancestors",
     "query" : [ {
       "name" : "limit",
       "value" : "250"
@@ -23,7 +23,7 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "id" : "42074258",
+          "id" : "41386377",
           "type" : "page"
         } ],
         "_links" : {

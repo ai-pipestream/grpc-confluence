@@ -1035,6 +1035,44 @@ does.
 `SearchContent` and `SearchUsers` pass on the test site and are replayed
 from its recording (change suite, run 47829155301).
 
+### REST v1 routes with no v2 counterpart (gap analysis section 1d)
+
+Checked against the v1 document's `ContentStateResponse`, `ContentState`,
+`AvailableContentStates`, `ContentStateSettings`, `ContentArray`,
+`SpaceSettings`, `Space`, `LabelArray`, `SpacePermissionV2`,
+`GroupArrayWithLinks`, `LongTask`, `LongTaskStatusArray`, `Version`,
+`UserAnonymous` and `Content` (attachment) schemas.
+
+| Spec property | Proto field | Mapped? |
+|---|---|---|
+| `ContentStateResponse.contentState`, `lastUpdated` | `ContentStateAssignment.state` (unset when the content has none), `last_updated` | yes |
+| `ContentState.id`, `name`, `color` | `ContentState.id`, `name`, `color` | yes |
+| `AvailableContentStates.spaceContentStates`, `customContentStates` | `GetAvailableContentStatesResponse.space_content_states`, `custom_content_states` | yes |
+| `ContentStateSettings.contentStatesAllowed`, `customContentStatesAllowed`, `spaceContentStatesAllowed`, `spaceContentStates` | `ContentStateSettings` fields of the same names | yes |
+| `ContentArray.results[]` of `/state/content` | one `CqlContent` each, as `SearchContent` maps it | yes |
+| `SpaceSettings.routeOverrideEnabled`, `editor.page`, `editor.blogpost`, `editor.default`, `contentMode`, `spaceKey` | `SpaceSettings.route_override_enabled`, `editor.page`, `editor.blog_post`, `editor.default_editor`, `content_mode`, `space_key` | yes |
+| `Space` of `PUT /space/{spaceKey}` | `Space`, as the v1 search maps a space, with `description.plain` and `homepage.id` | yes |
+| `LabelArray.results[]` | `AddSpaceLabelsResponse.labels` (`Label`) | yes |
+| `SpacePermissionV2.id`, `subject.type`, `subject.identifier`, `operation.key`, `operation.target` | `SpacePermissionAssignment.id`, `principal.type`, `principal.id`, `operation.key`, `operation.target_type` | yes |
+| `GroupArrayWithLinks.results[]`, `totalSize` | `SearchGroupsResponse.group` (`Group`), `total_size` | yes |
+| `LongTask.id` of `DELETE /content/{id}/pageTree` | `DeletePageTreeResponse.task_id` | yes |
+| `LongTask.ari`, `links.status` | | dropped: `GetLongRunningTask` reads the task by its id, with its `ari` |
+| `LongTaskStatus.ari`, `name.args[]`, `messages[].args[]`, `errors[].args[]`, `additionalDetails` | `LongRunningTask.ari`, `name_args`, `message_details`, `error_details`, `additional_details` | yes; an argument that is an object has no documented shape and is not carried |
+| `Version.number`, `by.accountId`, `when`, `message`, `minorEdit`, `contentTypeModified`, `collaborators` | `DetailedVersion` fields | yes |
+| `Version.friendlyWhen`, `confRev`, `syncRev`, `syncRevSource`, `by` beyond the account id | | dropped: display text and editor revision ids |
+| `Version.content` (`expand=content` of the restore) | | not mapped: the restored content is read with the content rpcs |
+| `Content` of the attachment update | `Attachment`, read again through v2 by its id | yes |
+| `UserAnonymous.type`, `displayName`, `profilePicture`, `operations` | `AnonymousUser.type`, `display_name`, `profile_picture` (with `width` and `height`), `operations` | yes |
+| `pageId` of the move | `MovePageResponse.page_id` | yes |
+| `start`, `limit`, `size` | | consumed by the paging |
+| `_links`, `_expandable` | | dropped: hypermedia |
+
+Request properties with no field: `AttachmentPropertiesUpdateBody.status`
+and `extensions` (the document gives them no meaning for this route), and
+`contentMode: null` of the space settings update (UNSPECIFIED leaves the
+mode as it is). The shapes above come from the v1 document and fake-server
+tests until the live write run.
+
 ### Forge product events (ConfluenceEvent)
 
 Source: the Forge Confluence events reference

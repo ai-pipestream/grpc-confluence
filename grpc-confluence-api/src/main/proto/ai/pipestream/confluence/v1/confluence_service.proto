@@ -11,6 +11,7 @@ import "ai/pipestream/confluence/v1/comment.proto";
 import "ai/pipestream/confluence/v1/common.proto";
 import "ai/pipestream/confluence/v1/content.proto";
 import "ai/pipestream/confluence/v1/content_body.proto";
+import "ai/pipestream/confluence/v1/content_state.proto";
 import "ai/pipestream/confluence/v1/database.proto";
 import "ai/pipestream/confluence/v1/events.proto";
 import "ai/pipestream/confluence/v1/operation.proto";
@@ -445,6 +446,56 @@ service ConfluenceService {
   // v1: GET /wiki/rest/api/longtask/{id}.
   rpc GetLongRunningTask(GetLongRunningTaskRequest) returns (GetLongRunningTaskResponse);
 
+  // ------------------------------------------------------ content states --
+
+  // The content state of a page or blog post, on its current version, its
+  // draft or its archived version.
+  // v1: GET /rest/api/content/{id}/state.
+  rpc GetContentState(GetContentStateRequest) returns (GetContentStateResponse);
+
+  // The states a page or blog post can be given: every state its space
+  // suggests and the caller's three most recently used own states.
+  // v1: GET /rest/api/content/{id}/state/available.
+  rpc GetAvailableContentStates(GetAvailableContentStatesRequest) returns (GetAvailableContentStatesResponse);
+
+  // The content states the caller made, as a stream.
+  // v1: GET /rest/api/content-states.
+  rpc ListCustomContentStates(ListCustomContentStatesRequest) returns (stream ListCustomContentStatesResponse);
+
+  // The content states a space suggests, as a stream.
+  // v1: GET /rest/api/space/{spaceKey}/state.
+  rpc ListSpaceContentStates(ListSpaceContentStatesRequest) returns (stream ListSpaceContentStatesResponse);
+
+  // Which content states a space allows. Space admins only.
+  // v1: GET /rest/api/space/{spaceKey}/state/settings.
+  rpc GetContentStateSettings(GetContentStateSettingsRequest) returns (GetContentStateSettingsResponse);
+
+  // The content of a space that has one content state, as a stream that
+  // pages by offset until Confluence answers no next page.
+  // v1: GET /rest/api/space/{spaceKey}/state/content.
+  rpc ListContentWithState(ListContentWithStateRequest) returns (stream ListContentWithStateResponse);
+
+  // ------------------------------------------------------ space settings --
+
+  // The settings of a space.
+  // v1: GET /rest/api/space/{spaceKey}/settings.
+  rpc GetSpaceSettings(GetSpaceSettingsRequest) returns (GetSpaceSettingsResponse);
+
+  // -------------------------------------------- group picker, tasks, users --
+
+  // Groups whose name matches a partial query, as a stream that pages by
+  // offset. A total, when asked for, is sent once after the first page.
+  // v1: GET /rest/api/group/picker.
+  rpc SearchGroups(SearchGroupsRequest) returns (stream SearchGroupsResponse);
+
+  // The long-running tasks of the site that are active, as a stream.
+  // v1: GET /rest/api/longtask.
+  rpc ListLongRunningTasks(ListLongRunningTasksRequest) returns (stream ListLongRunningTasksResponse);
+
+  // How the site shows anonymous users.
+  // v1: GET /rest/api/user/anonymous.
+  rpc GetAnonymousUser(GetAnonymousUserRequest) returns (GetAnonymousUserResponse);
+
   // ----------------------------------------------------------- admin key --
 
   // The calling user's active admin key, if any (NOT_FOUND when none is
@@ -617,8 +668,10 @@ service ConfluenceService {
   rpc UpdateTask(UpdateTaskRequest) returns (UpdateTaskResponse);
 
   // Uploads an attachment to a piece of content as a stream of chunks,
-  // acknowledging progress and ending with the stored attachment.
-  // v1: POST or PUT /wiki/rest/api/content/{id}/child/attachment.
+  // acknowledging progress and ending with the stored attachment. With
+  // attachment_id the bytes become a new version of that attachment.
+  // v1: POST or PUT /wiki/rest/api/content/{id}/child/attachment;
+  // POST /wiki/rest/api/content/{id}/child/attachment/{attachmentId}/data.
   rpc UploadAttachment(stream UploadAttachmentRequest) returns (stream UploadAttachmentResponse);
 
   // --------------------------------------------------- property writes --
@@ -772,6 +825,82 @@ service ConfluenceService {
   // Disables the calling user's admin key.
   // v2: DELETE /admin-key.
   rpc DisableAdminKey(DisableAdminKeyRequest) returns (DisableAdminKeyResponse);
+
+  // ------------------------------------------------ content state writes --
+
+  // Gives a page or blog post a content state: an existing one by id, or
+  // one by name and color (made when the caller has none like it). On the
+  // current version this publishes a new version with the same body.
+  // v1: PUT /rest/api/content/{id}/state.
+  rpc SetContentState(SetContentStateRequest) returns (SetContentStateResponse);
+
+  // Takes the content state off a page or blog post. On the current
+  // version this publishes a new version with the same body.
+  // v1: DELETE /rest/api/content/{id}/state.
+  rpc RemoveContentState(RemoveContentStateRequest) returns (RemoveContentStateResponse);
+
+  // ------------------------------------------- page tree and version writes --
+
+  // Moves a page before or after a target page, or makes it the target's
+  // last child.
+  // v1: PUT /rest/api/content/{pageId}/move/{position}/{targetId}.
+  rpc MovePage(MovePageRequest) returns (MovePageResponse);
+
+  // Moves a page and all its descendants to the trash, as a background
+  // task; GetLongRunningTask reads its state.
+  // v1: DELETE /rest/api/content/{id}/pageTree.
+  rpc DeletePageTree(DeletePageTreeRequest) returns (DeletePageTreeResponse);
+
+  // Makes a historical version of a piece of content its latest version.
+  // v1: POST /rest/api/content/{id}/version.
+  rpc RestoreContentVersion(RestoreContentVersionRequest) returns (RestoreContentVersionResponse);
+
+  // Deletes a historical version of a piece of content; its changes roll
+  // up into the next version. The current version cannot be deleted.
+  // v1: DELETE /rest/api/content/{id}/version/{versionNumber}.
+  rpc DeleteContentVersion(DeleteContentVersionRequest) returns (DeleteContentVersionResponse);
+
+  // Changes the file name, media type, comment or container of an
+  // attachment, without its bytes. UploadAttachment with attachment_id
+  // replaces the bytes.
+  // v1: PUT /rest/api/content/{id}/child/attachment/{attachmentId}.
+  rpc UpdateAttachmentProperties(UpdateAttachmentPropertiesRequest) returns (UpdateAttachmentPropertiesResponse);
+
+  // ---------------------------------------------------------- space writes --
+
+  // Changes the name, description, homepage, type or status of a space.
+  // Space admins only.
+  // v1: PUT /rest/api/space/{spaceKey}.
+  rpc UpdateSpace(UpdateSpaceRequest) returns (UpdateSpaceResponse);
+
+  // Changes the settings of a space. Space admins only.
+  // v1: PUT /rest/api/space/{spaceKey}/settings.
+  rpc UpdateSpaceSettings(UpdateSpaceSettingsRequest) returns (UpdateSpaceSettingsResponse);
+
+  // Adds labels to a space; its other labels stay.
+  // v1: POST /rest/api/space/{spaceKey}/label.
+  rpc AddSpaceLabels(AddSpaceLabelsRequest) returns (AddSpaceLabelsResponse);
+
+  // Removes a label from a space.
+  // v1: DELETE /rest/api/space/{spaceKey}/label.
+  rpc RemoveSpaceLabel(RemoveSpaceLabelRequest) returns (RemoveSpaceLabelResponse);
+
+  // Grants a user or group one classic space permission. Space admins
+  // only; Confluence refuses the call from an app.
+  // v1: POST /rest/api/space/{spaceKey}/permission.
+  rpc AddSpacePermission(AddSpacePermissionRequest) returns (AddSpacePermissionResponse);
+
+  // Grants or withdraws a user's or group's permissions on the custom
+  // content types of an app. Confluence accepts the call from that app
+  // only.
+  // v1: POST /rest/api/space/{spaceKey}/permission/custom-content.
+  rpc SetSpaceCustomContentPermissions(SetSpaceCustomContentPermissionsRequest) returns (SetSpaceCustomContentPermissionsResponse);
+
+  // Removes one classic space permission. Removing a principal's read
+  // permission removes all its permissions on the space. Space admins
+  // only; Confluence refuses the call from an app.
+  // v1: DELETE /rest/api/space/{spaceKey}/permission/{id}.
+  rpc RemoveSpacePermission(RemoveSpacePermissionRequest) returns (RemoveSpacePermissionResponse);
 
   // ------------------------------------------------------- bulk writes --
 
@@ -2165,8 +2294,37 @@ message LongRunningTask {
   repeated string messages = 8;
   // Error messages of the task.
   repeated string errors = 9;
+  // ARI of the task.
+  string ari = 10;
+  // The text arguments of the task's name (`name.args`).
+  repeated string name_args = 11;
+  // The progress messages with their arguments, in the order of `messages`.
+  repeated LongRunningTaskMessage message_details = 12;
+  // The error messages with their arguments, in the order of `errors`.
+  repeated LongRunningTaskMessage error_details = 13;
+  // Where a copy task writes to; unset when Confluence answers none.
+  LongRunningTaskDetails additional_details = 14;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
+}
+
+// One message of a long-running task.
+message LongRunningTaskMessage {
+  // The message text (`translation`).
+  string translation = 1;
+  // The text arguments of the message. An argument that is an object has
+  // no documented shape and is not carried.
+  repeated string args = 2;
+}
+
+// What a copy task reports about its destination (`additionalDetails`).
+message LongRunningTaskDetails {
+  // ID of the destination.
+  string destination_id = 1;
+  // URL of the destination.
+  string destination_url = 2;
+  // Number of pages the task has to copy.
+  int32 total_page_need_to_copy = 3;
 }
 
 // Request to read the tenant's space role mode.
@@ -2723,6 +2881,237 @@ message AddLabelsResponse {
   repeated Label labels = 1;
 }
 
+// Request of AddSpaceLabels.
+message AddSpaceLabelsRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Key of the space.
+  string space_key = 2;
+  // The labels to add.
+  repeated LabelInput labels = 3;
+}
+
+// Response of AddSpaceLabels.
+message AddSpaceLabelsResponse {
+  // The labels of the space after the change.
+  repeated Label labels = 1;
+}
+
+// Request of RemoveSpaceLabel.
+message RemoveSpaceLabelRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Key of the space.
+  string space_key = 2;
+  // Name of the label.
+  string name = 3;
+  // Prefix of the label; unset = Confluence's default (global).
+  LabelPrefix prefix = 4;
+}
+
+// Response of RemoveSpaceLabel.
+message RemoveSpaceLabelResponse {}
+
+// Request for the content state of one page or blog post.
+message GetContentStateRequest {
+  // ID of the page or blog post.
+  string content_id = 1;
+  // The version to read the state from (`status`); UNSPECIFIED = current.
+  ContentStateTarget target = 2;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 3;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// The content state of one page or blog post.
+message GetContentStateResponse {
+  // The state and when it last changed.
+  ContentStateAssignment assignment = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for the states a page or blog post can be given.
+message GetAvailableContentStatesRequest {
+  // ID of the page or blog post.
+  string content_id = 1;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 2;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// The states a page or blog post can be given.
+message GetAvailableContentStatesResponse {
+  // The states its space suggests.
+  repeated ContentState space_content_states = 1;
+  // The caller's own states, the three most recently used.
+  repeated ContentState custom_content_states = 2;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for the content states the caller made.
+message ListCustomContentStatesRequest {
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One content state the caller made.
+message ListCustomContentStatesResponse {
+  // The state.
+  ContentState state = 1;
+}
+
+// Request for the content states a space suggests.
+message ListSpaceContentStatesRequest {
+  // Key of the space.
+  string space_key = 1;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 2;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One content state the space suggests.
+message ListSpaceContentStatesResponse {
+  // The state.
+  ContentState state = 1;
+}
+
+// Request for which content states a space allows.
+message GetContentStateSettingsRequest {
+  // Key of the space.
+  string space_key = 1;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 2;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Which content states a space allows.
+message GetContentStateSettingsResponse {
+  // The settings.
+  ContentStateSettings settings = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for the content of a space that has one content state.
+message ListContentWithStateRequest {
+  // Key of the space.
+  string space_key = 1;
+  // ID of the content state (`state-id`). Required; 0 is a valid id.
+  int64 state_id = 2;
+  // Properties of each content item to expand (`expand`); this route takes
+  // the names without the `content.` prefix.
+  repeated SearchContentExpansion expand = 3;
+  // Results per call (`limit`); 0 = the API default (25). At most 25 when
+  // BODY_EXPORT_VIEW or BODY_STYLED_VIEW is expanded.
+  int32 page_size = 4;
+  // The most results to stream in total; 0 = every result.
+  int32 max_results = 5;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 6;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One piece of content that has the state.
+message ListContentWithStateResponse {
+  // The content.
+  CqlContent content = 1;
+}
+
+// Request for the settings of a space.
+message GetSpaceSettingsRequest {
+  // Key of the space.
+  string space_key = 1;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 2;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// The settings of a space.
+message GetSpaceSettingsResponse {
+  // The settings.
+  SpaceSettings settings = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for the groups whose name matches a partial query.
+message SearchGroupsRequest {
+  // The search term (`query`). Required.
+  string query = 1;
+  // Results per call (`limit`); 0 = the API default (200), which is also
+  // the most Confluence answers.
+  int32 page_size = 2;
+  // The most groups to stream in total; 0 = every group.
+  int32 max_results = 3;
+  // Ask for the number of matching groups (`shouldReturnTotalSize`), which
+  // Confluence documents as expensive.
+  bool return_total_size = 4;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 5;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One matching group, or the number of matching groups.
+message SearchGroupsResponse {
+  // A group, or the total.
+  oneof item {
+    // One matching group.
+    Group group = 1;
+    // The number of matching groups; sent once, after the first page, when
+    // the request asked for it.
+    int64 total_size = 2;
+  }
+}
+
+// Request for the active long-running tasks of the site.
+message ListLongRunningTasksRequest {
+  // Only tasks of this kind (`key`); empty = every kind.
+  string key = 1;
+  // Results per call (`limit`); 0 = the API default (100).
+  int32 page_size = 2;
+  // The most tasks to stream in total; 0 = every task.
+  int32 max_results = 3;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 4;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One active long-running task.
+message ListLongRunningTasksResponse {
+  // The task.
+  LongRunningTask task = 1;
+}
+
+// Request for how the site shows anonymous users.
+message GetAnonymousUserRequest {
+  // Also read what an anonymous user may do (`expand=operations`).
+  bool include_operations = 1;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 2;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of GetAnonymousUser.
+message GetAnonymousUserResponse {
+  // The anonymous user.
+  AnonymousUser user = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
 // One write operation of a Mutate stream.
 message MutateRequest {
   // Caller-chosen id echoed on the answer.
@@ -2857,6 +3246,34 @@ message MutateRequest {
     AddGroupMemberRequest add_group_member = 72;
     // A RemoveGroupMember operation.
     RemoveGroupMemberRequest remove_group_member = 73;
+    // A SetContentState operation.
+    SetContentStateRequest set_content_state = 74;
+    // A RemoveContentState operation.
+    RemoveContentStateRequest remove_content_state = 75;
+    // A MovePage operation.
+    MovePageRequest move_page = 76;
+    // A DeletePageTree operation.
+    DeletePageTreeRequest delete_page_tree = 77;
+    // A RestoreContentVersion operation.
+    RestoreContentVersionRequest restore_content_version = 78;
+    // A DeleteContentVersion operation.
+    DeleteContentVersionRequest delete_content_version = 79;
+    // A UpdateAttachmentProperties operation.
+    UpdateAttachmentPropertiesRequest update_attachment_properties = 80;
+    // A UpdateSpace operation.
+    UpdateSpaceRequest update_space = 81;
+    // A UpdateSpaceSettings operation.
+    UpdateSpaceSettingsRequest update_space_settings = 82;
+    // A AddSpaceLabels operation.
+    AddSpaceLabelsRequest add_space_labels = 83;
+    // A RemoveSpaceLabel operation.
+    RemoveSpaceLabelRequest remove_space_label = 84;
+    // A AddSpacePermission operation.
+    AddSpacePermissionRequest add_space_permission = 85;
+    // A SetSpaceCustomContentPermissions operation.
+    SetSpaceCustomContentPermissionsRequest set_space_custom_content_permissions = 86;
+    // A RemoveSpacePermission operation.
+    RemoveSpacePermissionRequest remove_space_permission = 87;
   }
 }
 
@@ -2996,5 +3413,33 @@ message MutateResponse {
     AddGroupMemberResponse add_group_member = 72;
     // The RemoveGroupMember operation succeeded.
     RemoveGroupMemberResponse remove_group_member = 73;
+    // The SetContentState operation succeeded.
+    SetContentStateResponse set_content_state = 74;
+    // The RemoveContentState operation succeeded.
+    RemoveContentStateResponse remove_content_state = 75;
+    // The MovePage operation succeeded.
+    MovePageResponse move_page = 76;
+    // The DeletePageTree operation succeeded.
+    DeletePageTreeResponse delete_page_tree = 77;
+    // The RestoreContentVersion operation succeeded.
+    RestoreContentVersionResponse restore_content_version = 78;
+    // The DeleteContentVersion operation succeeded.
+    DeleteContentVersionResponse delete_content_version = 79;
+    // The UpdateAttachmentProperties operation succeeded.
+    UpdateAttachmentPropertiesResponse update_attachment_properties = 80;
+    // The UpdateSpace operation succeeded.
+    UpdateSpaceResponse update_space = 81;
+    // The UpdateSpaceSettings operation succeeded.
+    UpdateSpaceSettingsResponse update_space_settings = 82;
+    // The AddSpaceLabels operation succeeded.
+    AddSpaceLabelsResponse add_space_labels = 83;
+    // The RemoveSpaceLabel operation succeeded.
+    RemoveSpaceLabelResponse remove_space_label = 84;
+    // The AddSpacePermission operation succeeded.
+    AddSpacePermissionResponse add_space_permission = 85;
+    // The SetSpaceCustomContentPermissions operation succeeded.
+    SetSpaceCustomContentPermissionsResponse set_space_custom_content_permissions = 86;
+    // The RemoveSpacePermission operation succeeded.
+    RemoveSpacePermissionResponse remove_space_permission = 87;
   }
 }
