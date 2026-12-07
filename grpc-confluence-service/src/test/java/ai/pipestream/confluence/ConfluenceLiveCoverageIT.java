@@ -1345,9 +1345,9 @@ class ConfluenceLiveCoverageIT {
                             + r.getConversion().getBody().getWebResources().getUris().getCssCount()
                             + " css uri(s), media token "
                             + (r.getConversion().getBody().getMediaToken().getToken().isEmpty()
-                                    ? "absent" : "present, expiring \""
-                                    + r.getConversion().getBody().getMediaToken()
-                                            .getExpiryDateTime() + "\""));
+                                    ? "absent" : "present, "
+                                    + (r.getConversion().getBody().getMediaToken().hasExpiresAt()
+                                            ? "with" : "without") + " an expiry time"));
         }
         BodyConversionInput plain = input.toBuilder().clearExpand().build();
         StartBodyConversionsResponse bulk = unary("StartBodyConversions",
@@ -1395,32 +1395,20 @@ class ConfluenceLiveCoverageIT {
                 r -> r.getCount() + " viewer(s)");
     }
 
-    /** A row that names the form of a media token's expiry time, never the time or the token. */
+    /** A row that says whether a media token came with a time it expires at. */
     private void mediaTokenExpiry(String asyncId) {
         try {
-            String expiry = stub().getBodyConversion(GetBodyConversionRequest.newBuilder()
-                    .setAsyncId(asyncId).build()).getConversion().getBody().getMediaToken()
-                    .getExpiryDateTime();
-            String form;
-            if (expiry.isEmpty()) {
-                form = "absent";
-            } else if (expiry.chars().allMatch(Character::isDigit)) {
-                form = expiry.length() + " digits";
+            MediaToken token = stub().getBodyConversion(GetBodyConversionRequest.newBuilder()
+                    .setAsyncId(asyncId).build()).getConversion().getBody().getMediaToken();
+            if (token.getToken().isEmpty()) {
+                skip("GetBodyConversion", "GetBodyConversion [media token expiry]",
+                        "the conversion answered no media token");
             } else {
-                try {
-                    Instant.parse(expiry);
-                    form = "an ISO instant";
-                } catch (java.time.format.DateTimeParseException e) {
-                    try {
-                        java.time.OffsetDateTime.parse(expiry);
-                        form = "an ISO time with an offset";
-                    } catch (java.time.format.DateTimeParseException e2) {
-                        form = "other text of " + expiry.length() + " characters";
-                    }
-                }
+                rows.add(new Row("GetBodyConversion", "GetBodyConversion [media token expiry]",
+                        token.hasExpiresAt() ? "OK" : "MAPPING",
+                        token.hasExpiresAt() ? "read as a time" : "not read as a time",
+                        !token.hasExpiresAt()));
             }
-            rows.add(new Row("GetBodyConversion", "GetBodyConversion [media token expiry: " + form
-                    + "]", "OK", "", false));
         } catch (StatusRuntimeException e) {
             error("GetBodyConversion", "GetBodyConversion [media token expiry]", e);
         }

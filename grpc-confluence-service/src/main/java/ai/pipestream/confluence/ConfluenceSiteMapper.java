@@ -354,8 +354,11 @@ final class ConfluenceSiteMapper {
         if (token.isObject()) {
             MediaToken.Builder media = MediaToken.newBuilder()
                     .setContentId(ConfluenceMapper.scalar(token.path("contentId")))
-                    .setExpiryDateTime(ConfluenceMapper.scalar(token.path("expiryDateTime")))
                     .setToken(text(token, "token"));
+            Timestamp expires = ConfluenceMapper.timestamp(text(token, "expiryDateTime"));
+            if (expires != null) {
+                media.setExpiresAt(expires);
+            }
             token.path("collectionIds").forEach(id -> media.addCollectionIds(id.asString("")));
             token.path("fileIds").forEach(id -> media.addFileIds(id.asString("")));
             body.setMediaToken(media);

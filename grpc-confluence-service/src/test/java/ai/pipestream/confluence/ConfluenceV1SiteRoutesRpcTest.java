@@ -405,7 +405,7 @@ class ConfluenceV1SiteRoutesRpcTest {
                 .containsExactly("https://example.invalid/s.css");
         assertThat(body.getWebResources().getSuperbatch().getMetatags()).isEqualTo("<meta/>");
         assertThat(body.getMediaToken()).isEqualTo(MediaToken.newBuilder().addCollectionIds("col")
-                .setContentId("501").setExpiryDateTime("2026-12-01T10:00:00Z").addFileIds("f1")
+                .setContentId("501").setExpiresAt(Timestamp.newBuilder().setSeconds(1796119200L)).addFileIds("f1")
                 .setToken("t").build());
 
         BodyConversion working = stub.getBodyConversion(GetBodyConversionRequest.newBuilder()
@@ -458,7 +458,7 @@ class ConfluenceV1SiteRoutesRpcTest {
                 "{\"conversionInputs\":[{\"to\":\"storage\","
                         + "\"body\":{\"representation\":\"editor\",\"value\":\"<p>Hi</p>\"}},"
                         + "{\"to\":\"export_view\",\"spaceKeyContext\":\"DOCS\","
-                        + "\"expand\":[\"mediaToken\"],"
+                        + "\"expand\":\"mediaToken\","
                         + "\"body\":{\"representation\":\"storage\",\"value\":\"<p>Yo</p>\"}}]}"));
 
         List<BodyConversion> read = stub.batchGetBodyConversions(BatchGetBodyConversionsRequest

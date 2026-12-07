@@ -2677,9 +2677,9 @@ public final class ConfluenceGrpcService
                 if (render != null) {
                     json.put("embeddedContentRender", render);
                 }
-                if (input.getExpandCount() > 0) {
-                    tools.jackson.databind.node.ArrayNode expand = json.putArray("expand");
-                    input.getExpandList().forEach(expansion -> expand.add(expansionName(expansion)));
+                String expand = conversionExpand(input.getExpandList());
+                if (expand != null) {
+                    json.put("expand", expand);
                 }
                 json.set("body", ConfluenceWriter.conversionSource(input, "inputs"));
             }

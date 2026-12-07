@@ -5,6 +5,7 @@ package ai.pipestream.confluence.v1;
 import "ai/pipestream/confluence/v1/common.proto";
 import "ai/pipestream/confluence/v1/content_body.proto";
 import "ai/pipestream/confluence/v1/property.proto";
+import "google/protobuf/timestamp.proto";
 
 option java_multiple_files = true;
 option java_package = "ai.pipestream.confluence.v1";
@@ -136,8 +137,8 @@ message MediaToken {
   repeated string collection_ids = 1;
   // ID of the content the token is for.
   string content_id = 2;
-  // When the token expires, as Confluence writes it.
-  string expiry_date_time = 3;
+  // When the token expires.
+  google.protobuf.Timestamp expires_at = 3;
   // IDs of the files the token covers.
   repeated string file_ids = 4;
   // The token.
