@@ -57,8 +57,13 @@ final class CqlChanges {
             }
             cql.append(')');
         }
-        // created never changes, so the order of the hits stays put while
-        // the walk pages through them.
+        // Ordered by created, which an edit does not change, so an edit or a
+        // new hit during the walk does not move the hits already read. A hit
+        // that leaves the result set during the walk (deleted, restricted)
+        // can move later hits back by one; if Confluence's cursor is a
+        // position (the docs do not say), the hit crossing a page boundary
+        // is then skipped, and is found again only by a pass whose cursor
+        // is at or before its lastModified.
         return cql.append(" order by created asc").toString();
     }
 

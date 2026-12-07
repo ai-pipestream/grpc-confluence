@@ -268,15 +268,19 @@ public final class ConfluenceCrawler {
      * list endpoints newest-first via {@code sort=-modified-date} and
      * stopping at the cursor.
      *
-     * <p>A comment or attachment added to, changed on or removed from
-     * unchanged content does not bump that content's version either. With
+     * <p>A comment or attachment added to or changed on unchanged content
+     * does not bump that content's version either. With
      * the CQL step ({@link #crawlIncremental(String, boolean)}) the pass then
      * searches with CQL for the comments and attachments
      * modified at or after the cursor ({@link CqlChanges}) and emits each
      * one, read again through REST v2, unless its page or blog post was
      * crawled in full this pass. Each such change carries the hit's
-     * {@code lastModified} in {@code modified_at}. Labels change no
-     * {@code lastmodified} and are not found this way.</p>
+     * {@code lastModified} in {@code modified_at}. CQL answers current
+     * content only, so a removal is found only when the search index still
+     * lists a hit whose REST v2 read answers 404 (sent as a delete); other
+     * removals reach the feed through the Forge delete and trash events or
+     * a full {@code Sync}. Labels change no {@code lastmodified} and are not
+     * found this way.</p>
      *
      * <p>Security-trimming data does not bump a content version, so every
      * run also re-reads it for every in-scope owner: the space (permission
@@ -1569,7 +1573,7 @@ public final class ConfluenceCrawler {
     /** Emits a delete of the entity {@code identity} names, with its {@code modified_at}. */
     private void emitDelete(ConfluenceEntity.Builder identity, ChangeSource source, String cursor,
             Timestamp modified) {
-        sink.emit(ConfluenceChange.newBuilder()
+        ConfluenceChange change = ConfluenceChange.newBuilder()
                 .setChangeId(UUID.randomUUID().toString())
                 .setOperation(ChangeOperation.CHANGE_OPERATION_DELETE)
                 .setEntity(identity)
@@ -1577,7 +1581,9 @@ public final class ConfluenceCrawler {
                 .setSource(source)
                 .setOccurredAt(timestamp(Instant.now()))
                 .setModifiedAt(modified)
-                .build());
+                .build();
+        ConfluenceValidator.create().requireValid(change);
+        sink.emit(change);
     }
 
     private static ConfluenceEntity.Builder entity(String entityId) {

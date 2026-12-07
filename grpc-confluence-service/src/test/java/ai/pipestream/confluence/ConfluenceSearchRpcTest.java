@@ -164,7 +164,7 @@ class ConfluenceSearchRpcTest {
         assertThat(firstPage.getSize()).isEqualTo(2);
         assertThat(firstPage.getTotalSize()).isEqualTo(2);
         assertThat(firstPage.getCqlQuery()).isEqualTo("type=page");
-        assertThat(firstPage.getSearchDurationMs()).isEqualTo(12);
+        assertThat(firstPage.getSearchDuration()).isEqualTo(12);
         assertThat(firstPage.getArchivedResultCount()).isEqualTo(0);
         assertThat(firstPage.getNextCursor()).isEqualTo("C2");
         assertThat(firstPage.getPageCursor()).isEmpty();
@@ -300,6 +300,25 @@ class ConfluenceSearchRpcTest {
                 .isInstanceOfSatisfying(StatusRuntimeException.class, e -> {
                     assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.INTERNAL);
                     assertThat(e.getStatus().getDescription()).contains("no results array");
+                });
+    }
+
+    @Test
+    void aSearchAnswerMissingARequiredPageMemberIsInternalNamingIt() {
+        fake.stub(SEARCH, page(null, 1, pageResult("501", "One")).replace("\"totalSize\":1,", ""));
+        assertThatThrownBy(() -> drain(stub.searchContent(SearchContentRequest.newBuilder()
+                .setCql("x").build())))
+                .isInstanceOfSatisfying(StatusRuntimeException.class, e -> {
+                    assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.INTERNAL);
+                    assertThat(e.getStatus().getDescription()).contains("which has no totalSize");
+                });
+
+        fake.stub(USER_SEARCH, page(null, 1, userResult("acc-1")).replace("\"cqlQuery\":\"type=page\",", ""));
+        assertThatThrownBy(() -> drain(stub.searchUsers(SearchUsersRequest.newBuilder()
+                .setCql("type=user").build())))
+                .isInstanceOfSatisfying(StatusRuntimeException.class, e -> {
+                    assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.INTERNAL);
+                    assertThat(e.getStatus().getDescription()).contains("which has no cqlQuery");
                 });
     }
 

@@ -2259,7 +2259,8 @@ message SyncRequest {
   // search (v1 GET /rest/api/search) for the comments and attachments
   // Confluence last modified at or after the cursor, and emits each one
   // whose page or blog post the pass did not crawl in full, re-read through
-  // REST v2 (a 404 there is emitted as a delete). Comments and attachments
+  // REST v2 (a 404 there is emitted as a delete; CQL answers current content
+  // only, so other deletions are not found this way). Comments and attachments
   // do not change the version of the content they are on, so without this
   // step an incremental pass does not see them. Each such change carries
   // ConfluenceChange.modified_at. Labels are not found this way: a label

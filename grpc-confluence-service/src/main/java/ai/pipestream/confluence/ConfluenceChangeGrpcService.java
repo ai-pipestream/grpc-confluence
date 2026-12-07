@@ -36,8 +36,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -685,11 +687,15 @@ public final class ConfluenceChangeGrpcService
         private final AtomicLong sequence = new AtomicLong();
         private volatile String cursor;
         /**
-         * The CQL hits this stream sent, by entity id, with the
-         * {@code modified_at} each was sent with.
+         * The CQL hits this stream sent, by entity id, with the operation
+         * and {@code modified_at} of the last one sent. It lives as long as
+         * the stream: a new stream starts with none.
          */
-        private final java.util.Map<String, Timestamp> modifiedSent =
-                new java.util.concurrent.ConcurrentHashMap<>();
+        private final Map<String, Sent> modifiedSent = new ConcurrentHashMap<>();
+
+        /** The operation and {@code modified_at} of the last CQL hit sent for an entity. */
+        private record Sent(ChangeOperation operation, Timestamp modifiedAt) {
+        }
 
         Emitter(StreamObserver<WatchChangesResponse> observer, String cursor) {
             this.observer = observer;
@@ -711,16 +717,17 @@ public final class ConfluenceChangeGrpcService
         /**
          * Whether a pass's change is to be sent: false only for a CQL hit
          * (a change with {@code modified_at}) this stream already sent with
-         * the same {@code modified_at}, which the overlap of the next pass's
-         * cursor finds again.
+         * the same operation and {@code modified_at}, which the overlap of
+         * the next pass's cursor finds again. A delete of a hit sent as an
+         * upsert is sent, although Confluence reports the same
+         * {@code lastModified} for both.
          */
         boolean firstSend(ConfluenceChange change) {
             if (!change.hasModifiedAt()) {
                 return true;
             }
-            Timestamp before = modifiedSent.put(change.getEntity().getEntityId(),
-                    change.getModifiedAt());
-            return !change.getModifiedAt().equals(before);
+            Sent sent = new Sent(change.getOperation(), change.getModifiedAt());
+            return !sent.equals(modifiedSent.put(change.getEntity().getEntityId(), sent));
         }
 
         /**
@@ -732,8 +739,9 @@ public final class ConfluenceChangeGrpcService
             if (at == null) {
                 return;
             }
-            modifiedSent.values().removeIf(sent -> sent.getSeconds() < at.getSeconds()
-                    || sent.getSeconds() == at.getSeconds() && sent.getNanos() < at.getNanos());
+            modifiedSent.values().removeIf(sent -> sent.modifiedAt().getSeconds() < at.getSeconds()
+                    || sent.modifiedAt().getSeconds() == at.getSeconds()
+                            && sent.modifiedAt().getNanos() < at.getNanos());
         }
 
         void snapshot(ConfluenceSnapshot snapshot) {
