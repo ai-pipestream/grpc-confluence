@@ -107,7 +107,17 @@ on the test site and both receive its events, so run one change run at a time.
   `permissions_updated:space` just before `deleted:space`, and setting a
   space role assignment that is already held fires nothing; a new
   attachment version fires `updated:attachment`; restoring a blog post from
-  the trash fires `restored:blogpost`.
+  the trash fires `restored:blogpost`; a v1 move with a position
+  (`MovePage`) fires `moved:page`, also when it only reorders siblings;
+  moving a principal to another space role fired no
+  `permissions_updated:space` within three minutes; a content state removal
+  that names no `status` answers 400; an attachment properties update takes
+  version current + 1 and leaves the version where it was; an upload to an
+  attachment id adds a version; a site on space roles refuses the classic
+  space permission removal (400 `InvalidRbacOperationException`), so
+  `AddSpacePermission` and `RemoveSpacePermission` are not proven live;
+  `SetSpaceCustomContentPermissions` is refused to an API token (400, apps
+  only).
 - App property rpcs are served to Forge apps only, so they go through the
   Forge `app-api` trigger (`CONFLUENCE_FORGE_APP_URL` /
   `CONFLUENCE_FORGE_APP_SECRET`).
