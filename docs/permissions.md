@@ -86,9 +86,16 @@ install. Whether each scope is needed was not tried one by one.
 
 ## Open
 
-- Nothing is proven with a non-admin account. A second account on the test
-  site with only a viewer role, then only a collaborator role, would prove
-  the first three rows of the table above.
+- Run on 2026-12-07 as a non-admin account that is a collaborator on the
+  test space (`live_non_admin_token`, unscoped API token): the smoke passes,
+  the read coverage answers 58 OK, and the write run passes 42 steps. Refused
+  to that account: `CreateSpace` (403), `CheckContentPermission` for another
+  user (403), `CreateSpaceProperty` (404) and the purge step of `DeletePage`
+  and `DeleteBlogPost` (404; the trash step works). A viewer-only account and
+  a scoped API token are not yet run.
+- Through `CONFLUENCE_API_BASE_URL` on `api.atlassian.com` the same account
+  is refused `UploadAttachment` (403) and `DownloadAttachment`
+  (`PERMISSION_DENIED`); both work against the site.
 - The Premium trial of the test site ends about 2026-12-22. After that the
   restriction writes are refused again in live runs.
 - Classification and redaction need Atlassian Guard Premium and stay
