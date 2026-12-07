@@ -337,6 +337,15 @@ For the Docker image from grpc-integration, put the
 `grpc-confluence-mcp` and `grpc-confluence-api` jars in `/opt/mcp/ext`.
 Add the Microsoft tool jars too for one endpoint over both sources.
 
+The image's `lib/` (grpc-mcp's own runtime) comes first on the classpath,
+and protobuf generated classes fail to load on an older protobuf-java.
+The jars of this build need an image built from grpc-integration with
+protobuf-java 4.36.2 or later and grpc 1.86.0 or later: `main` from
+grpc-integration PR #9 on. `./gradlew check` runs
+`:grpc-confluence-mcp:checkCoreImageRuntime`, which resolves grpc-mcp the
+way the image does and fails when its protobuf-java or grpc is older than
+the protoc and protoc-gen-grpc-java versions this build generates with.
+
 ## Proto lint (Buf)
 
 `grpc-confluence-api` lints with Buf **STANDARD** plus **COMMENTS**. Every
