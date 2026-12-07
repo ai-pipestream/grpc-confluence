@@ -9,7 +9,7 @@
     "test": "node --test src/*.test.js"
   },
   "dependencies": {
-    "@forge/api": "8.5.1",
-    "@forge/kvs": "2.1.3"
+    "@forge/api": "8.6.0",
+    "@forge/kvs": "2.1.4"
   }
 }

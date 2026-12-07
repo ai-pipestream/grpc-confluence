@@ -402,7 +402,7 @@ jobs:
           fi
           npm ci --no-audit --no-fund
           npm test
-          npm install -g --no-audit --no-fund @forge/cli@16.0.0
+          npm install -g --no-audit --no-fund @forge/cli@16.1.0
           forge settings set usage-analytics false
           site=$(python3 -c 'import os,urllib.parse;print(urllib.parse.urlparse(os.environ["CONFLUENCE_BASE_URL"]).hostname)')
           if grep -q 'app/00000000-0000-0000-0000-000000000000' manifest.yml; then
