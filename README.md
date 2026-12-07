@@ -221,7 +221,10 @@ fails fails the pass, and a failed pass sends no delete; a tree listing
 that answers 404 keeps that pass from deleting tree items. A stream opened
 with a resume cursor finds deletes from its second pass on; deletes made
 while no stream was open are not sent (a full `Sync` still reconciles the
-ledger and the outputs). Comment replies are not tracked.
+ledger and the outputs). Comment replies are not tracked. A plain `Sync`
+and the Kafka Connect source (direct and `grpc.target` mode) keep nothing
+between passes, so they find no deletes by absence; their incremental
+passes have the related CQL step gaps of issues #11 and #12.
 
 With the Kafka sink on, every change and snapshot of a pass has to reach
 its topic. The producer retries on its own (`delivery.timeout.ms`); a record
