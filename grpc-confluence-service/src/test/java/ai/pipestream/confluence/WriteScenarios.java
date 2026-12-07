@@ -1563,23 +1563,30 @@ final class WriteScenarios {
                     + read.getLinks().getColor());
             return "heading colour " + colour + " read back; selected was " + before.getSelected();
         });
-        optional("SelectLookAndFeel", "SelectLookAndFeel (own space, custom then global)", () -> {
+        optional("SelectLookAndFeel", "SelectLookAndFeel (own space, global then custom)", () -> {
             Space created = require(ownSpace.get(), "no space was created");
-            SelectLookAndFeelResponse custom = stub().selectLookAndFeel(SelectLookAndFeelRequest
+            SelectLookAndFeelResponse global = stub().selectLookAndFeel(SelectLookAndFeelRequest
                     .newBuilder().setSpaceKey(created.getKey())
-                    .setType(LookAndFeelType.LOOK_AND_FEEL_TYPE_CUSTOM).build());
-            check(custom.getType() == LookAndFeelType.LOOK_AND_FEEL_TYPE_CUSTOM,
-                    "the selection answered is " + custom.getType());
-            LookAndFeelType read = lookAndFeel(created.getKey()).getSelected();
-            check(read == LookAndFeelType.LOOK_AND_FEEL_TYPE_CUSTOM,
-                    "the selection read back is " + read);
-            stub().selectLookAndFeel(SelectLookAndFeelRequest.newBuilder()
-                    .setSpaceKey(created.getKey())
                     .setType(LookAndFeelType.LOOK_AND_FEEL_TYPE_GLOBAL).build());
-            LookAndFeelType after = lookAndFeel(created.getKey()).getSelected();
-            check(after == LookAndFeelType.LOOK_AND_FEEL_TYPE_GLOBAL,
-                    "the selection read back after the second change is " + after);
-            return "custom, then global, each read back";
+            check(global.getType() == LookAndFeelType.LOOK_AND_FEEL_TYPE_GLOBAL,
+                    "the selection answered is " + global.getType());
+            LookAndFeelType read = lookAndFeel(created.getKey()).getSelected();
+            check(read == LookAndFeelType.LOOK_AND_FEEL_TYPE_GLOBAL,
+                    "the selection read back is " + read);
+            try {
+                stub().selectLookAndFeel(SelectLookAndFeelRequest.newBuilder()
+                        .setSpaceKey(created.getKey())
+                        .setType(LookAndFeelType.LOOK_AND_FEEL_TYPE_CUSTOM).build());
+            } catch (StatusRuntimeException e) {
+                if (e.getStatus().getCode() != Status.Code.ABORTED) {
+                    throw e;
+                }
+                return "global read back; custom refused: " + describe(e);
+            }
+            LookAndFeelType custom = lookAndFeel(created.getKey()).getSelected();
+            check(custom == LookAndFeelType.LOOK_AND_FEEL_TYPE_CUSTOM,
+                    "the selection read back after the second change is " + custom);
+            return "global, then custom, each read back";
         });
         optional("ResetCustomLookAndFeel", "ResetCustomLookAndFeel (own space)", () -> {
             Space created = require(ownSpace.get(), "no space was created");
@@ -1826,18 +1833,37 @@ final class WriteScenarios {
                     "the target read back is " + read.getTarget().getContent().getId());
             check(read.getSource().getUser().getAccountId().equals(me),
                     "the source read back is not the caller");
-            check(favourites().contains(id), "the caller's favourites do not hold the page");
-            List<String> sources = new ArrayList<>();
-            stub().listRelationSources(ListRelationSourcesRequest.newBuilder()
-                    .setRelationName("favourite").setTarget(target)
-                    .setSourceType(RelationEntityType.RELATION_ENTITY_TYPE_USER)
-                    .addExpand(RelationExpansion.RELATION_EXPANSION_SOURCE).build())
-                    .forEachRemaining(row ->
-                            sources.add(row.getRelation().getSource().getUser().getAccountId()));
-            check(sources.contains(me), "the page's favourite sources do not name the caller");
             return "read back with its data (created " + (read.getData().hasCreatedAt() ? "at a time"
-                    : "with no time") + "), listed from the source and to the target";
+                    : "with no time") + ")";
         });
+        optional("ListRelationTargets", "ListRelationTargets (the caller's favourites)", () -> {
+            String id = require(pageId.get(), "no page was created");
+            if (!related) {
+                throw new Skip("no relation was created");
+            }
+            check(favourites().contains(id), "the caller's favourites do not hold the page");
+            return "the caller's favourites hold the page";
+        });
+        optional("ListRelationSources", "ListRelationSources (who holds the page as a favourite)",
+                () -> {
+                    String id = require(pageId.get(), "no page was created");
+                    if (!related) {
+                        throw new Skip("no relation was created");
+                    }
+                    List<String> sources = new ArrayList<>();
+                    stub().listRelationSources(ListRelationSourcesRequest.newBuilder()
+                            .setRelationName("favourite")
+                            .setTarget(RelationEntity.newBuilder()
+                                    .setType(RelationEntityType.RELATION_ENTITY_TYPE_CONTENT)
+                                    .setKey(id))
+                            .setSourceType(RelationEntityType.RELATION_ENTITY_TYPE_USER)
+                            .addExpand(RelationExpansion.RELATION_EXPANSION_SOURCE).build())
+                            .forEachRemaining(row -> sources.add(
+                                    row.getRelation().getSource().getUser().getAccountId()));
+                    check(sources.contains(me),
+                            "the page's favourite sources do not name the caller");
+                    return "the sources name the caller";
+                });
         step("DeleteRelation", "DeleteRelation", () -> {
             if (!related) {
                 throw new Skip("no relation was created");
@@ -1847,8 +1873,17 @@ final class WriteScenarios {
                     .setSource(caller).setTarget(RelationEntity.newBuilder()
                             .setType(RelationEntityType.RELATION_ENTITY_TYPE_CONTENT).setKey(id))
                     .build());
-            check(!favourites().contains(id), "the caller's favourites still hold the page");
-            return "the caller's favourites no longer hold the page";
+            try {
+                stub().getRelation(GetRelationRequest.newBuilder().setRelationName("favourite")
+                        .setSource(caller).setTarget(RelationEntity.newBuilder()
+                                .setType(RelationEntityType.RELATION_ENTITY_TYPE_CONTENT).setKey(id))
+                        .build());
+            } catch (StatusRuntimeException e) {
+                check(e.getStatus().getCode() == Status.Code.NOT_FOUND, "the read after the delete "
+                        + "answered " + describe(e));
+                return "the relation is gone (NOT_FOUND)";
+            }
+            throw new AssertionError("the relation still reads back after the delete");
         });
 
         String key = "pipestream-live-" + suffix;

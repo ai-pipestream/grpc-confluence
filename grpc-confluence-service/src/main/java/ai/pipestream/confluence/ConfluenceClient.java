@@ -20,6 +20,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -568,6 +569,29 @@ public final class ConfluenceClient implements AutoCloseable {
      */
     public JsonNode get(String pathOrUrl) throws IOException, InterruptedException {
         return get(pathOrUrl, Map.of());
+    }
+
+    /**
+     * GET with one query parameter sent once for each of its values.
+     *
+     * @param path the route below the base URL
+     * @param name the parameter's name
+     * @param values its values, in the order they are sent
+     * @return the parsed JSON response
+     * @throws IOException on a non-2xx response or a transport failure
+     * @throws InterruptedException if the thread is interrupted while waiting
+     */
+    public JsonNode getRepeated(String path, String name, List<String> values)
+            throws IOException, InterruptedException {
+        StringBuilder url = new StringBuilder(url(path, Map.of()));
+        char separator = '?';
+        for (String value : values) {
+            url.append(separator).append(URLEncoder.encode(name, StandardCharsets.UTF_8))
+                    .append('=').append(URLEncoder.encode(value, StandardCharsets.UTF_8));
+            separator = '&';
+        }
+        return json(send(request(url.toString()).GET().build(),
+                HttpResponse.BodyHandlers.ofString()));
     }
 
     /**

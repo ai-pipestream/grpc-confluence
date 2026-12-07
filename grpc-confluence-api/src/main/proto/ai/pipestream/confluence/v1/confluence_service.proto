@@ -530,11 +530,13 @@ service ConfluenceService {
   // v1: GET /rest/api/template/{contentTemplateId}.
   rpc GetContentTemplate(GetContentTemplateRequest) returns (GetContentTemplateResponse);
 
-  // Lists the relations of one name that start at a source.
+  // Lists the relations of one name that start at a source. UNIMPLEMENTED
+  // for a relation Confluence does not list (`favourite` on Cloud).
   // v1: GET /rest/api/relation/{relationName}/from/{sourceType}/{sourceKey}/to/{targetType}.
   rpc ListRelationTargets(ListRelationTargetsRequest) returns (stream ListRelationTargetsResponse);
 
-  // Lists the relations of one name that end at a target.
+  // Lists the relations of one name that end at a target. UNIMPLEMENTED
+  // for a relation Confluence does not list.
   // v1: GET /rest/api/relation/{relationName}/to/{targetType}/{targetKey}/from/{sourceType}.
   rpc ListRelationSources(ListRelationSourcesRequest) returns (stream ListRelationSourcesResponse);
 

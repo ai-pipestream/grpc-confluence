@@ -379,6 +379,20 @@ class ConfluenceV1PeopleRoutesRpcTest {
         assertThat(fake.requests()).isEmpty();
     }
 
+    @Test
+    void aRelationConfluenceDoesNotListAnswersUnimplemented() {
+        fake.stub("GET", "/wiki/rest/api/relation/favourite/from/user/current/to/content", 501,
+                "{\"statusCode\":501,\"message\":\"find relations not implemented for Favourites\"}");
+
+        assertThatThrownBy(() -> drain(stub.listRelationTargets(ListRelationTargetsRequest
+                .newBuilder().setRelationName("favourite")
+                .setSource(RelationEntity.newBuilder()
+                        .setType(RelationEntityType.RELATION_ENTITY_TYPE_USER).setKey("current"))
+                .setTargetType(RelationEntityType.RELATION_ENTITY_TYPE_CONTENT).build())))
+                .isInstanceOfSatisfying(StatusRuntimeException.class, e ->
+                        assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.UNIMPLEMENTED));
+    }
+
     // ======================================================================
     // USER PROPERTIES
     // ======================================================================

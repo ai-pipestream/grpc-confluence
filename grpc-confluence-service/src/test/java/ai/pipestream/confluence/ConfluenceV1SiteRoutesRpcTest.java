@@ -467,7 +467,7 @@ class ConfluenceV1SiteRoutesRpcTest {
         assertThat(read.get(0).getBody().getBody().getValue()).isEqualTo("<p>Hi</p>");
         assertThat(read.get(1).getStatus()).isEqualTo(BodyConversionStatus.BODY_CONVERSION_STATUS_FAILED);
         assertThat(read.get(1).getError()).isEqualTo("no such space");
-        assertThat(fake.lastTo(route).params()).containsOnly(Map.entry("ids", "task-1,task-2"));
+        assertThat(fake.lastTo(route).query()).isEqualTo("ids=task-1&ids=task-2");
 
         fake.clearRequests();
         assertInvalid(() -> stub.startBodyConversions(StartBodyConversionsRequest

@@ -2705,8 +2705,8 @@ public final class ConfluenceGrpcService
             String path = "/rest/api/contentbody/convert/async/bulk/tasks";
             BatchGetBodyConversionsResponse.Builder response =
                     BatchGetBodyConversionsResponse.newBuilder();
-            for (JsonNode task : requireArray(session.client.get(path,
-                    new Query().list("ids", ids).map()), path)) {
+            for (JsonNode task : requireArray(session.client.getRepeated(path, "ids", ids),
+                    path)) {
                 response.addConversions(ConfluenceSiteMapper.toBodyConversion(task));
             }
             reply(observer, response.build());
@@ -4821,6 +4821,7 @@ public final class ConfluenceGrpcService
                     case 404 -> Status.NOT_FOUND;
                     case 409 -> Status.ABORTED;
                     case 429 -> Status.RESOURCE_EXHAUSTED;
+                    case 501 -> Status.UNIMPLEMENTED;
                     default -> e.status() >= 300 && e.status() < 400
                             ? Status.FAILED_PRECONDITION : Status.INTERNAL;
                 }).withDescription(e.getMessage());
