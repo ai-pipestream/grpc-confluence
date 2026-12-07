@@ -74,7 +74,9 @@ on:
 # workspace: actions/checkout cannot write outside it. The core is private
 # on Forgejo, where the run token cannot read another repository, so the
 # core checkout uses the CICD_TOKEN org secret; GitHub has no such secret
-# and the core is public there, so the run token is used instead.
+# and the core is public there, so the run token is used instead. The core
+# branch of the same name is looked up on the forge the run is on, so a
+# Forgejo-only core branch is picked up by the Forgejo run.
 env:
   INTEGRATION_REF: main
 
@@ -92,8 +94,12 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
         run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
             echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
@@ -123,8 +129,12 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
         run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
             echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
@@ -208,8 +218,12 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
         run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
             echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
@@ -270,8 +284,12 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
         run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
             echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
@@ -350,8 +368,12 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
         run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
             echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
@@ -531,8 +553,12 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
         run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
             echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
@@ -625,8 +651,12 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
         run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
             echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
@@ -690,8 +720,12 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
         run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
             echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
@@ -773,8 +807,12 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
         run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          if git -c "http.extraHeader=Authorization: Basic ${auth}" ls-remote --exit-code --heads "$SERVER/ai-pipestream/grpc-integration" "$BRANCH" >/dev/null; then
             echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
           else
             echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
