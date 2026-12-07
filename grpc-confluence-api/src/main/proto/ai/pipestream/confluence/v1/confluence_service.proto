@@ -977,7 +977,8 @@ service ConfluenceService {
   rpc SetContentState(SetContentStateRequest) returns (SetContentStateResponse);
 
   // Takes the content state off a page or blog post. On the current
-  // version this publishes a new version with the same body.
+  // version this publishes a new version with the same body. ABORTED while
+  // Confluence still writes an earlier state change of the content.
   // v1: DELETE /rest/api/content/{id}/state.
   rpc RemoveContentState(RemoveContentStateRequest) returns (RemoveContentStateResponse);
 

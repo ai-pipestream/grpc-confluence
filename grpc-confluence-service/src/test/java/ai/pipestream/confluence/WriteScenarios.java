@@ -1140,13 +1140,27 @@ final class WriteScenarios {
         });
         step("RemoveContentState", "RemoveContentState", () -> {
             require(assigned.get(), "no state was set");
-            ContentStateAssignment removed = stub().removeContentState(RemoveContentStateRequest
-                    .newBuilder().setContentId(pageId.get())
-                    .setTarget(ContentStateTarget.CONTENT_STATE_TARGET_CURRENT).build()).getAssignment();
+            // Confluence answers 409 while it still writes the state change before this one.
+            ContentStateAssignment removed = null;
+            int conflicts = 0;
+            while (removed == null) {
+                try {
+                    removed = stub().removeContentState(RemoveContentStateRequest.newBuilder()
+                            .setContentId(pageId.get())
+                            .setTarget(ContentStateTarget.CONTENT_STATE_TARGET_CURRENT).build())
+                            .getAssignment();
+                } catch (StatusRuntimeException e) {
+                    if (e.getStatus().getCode() != Status.Code.ABORTED || ++conflicts > 4) {
+                        throw e;
+                    }
+                    backend.tape().pause(Duration.ofSeconds(2));
+                }
+            }
             check(!removed.hasState(), "a state was answered: " + removed.getState().getName());
             check(!stub().getContentState(GetContentStateRequest.newBuilder().setContentId(pageId.get())
                     .build()).getAssignment().hasState(), "the page still has a state");
-            return "no state read back";
+            return "no state read back" + (conflicts == 0 ? "" : " (after " + conflicts
+                    + " answer(s) of ABORTED)");
         });
     }
 
