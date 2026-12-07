@@ -4,18 +4,27 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/37748760",
-    "query" : [ {
-      "name" : "purge",
-      "value" : "true"
-    } ],
+    "path" : "/wiki/api/v2/pages/41124036",
+    "query" : [ ],
     "headers" : {
       "accept" : "application/json"
     },
     "authorized" : true
   },
   "response" : {
-    "status" : 204,
-    "headers" : { }
+    "status" : 404,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "errors" : [ {
+          "status" : 404,
+          "code" : "NOT_FOUND",
+          "title" : "No content found with id : 41124036 and status [current, archived]",
+          "detail" : null
+        } ]
+      }
+    }
   }
 }

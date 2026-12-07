@@ -1,0 +1,25 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 17,
+  "request" : {
+    "method" : "DELETE",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/space-roles/ca686613-0d16-4095-9b1a-887972017d49",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 202,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "taskId" : "37355581"
+      }
+    }
+  }
+}

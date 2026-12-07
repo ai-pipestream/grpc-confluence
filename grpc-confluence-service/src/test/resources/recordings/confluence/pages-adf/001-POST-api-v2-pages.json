@@ -14,11 +14,11 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-write-20261207T142017Z-9dbe6e89 adf",
-        "parentId" : "41255108",
+        "title" : "pipestream-live-write-20261127T183356Z-7e950beb adf",
+        "parentId" : "37060645",
         "body" : {
           "representation" : "atlas_doc_format",
-          "value" : "{\"version\":1,\"type\":\"doc\",\"content\":[{\"type\":\"heading\",\"attrs\":{\"level\":2},\"content\":[{\"type\":\"text\",\"text\":\"Typed heading\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"alpha REDACTME omega\"}]},{\"type\":\"taskList\",\"attrs\":{\"localId\":\"e5c6da21-8936-3fe6-8f8a-2cb375d693c7\"},\"content\":[{\"type\":\"taskItem\",\"attrs\":{\"localId\":\"5f2d8902-d0c0-32e9-b520-2adc21693147\",\"state\":\"TODO\"},\"content\":[{\"type\":\"text\",\"text\":\"ship it\"}]}]}]}"
+          "value" : "{\"version\":1,\"type\":\"doc\",\"content\":[{\"type\":\"heading\",\"attrs\":{\"level\":2},\"content\":[{\"type\":\"text\",\"text\":\"Typed heading\"}]},{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"alpha REDACTME omega\"}]},{\"type\":\"taskList\",\"attrs\":{\"localId\":\"155805a2-fe84-3fe8-8e71-86178fcdbb99\"},\"content\":[{\"type\":\"taskItem\",\"attrs\":{\"localId\":\"208811db-2362-3a80-8c98-7ffab225a286\",\"state\":\"TODO\"},\"content\":[{\"type\":\"text\",\"text\":\"ship it\"}]}]}]}"
         }
       }
     }
@@ -32,34 +32,34 @@
       "json" : {
         "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "41255108",
+        "parentId" : "37060645",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T14:20:20.301Z",
+        "createdAt" : "2026-11-27T18:34:01.061Z",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:20:20.301Z",
+          "createdAt" : "2026-11-27T18:34:01.061Z",
           "ncsStepVersion" : "1"
         },
-        "position" : 948,
-        "id" : "41255131",
+        "position" : 752,
+        "id" : "37290018",
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<h2>Typed heading</h2><p>alpha REDACTME omega</p><ac:task-list ac:task-list-id=\"e5c6da21-8936-3fe6-8f8a-2cb375d693c7\">\n<ac:task>\n<ac:task-id>1</ac:task-id>\n<ac:task-uuid>5f2d8902-d0c0-32e9-b520-2adc21693147</ac:task-uuid>\n<ac:task-status>incomplete</ac:task-status>\n<ac:task-body><span class=\"placeholder-inline-tasks\">ship it</span></ac:task-body>\n</ac:task>\n</ac:task-list>"
+            "value" : "<h2>Typed heading</h2><p>alpha REDACTME omega</p><ac:task-list ac:task-list-id=\"155805a2-fe84-3fe8-8e71-86178fcdbb99\">\n<ac:task>\n<ac:task-id>1</ac:task-id>\n<ac:task-uuid>208811db-2362-3a80-8c98-7ffab225a286</ac:task-uuid>\n<ac:task-status>incomplete</ac:task-status>\n<ac:task-body><span class=\"placeholder-inline-tasks\">ship it</span></ac:task-body>\n</ac:task>\n</ac:task-list>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T142017Z-9dbe6e89 adf",
+        "title" : "pipestream-live-write-20261127T183356Z-7e950beb adf",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41255131",
-          "webui" : "/spaces/CLAUDEGRPC/pages/41255131/pipestream-live-write-20261207T142017Z-9dbe6e89+adf",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41255131",
-          "tinyui" : "/x/24B1Ag",
+          "editui" : "/pages/resumedraft.action?draftId=37290018",
+          "webui" : "/spaces/CLAUDEGRPC/pages/37290018/pipestream-live-write-20261127T183356Z-7e950beb+adf",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/37290018",
+          "tinyui" : "/x/IgA5Ag",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

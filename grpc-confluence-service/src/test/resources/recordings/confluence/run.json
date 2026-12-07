@@ -1,9 +1,9 @@
 {
   "baseUrl" : "https://site-1.example.invalid/wiki",
   "spaceKey" : "CLAUDEGRPC",
-  "run" : "pipestream-live-write-20261207T142017Z-9dbe6e89",
+  "run" : "pipestream-live-write-20261127T183356Z-7e950beb",
   "admin" : true,
-  "customContentType" : "forge:d16971ce-921a-40d5-a97b-84b84a4cbfe1:b5506979-43d3-4c0e-9bd5-60f77934bdf3:pipestream-record",
+  "customContentType" : null,
   "inviteEmail" : null,
   "outcomes" : [ {
     "rpc" : "CreatePage",
@@ -180,19 +180,15 @@
   }, {
     "rpc" : "CreateCustomContent",
     "step" : "CreateCustomContent",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "ListCustomContent",
-    "step" : "ListCustomContent [type, page]",
-    "outcome" : "PASS"
+    "outcome" : "SKIPPED"
   }, {
     "rpc" : "UpdateCustomContent",
     "step" : "UpdateCustomContent",
-    "outcome" : "PASS"
+    "outcome" : "SKIPPED"
   }, {
     "rpc" : "DeleteCustomContent",
-    "step" : "DeleteCustomContent (trash, then purge)",
-    "outcome" : "PASS"
+    "step" : "DeleteCustomContent",
+    "outcome" : "SKIPPED"
   }, {
     "rpc" : "CreateFolder",
     "step" : "CreateFolder",
@@ -246,109 +242,9 @@
     "step" : "DeletePage (trash, then purge)",
     "outcome" : "PASS"
   }, {
-    "rpc" : "GetContentStateSettings",
-    "step" : "GetContentStateSettings",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "SetContentState",
-    "step" : "SetContentState (a new state by name and color)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "GetContentState",
-    "step" : "GetContentState",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "GetAvailableContentStates",
-    "step" : "GetAvailableContentStates",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "ListCustomContentStates",
-    "step" : "ListCustomContentStates",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "ListSpaceContentStates",
-    "step" : "ListSpaceContentStates",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "SetContentState",
-    "step" : "SetContentState (a state the space suggests, by id)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "ListContentWithState",
-    "step" : "ListContentWithState",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "RemoveContentState",
-    "step" : "RemoveContentState",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "RestoreContentVersion",
-    "step" : "RestoreContentVersion (version 1 becomes the latest)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "DeleteContentVersion",
-    "step" : "DeleteContentVersion (a historical version)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "UpdateAttachmentProperties",
-    "step" : "UpdateAttachmentProperties (file name and comment)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "UploadAttachment",
-    "step" : "UploadAttachment (attachment_id adds a version)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "MovePage",
-    "step" : "MovePage (before a sibling)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "MovePage",
-    "step" : "MovePage (append under another page)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "DeletePageTree",
-    "step" : "DeletePageTree",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "ListLongRunningTasks",
-    "step" : "ListLongRunningTasks",
-    "outcome" : "PASS"
-  }, {
     "rpc" : "CreateSpace",
     "step" : "CreateSpace",
     "outcome" : "PASS"
-  }, {
-    "rpc" : "UpdateSpace",
-    "step" : "UpdateSpace (name and description)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "GetSpaceSettings",
-    "step" : "GetSpaceSettings",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "UpdateSpaceSettings",
-    "step" : "UpdateSpaceSettings (route override)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "AddSpaceLabels",
-    "step" : "AddSpaceLabels",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "RemoveSpaceLabel",
-    "step" : "RemoveSpaceLabel",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "RemoveSpacePermission",
-    "step" : "RemoveSpacePermission",
-    "outcome" : "SKIPPED"
-  }, {
-    "rpc" : "AddSpacePermission",
-    "step" : "AddSpacePermission (the removed one again)",
-    "outcome" : "SKIPPED"
-  }, {
-    "rpc" : "SetSpaceCustomContentPermissions",
-    "step" : "SetSpaceCustomContentPermissions",
-    "outcome" : "SKIPPED"
   }, {
     "rpc" : "DeleteSpace",
     "step" : "DeleteSpace",
@@ -398,5 +294,5 @@
     "step" : "DeleteAppProperty",
     "outcome" : "SKIPPED"
   } ],
-  "scenarios" : [ "setup", "pages-adf", "page-lifecycle", "labels", "content-properties", "comments", "attachments", "permissions", "classification", "tasks-redaction", "space-properties", "blog-posts", "custom-content", "tree-nodes", "mutate", "delete-purge", "content-states", "versions", "attachment-properties", "page-tree", "tenant", "cleanup" ]
+  "scenarios" : [ "setup", "pages-adf", "page-lifecycle", "labels", "content-properties", "comments", "attachments", "permissions", "classification", "tasks-redaction", "space-properties", "blog-posts", "custom-content", "tree-nodes", "mutate", "delete-purge", "tenant", "cleanup" ]
 }
