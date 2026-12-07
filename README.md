@@ -42,7 +42,7 @@ Group `ai.pipestream.confluence`, version `0.1.0-SNAPSHOT`.
 | Module | Port | What it is |
 |---|---|---|
 | `grpc-confluence-api` | | The API proto contract. 1:1 Confluence API fully validated for gRPC. |
-| `grpc-confluence-service` | 9095 | Live Confluence Cloud proxy. REST in, typed gRPC out (reads and writes), plus crawl and sync. |
+| `grpc-confluence-service` | 9095 | Live Confluence Cloud proxy. REST in, typed gRPC out (reads and writes), plus crawl and sync. Also serves the connector platform's `ConnectorService` (below). |
 | `grpc-confluence-output` | | Confluence store keys, OKF catalog mapping, and its `OkfCatalogSource` registration. |
 | `grpc-confluence-mcp` | | `confluence_*` and `connection_test` tools for the combined `grpc-mcp` server (`McpToolProvider`). `run` starts that server with these tools. |
 | `grpc-confluence-connect` | | Kafka Connect source (`ConfluenceSourceConnector`) and its plugin zip. |
@@ -401,6 +401,22 @@ loaded or cannot be opened (the text names the store or the path),
 output (run the `Sync` again), `INTERNAL` when the catalog refused that
 read.
 
+## Connector platform
+
+The process also serves `ai.pipestream.integration.v1.ConnectorService`, the
+contract of the connector platform in
+[grpc-integration](https://github.com/ai-pipestream/grpc-integration)
+(`grpc-integration-api`). It needs no setting of its own: every call carries
+a `ConnectionContext` with the site's `ConnectorSettings` and
+`ConnectorSecrets` (`connector.proto`), which the platform's catalog keeps.
+
+| Call | State |
+|---|---|
+| `Describe` | One kind for each variant of `ConfluenceEntity`, with its role, its payload type and the proto files of every type. The platform's catalog registers it (`RegisterConnector` with this process as the endpoint). |
+| `Probe` | Reads the caller and the first spaces. A site that refuses the credentials or cannot be reached is `ok = false`, not a failed call. |
+| `Discover` | Streams spaces as entities; `DiscoverOptions` has every filter of `ListSpaces`. |
+| `Extract`, `Fetch`, `Write`, `WatchChanges`, `InvokeAction` | `UNIMPLEMENTED`. `ConfluenceService` and `ConfluenceChangeService` serve this work until they are. |
+
 ## Multiple connections
 
 The grpc-integration sync-table process hosts `ConnectionService` on the
@@ -514,7 +530,10 @@ credentials are in the environment:
 
 It runs `ListSpaces` (limit 1), then the space homepage
 `GetPage` and `ListAttachments`. It never runs a full `Sync` and never
-downloads attachment bytes.
+downloads attachment bytes. It also registers the connector in the
+connector platform's catalog, creates a catalog connection with the live
+credentials and runs `Probe` and `Discover` of `ConnectorService` with the
+context the catalog resolves, and probes once with a wrong token.
 
 The live write run proves the write rpcs against a real workspace. It is
 excluded from `test` and skips unless the same credentials are set **and**

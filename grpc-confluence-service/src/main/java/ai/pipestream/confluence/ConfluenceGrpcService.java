@@ -360,7 +360,7 @@ public final class ConfluenceGrpcService
             StreamObserver<ListSpacesResponse> observer) {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
-            Query query = spacesQuery(session, request.getKeysList(), request.getIdsList(),
+            Query query = spacesQuery(session.config.pageSize(), request.getKeysList(), request.getIdsList(),
                     request.getType(), request.getStatus(), request.getLabelsList(),
                     request.getFavoritedBy(), request.getNotFavoritedBy(), request.getSort(),
                     request.getDescriptionFormat(), request.getIncludeIcon());
@@ -381,7 +381,7 @@ public final class ConfluenceGrpcService
             StreamObserver<StreamSpacesResponse> observer) {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
-            Query query = spacesQuery(session, request.getKeysList(), request.getIdsList(),
+            Query query = spacesQuery(session.config.pageSize(), request.getKeysList(), request.getIdsList(),
                     request.getType(), request.getStatus(), request.getLabelsList(),
                     request.getFavoritedBy(), request.getNotFavoritedBy(), request.getSort(),
                     request.getDescriptionFormat(), request.getIncludeIcon());
@@ -398,13 +398,13 @@ public final class ConfluenceGrpcService
         });
     }
 
-    /** {@code GET /spaces} query shared by ListSpaces and StreamSpaces. */
-    private static Query spacesQuery(Session session, List<String> keys, List<String> ids,
+    /** {@code GET /spaces} query shared by ListSpaces, StreamSpaces and the connector's Discover. */
+    static Query spacesQuery(int pageSize, List<String> keys, List<String> ids,
             SpaceType type, SpaceStatus status, List<String> labels, String favoritedBy,
             String notFavoritedBy, SortOrder sort, SpaceDescriptionFormat descriptionFormat,
             boolean includeIcon) {
         Query query = new Query()
-                .put("limit", String.valueOf(session.config.pageSize()))
+                .put("limit", String.valueOf(pageSize))
                 .list("keys", keys)
                 .list("ids", ids)
                 .list("labels", labels)

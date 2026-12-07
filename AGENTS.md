@@ -10,7 +10,10 @@ specific to the Confluence connector.
 
 `main` has the reads, the write rpcs, the ACL data, custom content and the
 change stream (`ConfluenceChangeService` and the `grpc-confluence-forge`
-app).
+app). It also serves the first calls of the connector platform's
+`ai.pipestream.integration.v1.ConnectorService` (`Describe`, `Probe`,
+`Discover`); the others answer `UNIMPLEMENTED` until they are built
+(issue #20).
 
 ## Build
 
@@ -29,8 +32,8 @@ build. Do not change how tests are run.
 
 | Module | What |
 |---|---|
-| `grpc-confluence-api` | `ai.pipestream.confluence.v1`. `confluence_service.proto` is the service; `write.proto` the write messages; `adf.proto` the typed ADF document model; `property.proto` typed property values (no `Struct`); `permission.proto`, `access.proto` (ACL records); `change_feed.proto` and `events.proto` (the change stream). |
-| `grpc-confluence-service` | The process (port 9095). `ConfluenceGrpcService` (rpc handlers), `ConfluenceClient` (REST, retries), `ConfluenceRoutes`, `ConfluenceMapper` (JSON to proto), `ConfluenceWriter` and `AdfCodec` (proto to JSON), `ConfluenceValidator`, `ConfluenceCrawler` (`Sync`), the change sinks (`SyncTableChangeSink`, `KafkaChangeSink`, `OutputChangeSink`, `OkfChangeSink`), `ConfluenceChangeGrpcService`, `ForgeEventQueue`, `ContentInventory` (deletes by absence). |
+| `grpc-confluence-api` | `ai.pipestream.confluence.v1`. `confluence_service.proto` is the service; `write.proto` the write messages; `adf.proto` the typed ADF document model; `property.proto` typed property values (no `Struct`); `permission.proto`, `access.proto` (ACL records); `change_feed.proto` and `events.proto` (the change stream); `connector.proto` (the settings, secrets and action options the connector platform carries for this connector). |
+| `grpc-confluence-service` | The process (port 9095). `ConfluenceGrpcService` (rpc handlers), `ConfluenceClient` (REST, retries), `ConfluenceRoutes`, `ConfluenceMapper` (JSON to proto), `ConfluenceWriter` and `AdfCodec` (proto to JSON), `ConfluenceValidator`, `ConfluenceCrawler` (`Sync`), the change sinks (`SyncTableChangeSink`, `KafkaChangeSink`, `OutputChangeSink`, `OkfChangeSink`), `ConfluenceChangeGrpcService`, `ForgeEventQueue`, `ContentInventory` (deletes by absence), `ConfluenceConnectorGrpcService` (the platform's `ConnectorService`) and `ConfluenceKinds` (what `Describe` answers: a new `ConfluenceEntity` variant needs a role there). |
 | `grpc-confluence-forge` | Forge app with no UI: product events into Forge KVS, `event-queue` and `app-api` web triggers behind a shared-secret header. `npm test`. |
 | `grpc-confluence-output` | Store keys and OKF catalog mapping (`OkfCatalogSource`). |
 | `grpc-confluence-mcp` | `confluence_*` tools for the combined MCP server. |
@@ -70,7 +73,7 @@ build. Do not change how tests are run.
 | `AclScenarios` | `liveAclTest` | `ConfluenceAclReplayTest` | `recordings/confluence-acl/` |
 | `ChangeScenarios` | `liveChangesTest` | `ConfluenceChangeReplayTest` | `recordings/confluence-changes/` |
 | read coverage | `liveCoverageTest` | none | report only |
-| smoke | `liveSmokeTest` | none | none |
+| smoke, and `ConnectorService` through the platform's catalog | `liveSmokeTest` (read-only; runs in each CI run that has the credentials) | `ConfluenceConnectorServiceTest` (fake server, not a replay) | none |
 
 Recording and scrubbing rules:
 `grpc-confluence-service/src/test/resources/recordings/README.md`.

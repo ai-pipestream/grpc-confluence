@@ -1,0 +1,319 @@
+package ai.pipestream.confluence;
+
+import ai.pipestream.confluence.v1.BodyFormat;
+import ai.pipestream.confluence.v1.ConnectorSecrets;
+import ai.pipestream.confluence.v1.ConnectorSettings;
+import ai.pipestream.confluence.v1.DiscoverOptions;
+import ai.pipestream.confluence.v1.Space;
+import ai.pipestream.confluence.v1.SpaceStatus;
+import ai.pipestream.confluence.v1.SpaceType;
+import ai.pipestream.integration.v1.ConnectionContext;
+import ai.pipestream.integration.v1.ConnectorDescriptor;
+import ai.pipestream.integration.v1.ConnectorServiceGrpc;
+import ai.pipestream.integration.v1.DescribeRequest;
+import ai.pipestream.integration.v1.DescribeResponse;
+import ai.pipestream.integration.v1.DiscoverRequest;
+import ai.pipestream.integration.v1.DiscoverResponse;
+import ai.pipestream.integration.v1.Entity;
+import ai.pipestream.integration.v1.EntityRef;
+import ai.pipestream.integration.v1.ProbeRequest;
+import ai.pipestream.integration.v1.ProbeResponse;
+import com.google.protobuf.Any;
+import com.google.protobuf.InvalidProtocolBufferException;
+import com.google.protobuf.Message;
+import com.google.protobuf.Timestamp;
+import io.grpc.Status;
+import io.grpc.stub.StreamObserver;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * The connector platform's {@code ConnectorService} for Confluence Cloud.
+ * Every call reads the site a {@code ConnectionContext} names with the
+ * settings and secrets it carries. Describe, Probe and Discover are served;
+ * the other calls answer UNIMPLEMENTED.
+ */
+public final class ConfluenceConnectorGrpcService extends ConnectorServiceGrpc.ConnectorServiceImplBase
+        implements AutoCloseable {
+
+    private static final int DEFAULT_EVIDENCE = 5;
+    private static final ConfluenceValidator VALIDATOR = ConfluenceValidator.create();
+
+    private final ConnectorDescriptor descriptor;
+    private final ConfluenceLimits limits;
+    private final HttpClient http;
+    private final InstantSource clock;
+    private final Map<String, Site> sites = new ConcurrentHashMap<>();
+
+    /** One site as a connection reads it, kept while its address and credentials stay the same. */
+    private record Site(byte[] fingerprint, ConfluenceConnectorConfig config, ConfluenceClient client,
+            ConfluenceMapper mapper) {
+    }
+
+    /**
+     * Creates the service.
+     *
+     * @param limits the request budget of each connection
+     */
+    public ConfluenceConnectorGrpcService(ConfluenceLimits limits) {
+        this(limits, InstantSource.system());
+    }
+
+    ConfluenceConnectorGrpcService(ConfluenceLimits limits, InstantSource clock) {
+        this.limits = limits;
+        this.clock = clock;
+        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
+        String version = ConfluenceConnectorGrpcService.class.getPackage().getImplementationVersion();
+        this.descriptor = ConfluenceKinds.descriptor(version == null ? "" : version);
+    }
+
+    /** Ends the requests in flight and releases the HTTP client. */
+    @Override
+    public void close() {
+        http.shutdownNow();
+    }
+
+    @Override
+    public void describe(DescribeRequest request, StreamObserver<DescribeResponse> observer) {
+        observer.onNext(DescribeResponse.newBuilder().setConnector(descriptor).build());
+        observer.onCompleted();
+    }
+
+    @Override
+    public void probe(ProbeRequest request, StreamObserver<ProbeResponse> observer) {
+        try {
+            if (request.getLimit() < 0) {
+                throw invalid("limit must not be negative");
+            }
+            Site site = site(request.getConnection());
+            int cap = request.getLimit() > 0 ? request.getLimit() : DEFAULT_EVIDENCE;
+            ProbeResponse.Builder response = ProbeResponse.newBuilder();
+            try {
+                JsonNode caller = site.client.get("/rest/api/user/current", Map.of());
+                if (caller.path("type").asString("").equals("anonymous")) {
+                    throw new IOException("Confluence answered as the anonymous user: it does not accept"
+                            + " the email and API token");
+                }
+                response.setIdentity(caller.path("accountId").asString(""));
+                List<EntityRef> evidence = new ArrayList<>();
+                walk(site, spacesQuery(site, DiscoverOptions.getDefaultInstance()),
+                        node -> evidence.add(ref(request.getConnection(), node.path("id").asString(""))),
+                        () -> evidence.size() >= cap);
+                response.setOk(true).addAllEvidence(evidence.subList(0, Math.min(cap, evidence.size())));
+            } catch (IOException e) {
+                response.clear().setOk(false).setErrorMessage(String.valueOf(e.getMessage()));
+            }
+            observer.onNext(response.build());
+            observer.onCompleted();
+        } catch (Throwable t) {
+            observer.onError(ConfluenceGrpcService.Failure.of(t).toException());
+        }
+    }
+
+    @Override
+    public void discover(DiscoverRequest request, StreamObserver<DiscoverResponse> observer) {
+        try {
+            for (String kind : request.getKindsList()) {
+                if (!kind.equals(ConfluenceKinds.SPACE)) {
+                    throw invalid("kind " + kind + " is not a top-level kind; Discover returns spaces");
+                }
+            }
+            if (request.hasParent()) {
+                throw invalid("Confluence has no containers under " + request.getParent().getKind()
+                        + "; Discover returns spaces");
+            }
+            if (request.getLimit() < 0) {
+                throw invalid("limit must not be negative");
+            }
+            DiscoverOptions options = request.hasOptions()
+                    ? unpack(request.getOptions(), DiscoverOptions.class, "options")
+                    : DiscoverOptions.getDefaultInstance();
+            Site site = site(request.getConnection());
+            int cap = request.getLimit();
+            int[] sent = {0};
+            walk(site, spacesQuery(site, options), node -> {
+                if (cap > 0 && sent[0] >= cap) {
+                    return;
+                }
+                Space space = site.mapper.toSpace(node);
+                VALIDATOR.requireValid(space);
+                observer.onNext(DiscoverResponse.newBuilder()
+                        .setEntity(entity(request.getConnection(), site, space)).build());
+                sent[0]++;
+            }, () -> cap > 0 && sent[0] >= cap);
+            observer.onCompleted();
+        } catch (Throwable t) {
+            observer.onError(ConfluenceGrpcService.Failure.of(t).toException());
+        }
+    }
+
+    private Entity entity(ConnectionContext connection, Site site, Space space) {
+        Instant now = clock.instant();
+        Entity.Builder entity = Entity.newBuilder()
+                .setRef(ref(connection, space.getId()))
+                .setTitle(space.getName())
+                .setPayload(Any.pack(space))
+                .setObservedAt(Timestamp.newBuilder().setSeconds(now.getEpochSecond()).setNanos(now.getNano()));
+        if (!space.getWebUrl().isEmpty()) {
+            entity.setSourceUri(space.getWebUrl());
+        }
+        return entity.build();
+    }
+
+    private static EntityRef ref(ConnectionContext connection, String spaceId) {
+        return EntityRef.newBuilder()
+                .setConnectorId(ConfluenceKinds.CONNECTOR_ID)
+                .setConnectionId(connection.getConnectionId())
+                .setKind(ConfluenceKinds.SPACE)
+                .setNativeId(spaceId)
+                .build();
+    }
+
+    private static Map<String, String> spacesQuery(Site site, DiscoverOptions options) {
+        if (options.getType() == SpaceType.UNRECOGNIZED || options.getStatus() == SpaceStatus.UNRECOGNIZED) {
+            throw invalid("options name a space type or status this connector does not know");
+        }
+        List<String> keys = options.getSpaceKeysList().isEmpty() ? site.config.spaces() : options.getSpaceKeysList();
+        return ConfluenceGrpcService.spacesQuery(site.config.pageSize(), keys, options.getSpaceIdsList(),
+                options.getType(), options.getStatus(), options.getLabelsList(), options.getFavoritedBy(),
+                options.getNotFavoritedBy(), options.getSort(), options.getDescriptionFormat(),
+                options.getIncludeIcon()).map();
+    }
+
+    private static void walk(Site site, Map<String, String> query, Consumer<JsonNode> onNode, BooleanSupplier done)
+            throws IOException, InterruptedException {
+        String url = "/api/v2/spaces";
+        Map<String, String> params = query;
+        ConfluenceClient.CursorGuard guard = new ConfluenceClient.CursorGuard(url);
+        while (url != null && !done.getAsBoolean()) {
+            if (io.grpc.Context.current().isCancelled()) {
+                throw Status.CANCELLED.withDescription("the caller cancelled").asRuntimeException();
+            }
+            ConfluenceClient.ResultPage page = site.client.getPage(url, params);
+            page.body().path("results").forEach(onNode);
+            url = guard.check(page.nextUrl());
+            params = Map.of();
+        }
+    }
+
+    /** The site a connection context names, checked and with a client of its own request budget. */
+    private Site site(ConnectionContext connection) {
+        if (!connection.hasSettings()) {
+            throw invalid("connection.settings is required");
+        }
+        if (!connection.hasSecrets()) {
+            throw invalid("connection.secrets is required");
+        }
+        ConnectorSettings settings = unpack(connection.getSettings(), ConnectorSettings.class,
+                "connection.settings");
+        ConnectorSecrets secrets = unpack(connection.getSecrets(), ConnectorSecrets.class, "connection.secrets");
+        if (settings.getBaseUrl().isBlank() || settings.getEmail().isBlank()) {
+            throw invalid("connection.settings needs base_url and email");
+        }
+        if (!isHttpUrl(settings.getBaseUrl())) {
+            throw invalid("connection.settings base_url must be an http or https URL");
+        }
+        if (secrets.getApiToken().isBlank()) {
+            throw invalid("connection.secrets needs api_token");
+        }
+        if (settings.getPageSize() < 0 || settings.getMaxAttachmentBytes() < 0) {
+            throw invalid("connection.settings page_size and max_attachment_bytes must not be negative");
+        }
+        ConfluenceConnectorConfig.Builder config = ConfluenceConnectorConfig.builder()
+                .baseUrl(settings.getBaseUrl())
+                .email(settings.getEmail())
+                .apiToken(secrets.getApiToken())
+                .spaces(settings.getSpaceKeysList())
+                .maxAttachmentBytes(settings.getMaxAttachmentBytes());
+        if (settings.getPageSize() > 0) {
+            config.pageSize(settings.getPageSize());
+        }
+        switch (settings.getBodyFormat()) {
+            case BODY_FORMAT_UNSPECIFIED -> {
+            }
+            case BODY_FORMAT_STORAGE_XHTML, BODY_FORMAT_ATLAS_DOC_FORMAT ->
+                    config.bodyFormat(ConfluenceRoutes.representation(settings.getBodyFormat()));
+            default -> throw invalid("connection.settings body_format must be STORAGE_XHTML or ATLAS_DOC_FORMAT, not "
+                    + bodyFormatName(settings.getBodyFormat()));
+        }
+        ConfluenceConnectorConfig built;
+        try {
+            built = config.build();
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            throw invalid("connection.settings: " + e.getMessage());
+        }
+        byte[] fingerprint = fingerprint(built);
+        if (connection.getConnectionId().isEmpty()) {
+            return newSite(fingerprint, built);
+        }
+        return sites.compute(connection.getConnectionId(), (id, cached) ->
+                cached != null && MessageDigest.isEqual(cached.fingerprint, fingerprint)
+                        && cached.config.equals(built)
+                        ? cached : newSite(fingerprint, built));
+    }
+
+    private Site newSite(byte[] fingerprint, ConfluenceConnectorConfig config) {
+        return new Site(fingerprint, config,
+                new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(), limits, http),
+                new ConfluenceMapper(config.baseUrl()));
+    }
+
+    private static boolean isHttpUrl(String value) {
+        try {
+            URI uri = new URI(value);
+            return uri.getHost() != null && ("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()));
+        } catch (URISyntaxException e) {
+            return false;
+        }
+    }
+
+    private static String bodyFormatName(BodyFormat format) {
+        return format == BodyFormat.UNRECOGNIZED ? "an unknown value" : format.name();
+    }
+
+    private static byte[] fingerprint(ConfluenceConnectorConfig config) {
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+        for (String part : List.of(config.baseUrl(), config.email(), config.apiToken())) {
+            byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
+            digest.update(java.nio.ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
+            digest.update(bytes);
+        }
+        return digest.digest();
+    }
+
+    private static <T extends Message> T unpack(Any any, Class<T> type, String field) {
+        if (!any.is(type)) {
+            throw invalid(field + " must be a " + type.getSimpleName() + " of this connector, not "
+                    + any.getTypeUrl());
+        }
+        try {
+            return any.unpack(type);
+        } catch (InvalidProtocolBufferException e) {
+            throw invalid(field + " does not parse as " + type.getSimpleName());
+        }
+    }
+
+    private static io.grpc.StatusRuntimeException invalid(String message) {
+        return Status.INVALID_ARGUMENT.withDescription(message).asRuntimeException();
+    }
+}

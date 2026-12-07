@@ -1,13 +1,33 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
+import ai.pipestream.confluence.v1.ConnectorSecrets;
+import ai.pipestream.confluence.v1.ConnectorSettings;
+import ai.pipestream.confluence.v1.DiscoverOptions;
 import ai.pipestream.confluence.v1.GetPageRequest;
 import ai.pipestream.confluence.v1.ListAttachmentsRequest;
 import ai.pipestream.confluence.v1.ListAttachmentsResponse;
 import ai.pipestream.confluence.v1.Page;
 import ai.pipestream.confluence.v1.Space;
+import ai.pipestream.confluence.v1.SpaceDescriptionFormat;
 import ai.pipestream.confluence.v1.StreamSpacesRequest;
 import ai.pipestream.confluence.v1.StreamSpacesResponse;
+import ai.pipestream.integration.catalog.AesGcmSeal;
+import ai.pipestream.integration.catalog.Catalog;
+import ai.pipestream.integration.catalog.LedgerPositions;
+import ai.pipestream.integration.ledger.Ledger;
+import ai.pipestream.integration.ledger.LedgerWriteGrpcService;
+import ai.pipestream.integration.v1.Connection;
+import ai.pipestream.integration.v1.ConnectionStatus;
+import ai.pipestream.integration.v1.ConnectorRegistration;
+import ai.pipestream.integration.v1.ConnectorServiceGrpc;
+import ai.pipestream.integration.v1.CreateConnectionRequest;
+import ai.pipestream.integration.v1.DiscoverRequest;
+import ai.pipestream.integration.v1.Entity;
+import ai.pipestream.integration.v1.ProbeRequest;
+import ai.pipestream.integration.v1.ProbeResponse;
+import ai.pipestream.integration.v1.RegisterConnectorRequest;
+import com.google.protobuf.Any;
 import tools.jackson.databind.JsonNode;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
@@ -15,7 +35,9 @@ import io.grpc.inprocess.InProcessChannelBuilder;
 import io.grpc.inprocess.InProcessServerBuilder;
 import org.junit.jupiter.api.Test;
 
+import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
@@ -117,6 +139,124 @@ class ConfluenceLiveSmokeIT {
         } finally {
             channel.shutdownNow();
             server.shutdownNow();
+        }
+    }
+
+    /**
+     * The connector platform's path to the real site: the catalog registers
+     * what the connector describes, keeps a connection with the real
+     * credentials, and Probe and Discover read the site with the context the
+     * catalog resolves. A wrong token is probed once to see the site's answer.
+     */
+    @Test
+    void theCatalogRegistersTheConnectorThenProbesAndDiscoversTheSite() throws Exception {
+        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
+                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
+        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
+                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        assumeTrue(email != null && token != null,
+                "no live Confluence credentials in the environment; skipping");
+        String configured = System.getenv(ConfluenceConnectorConfig.ENV_BASE_URL);
+        String baseUrl = configured == null || configured.isBlank() ? DEFAULT_BASE_URL : configured;
+
+        String prefix = InProcessServerBuilder.generateName() + "-";
+        Ledger ledger = new Ledger();
+        List<Server> servers = new ArrayList<>();
+        List<ManagedChannel> channels = new ArrayList<>();
+        try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS)) {
+            servers.add(InProcessServerBuilder.forName(prefix + "confluence")
+                    .executor(Executors.newVirtualThreadPerTaskExecutor())
+                    .addService(service).build().start());
+            servers.add(InProcessServerBuilder.forName(prefix + "ledger")
+                    .executor(Executors.newVirtualThreadPerTaskExecutor())
+                    .addService(new LedgerWriteGrpcService(ledger)).build().start());
+            ManagedChannel ledgerChannel = InProcessChannelBuilder.forName(prefix + "ledger").build();
+            ManagedChannel connectorChannel = InProcessChannelBuilder.forName(prefix + "confluence").build();
+            channels.add(ledgerChannel);
+            channels.add(connectorChannel);
+            byte[] key = new byte[32];
+            new SecureRandom().nextBytes(key);
+            try (Catalog catalog = Catalog.builder()
+                    .seal(AesGcmSeal.fromBase64(Base64.getEncoder().encodeToString(key)))
+                    .ledger(LedgerPositions.over(ledgerChannel))
+                    .endpoints(target -> InProcessChannelBuilder.forName(prefix + target).build())
+                    .build()) {
+                ConnectorRegistration registration = catalog.registerConnector(
+                        RegisterConnectorRequest.newBuilder().setEndpoint("confluence").build()).getRegistration();
+                assertThat(registration.getSchemaFingerprint()).isNotEmpty();
+                System.out.println("[ConfluenceLiveSmokeIT] catalog registered connector "
+                        + registration.getConnector().getConnectorId() + " with "
+                        + registration.getConnector().getKindsCount() + " kinds, "
+                        + registration.getConnector().getTypes().getFileCount() + " proto files");
+
+                ConnectorSettings settings = ConnectorSettings.newBuilder()
+                        .setBaseUrl(baseUrl).setEmail(email).setPageSize(10).build();
+                String id = catalog.createConnection(CreateConnectionRequest.newBuilder()
+                        .setConnection(Connection.newBuilder()
+                                .setConnectorId(registration.getConnector().getConnectorId())
+                                .setDisplayName("live smoke")
+                                .setSettings(Any.pack(settings))
+                                .setSecrets(Any.pack(ConnectorSecrets.newBuilder().setApiToken(token).build())))
+                        .build()).getConnection().getConnectionId();
+                ConnectorServiceGrpc.ConnectorServiceBlockingStub connector =
+                        ConnectorServiceGrpc.newBlockingStub(connectorChannel);
+
+                ProbeResponse probe = connector.probe(ProbeRequest.newBuilder()
+                        .setConnection(catalog.context(id)).setLimit(3).build());
+                assertThat(probe.getErrorMessage()).isEmpty();
+                assertThat(probe.getOk()).isTrue();
+                assertThat(probe.getIdentity()).isNotBlank();
+                assertThat(probe.getEvidenceList()).isNotEmpty().allSatisfy(ref -> {
+                    assertThat(ref.getConnectorId()).isEqualTo("confluence");
+                    assertThat(ref.getConnectionId()).isEqualTo(id);
+                    assertThat(ref.getKind()).isEqualTo("space");
+                    assertThat(ref.getNativeId()).isNotBlank();
+                });
+                assertThat(catalog.recordProbe(id, probe.getErrorMessage()).getStatus())
+                        .isEqualTo(ConnectionStatus.CONNECTION_STATUS_READY);
+                System.out.println("[ConfluenceLiveSmokeIT] Probe ok, identity present, evidence="
+                        + probe.getEvidenceCount());
+
+                List<Entity> entities = new ArrayList<>();
+                connector.discover(DiscoverRequest.newBuilder().setConnection(catalog.context(id)).setLimit(3).build())
+                        .forEachRemaining(response -> entities.add(response.getEntity()));
+                assertThat(entities).extracting(Entity::getRef).containsExactlyElementsOf(probe.getEvidenceList());
+                for (Entity entity : entities) {
+                    Space space = entity.getPayload().unpack(Space.class);
+                    assertThat(space.getId()).isEqualTo(entity.getRef().getNativeId());
+                    assertThat(entity.getTitle()).isEqualTo(space.getName());
+                    assertThat(entity.getSourceUri()).startsWith(baseUrl);
+                    assertThat(entity.hasObservedAt()).isTrue();
+                    assertThat(VALIDATOR.validate(space).violations()).isEmpty();
+                }
+                System.out.println("[ConfluenceLiveSmokeIT] Discover limit=3 -> " + entities.size() + " spaces");
+
+                List<Entity> named = new ArrayList<>();
+                String firstKey = entities.getFirst().getPayload().unpack(Space.class).getKey();
+                connector.discover(DiscoverRequest.newBuilder().setConnection(catalog.context(id))
+                        .setOptions(Any.pack(DiscoverOptions.newBuilder().addSpaceKeys(firstKey)
+                                .setDescriptionFormat(SpaceDescriptionFormat.SPACE_DESCRIPTION_FORMAT_PLAIN)
+                                .setIncludeIcon(true).build())).build())
+                        .forEachRemaining(response -> named.add(response.getEntity()));
+                assertThat(named).extracting(Entity::getRef).containsExactly(entities.getFirst().getRef());
+                System.out.println("[ConfluenceLiveSmokeIT] Discover by key -> 1 space");
+
+                String wrong = "not-the-token";
+                ProbeResponse refused = connector.probe(ProbeRequest.newBuilder()
+                        .setConnection(catalog.context(id).toBuilder()
+                                .setSecrets(Any.pack(ConnectorSecrets.newBuilder().setApiToken(wrong).build())))
+                        .build());
+                assertThat(refused.getOk()).isFalse();
+                assertThat(refused.getErrorMessage()).isNotEmpty().doesNotContain(wrong).doesNotContain(token);
+                assertThat(refused.getEvidenceList()).isEmpty();
+                assertThat(catalog.recordProbe(id, refused.getErrorMessage()).getStatus())
+                        .isEqualTo(ConnectionStatus.CONNECTION_STATUS_ERROR);
+                System.out.println("[ConfluenceLiveSmokeIT] Probe with a wrong token -> ok=false: "
+                        + refused.getErrorMessage().lines().findFirst().orElse(""));
+            }
+        } finally {
+            channels.forEach(ManagedChannel::shutdownNow);
+            servers.forEach(Server::shutdownNow);
         }
     }
 
