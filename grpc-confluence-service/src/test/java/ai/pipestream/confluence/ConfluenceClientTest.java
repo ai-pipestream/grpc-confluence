@@ -104,6 +104,28 @@ class ConfluenceClientTest {
     }
 
     @Test
+    void aNextLinkBehindAGatewayBasePathStaysOnTheGateway() throws Exception {
+        String gateway = "/ex/confluence/11111111-2222-3333-4444-555555555555";
+        fake.stub(gateway + "/wiki/api/v2/pages",
+                ConfluenceFixtures.pageListJson("c2",
+                        ConfluenceFixtures.pageJson("1", "100", "One", "2024-03-01T00:00:00Z")));
+        fake.stub(gateway + "/wiki/api/v2/pages?cursor=c2",
+                ConfluenceFixtures.pageListJson(null,
+                        ConfluenceFixtures.pageJson("2", "100", "Two", "2024-03-02T00:00:00Z")));
+        ConfluenceClient scoped = new ConfluenceClient(
+                fake.baseUrl().replace("/wiki", gateway + "/wiki"), "bot@pipestream.ai",
+                "token-123", Duration.ZERO);
+
+        ConfluenceClient.ResultPage first = scoped.getPage("/api/v2/pages", Map.of());
+        assertThat(first.nextUrl()).endsWith(gateway + "/wiki/api/v2/pages?cursor=c2");
+        ConfluenceClient.ResultPage second = scoped.getPage(first.nextUrl(), Map.of());
+
+        assertThat(second.body().path("results").get(0).path("id").asText()).isEqualTo("2");
+        assertThat(second.nextUrl()).isNull();
+        assertThat(fake.requestsTo(gateway + "/wiki/api/v2/pages")).hasSize(2);
+    }
+
+    @Test
     void retries429AfterRetryAfter() throws Exception {
         fake.stubOnce("/wiki/api/v2/spaces", new FakeConfluenceServer.Stub(429,
                 "{\"message\":\"rate limited\"}", Map.of("Retry-After", "0")));

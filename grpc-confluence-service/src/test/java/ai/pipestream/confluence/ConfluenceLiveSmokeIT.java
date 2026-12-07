@@ -59,6 +59,7 @@ class ConfluenceLiveSmokeIT {
 
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
                 .baseUrl(baseUrl)
+                .apiBaseUrl(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL))
                 .email(email)
                 .apiToken(token)
                 .pageSize(10)

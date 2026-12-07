@@ -108,8 +108,9 @@ class ConfluenceLiveWriteIT {
                         : Long.parseLong(env("CONFLUENCE_LIVE_WRITE_OVERSIZE_BYTES")));
 
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
-        ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
+                .baseUrl(baseUrl).apiBaseUrl(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL))
+                .email(email).apiToken(token).pageSize(25).build();
+        ConfluenceClient client = new ConfluenceClient(config.apiBaseUrl(), config.email(),
                 config.apiToken(), Duration.ofMillis(100), tape);
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)

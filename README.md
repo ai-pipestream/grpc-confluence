@@ -82,6 +82,8 @@ CONFLUENCE_EMAIL=bot@example.com
 CONFLUENCE_API_TOKEN=...
 # aliases: CONFLUENCE_USER / CONFLUENCE_TOKEN
 CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
+# optional: where REST calls go when it is not the site; a scoped API token is served only here
+# CONFLUENCE_API_BASE_URL=https://api.atlassian.com/ex/confluence/<cloudId>/wiki
 # optional: the site's attachment size limit; larger uploads are refused before they are sent
 # CONFLUENCE_MAX_ATTACHMENT_BYTES=104857600
 # optional: the request budget of each connection's client, and how many pages and blog posts a Sync walks at a time
@@ -546,6 +548,7 @@ Settings, Secrets and variables, Actions:
 | `CONFLUENCE_API_TOKEN` | yes |
 | `CONFLUENCE_BASE_URL` | no (defaults in the smoke test) |
 | `CONFLUENCE_SPACES` | no |
+| `GH_CONFLUENCE_NON_ADMIN_USER`, `GH_CONFLUENCE_NON_ADMIN_KEY` | no (the non-admin account and its API token, scoped or not, for a `live_non_admin_token` dispatch) |
 
 Do not paste tokens into issues, PR text, or agent chat. GitHub redacts
 exact secret values in logs; the tests never print them.

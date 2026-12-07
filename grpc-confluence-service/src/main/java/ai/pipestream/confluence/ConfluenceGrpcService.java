@@ -2407,7 +2407,7 @@ public final class ConfluenceGrpcService
                     : new ConfluenceConnectorConfig(session.config.baseUrl(), session.config.email(),
                             session.config.apiToken(), request.getSpaceKeysList(),
                             session.config.pageSize(), session.config.bodyFormat(),
-                            session.config.maxAttachmentBytes());
+                            session.config.maxAttachmentBytes(), session.config.apiBaseUrl());
             Object lock = new Object();
             AtomicReference<String> runId = new AtomicReference<>("");
             ChangeSink observerSink = new ChangeSink() {
