@@ -1,0 +1,46 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 8,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/space/LW9DBE6E89/label",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : [ {
+        "prefix" : "global",
+        "name" : "live-space-9dbe6e89"
+      }, {
+        "prefix" : "global",
+        "name" : "live-space-9dbe6e89-b"
+      } ]
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "prefix" : "global",
+          "name" : "live-space-9dbe6e89",
+          "id" : "42106967",
+          "label" : "live-space-9dbe6e89"
+        }, {
+          "prefix" : "global",
+          "name" : "live-space-9dbe6e89-b",
+          "id" : "42106969",
+          "label" : "live-space-9dbe6e89-b"
+        } ],
+        "size" : 2
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 19,
+  "request" : {
+    "method" : "DELETE",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/space/LW9DBE6E89/permission/42172514",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 400,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "statusCode" : 400,
+        "data" : {
+          "authorized" : true,
+          "valid" : true,
+          "errors" : [ ],
+          "successful" : true
+        },
+        "message" : "com.atlassian.confluence.api.service.exceptions.InvalidRbacOperationException: Space permission updates that are not from RBAC are not supported in roles-only mode."
+      }
+    }
+  }
+}

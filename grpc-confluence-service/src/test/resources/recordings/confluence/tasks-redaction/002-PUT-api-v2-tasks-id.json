@@ -4,7 +4,7 @@
   "request" : {
     "method" : "PUT",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/tasks/488",
+    "path" : "/wiki/api/v2/tasks/661",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -13,7 +13,7 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "id" : "488",
+        "id" : "661",
         "status" : "complete"
       }
     }
@@ -25,15 +25,15 @@
     },
     "body" : {
       "json" : {
-        "pageId" : "37290018",
-        "completedAt" : "2026-11-27T18:34:52.006Z",
+        "pageId" : "41255131",
+        "completedAt" : "2026-12-07T14:21:11.890Z",
         "completedBy" : "account-1",
         "assignedTo" : null,
         "dueAt" : null,
         "updatedAt" : null,
-        "localId" : "208811db-2362-3a80-8c98-7ffab225a286",
-        "createdAt" : "2026-11-27T18:34:01.089Z",
-        "id" : "488",
+        "localId" : "5f2d8902-d0c0-32e9-b520-2adc21693147",
+        "createdAt" : "2026-12-07T14:20:20.356Z",
+        "id" : "661",
         "spaceId" : "7798786",
         "body" : null,
         "status" : "complete",

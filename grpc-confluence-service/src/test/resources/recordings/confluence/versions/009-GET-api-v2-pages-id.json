@@ -1,0 +1,59 @@
+{
+  "scenario" : "versions",
+  "sequence" : 9,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages/41910345",
+    "query" : [ {
+      "name" : "body-format",
+      "value" : "storage"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "parentType" : "page",
+        "authorId" : "account-1",
+        "parentId" : "41255108",
+        "ownerId" : "account-1",
+        "lastOwnerId" : null,
+        "createdAt" : "2026-12-07T14:21:47.997Z",
+        "version" : {
+          "number" : 3,
+          "message" : "live write restore",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T14:21:49.254Z",
+          "ncsStepVersion" : "6"
+        },
+        "position" : 3372,
+        "spaceId" : "7798786",
+        "body" : {
+          "storage" : {
+            "representation" : "storage",
+            "value" : "<p>first body pipestream-live-write-20261207T142017Z-9dbe6e89</p>"
+          }
+        },
+        "status" : "current",
+        "title" : "pipestream-live-write-20261207T142017Z-9dbe6e89 versions",
+        "id" : "41910345",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41910345",
+          "webui" : "/spaces/CLAUDEGRPC/pages/41910345/pipestream-live-write-20261207T142017Z-9dbe6e89+versions",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41910345",
+          "tinyui" : "/x/SYB-Ag",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/37060666/properties/37552163",
+    "path" : "/wiki/api/v2/pages/41386117/properties/41517161",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -21,7 +21,7 @@
         "errors" : [ {
           "status" : 404,
           "code" : "NOT_FOUND",
-          "title" : "Could not find property with id [37552163] on page with id [37060666]",
+          "title" : "Could not find property with id [41517161] on page with id [41386117]",
           "detail" : null
         } ]
       }
