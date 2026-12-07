@@ -60,7 +60,7 @@ on:
         type: boolean
         default: false
       live_minimal_account:
-        description: Use the non-admin test account (CONFLUENCE_MIN_EMAIL, CONFLUENCE_MIN_API_TOKEN) for the coverage run and the account probe
+        description: Use the non-admin test account (secrets GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY, or CONFLUENCE_MIN_EMAIL and CONFLUENCE_MIN_API_TOKEN) for the coverage run and the account probe
         type: boolean
         default: false
       require_live_confluence:
@@ -812,15 +812,15 @@ jobs:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
           CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
-          CONFLUENCE_MIN_EMAIL: ${{ secrets.CONFLUENCE_MIN_EMAIL }}
-          CONFLUENCE_MIN_API_TOKEN: ${{ secrets.CONFLUENCE_MIN_API_TOKEN }}
+          CONFLUENCE_MIN_EMAIL: ${{ secrets.CONFLUENCE_MIN_EMAIL || secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
+          CONFLUENCE_MIN_API_TOKEN: ${{ secrets.CONFLUENCE_MIN_API_TOKEN || secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
           MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
           CONFLUENCE_SPACES: ${{ secrets.CONFLUENCE_SPACES || 'CLAUDEGRPC' }}
         run: |
           if [ "${MINIMAL_ACCOUNT}" = "true" ]; then
             # Never fall back to the main account: that would report an admin's rights as the non-admin's.
             if [ -z "${CONFLUENCE_MIN_EMAIL}" ] || [ -z "${CONFLUENCE_MIN_API_TOKEN}" ]; then
-              echo "::error::live_minimal_account is on, but CONFLUENCE_MIN_EMAIL (set: $([ -n "${CONFLUENCE_MIN_EMAIL}" ] && echo yes || echo no)) and CONFLUENCE_MIN_API_TOKEN (set: $([ -n "${CONFLUENCE_MIN_API_TOKEN}" ] && echo yes || echo no)) are not both set"
+              echo "::error::live_minimal_account is on, but the non-admin email (CONFLUENCE_MIN_EMAIL or GH_CONFLUENCE_NON_ADMIN_USER, set: $([ -n "${CONFLUENCE_MIN_EMAIL}" ] && echo yes || echo no)) and API token (CONFLUENCE_MIN_API_TOKEN or GH_CONFLUENCE_NON_ADMIN_KEY, set: $([ -n "${CONFLUENCE_MIN_API_TOKEN}" ] && echo yes || echo no)) are not both set"
               exit 1
             fi
             if [ "${CONFLUENCE_MIN_EMAIL}" = "${CONFLUENCE_EMAIL}" ]; then
@@ -857,14 +857,14 @@ jobs:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
           CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
-          CONFLUENCE_MIN_EMAIL: ${{ secrets.CONFLUENCE_MIN_EMAIL }}
-          CONFLUENCE_MIN_API_TOKEN: ${{ secrets.CONFLUENCE_MIN_API_TOKEN }}
+          CONFLUENCE_MIN_EMAIL: ${{ secrets.CONFLUENCE_MIN_EMAIL || secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
+          CONFLUENCE_MIN_API_TOKEN: ${{ secrets.CONFLUENCE_MIN_API_TOKEN || secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
           MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
         run: |
           if [ "${MINIMAL_ACCOUNT}" = "true" ]; then
             # Never fall back to the main account: that would report an admin's rights as the non-admin's.
             if [ -z "${CONFLUENCE_MIN_EMAIL}" ] || [ -z "${CONFLUENCE_MIN_API_TOKEN}" ]; then
-              echo "::error::live_minimal_account is on, but CONFLUENCE_MIN_EMAIL (set: $([ -n "${CONFLUENCE_MIN_EMAIL}" ] && echo yes || echo no)) and CONFLUENCE_MIN_API_TOKEN (set: $([ -n "${CONFLUENCE_MIN_API_TOKEN}" ] && echo yes || echo no)) are not both set"
+              echo "::error::live_minimal_account is on, but the non-admin email (CONFLUENCE_MIN_EMAIL or GH_CONFLUENCE_NON_ADMIN_USER, set: $([ -n "${CONFLUENCE_MIN_EMAIL}" ] && echo yes || echo no)) and API token (CONFLUENCE_MIN_API_TOKEN or GH_CONFLUENCE_NON_ADMIN_KEY, set: $([ -n "${CONFLUENCE_MIN_API_TOKEN}" ] && echo yes || echo no)) are not both set"
               exit 1
             fi
             if [ "${CONFLUENCE_MIN_EMAIL}" = "${CONFLUENCE_EMAIL}" ]; then
