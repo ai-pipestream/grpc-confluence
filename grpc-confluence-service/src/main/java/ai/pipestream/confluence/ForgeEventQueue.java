@@ -5,6 +5,7 @@ import ai.pipestream.confluence.v1.ConfluenceEventAction;
 import ai.pipestream.confluence.v1.ConfluenceEventObject;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import com.google.protobuf.Timestamp;
@@ -43,7 +44,7 @@ final class ForgeEventQueue {
     /** Longest wait between attempts. */
     static final Duration MAX_WAIT = Duration.ofSeconds(60);
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = JsonMapper.builder(ConfluenceClient.JSON_FACTORY).build();
 
     /** Waits between attempts. */
     interface Sleeper {

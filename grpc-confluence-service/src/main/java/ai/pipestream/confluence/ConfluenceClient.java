@@ -1,6 +1,9 @@
 package ai.pipestream.confluence;
 
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadConstraints;
+import tools.jackson.core.StreamWriteConstraints;
+import tools.jackson.core.json.JsonFactory;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -129,6 +132,23 @@ public final class ConfluenceClient implements AutoCloseable {
     }
 
     /**
+     * Deepest JSON nesting read from or written to Confluence and the Forge
+     * app: 1000 levels, the Jackson 2 default the service was built and
+     * recorded against. Jackson 3 lowers its default to 500 for both reading
+     * and writing. Content property values are arbitrary app JSON mapped at
+     * every depth, and one value past the limit fails the whole response
+     * (the read throws an {@link IOException}), so the limit keeps its
+     * Jackson 2 value.
+     */
+    static final int MAX_JSON_DEPTH = 1000;
+
+    /** JSON factory with the read and write nesting limit, shared by every mapper on the wire. */
+    static final JsonFactory JSON_FACTORY = JsonFactory.builder()
+            .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(MAX_JSON_DEPTH).build())
+            .streamWriteConstraints(StreamWriteConstraints.builder().maxNestingDepth(MAX_JSON_DEPTH).build())
+            .build();
+
+    /**
      * Response parser. Floating-point numbers parse as exact
      * {@link java.math.BigDecimal}s with their scale kept, and integers
      * beyond int64 as {@link java.math.BigInteger}s, so no numeric value is
@@ -136,7 +156,7 @@ public final class ConfluenceClient implements AutoCloseable {
      * decimal. {@code doubleValue()} and integral accessors on these nodes
      * return the same values the default double parse gave.
      */
-    private static final ObjectMapper JSON = JsonMapper.builder()
+    private static final ObjectMapper JSON = JsonMapper.builder(JSON_FACTORY)
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
             .disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
             .build();

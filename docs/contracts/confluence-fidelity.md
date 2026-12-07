@@ -193,6 +193,17 @@ contract models them anyway, and the mapper fills them through the shared
      numeric value, not the source spelling (`1.50` becomes the double 1.5),
      and `-0.0` maps to `0.0` because `BigDecimal` has no signed zero.
      Jackson's default 1000-character limit on number tokens still applies.
+   - Parser limits (`ConfluenceClient.JSON_FACTORY`, used for every
+     response, request body and Forge queue answer): nesting depth is set
+     to 1000 for reading and writing, the Jackson 2 default; Jackson 3's
+     own default is 500. A property value deeper than the limit fails the
+     whole response read with an `IOException`, so the limit keeps its
+     Jackson 2 value (`aResponseNestedToTheLimitParsesAndOneLevelDeeperFailsTheCall`,
+     `aRequestBodyNestedToTheLimitIsSentAndOneLevelDeeperIsNot`). A string
+     value can be up to 100,000,000 characters (Jackson 3's default; Jackson
+     2 allowed 20,000,000). Content after the JSON value of a response
+     fails the call as an `IOException`
+     (`contentAfterTheJsonValueFailsTheCall`).
    - Switching the parser changes no other mapper output: `doubleValue()`,
      `asDouble()`, `intValueOpt()`, `longValueOpt()`, `asInt()`, `asLong()`
      and `isIntegralNumber()` give the same results for in-range numbers

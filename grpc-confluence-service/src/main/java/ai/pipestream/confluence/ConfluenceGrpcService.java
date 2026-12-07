@@ -1726,8 +1726,10 @@ public final class ConfluenceGrpcService
                 PermissionCheckReason.Builder reason = PermissionCheckReason.newBuilder()
                         .setKey(message.path("key").asString(""))
                         .setTranslation(message.path("translation").asString(""));
+                // Verbatim: a string argument is its text, any other value
+                // (null, number, boolean, object, array) is its JSON text.
                 for (JsonNode arg : message.path("args")) {
-                    reason.addArgs(arg.isValueNode() ? arg.asString() : arg.toString());
+                    reason.addArgs(arg.isString() ? arg.asString() : arg.toString());
                 }
                 response.addReasons(reason);
             }

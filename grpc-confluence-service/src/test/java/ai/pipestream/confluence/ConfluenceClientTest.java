@@ -1,6 +1,8 @@
 package ai.pipestream.confluence;
 
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -291,6 +293,59 @@ class ConfluenceClientTest {
         ConfluenceClient.JsonResponse created = client.exchange("POST", "/api/v2/pages", Map.of(), body);
         assertThat(created.status()).isEqualTo(201);
         assertThat(created.body().path("id").asString()).isEqualTo("6");
+    }
+
+    private static String nestedArrays(int depth) {
+        return "[".repeat(depth) + "]".repeat(depth);
+    }
+
+    private static ArrayNode nestedArrayNode(int depth) {
+        ArrayNode root = ConfluenceClient.responseJson().createArrayNode();
+        ArrayNode inner = root;
+        for (int level = 1; level < depth; level++) {
+            inner = inner.addArray();
+        }
+        return root;
+    }
+
+    @Test
+    void aResponseNestedToTheLimitParsesAndOneLevelDeeperFailsTheCall() throws Exception {
+        fake.stub("/wiki/api/v2/pages/1/properties", nestedArrays(ConfluenceClient.MAX_JSON_DEPTH));
+        fake.stub("/wiki/api/v2/pages/2/properties", nestedArrays(ConfluenceClient.MAX_JSON_DEPTH + 1));
+
+        JsonNode node = client.get("/api/v2/pages/1/properties");
+        int depth = 0;
+        for (JsonNode level = node; level.isArray(); level = level.path(0)) {
+            depth++;
+        }
+        assertThat(depth).isEqualTo(ConfluenceClient.MAX_JSON_DEPTH);
+        assertThatThrownBy(() -> client.get("/api/v2/pages/2/properties"))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("nesting depth")
+                .hasMessageContaining(String.valueOf(ConfluenceClient.MAX_JSON_DEPTH));
+    }
+
+    @Test
+    void aRequestBodyNestedToTheLimitIsSentAndOneLevelDeeperIsNot() throws Exception {
+        fake.stub("POST", "/wiki/api/v2/pages", 201, "{\"id\":\"6\"}");
+
+        client.post("/api/v2/pages", nestedArrayNode(ConfluenceClient.MAX_JSON_DEPTH));
+        assertThat(fake.lastTo("POST", "/wiki/api/v2/pages").body())
+                .isEqualTo(nestedArrays(ConfluenceClient.MAX_JSON_DEPTH));
+        assertThatThrownBy(() -> client.post("/api/v2/pages",
+                nestedArrayNode(ConfluenceClient.MAX_JSON_DEPTH + 1)))
+                .isInstanceOf(JacksonException.class)
+                .hasMessageContaining("nesting depth");
+        assertThat(fake.requestsTo("/wiki/api/v2/pages")).hasSize(1);
+    }
+
+    @Test
+    void contentAfterTheJsonValueFailsTheCall() {
+        fake.stub("/wiki/api/v2/spaces", "{\"results\":[]} {}");
+
+        assertThatThrownBy(() -> client.get("/api/v2/spaces"))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Trailing token");
     }
 
     @Test
