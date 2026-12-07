@@ -117,6 +117,11 @@ final class ReplayTape extends ExchangeTape {
     }
 
     @Override
+    boolean live() {
+        return false;
+    }
+
+    @Override
     void pause(Duration time) {
         // The recording has already waited.
     }
