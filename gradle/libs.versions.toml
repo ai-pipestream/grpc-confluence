@@ -13,6 +13,9 @@ assertj = "3.27.7"
 kafka = "4.4.0"
 protobufPlugin = "0.10.1"
 mcp = "2.2.0"
+# mcp-core 2.2.0 declares reactor-core 3.9.0-RC1; the GA release train
+# replaces it.
+reactor = "2026.0.0"
 
 [libraries]
 integration-sync-api = { module = "ai.pipestream.integration:grpc-sync-api", version.ref = "integration" }
@@ -23,6 +26,7 @@ integration-output-filesystem = { module = "ai.pipestream.integration:grpc-outpu
 integration-output-s3 = { module = "ai.pipestream.integration:grpc-output-s3", version.ref = "integration" }
 integration-mcp = { module = "ai.pipestream.integration:grpc-mcp", version.ref = "integration" }
 integration-connect = { module = "ai.pipestream.integration:grpc-connect", version.ref = "integration" }
+grpc-bom = { module = "io.grpc:grpc-bom", version.ref = "grpc" }
 grpc-netty-shaded = { module = "io.grpc:grpc-netty-shaded", version.ref = "grpc" }
 grpc-protobuf = { module = "io.grpc:grpc-protobuf", version.ref = "grpc" }
 grpc-stub = { module = "io.grpc:grpc-stub", version.ref = "grpc" }
@@ -41,6 +45,7 @@ kafka-clients = { module = "org.apache.kafka:kafka-clients", version.ref = "kafk
 kafka-connect-api = { module = "org.apache.kafka:connect-api", version.ref = "kafka" }
 mcp-core = { module = "io.modelcontextprotocol.sdk:mcp-core", version.ref = "mcp" }
 mcp-bom = { module = "io.modelcontextprotocol.sdk:mcp-bom", version.ref = "mcp" }
+reactor-bom = { module = "io.projectreactor:reactor-bom", version.ref = "reactor" }
 
 [plugins]
 protobuf = { id = "com.google.protobuf", version.ref = "protobufPlugin" }
