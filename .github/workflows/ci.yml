@@ -63,6 +63,10 @@ on:
         description: Use the non-admin test account (CONFLUENCE_MIN_EMAIL, CONFLUENCE_MIN_API_TOKEN) for the coverage run and the account probe
         type: boolean
         default: false
+      live_scoped_token:
+        description: Run the smoke, coverage, write and ACL runs as the non-admin account with its scoped API token (GH_CONFLUENCE_NON_ADMIN_USER, GH_CONFLUENCE_NON_ADMIN_KEY) through api.atlassian.com; their recordings are not uploaded
+        type: boolean
+        default: false
       require_live_confluence:
         description: Fail unless the read-only Confluence live smoke actually passes
         type: boolean
@@ -179,8 +183,8 @@ jobs:
       - name: Check live credentials without printing them
         id: credentials
         env:
-          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
-          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_EMAIL: ${{ inputs.live_scoped_token && secrets.GH_CONFLUENCE_NON_ADMIN_USER || secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ inputs.live_scoped_token && secrets.GH_CONFLUENCE_NON_ADMIN_KEY || secrets.CONFLUENCE_API_TOKEN }}
           REQUIRE_LIVE: ${{ github.event_name == 'workflow_dispatch' && inputs.require_live_confluence }}
         shell: bash
         run: |
@@ -226,12 +230,33 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: gradle
+      - name: Send a scoped token run to the API gateway
+        if: github.event_name == 'workflow_dispatch' && inputs.live_scoped_token
+        env:
+          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
+          SCOPED_EMAIL: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
+          SCOPED_TOKEN: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+        shell: bash
+        run: |
+          if [[ -z "${SCOPED_EMAIL//[[:space:]]/}" || -z "${SCOPED_TOKEN//[[:space:]]/}" ]]; then
+            echo "::error::GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY are not set; the scoped token run needs them"
+            exit 1
+          fi
+          site="${CONFLUENCE_BASE_URL:-https://pipestreamai.atlassian.net/wiki}"
+          origin=$(python3 -c 'import sys,urllib.parse;u=urllib.parse.urlsplit(sys.argv[1]);print(u.scheme+"://"+u.netloc)' "$site")
+          cloud_id=$(curl -sSf "$origin/_edge/tenant_info" | jq -r '.cloudId // empty')
+          if [[ ! "$cloud_id" =~ ^[0-9a-f-]{36}$ ]]; then
+            echo "::error::the site's tenant_info answered no cloud id"
+            exit 1
+          fi
+          echo "::add-mask::$cloud_id"
+          echo "CONFLUENCE_API_BASE_URL=https://api.atlassian.com/ex/confluence/$cloud_id/wiki" >> "$GITHUB_ENV"
       - name: Live Confluence smoke
         working-directory: grpc-confluence
         env:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
-          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
-          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_EMAIL: ${{ inputs.live_scoped_token && secrets.GH_CONFLUENCE_NON_ADMIN_USER || secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ inputs.live_scoped_token && secrets.GH_CONFLUENCE_NON_ADMIN_KEY || secrets.CONFLUENCE_API_TOKEN }}
           CONFLUENCE_SPACES: ${{ secrets.CONFLUENCE_SPACES }}
         run: |
           ./gradlew --no-daemon -PintegrationDir=../grpc-integration :grpc-confluence-service:liveSmokeTest --rerun-tasks
@@ -288,12 +313,33 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: gradle
+      - name: Send a scoped token run to the API gateway
+        if: github.event_name == 'workflow_dispatch' && inputs.live_scoped_token
+        env:
+          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
+          SCOPED_EMAIL: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
+          SCOPED_TOKEN: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+        shell: bash
+        run: |
+          if [[ -z "${SCOPED_EMAIL//[[:space:]]/}" || -z "${SCOPED_TOKEN//[[:space:]]/}" ]]; then
+            echo "::error::GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY are not set; the scoped token run needs them"
+            exit 1
+          fi
+          site="${CONFLUENCE_BASE_URL:-https://pipestreamai.atlassian.net/wiki}"
+          origin=$(python3 -c 'import sys,urllib.parse;u=urllib.parse.urlsplit(sys.argv[1]);print(u.scheme+"://"+u.netloc)' "$site")
+          cloud_id=$(curl -sSf "$origin/_edge/tenant_info" | jq -r '.cloudId // empty')
+          if [[ ! "$cloud_id" =~ ^[0-9a-f-]{36}$ ]]; then
+            echo "::error::the site's tenant_info answered no cloud id"
+            exit 1
+          fi
+          echo "::add-mask::$cloud_id"
+          echo "CONFLUENCE_API_BASE_URL=https://api.atlassian.com/ex/confluence/$cloud_id/wiki" >> "$GITHUB_ENV"
       - name: Live Confluence write run
         working-directory: grpc-confluence
         env:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
-          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
-          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_EMAIL: ${{ inputs.live_scoped_token && secrets.GH_CONFLUENCE_NON_ADMIN_USER || secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ inputs.live_scoped_token && secrets.GH_CONFLUENCE_NON_ADMIN_KEY || secrets.CONFLUENCE_API_TOKEN }}
           CONFLUENCE_LIVE_WRITE: "1"
           CONFLUENCE_LIVE_WRITE_ADMIN: ${{ inputs.live_write_admin && '1' || '' }}
           CONFLUENCE_LIVE_WRITE_OVERSIZE_BYTES: ${{ inputs.live_write_oversize_bytes }}
@@ -322,7 +368,7 @@ jobs:
           path: grpc-confluence/grpc-confluence-service/build/live-write.md
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && !inputs.live_scoped_token
         with:
           name: confluence-recordings
           path: grpc-confluence/grpc-confluence-service/src/test/resources/recordings/
@@ -642,12 +688,33 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: gradle
+      - name: Send a scoped token run to the API gateway
+        if: github.event_name == 'workflow_dispatch' && inputs.live_scoped_token
+        env:
+          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
+          SCOPED_EMAIL: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
+          SCOPED_TOKEN: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+        shell: bash
+        run: |
+          if [[ -z "${SCOPED_EMAIL//[[:space:]]/}" || -z "${SCOPED_TOKEN//[[:space:]]/}" ]]; then
+            echo "::error::GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY are not set; the scoped token run needs them"
+            exit 1
+          fi
+          site="${CONFLUENCE_BASE_URL:-https://pipestreamai.atlassian.net/wiki}"
+          origin=$(python3 -c 'import sys,urllib.parse;u=urllib.parse.urlsplit(sys.argv[1]);print(u.scheme+"://"+u.netloc)' "$site")
+          cloud_id=$(curl -sSf "$origin/_edge/tenant_info" | jq -r '.cloudId // empty')
+          if [[ ! "$cloud_id" =~ ^[0-9a-f-]{36}$ ]]; then
+            echo "::error::the site's tenant_info answered no cloud id"
+            exit 1
+          fi
+          echo "::add-mask::$cloud_id"
+          echo "CONFLUENCE_API_BASE_URL=https://api.atlassian.com/ex/confluence/$cloud_id/wiki" >> "$GITHUB_ENV"
       - name: Live Confluence ACL run
         working-directory: grpc-confluence
         env:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
-          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
-          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_EMAIL: ${{ inputs.live_scoped_token && secrets.GH_CONFLUENCE_NON_ADMIN_USER || secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ inputs.live_scoped_token && secrets.GH_CONFLUENCE_NON_ADMIN_KEY || secrets.CONFLUENCE_API_TOKEN }}
           CONFLUENCE_LIVE_ACL: "1"
           JOIN_PROOF_EMAIL: ${{ secrets.JOIN_PROOF_EMAIL }}
           CONFLUENCE_SPACE_KEY: CLAUDEGRPC
@@ -667,7 +734,7 @@ jobs:
             echo "No live ACL report was written." >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && !inputs.live_scoped_token
         with:
           name: confluence-acl-recordings
           path: grpc-confluence/grpc-confluence-service/src/test/resources/recordings/confluence-acl/
@@ -790,12 +857,33 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: gradle
+      - name: Send a scoped token run to the API gateway
+        if: github.event_name == 'workflow_dispatch' && inputs.live_scoped_token
+        env:
+          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
+          SCOPED_EMAIL: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
+          SCOPED_TOKEN: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+        shell: bash
+        run: |
+          if [[ -z "${SCOPED_EMAIL//[[:space:]]/}" || -z "${SCOPED_TOKEN//[[:space:]]/}" ]]; then
+            echo "::error::GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY are not set; the scoped token run needs them"
+            exit 1
+          fi
+          site="${CONFLUENCE_BASE_URL:-https://pipestreamai.atlassian.net/wiki}"
+          origin=$(python3 -c 'import sys,urllib.parse;u=urllib.parse.urlsplit(sys.argv[1]);print(u.scheme+"://"+u.netloc)' "$site")
+          cloud_id=$(curl -sSf "$origin/_edge/tenant_info" | jq -r '.cloudId // empty')
+          if [[ ! "$cloud_id" =~ ^[0-9a-f-]{36}$ ]]; then
+            echo "::error::the site's tenant_info answered no cloud id"
+            exit 1
+          fi
+          echo "::add-mask::$cloud_id"
+          echo "CONFLUENCE_API_BASE_URL=https://api.atlassian.com/ex/confluence/$cloud_id/wiki" >> "$GITHUB_ENV"
       - name: Live Confluence coverage run
         working-directory: grpc-confluence
         env:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
-          CONFLUENCE_EMAIL: ${{ inputs.live_minimal_account && secrets.CONFLUENCE_MIN_EMAIL || secrets.CONFLUENCE_EMAIL }}
-          CONFLUENCE_API_TOKEN: ${{ inputs.live_minimal_account && secrets.CONFLUENCE_MIN_API_TOKEN || secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_EMAIL: ${{ inputs.live_scoped_token && secrets.GH_CONFLUENCE_NON_ADMIN_USER || inputs.live_minimal_account && secrets.CONFLUENCE_MIN_EMAIL || secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ inputs.live_scoped_token && secrets.GH_CONFLUENCE_NON_ADMIN_KEY || inputs.live_minimal_account && secrets.CONFLUENCE_MIN_API_TOKEN || secrets.CONFLUENCE_API_TOKEN }}
           CONFLUENCE_SPACES: ${{ secrets.CONFLUENCE_SPACES || 'CLAUDEGRPC' }}
         run: |
           if [ -z "${CONFLUENCE_EMAIL}" ] || [ -z "${CONFLUENCE_API_TOKEN}" ]; then

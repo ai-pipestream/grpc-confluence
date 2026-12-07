@@ -132,7 +132,7 @@ public final class ConfluenceServer {
         }
         ConfluenceLimits limits = ConfluenceLimits.fromEnvironment(System.getenv());
         ConfluenceClient client = config == null ? null
-                : new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(), limits);
+                : new ConfluenceClient(config.apiBaseUrl(), config.email(), config.apiToken(), limits);
         ConfluenceGrpcService service = new ConfluenceGrpcService(config, client,
                 longSetting(System.getenv(), ENV_ATTACHMENT_MAX_BYTES,
                         ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES),

@@ -276,7 +276,7 @@ public final class ConfluenceClient implements AutoCloseable {
      * @param config the crawler config supplying base URL and credentials
      */
     public ConfluenceClient(ConfluenceConnectorConfig config) {
-        this(config.baseUrl(), config.email(), config.apiToken());
+        this(config.apiBaseUrl(), config.email(), config.apiToken());
     }
 
     /**
@@ -1104,17 +1104,21 @@ public final class ConfluenceClient implements AutoCloseable {
 
     /**
      * Resolve a server-relative URL. Paths already carrying the base path
-     * ({@code /wiki/api/v2/...}, as {@code _links.next} returns) resolve
-     * against the origin; bare paths ({@code /download/...}) against the full
-     * base URL - the same rule the mapper applies to webui links.
+     * ({@code /wiki/api/v2/...}, as {@code _links.next} returns) or the end
+     * of it (the same link behind a gateway base path such as
+     * {@code /ex/confluence/{cloudId}/wiki}) resolve onto the base path;
+     * bare paths ({@code /download/...}) against the full base URL.
      */
     private String resolveRelative(String url) {
         if (url.startsWith("http")) {
             return url;
         }
         String path = url.startsWith("/") ? url : "/" + url;
-        if (!basePath.isEmpty() && path.startsWith(basePath + "/")) {
-            return origin + path;
+        for (int at = 0; at >= 0 && at < basePath.length(); at = basePath.indexOf('/', at + 1)) {
+            String context = basePath.substring(at);
+            if (path.startsWith(context + "/")) {
+                return origin + basePath.substring(0, at) + path;
+            }
         }
         return baseUrl + path;
     }

@@ -31,6 +31,10 @@ import java.util.Objects;
  * @param maxAttachmentBytes the site's attachment size limit in bytes
  *        ({@code CONFLUENCE_MAX_ATTACHMENT_BYTES}); 0 = not known, uploads are
  *        not checked before they are sent
+ * @param apiBaseUrl the base URL REST calls are sent to, including
+ *        {@code /wiki} ({@code CONFLUENCE_API_BASE_URL}); blank =
+ *        {@code baseUrl}. A scoped API token is served only at
+ *        {@code https://api.atlassian.com/ex/confluence/{cloudId}/wiki}
  */
 public record ConfluenceConnectorConfig(
         String baseUrl,
@@ -39,10 +43,13 @@ public record ConfluenceConnectorConfig(
         List<String> spaces,
         int pageSize,
         String bodyFormat,
-        long maxAttachmentBytes) {
+        long maxAttachmentBytes,
+        String apiBaseUrl) {
 
     /** Environment variable for the Confluence Cloud base URL (with /wiki). */
     public static final String ENV_BASE_URL = "CONFLUENCE_BASE_URL";
+    /** Environment variable for the base URL REST calls are sent to (with /wiki). */
+    public static final String ENV_API_BASE_URL = "CONFLUENCE_API_BASE_URL";
     /** Environment variable for the basic-auth account email. */
     public static final String ENV_EMAIL = "CONFLUENCE_EMAIL";
     /** Alias for {@link #ENV_EMAIL}; used only when the canonical name is unset. */
@@ -74,6 +81,8 @@ public record ConfluenceConnectorConfig(
                     + " (e.g. https://example.atlassian.net/wiki)");
         }
         baseUrl = Strings.stripTrailingSlashes(baseUrl.trim());
+        apiBaseUrl = apiBaseUrl == null || apiBaseUrl.isBlank()
+                ? baseUrl : Strings.stripTrailingSlashes(apiBaseUrl.trim());
         if (email == null || email.isBlank()) {
             throw new IllegalArgumentException(ENV_EMAIL + " is required");
         }
@@ -160,6 +169,7 @@ public record ConfluenceConnectorConfig(
                 .pageSize(parsePageSize(env.get(ENV_PAGE_SIZE)))
                 .bodyFormat(env.get(ENV_BODY_FORMAT))
                 .maxAttachmentBytes(parseBytes(env.get(ENV_MAX_ATTACHMENT_BYTES)))
+                .apiBaseUrl(env.get(ENV_API_BASE_URL))
                 .build();
     }
 
@@ -218,6 +228,7 @@ public record ConfluenceConnectorConfig(
     @Override
     public String toString() {
         return "ConfluenceConnectorConfig{baseUrl=" + baseUrl
+                + ", apiBaseUrl=" + apiBaseUrl
                 + ", email=" + email
                 + ", apiToken=***"
                 + ", spaces=" + spaces
@@ -235,6 +246,7 @@ public record ConfluenceConnectorConfig(
         private int pageSize = DEFAULT_PAGE_SIZE;
         private String bodyFormat = DEFAULT_BODY_FORMAT;
         private long maxAttachmentBytes;
+        private String apiBaseUrl;
 
         private Builder() {
         }
@@ -328,13 +340,24 @@ public record ConfluenceConnectorConfig(
         }
 
         /**
+         * Sets {@code apiBaseUrl}.
+         *
+         * @param apiBaseUrl the base URL REST calls are sent to; blank = {@code baseUrl}
+         * @return this builder
+         */
+        public Builder apiBaseUrl(String apiBaseUrl) {
+            this.apiBaseUrl = apiBaseUrl;
+            return this;
+        }
+
+        /**
          * Builds a config; the record compact constructor validates and normalizes.
          *
          * @return the config
          */
         public ConfluenceConnectorConfig build() {
             return new ConfluenceConnectorConfig(baseUrl, email, apiToken, spaces, pageSize,
-                    bodyFormat, maxAttachmentBytes);
+                    bodyFormat, maxAttachmentBytes, apiBaseUrl);
         }
     }
 }

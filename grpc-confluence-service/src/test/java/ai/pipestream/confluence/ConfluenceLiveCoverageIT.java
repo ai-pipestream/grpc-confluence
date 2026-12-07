@@ -217,9 +217,11 @@ class ConfluenceLiveCoverageIT {
         this.token = token;
         // Small REST pages for the per-rpc probes; the crawl gets the default.
         ConfluenceConnectorConfig probeConfig = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
+                .baseUrl(baseUrl).apiBaseUrl(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL))
+                .email(email).apiToken(token).pageSize(25).build();
         ConfluenceConnectorConfig syncConfig = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).email(email).apiToken(token).build();
+                .baseUrl(baseUrl).apiBaseUrl(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL))
+                .email(email).apiToken(token).build();
         ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
         String probeName = InProcessServerBuilder.generateName();
         String syncName = InProcessServerBuilder.generateName();
