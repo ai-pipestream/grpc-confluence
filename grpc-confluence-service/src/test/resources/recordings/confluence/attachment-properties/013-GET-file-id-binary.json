@@ -4,13 +4,13 @@
   "request" : {
     "method" : "GET",
     "host" : "api.media.atlassian.com",
-    "path" : "/file/dc5af3ab-c27b-4b24-880e-630c20b00b3c/binary",
+    "path" : "/file/b5539654-b804-420d-bdff-9156dc0605be/binary",
     "query" : [ {
       "name" : "client",
       "value" : "6dccb467-4095-4617-b5f0-a97bb96d422a"
     }, {
       "name" : "name",
-      "value" : "pipestream-live-write-20261207T160056Z-0faccacc-renamed.txt"
+      "value" : "pipestream-live-write-20261207T182003Z-7cfec426-renamed.txt"
     }, {
       "name" : "token",
       "value" : "token-6"
@@ -26,7 +26,7 @@
       "content-type" : "text/plain"
     },
     "body" : {
-      "text" : "second version by id pipestream-live-write-20261207T160056Z-0faccacc\n"
+      "text" : "second version by id pipestream-live-write-20261207T182003Z-7cfec426\n"
     }
   }
 }

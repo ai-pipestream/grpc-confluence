@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/43647014/child/attachment/att43417636/download",
+    "path" : "/wiki/rest/api/content/43974715/child/attachment/att43614381/download",
     "query" : [ ],
     "headers" : {
       "accept" : "*/*"
@@ -14,7 +14,7 @@
   "response" : {
     "status" : 302,
     "headers" : {
-      "location" : "https://api.media.atlassian.com/file/dc5af3ab-c27b-4b24-880e-630c20b00b3c/binary?token=token-6&client=6dccb467-4095-4617-b5f0-a97bb96d422a&name=pipestream-live-write-20261207T160056Z-0faccacc-renamed.txt"
+      "location" : "https://api.media.atlassian.com/file/b5539654-b804-420d-bdff-9156dc0605be/binary?token=token-6&client=6dccb467-4095-4617-b5f0-a97bb96d422a&name=pipestream-live-write-20261207T182003Z-7cfec426-renamed.txt"
     }
   }
 }

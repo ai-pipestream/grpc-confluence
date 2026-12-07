@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/44007453/state",
+    "path" : "/wiki/rest/api/content/43483205/state",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,7 +18,7 @@
     },
     "body" : {
       "json" : {
-        "lastUpdated" : "2026-12-07T16:02:08.210Z",
+        "lastUpdated" : "2026-12-07T18:21:33.425Z",
         "contentState" : {
           "id" : 41517148,
           "name" : "pipestream-live",

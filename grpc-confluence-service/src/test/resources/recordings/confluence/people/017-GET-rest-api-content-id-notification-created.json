@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/44007475/notification/created",
+    "path" : "/wiki/rest/api/content/44269634/notification/created",
     "query" : [ {
       "name" : "limit",
       "value" : "200"
@@ -57,7 +57,7 @@
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki",
-          "self" : "https://site-1.example.invalid/wiki/rest/api/content/44007475/notification/created"
+          "self" : "https://site-1.example.invalid/wiki/rest/api/content/44269634/notification/created"
         }
       }
     }

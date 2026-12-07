@@ -1,0 +1,81 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 60,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/audit",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "author" : {
+          "type" : "user",
+          "displayName" : "User 1"
+        },
+        "remoteAddress" : "203.0.113.7",
+        "summary" : "Audit record of pipestream-live-write-20261207T182003Z-7cfec426",
+        "description" : "Created by a live test of the Confluence connector.",
+        "category" : "Connector live test",
+        "affectedObject" : {
+          "name" : "pipestream-live-write-20261207T182003Z-7cfec426",
+          "objectType" : "Page"
+        },
+        "changedValues" : [ {
+          "name" : "Status",
+          "oldValue" : "draft",
+          "newValue" : "current"
+        } ],
+        "associatedObjects" : [ {
+          "name" : "CLAUDEGRPC",
+          "objectType" : "Space"
+        } ]
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "author" : {
+          "type" : "user",
+          "displayName" : "User 1",
+          "operations" : null,
+          "isExternalCollaborator" : false,
+          "accountType" : "",
+          "publicName" : "User 30",
+          "externalCollaborator" : false
+        },
+        "remoteAddress" : "203.0.113.7",
+        "creationDate" : 1796667755147,
+        "summary" : "Audit record of pipestream-live-write-20261207T182003Z-7cfec426",
+        "description" : "Created by a live test of the Confluence connector.",
+        "category" : "Connector live test",
+        "sysAdmin" : false,
+        "superAdmin" : false,
+        "affectedObject" : {
+          "name" : "pipestream-live-write-20261207T182003Z-7cfec426",
+          "objectType" : "Page"
+        },
+        "changedValues" : [ {
+          "name" : "Status",
+          "oldValue" : "draft",
+          "newValue" : "current",
+          "hiddenOldValue" : "",
+          "hiddenNewValue" : ""
+        } ],
+        "associatedObjects" : [ {
+          "name" : "CLAUDEGRPC",
+          "objectType" : "Space"
+        } ]
+      }
+    }
+  }
+}

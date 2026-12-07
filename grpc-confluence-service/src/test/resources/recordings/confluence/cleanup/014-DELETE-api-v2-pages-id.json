@@ -4,7 +4,7 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/43253793",
+    "path" : "/wiki/api/v2/pages/43286631",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -21,7 +21,7 @@
         "errors" : [ {
           "status" : 404,
           "code" : "NOT_FOUND",
-          "title" : "No content found with id : 43253793 and status [current, archived]",
+          "title" : "No content found with id : 43286631 and status [current, archived]",
           "detail" : null
         } ]
       }

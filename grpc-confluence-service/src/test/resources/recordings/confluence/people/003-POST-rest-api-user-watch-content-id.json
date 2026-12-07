@@ -4,7 +4,7 @@
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/user/watch/content/44007475",
+    "path" : "/wiki/rest/api/user/watch/content/44269634",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",

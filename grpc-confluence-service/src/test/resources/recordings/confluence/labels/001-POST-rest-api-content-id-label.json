@@ -4,7 +4,7 @@
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/43647014/label",
+    "path" : "/wiki/rest/api/content/43974715/label",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -14,10 +14,10 @@
     "body" : {
       "json" : [ {
         "prefix" : "global",
-        "name" : "live-write-0faccacc"
+        "name" : "live-write-7cfec426"
       }, {
         "prefix" : "global",
-        "name" : "live-write-0faccacc-b"
+        "name" : "live-write-7cfec426-b"
       } ]
     }
   },
@@ -30,14 +30,14 @@
       "json" : {
         "results" : [ {
           "prefix" : "global",
-          "name" : "live-write-0faccacc",
-          "id" : "43778075",
-          "label" : "live-write-0faccacc"
+          "name" : "live-write-7cfec426",
+          "id" : "43647078",
+          "label" : "live-write-7cfec426"
         }, {
           "prefix" : "global",
-          "name" : "live-write-0faccacc-b",
-          "id" : "43778077",
-          "label" : "live-write-0faccacc-b"
+          "name" : "live-write-7cfec426-b",
+          "id" : "43647080",
+          "label" : "live-write-7cfec426-b"
         } ],
         "start" : 0,
         "limit" : 200,

@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/relation/favourite/to/content/44007475/from/user",
+    "path" : "/wiki/rest/api/relation/favourite/to/content/44269634/from/user",
     "query" : [ {
       "name" : "expand",
       "value" : "source"

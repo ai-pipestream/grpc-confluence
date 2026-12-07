@@ -1,0 +1,37 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 29,
+  "request" : {
+    "method" : "DELETE",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/space/LW7CFEC426/theme",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 404,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "statusCode" : 404,
+        "data" : {
+          "authorized" : true,
+          "valid" : false,
+          "errors" : [ {
+            "message" : {
+              "translation" : "Space <LW7CFEC426> does not have a Theme set.",
+              "args" : [ ]
+            }
+          } ],
+          "successful" : false
+        },
+        "message" : "com.atlassian.confluence.api.service.exceptions.api.NotFoundException: Space <LW7CFEC426> does not have a Theme set."
+      }
+    }
+  }
+}

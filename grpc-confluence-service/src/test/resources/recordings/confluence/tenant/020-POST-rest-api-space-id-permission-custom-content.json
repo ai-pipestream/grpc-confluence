@@ -1,0 +1,46 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 20,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/space/LW7CFEC426/permission/custom-content",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "subject" : {
+          "type" : "user",
+          "identifier" : "account-1"
+        },
+        "operations" : [ {
+          "key" : "read",
+          "target" : "forge:d16971ce-921a-40d5-a97b-84b84a4cbfe1:b5506979-43d3-4c0e-9bd5-60f77934bdf3:pipestream-record",
+          "access" : true
+        } ]
+      }
+    }
+  },
+  "response" : {
+    "status" : 400,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "statusCode" : 400,
+        "data" : {
+          "authorized" : true,
+          "valid" : true,
+          "errors" : [ ],
+          "successful" : true
+        },
+        "message" : "com.atlassian.confluence.api.service.exceptions.api.BadRequestException: Requests must only be made from Connect Apps"
+      }
+    }
+  }
+}

@@ -4,7 +4,7 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/user/watch/label/live-watch-0faccacc",
+    "path" : "/wiki/rest/api/user/watch/label/live-watch-7cfec426",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
