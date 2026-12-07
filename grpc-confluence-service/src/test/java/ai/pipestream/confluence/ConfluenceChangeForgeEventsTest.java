@@ -154,6 +154,27 @@ class ConfluenceChangeForgeEventsTest {
     }
 
     @Test
+    void thePageMoveAndCopyEventsCarryTheOldParentAndTheOrigin() throws Exception {
+        // The reference documents prevContent (the old page) for moved:page and
+        // originContentId for copied:page only. Its Content type lists no
+        // parentId; the mapping reads prevContent.parentId when it is sent.
+        ConfluenceEvent moved = contentEvent("avi:confluence:moved:page", "838205441", "page",
+                "\"prevContent\":{\"id\":\"838205441\",\"type\":\"page\",\"status\":"
+                        + "\"current\",\"title\":\"A brand new item\",\"parentId\":\"700\"},");
+        ConfluenceEvent copied = contentEvent("avi:confluence:copied:page", "838205442", "page",
+                "\"originContentId\":\"838205400\",");
+
+        assertThat(moved.getAction()).isEqualTo(ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_MOVED);
+        assertThat(moved.getObject()).isEqualTo(ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_PAGE);
+        assertThat(moved.getPreviousParentId()).isEqualTo("700");
+        assertThat(moved.getOriginContentId()).isEmpty();
+        assertThat(copied.getAction()).isEqualTo(ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_COPIED);
+        assertThat(copied.getContentId()).isEqualTo("838205442");
+        assertThat(copied.getOriginContentId()).isEqualTo("838205400");
+        assertThat(copied.getPreviousParentId()).isEmpty();
+    }
+
+    @Test
     void theLiveDocEventsMapToTheirActionsAndReReadThePage() throws Exception {
         fake.stub("/wiki/api/v2/pages/838205441", ConfluenceFixtures.pageJson("838205441",
                 "827392002", "Live notes", "2021-01-20T06:29:21.707Z"));

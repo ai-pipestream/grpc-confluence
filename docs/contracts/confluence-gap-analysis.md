@@ -106,40 +106,47 @@ the v1 routes in use. Label changes are not visible to CQL (no version, no
 A `WatchChanges` stream finds deletes by absence, so a site without the
 Forge app still learns that a space, page, blog post, whiteboard, database,
 folder, Smart Link, comment or attachment was trashed, purged or deleted.
-Each stream keeps in memory the ids it has sent and the ids its passes'
-listings showed (`ContentInventory`). When a pass has listed everything it
-covers and read its principals, a known item its scope no longer lists
-becomes a suspect, and a suspect that the next pass which checks it does
-not list either is sent as a `CHANGE_OPERATION_DELETE` with the identity
-fields only, as a Forge delete is. Two misses in a row absorb a transient
-short listing and an item moved between spaces or tree nodes while a pass
-walked them. An item the stream deleted that a later listing shows again is
-read again and sent as an upsert, which repairs a delete the listings
-contradict (an attachment moved to a page the window had not listed yet,
-an item restored from the trash). The listings are the ones each pass
-already makes: `GET /spaces`, `GET /pages` and `GET /blogposts` per space
-(default statuses `current` and `archived`, so a trashed item drops out),
-and `direct-children` below every page. Comments and attachments are
-listed per page or blog post (`footer-comments`, `inline-comments` with
-every `resolution-status`, `attachments`, ids only): for the items the pass
-crawls in full, and for the others in a window of at most
+The server keeps in memory, per connection and space scope, the ids its
+streams sent and the ids their passes' listings showed (`ContentInventory`).
+When a pass has listed everything it covers and read its principals, a
+known item its scope no longer lists becomes a suspect, and a suspect that
+the next pass which checks it does not list either is due. A due item is
+sent as a `CHANGE_OPERATION_DELETE` (identity fields only, as a Forge
+delete is) only when a direct read confirms it (`GET /spaces/{id}`,
+`/pages/{id}`, `/blogposts/{id}`, `/{whiteboards,databases,folders,embeds}/{id}`,
+`/attachments/{id}`, `/{footer,inline}-comments/{id}` answer 404 or 403, or
+a status other than `current` or `archived`), or when its confirmed space,
+page or blog post takes it along. A read that shows the item exists clears
+it. A read that fails, or a due item past the pass's read budget
+(`CONFLUENCE_DELETE_CONFIRM_READS`, default 200), is held for a later pass
+and counted on `PassCompleted.held_deletes`. An item the stream deleted
+that a later listing shows again is read again and sent as an upsert. The
+listings are the ones each pass already makes: `GET /spaces`,
+`GET /pages` and `GET /blogposts` per space (default statuses `current` and
+`archived`), and `direct-children` below every page. Comments and
+attachments are listed per page or blog post (`footer-comments`,
+`inline-comments` with every `resolution-status`, `attachments`, ids
+only): for the items the pass crawls in full, and in a window of at most
 `CONFLUENCE_RECONCILE_CONTAINERS` pages and blog posts per pass (default
-100, three list calls each), in id order where the previous pass stopped.
-The v2 documents give no default for `resolution-status`, so only the
-window's listing checks inline comments, and they give no default for
-`subtype`, so live docs are never deleted by absence.
+100, three list calls each, only the inline listing for a page crawled in
+full), in id order where the previous pass stopped. The v2 documents give
+no default for `resolution-status`, so only the window's listing checks
+inline comments, and none for `subtype`, so live docs are never deleted by
+absence.
 
-Guards, each failing the pass with `FAILED_PRECONDITION` and no delete
-sent: any failed listing or principal read; an empty space listing while
-spaces are known (the ledger's rule that an empty crawl proves no absence);
-more deletes than `CONFLUENCE_DELETE_GUARD_PERCENT` (default 5) percent of
-the known items and more than `CONFLUENCE_DELETE_GUARD_MIN` (default 25); a
-change of the connection's site, account or space allowlist while the
-stream runs. A tree listing or tree item read that answers 404 keeps that
-pass from checking tree items. A page or blog post that answers 404 in the
-window is left for a later pass. Comment replies are listed by no pass and
-are not tracked. Losing view access looks the same as a delete, which is
-what a security-trimmed index wants, within the guard.
+The direct read replaces a cap on deletes per pass: a cap would refuse a
+real deletion of a large space (or a space the service user lost), and
+whatever ended the stream would drop the deletes for good. With the read,
+a short or empty listing deletes nothing, and one read confirms a whole
+space. The memory outlives a stream, so a stream opened again after a
+failure goes on with its suspects; a process restart loses it. A change of
+the connection's site, account or allowlist starts it again. More than
+`CONFLUENCE_RECONCILE_MAX_IDS` tracked ids turn deletes by absence off for
+the scope (`PassCompleted.absence_deletes_off`), and
+`CONFLUENCE_DELETES_BY_ABSENCE=off` turns them off everywhere. A tree
+listing or tree item read that answers 404 keeps that pass from checking
+tree items. A page or blog post that answers 404 in the window is left for
+a later pass. Comment replies are listed by no pass and are not tracked.
 
 The other ways were checked and not used: v2 list routes with
 `status=trashed` show trash only, never a purge, and comments are deleted
@@ -153,11 +160,9 @@ administrator permission and records administration events, not every
 content delete. Only a set difference against REST v2 listings sees
 purges, comment deletes and the tree.
 
-The inventory lives as long as the stream. A stream opened with a resume
-cursor learns what exists from its first pass and finds deletes from its
-third pass on; a delete made while no stream was open is not sent. A full
-`Sync` reconciles the sync-table ledger and the outputs (by run id), as
-before.
+A plain `Sync` and the Kafka Connect source keep no inventory between
+passes and find no deletes by absence. A full `Sync` reconciles the
+sync-table ledger and the outputs (by run id), as before.
 
 Forge events (`grpc-confluence-forge/manifest.yml`), checked against
 `developer.atlassian.com/platform/forge/events-reference/confluence/`:

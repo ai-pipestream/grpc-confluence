@@ -71,6 +71,14 @@ public final class ConfluenceChangeGrpcService
     private final RereadRetry retry;
     /** The window, guards and limit of each stream's {@link ContentInventory}. */
     private final ContentInventory.Settings inventorySettings;
+    /**
+     * What each connection and space scope's streams know to exist, kept
+     * after a stream ends so that the next one goes on from it.
+     */
+    private final java.util.Map<String, ContentInventory> inventories =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    /** The scopes whose inventory an open stream uses. */
+    private final Set<String> leased = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** The failed re-reads of each queued event still waiting, by queue key. */
     private final java.util.Map<String, Attempts> attempts =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -109,8 +117,8 @@ public final class ConfluenceChangeGrpcService
      * @param queue the Forge event queue; {@code null} = timer passes only
      * @param clock time source
      * @param retry when a failed re-read is tried again, and how often
-     * @param inventorySettings the delete window, the delete guards and the
-     *        id limit of each stream's {@link ContentInventory}
+     * @param inventorySettings whether streams find deletes by absence, and
+     *        the window, read budget and id limit of their {@link ContentInventory}
      */
     ConfluenceChangeGrpcService(ConfluenceGrpcService confluence, ForgeEventQueue queue,
             Clock clock, RereadRetry retry, ContentInventory.Settings inventorySettings) {
@@ -151,9 +159,18 @@ public final class ConfluenceChangeGrpcService
             return;
         }
         Context context = Context.current();
+        String scope = inventoryScope(request.getSync());
+        boolean shared = leased.add(scope);
+        ContentInventory inventory = shared
+                ? inventories.computeIfAbsent(scope, key -> new ContentInventory(inventorySettings))
+                : new ContentInventory(inventorySettings);
+        if (!shared) {
+            LOG.log(System.Logger.Level.WARNING, "another WatchChanges stream of connection and "
+                    + "spaces {0} is open; this one finds deletes by absence from its own memory, "
+                    + "which ends with it", scope);
+        }
         Emitter out = new Emitter(observer, request.getResumeCursor().isBlank()
-                ? request.getSync().getSinceCursor() : request.getResumeCursor(),
-                new ContentInventory(inventorySettings));
+                ? request.getSync().getSinceCursor() : request.getResumeCursor(), inventory);
         try {
             Instant nextPass = request.getSkipInitialPass() ? clock.instant().plus(poll)
                     : clock.instant();
@@ -189,7 +206,17 @@ public final class ConfluenceChangeGrpcService
             if (!context.isCancelled()) {
                 observer.onError(ConfluenceGrpcService.Failure.of(t).toException());
             }
+        } finally {
+            if (shared) {
+                leased.remove(scope);
+            }
         }
+    }
+
+    /** The connection and space scope a stream's inventory belongs to. */
+    static String inventoryScope(SyncRequest sync) {
+        return sync.getConnectionId() + "|"
+                + String.join(",", new java.util.TreeSet<>(sync.getSpaceKeysList()));
     }
 
     /**
@@ -259,9 +286,13 @@ public final class ConfluenceChangeGrpcService
             out.cursor(next.get());
             out.forgetModifiedBefore(next.get());
         }
+        ContentInventory inventory = out.inventory();
         out.passCompleted(PassCompleted.newBuilder().setPass(pass).setTrigger(trigger)
                 .setChangeCount(changes.get()).setStartedAt(timestamp(started))
-                .setCompletedAt(timestamp(clock.instant())).build());
+                .setCompletedAt(timestamp(clock.instant()))
+                .setHeldDeletes(inventory.lastHeld())
+                .setHeldRepairs(inventory.lastHeldRepairs())
+                .setAbsenceDeletesOff(!inventory.active()).build());
     }
 
     /**

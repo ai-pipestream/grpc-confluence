@@ -114,14 +114,25 @@ jobs:
         working-directory: grpc-confluence
 
   # The Forge app's own tests (queue, app API, manifest validation), with
-  # no secrets: they never call Atlassian.
+  # no secrets: they never call Atlassian. Node is the major of the app's
+  # Forge runtime.
   forge:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - id: runtime
+        name: Read the Node major of the Forge runtime from manifest.yml
+        working-directory: grpc-confluence-forge
+        run: |
+          node=$(sed -n 's/^ *name: nodejs\([0-9][0-9]*\)\.x *$/\1/p' manifest.yml)
+          if [ -z "$node" ]; then
+            echo "manifest.yml names no nodejs<major>.x runtime"
+            exit 1
+          fi
+          echo "node=$node" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: ${{ steps.runtime.outputs.node }}
       - name: npm test
         working-directory: grpc-confluence-forge
         run: |
@@ -383,9 +394,19 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: gradle
-      - uses: actions/setup-node@v5
+      - id: runtime
+        name: Read the Node major of the Forge runtime from manifest.yml
+        working-directory: grpc-confluence/grpc-confluence-forge
+        run: |
+          node=$(sed -n 's/^ *name: nodejs\([0-9][0-9]*\)\.x *$/\1/p' manifest.yml)
+          if [ -z "$node" ]; then
+            echo "manifest.yml names no nodejs<major>.x runtime"
+            exit 1
+          fi
+          echo "node=$node" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: ${{ steps.runtime.outputs.node }}
       - name: Deploy the Forge app and open its queue
         working-directory: grpc-confluence/grpc-confluence-forge
         run: |

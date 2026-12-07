@@ -27,22 +27,23 @@ option java_package = "ai.pipestream.confluence.v1";
 // re-read answers 404, or a full Sync. Label changes are not visible to CQL
 // and arrive only through the queue's label events.
 //
-// Deletes are found with or without the queue: the stream remembers what it
-// sent and what its passes listed. Once a pass has listed everything it
-// covers, a remembered space, page, blog post, whiteboard, database, folder,
-// Smart Link, comment or attachment its scope no longer lists becomes a
-// suspect, and a suspect the next check does not list either is sent as a
-// CHANGE_OPERATION_DELETE before the pass completes. An item the stream
-// deleted that a later listing shows again is sent as an upsert. A pass
-// sends no delete when a listing fails, when its space listing is empty
-// while spaces are known, when it would delete more than the configured
-// share of what the stream knows, or when the connection's site, account or
-// allowlist changed; each fails it with FAILED_PRECONDITION. Live docs are
-// never deleted this way. The comments and attachments of pages and blog
-// posts the pass did not crawl in full are listed a window at a time, so a
-// deleted comment or attachment can take many passes to be found. The
-// memory is the stream's own: a stream opened with a resume cursor finds
-// deletes from its third pass on.
+// Deletes are found with or without the queue: the server remembers what
+// the stream sent and what its passes listed. Once a pass has listed
+// everything it covers, a remembered space, page, blog post, whiteboard,
+// database, folder, Smart Link, comment or attachment its scope no longer
+// lists becomes a suspect, and a suspect the next check does not list either
+// is due. A due item is sent as a CHANGE_OPERATION_DELETE before the pass
+// completes once a direct read confirms it (404, 403, or a trashed status),
+// or its space, page or blog post is confirmed; a read that shows it exists
+// clears it. A due item whose read fails is held for a later pass
+// (PassCompleted.held_deletes). An item deleted earlier that a later listing
+// shows again is sent as an upsert. Live docs are never deleted this way.
+// What the server remembers belongs to the connection and space scope of
+// the stream and outlives it: a stream opened again goes on from it, unless
+// another stream of the same scope is open. It is lost when the process
+// restarts. The comments and attachments of pages and blog posts the pass
+// did not crawl in full are listed a window at a time, so a deleted comment
+// or attachment can take many passes to be found.
 //
 // A queue feeds one stream. An event one stream has acknowledged is not
 // delivered to another, so two streams on one queue each get part of the
@@ -97,6 +98,18 @@ message PassCompleted {
   google.protobuf.Timestamp started_at = 4;
   // When the pass completed.
   google.protobuf.Timestamp completed_at = 5;
+  // Deletes by absence this pass found due and did not send, because the
+  // read that confirms them failed or the pass's read budget
+  // (CONFLUENCE_DELETE_CONFIRM_READS) ran out; a later pass tries them again.
+  int64 held_deletes = 6;
+  // Items listed again after a delete whose read failed; a later pass
+  // reads them again and sends them as upserts.
+  int64 held_repairs = 7;
+  // True when the stream finds no deletes by absence: they are turned off
+  // (CONFLUENCE_DELETES_BY_ABSENCE=off), or the stream passed its id limit
+  // (CONFLUENCE_RECONCILE_MAX_IDS). Deletes then reach the stream only
+  // through the Forge queue; a full Sync reconciles the ledger and outputs.
+  bool absence_deletes_off = 8;
 }
 
 // Why a queued event was sent unresolved.

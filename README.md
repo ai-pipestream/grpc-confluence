@@ -100,9 +100,9 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # CONFLUENCE_CHANGE_RETRY_MAX_ATTEMPTS=10
 # optional: pages and blog posts per WatchChanges pass whose comments and attachments are listed to find deletes
 # CONFLUENCE_RECONCILE_CONTAINERS=100
-# optional: the most a WatchChanges pass may delete by absence (percent of the known items, and a floor), and the ids one stream tracks
-# CONFLUENCE_DELETE_GUARD_PERCENT=5
-# CONFLUENCE_DELETE_GUARD_MIN=25
+# optional: deletes by absence in WatchChanges (on/off), the direct reads one pass makes to confirm them, and the ids one scope tracks
+# CONFLUENCE_DELETES_BY_ABSENCE=on
+# CONFLUENCE_DELETE_CONFIRM_READS=200
 # CONFLUENCE_RECONCILE_MAX_IDS=2000000
 CONFLUENCE_GRPC_PORT=9095
 # optional: the most bytes in one message of a download stream; a larger chunk_bytes is lowered to it
@@ -209,56 +209,70 @@ Forge `avi:confluence:added:label` and `removed:label` events, and a removed
 label is sent as a delete of its `page:<id>/label/<label id>` record. Any
 refused or unreadable page of the search fails the pass.
 
-`WatchChanges` finds deletes without the Forge app. Each stream keeps in
-memory what it has sent and what its passes' listings showed (spaces, pages
-and blog posts per space, the whiteboards, databases, folders and Smart
-Links below every page, and the root comments and attachments of each page
-or blog post). Once a pass has listed everything it covers and read its
-principals, a known item it would have listed and did not becomes a
-suspect; a suspect that the next pass which checks it does not list either
-is sent as a delete (identity only, with the pass's source and cursor, no
-`modified_at`), before the pass completes: trashed, purged and deleted
-items alike, and anything the service user can no longer view. A suspect
-that a later listing shows again is cleared, so a transient miss or an item
-moved between spaces or tree nodes while a pass walked them is not deleted.
-An item the stream deleted (by absence, or a delete it sent for an event)
-that a later listing shows again is read again and sent as an upsert. A
-live doc is never deleted by absence: the v2 page listing does not document
-whether it lists live docs.
+`WatchChanges` finds deletes without the Forge app. The server keeps in
+memory what each connection and space scope's streams sent and what their
+passes' listings showed (spaces, pages and blog posts per space, the
+whiteboards, databases, folders and Smart Links below every page, and the
+root comments and attachments of each page or blog post). Once a pass has
+listed everything it covers and read its principals, a known item it would
+have listed and did not becomes a suspect, and a suspect that the next pass
+which checks it does not list either is due. A due item is deleted only
+when a direct read confirms it: `GET /spaces/{id}`, `/pages/{id}`,
+`/attachments/{id}` and so on answer 404 or 403, or a status other than
+`current` or `archived`. A page, blog post or tree item of a confirmed
+space, and a comment or attachment of a confirmed page or blog post, go
+with it without a read of their own, so one read confirms a deleted space
+or a space the service user can no longer view, however large. A read that
+shows the item exists clears it, so a short or empty listing deletes
+nothing. A confirmed item is sent as a delete (identity only, with the
+pass's source and cursor, no `modified_at`) before the pass completes. An
+item the stream deleted (by absence, or a delete it sent for an event)
+that a later listing shows again is read again and sent as an upsert.
+
+Nothing confirmed is dropped. A due item whose read fails (401, a lasting
+429 or 5xx) or that the pass's read budget (`CONFLUENCE_DELETE_CONFIRM_READS`,
+default 200) does not reach is held: it stays a suspect, the pass completes,
+`PassCompleted.held_deletes` counts it and a WARN line names it, and the
+next pass that misses it reads it again. A repair whose read fails is held
+the same way (`held_repairs`). What the server remembers outlives the
+stream: a stream opened again for the same connection and spaces, after a
+failure or a disconnect, goes on with the same suspects. A second stream of
+the same scope opened while the first is open keeps its own memory, which
+ends with it. A process restart loses the memory: a stream opened after it
+learns from its first pass and sends deletes from its third pass on, and
+deletes made while the process was down are not sent; run a full `Sync`
+to reconcile the ledger and the outputs (stream and Kafka consumers get
+those deletes only from the Forge queue). When the connection's site,
+account or space allowlist changes, the memory starts again from the next
+pass, with a WARN line; content only the old scope covered gets no delete
+here, so run a full `Sync`.
 
 Comments and attachments are listed for the pages and blog posts the pass
 crawls in full and, for the rest, in a window of at most
 `CONFLUENCE_RECONCILE_CONTAINERS` (default 100) per pass, three list calls
 each (the inline comments with every resolution status), continuing in id
-order where the last pass stopped. With 100,000 pages, the default window
-and the default 15-minute poll, a page comes round every 1,000 passes, about
-10 days, so a comment or attachment deleted from an unchanged page is sent
-as a delete after about 10 to 20 days; raise the window to shorten that.
-Only the window's inline listing checks inline comments.
+order where the last pass stopped; for a page the pass crawled in full the
+window lists only its inline comments, the only listing that checks inline
+comments. With 100,000 pages, the default window and the default 15-minute
+poll, a page comes round every 1,000 passes, about 10 days, so a comment or
+attachment deleted from an unchanged page is sent as a delete after about
+10 to 20 days; raise the window to shorten that. A tree listing or tree
+item read that answers 404 keeps the pass from checking tree items, logged
+at WARN with the count. A live doc is not deleted by absence: the v2 page
+listing does not document whether it lists live docs. Comment replies are
+not tracked.
 
-A pass sends no delete when any listing or principal read fails, when its
-space listing is empty while the stream knows spaces, when it would delete
-more than `CONFLUENCE_DELETE_GUARD_PERCENT` (default 5) percent of the
-items the stream knows and more than `CONFLUENCE_DELETE_GUARD_MIN` (default
-25), or when the connection's site, account or space allowlist differs from
-the stream's first pass: each fails the pass with `FAILED_PRECONDITION` and
-a description naming the counts. If Confluence really lost that content,
-open the stream again (its first pass learns from what Confluence lists
-then) or raise the guard. A tree listing or tree item read that answers 404
-keeps the pass from checking tree items, logged at WARN with the count. The
-memory is about 200 to 250 bytes of heap per tracked id (an estimate):
-1,000,000 pages and comments take about 250 MB. A stream that would track
-more than `CONFLUENCE_RECONCILE_MAX_IDS` (default 2,000,000) fails with
-`RESOURCE_EXHAUSTED`; a tenth of that limit keeps the most recent deletes
-for repair.
-
-A stream opened with a resume cursor learns what exists from its first
-pass and sends deletes from its third pass on; deletes made while no stream
-was open are not sent (a full `Sync` still reconciles the ledger and the
-outputs). Comment replies are not tracked. A plain `Sync` and the Kafka
-Connect source (direct and `grpc.target` mode) keep nothing between passes,
-so they find no deletes by absence; their incremental passes have the
-related CQL step gaps of issues #11 and #12.
+The memory is about 200 to 250 bytes of heap per tracked id (an estimate):
+1,000,000 pages, comments and attachments take about 250 MB. When a scope
+would track more than `CONFLUENCE_RECONCILE_MAX_IDS` (default 2,000,000),
+deletes by absence turn off for it: its memory is dropped, every later
+pass logs an ERROR naming the setting, `PassCompleted.absence_deletes_off`
+is true, and the stream goes on with Forge events and upserts. Raise the
+limit and restart, or set `CONFLUENCE_DELETES_BY_ABSENCE=off` to run
+without them, and run a full `Sync` to reconcile the ledger and outputs. A
+plain `Sync` and the Kafka Connect source (direct and `grpc.target` mode)
+keep nothing between passes, so they find no deletes by absence; their
+incremental passes have the related CQL step gaps of issues #11 and #12.
 
 With the Kafka sink on, every change and snapshot of a pass has to reach
 its topic. The producer retries on its own (`delivery.timeout.ms`); a record

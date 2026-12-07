@@ -13,7 +13,6 @@ import ai.pipestream.confluence.v1.Page;
 import ai.pipestream.confluence.v1.SmartLink;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.Whiteboard;
-import io.grpc.Status;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -21,6 +20,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -31,99 +31,96 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The spaces, pages, blog posts, whiteboards, databases, folders, Smart
- * Links, comments and attachments one change stream knows to exist, and the
+ * Links, comments and attachments a change feed knows to exist, and the
  * deletes that follow when its passes list their scope in full without them.
  *
- * <p>An item is known once a pass's listing has shown it, or once the stream
+ * <p>An item is known once a pass's listing has shown it, or once the feed
  * has sent an upsert of it (whiteboards, databases, folders and Smart Links
  * only from listings: the tree walk is the only way a pass finds them). A
  * sent delete forgets it. Each pass collects what its listings showed in a
  * {@link Pass}. When the pass has listed everything it covers, {@link #plan}
  * compares: a known item the pass would have listed and did not becomes a
  * suspect; a suspect that the next pass which checks it does not list
- * either is deleted; a suspect that is listed again is cleared. An item
- * this stream deleted (by absence or as a sent delete) that a later listing
- * shows again is read again and sent as an upsert ({@link Plan#repairs}).
- * A live doc is never deleted by absence: the v2 page listing does not
- * document whether it lists live docs.</p>
+ * either is <em>due</em>. A due item is deleted only once a direct read
+ * confirms it ({@link Candidate}): the read answers 404 or 403, or a status
+ * outside {@code current} and {@code archived}; a page, blog post or tree
+ * item of a confirmed space, and a comment or attachment of a confirmed page
+ * or blog post, are confirmed with it. A read that shows the item exists
+ * clears it. A due item whose read fails, or that the pass's read budget
+ * ({@link Settings#confirmReads}) does not reach, is held: it stays a
+ * suspect and the next pass that misses it again tries again. An item the
+ * feed deleted (by absence or as a sent delete) that a later listing shows
+ * again is read again and sent as an upsert ({@link Plan#repairs}). A live
+ * doc is never deleted by absence: the v2 page listing does not document
+ * whether it lists live docs.</p>
  *
- * <p>Guards, each failing the pass with {@code FAILED_PRECONDITION} and
- * deleting no item: a pass whose space listing is empty while spaces are
- * known; a pass that would delete more than
- * {@link Settings#maxDeletes(long)} of the known items; a pass of another
- * site, account or space allowlist than the stream's first
- * ({@link #pinScope}). More tracked ids than {@link Settings#maxIds} fail
- * the pass with {@code RESOURCE_EXHAUSTED}.</p>
+ * <p>An inventory outlives the stream that used it: {@link
+ * ConfluenceChangeGrpcService} keeps one per connection and space scope, so
+ * a stream opened again after a failure or a disconnect goes on with the same
+ * suspects. A pass of another site, account or space allowlist than the
+ * first ({@link #pinScope}) starts the inventory again. More tracked ids
+ * than {@link Settings#maxIds} turn deletes by absence off for the
+ * inventory.</p>
  *
  * <p>Pages and blog posts are listed space by space in every pass, and the
  * non-page tree below every page; spaces come from the space listing. The
  * root comments and attachments of a page or blog post are listed when the
  * pass crawls it in full, and otherwise when it falls in the pass's window:
- * at most {@link Settings#window} other pages and blog posts per pass, in id
- * order, continuing where the previous pass stopped. Inline comments count
- * as listed in full only from the window's listing, which names every
- * resolution status. Comment replies are not tracked.</p>
+ * at most {@link Settings#window} pages and blog posts per pass, in id
+ * order, continuing where the previous pass stopped; for a page or blog post
+ * the pass crawled in full the window lists only its inline comments. Inline
+ * comments count as listed in full only from the window's listing, which
+ * names every resolution status. Comment replies are not tracked.</p>
  *
- * <p>The state lives in memory for the life of the stream. Thread-safe.</p>
+ * <p>The state lives in memory. Thread-safe.</p>
  */
 final class ContentInventory {
 
+    /** Environment variable for {@link Settings#enabled}: {@code on} (default) or {@code off}. */
+    static final String ENV_ENABLED = "CONFLUENCE_DELETES_BY_ABSENCE";
     /** Environment variable for {@link Settings#window}. */
     static final String ENV_RECONCILE_CONTAINERS = "CONFLUENCE_RECONCILE_CONTAINERS";
-    /** Environment variable for {@link Settings#guardPercent}. */
-    static final String ENV_DELETE_GUARD_PERCENT = "CONFLUENCE_DELETE_GUARD_PERCENT";
-    /** Environment variable for {@link Settings#guardMinimum}. */
-    static final String ENV_DELETE_GUARD_MIN = "CONFLUENCE_DELETE_GUARD_MIN";
+    /** Environment variable for {@link Settings#confirmReads}. */
+    static final String ENV_CONFIRM_READS = "CONFLUENCE_DELETE_CONFIRM_READS";
     /** Environment variable for {@link Settings#maxIds}. */
     static final String ENV_MAX_IDS = "CONFLUENCE_RECONCILE_MAX_IDS";
 
     /** Default for {@link #ENV_RECONCILE_CONTAINERS}. */
     static final int DEFAULT_RECONCILE_CONTAINERS = 100;
-    /** Default for {@link #ENV_DELETE_GUARD_PERCENT}. */
-    static final int DEFAULT_DELETE_GUARD_PERCENT = 5;
-    /** Default for {@link #ENV_DELETE_GUARD_MIN}. */
-    static final int DEFAULT_DELETE_GUARD_MIN = 25;
+    /** Default for {@link #ENV_CONFIRM_READS}. */
+    static final int DEFAULT_CONFIRM_READS = 200;
     /** Default for {@link #ENV_MAX_IDS}. */
     static final long DEFAULT_MAX_IDS = 2_000_000L;
 
     /**
-     * How a stream's inventory works.
+     * How an inventory works.
      *
+     * @param enabled whether passes find deletes by absence at all
      * @param window the most pages and blog posts per pass whose comments and
      *        attachments are listed although the pass did not crawl them in
      *        full; at least 1
-     * @param guardPercent the share of the known items, in percent, one pass
-     *        may delete; 0 to 100
-     * @param guardMinimum the deletes one pass may send whatever the share; at least 0
-     * @param maxIds the most ids one stream tracks (known, suspected and
+     * @param confirmReads the most direct reads one pass makes to confirm
+     *        due deletes; at least 1
+     * @param maxIds the most ids one inventory tracks (known, suspected and
      *        deleted); at least 1
      */
-    record Settings(int window, int guardPercent, int guardMinimum, long maxIds) {
+    record Settings(boolean enabled, int window, int confirmReads, long maxIds) {
 
         /** The settings used when the environment sets none. */
-        static final Settings DEFAULTS = new Settings(DEFAULT_RECONCILE_CONTAINERS,
-                DEFAULT_DELETE_GUARD_PERCENT, DEFAULT_DELETE_GUARD_MIN, DEFAULT_MAX_IDS);
+        static final Settings DEFAULTS = new Settings(true, DEFAULT_RECONCILE_CONTAINERS,
+                DEFAULT_CONFIRM_READS, DEFAULT_MAX_IDS);
 
         /** Validates the fields. */
         Settings {
             if (window < 1) {
                 throw new IllegalArgumentException(ENV_RECONCILE_CONTAINERS + " must be at least 1");
             }
-            if (guardPercent < 0 || guardPercent > 100) {
-                throw new IllegalArgumentException(ENV_DELETE_GUARD_PERCENT
-                        + " must be between 0 and 100");
-            }
-            if (guardMinimum < 0) {
-                throw new IllegalArgumentException(ENV_DELETE_GUARD_MIN + " must not be negative");
+            if (confirmReads < 1) {
+                throw new IllegalArgumentException(ENV_CONFIRM_READS + " must be at least 1");
             }
             if (maxIds < 1) {
                 throw new IllegalArgumentException(ENV_MAX_IDS + " must be at least 1");
             }
-        }
-
-        /** The most deletes one pass may send when {@code known} items are known. */
-        long maxDeletes(long known) {
-            return Math.max(guardMinimum, (known * guardPercent + 99) / 100);
         }
 
         /**
@@ -133,10 +130,16 @@ final class ContentInventory {
          * @throws IllegalArgumentException when a variable is not a valid value
          */
         static Settings fromEnvironment(Map<String, String> env) {
-            return new Settings(
+            String enabled = env.getOrDefault(ENV_ENABLED, "");
+            boolean on = switch (enabled.trim().toLowerCase(Locale.ROOT)) {
+                case "", "on" -> true;
+                case "off" -> false;
+                default -> throw new IllegalArgumentException(ENV_ENABLED
+                        + " must be on or off (got \"" + enabled + "\")");
+            };
+            return new Settings(on,
                     (int) number(env, ENV_RECONCILE_CONTAINERS, DEFAULT_RECONCILE_CONTAINERS, true),
-                    (int) number(env, ENV_DELETE_GUARD_PERCENT, DEFAULT_DELETE_GUARD_PERCENT, true),
-                    (int) number(env, ENV_DELETE_GUARD_MIN, DEFAULT_DELETE_GUARD_MIN, true),
+                    (int) number(env, ENV_CONFIRM_READS, DEFAULT_CONFIRM_READS, true),
                     number(env, ENV_MAX_IDS, DEFAULT_MAX_IDS, false));
         }
 
@@ -179,6 +182,8 @@ final class ContentInventory {
         FOOTER_COMMENT,
         /** A root inline comment of a page or blog post. */
         INLINE_COMMENT,
+        /** A comment a delete named without saying footer or inline. */
+        COMMENT,
         /** An attachment of a page or blog post. */
         ATTACHMENT;
 
@@ -215,8 +220,10 @@ final class ContentInventory {
      *
      * @param id the content id
      * @param blogPost true for a blog post
+     * @param inlineOnly true when the pass crawled it in full, so only its
+     *        inline comments are listed
      */
-    record Container(String id, boolean blogPost) {
+    record Container(String id, boolean blogPost, boolean inlineOnly) {
     }
 
     /**
@@ -230,7 +237,7 @@ final class ContentInventory {
     }
 
     /**
-     * An item a listing shows again after this stream deleted it.
+     * An item a listing shows again after this feed deleted it.
      *
      * @param id its id
      * @param kind what it is
@@ -239,16 +246,70 @@ final class ContentInventory {
     }
 
     /**
-     * What a finished pass leads to, before it is applied.
+     * A due item: missed by two checks in a row, deleted once confirmed.
+     *
+     * @param id its id
+     * @param kind what it is
+     * @param spaceId for a page, blog post or tree item the space it was
+     *        last seen in (a confirmed delete of that space confirms it); for
+     *        a space its key
+     * @param container the page or blog post it belongs to (comments and
+     *        attachments); a confirmed delete of that page or blog post
+     *        confirms it
+     * @param followsOnly true when only its container's delete may confirm
+     *        it: it is not due on its own, its container is
+     */
+    record Candidate(String id, Kind kind, String spaceId, String container, boolean followsOnly) {
+
+        /** What a delete of this item names: its id and, where known, its space. */
+        ConfluenceEntity.Builder identity() {
+            ConfluenceEntity.Builder entity = ConfluenceEntity.newBuilder().setEntityId(id);
+            return switch (kind) {
+                case SPACE -> entity.setSpace(Space.newBuilder().setId(id).setKey(spaceId));
+                case PAGE -> entity.setPage(Page.newBuilder().setId(id).setSpaceId(spaceId));
+                case BLOG_POST -> entity.setBlogPost(BlogPost.newBuilder().setId(id)
+                        .setSpaceId(spaceId));
+                case WHITEBOARD -> entity.setWhiteboard(Whiteboard.newBuilder().setId(id)
+                        .setSpaceId(spaceId));
+                case DATABASE -> entity.setDatabase(Database.newBuilder().setId(id)
+                        .setSpaceId(spaceId));
+                case FOLDER -> entity.setFolder(Folder.newBuilder().setId(id).setSpaceId(spaceId));
+                case EMBED -> entity.setSmartLink(SmartLink.newBuilder().setId(id)
+                        .setSpaceId(spaceId));
+                case FOOTER_COMMENT -> entity.setComment(Comment.newBuilder().setId(id)
+                        .setKind(CommentKind.COMMENT_KIND_FOOTER));
+                case INLINE_COMMENT -> entity.setComment(Comment.newBuilder().setId(id)
+                        .setKind(CommentKind.COMMENT_KIND_INLINE));
+                case COMMENT -> entity.setComment(Comment.newBuilder().setId(id));
+                case ATTACHMENT -> entity.setAttachment(Attachment.newBuilder().setId(id));
+            };
+        }
+    }
+
+    /**
+     * What a finished pass leads to, before its candidates are read.
      *
      * @param pass the listings of the pass
-     * @param deletes the identity of each item to delete, in order
+     * @param candidates the due items, spaces first, then pages, blog posts
+     *        and tree items, then comments and attachments
      * @param repairs the items to read again and send as upserts
-     * @param known how many items were known before the pass
-     * @param suspects the suspects after the pass
+     * @param suspects the suspects after the pass, the due items included
      */
-    record Plan(Pass pass, List<ConfluenceEntity.Builder> deletes, List<Repair> repairs,
-            long known, Set<String> suspects) {
+    record Plan(Pass pass, List<Candidate> candidates, List<Repair> repairs, Set<String> suspects) {
+    }
+
+    /**
+     * What the reads of a plan's candidates and repairs showed.
+     *
+     * @param deleted the candidates confirmed deleted (to be sent as deletes)
+     * @param existing the candidates a read showed to exist
+     * @param held the candidates not confirmed this pass (a failed read, or
+     *        past the read budget); they stay suspects
+     * @param repaired the repairs read and sent, or read and found deleted
+     * @param heldRepairs the repairs whose read failed; tried again later
+     */
+    record Outcome(List<Candidate> deleted, Set<String> existing, List<Candidate> held,
+            Set<String> repaired, Set<String> heldRepairs) {
     }
 
     private final Settings settings;
@@ -262,25 +323,51 @@ final class ContentInventory {
     private final Map<String, String> containerOf = new HashMap<>();
     /** The ids a completed pass that checked them did not list. */
     private final Set<String> suspects = new HashSet<>();
-    /** What this stream deleted, oldest first; the oldest go first past the limit. */
+    /** What this feed deleted, oldest first; the oldest go first past the limit. */
     private final LinkedHashMap<String, Kind> deleted = new LinkedHashMap<>();
-    /** The site, account and allowlist of the stream's first pass; {@code null} before it. */
+    /** The site, account and allowlist of the first pass; {@code null} before it. */
     private String scope;
     /** The id the next window starts after. */
     private String windowAfter = "";
+    /** Whether the id limit turned deletes by absence off. */
+    private boolean overLimit;
+    /** How many due deletes the last pass held. */
+    private int lastHeld;
+    /** How many repairs the last pass held. */
+    private int lastHeldRepairs;
 
     /**
      * Creates an empty inventory.
      *
-     * @param settings the window, guards and limit
+     * @param settings the window, read budget and limit
      */
     ContentInventory(Settings settings) {
         this.settings = Objects.requireNonNull(settings, "settings");
     }
 
-    /** The window, guards and limit of this inventory. */
+    /** The settings of this inventory. */
     Settings settings() {
         return settings;
+    }
+
+    /** Whether passes find deletes by absence: turned on, and the id limit not passed. */
+    synchronized boolean active() {
+        return settings.enabled() && !overLimit;
+    }
+
+    /** Whether the id limit turned deletes by absence off. */
+    synchronized boolean overLimit() {
+        return overLimit;
+    }
+
+    /** How many due deletes the last pass held (their confirming read failed or was not reached). */
+    synchronized int lastHeld() {
+        return lastHeld;
+    }
+
+    /** How many repairs the last pass held (their read failed). */
+    synchronized int lastHeldRepairs() {
+        return lastHeldRepairs;
     }
 
     /** Starts collecting the listings of one pass. */
@@ -289,26 +376,35 @@ final class ContentInventory {
     }
 
     /**
-     * Ties the stream to the site, account and allowlist of its first pass.
+     * Ties the inventory to the site, account and allowlist of its first
+     * pass. When a later pass covers another one, everything known is
+     * dropped and the inventory starts again from that pass.
      *
-     * @throws io.grpc.StatusRuntimeException {@code FAILED_PRECONDITION} when
-     *         a later pass covers another one
+     * @return true when the scope changed and the inventory started again
      */
-    synchronized void pinScope(String passScope) {
+    synchronized boolean pinScope(String passScope) {
         if (scope == null) {
             scope = passScope;
-        } else if (!scope.equals(passScope)) {
-            throw Status.FAILED_PRECONDITION.withDescription("deletes by absence: the connection's "
-                    + "site, account or space allowlist changed while the stream ran, so what the "
-                    + "stream knows would read as deleted; no item was deleted. Open the stream "
-                    + "again to start from the new scope.").asRuntimeException();
+            return false;
         }
+        if (scope.equals(passScope)) {
+            return false;
+        }
+        scope = passScope;
+        spaces.clear();
+        content.clear();
+        children.clear();
+        containerOf.clear();
+        suspects.clear();
+        deleted.clear();
+        windowAfter = "";
+        return true;
     }
 
     /**
-     * Learns from one change the stream sent: an upsert of a space, page, blog
-     * post, root comment or attachment of a page or blog post makes it known;
-     * a delete forgets it and keeps it for repair.
+     * Learns from one change the feed sent: an upsert of a space, page, blog
+     * post, root comment or attachment of a page or blog post makes it known
+     * and clears it as a suspect; a delete forgets it and keeps it for repair.
      */
     synchronized void sent(ConfluenceChange change) {
         ConfluenceEntity entity = change.getEntity();
@@ -325,16 +421,18 @@ final class ContentInventory {
             return;
         }
         deleted.remove(id);
+        suspects.remove(id);
         switch (kind) {
             case SPACE -> spaces.put(id, entity.getSpace().getKey());
             case PAGE -> content.put(id, new Item(Kind.PAGE, entity.getPage().getSpaceId(),
                     "live".equals(entity.getPage().getSubtype())));
             case BLOG_POST -> content.put(id,
                     new Item(Kind.BLOG_POST, entity.getBlogPost().getSpaceId(), false));
-            case FOOTER_COMMENT, INLINE_COMMENT -> {
+            case FOOTER_COMMENT, INLINE_COMMENT, COMMENT -> {
                 Comment comment = entity.getComment();
                 if (comment.getParentCommentId().isEmpty()) {
-                    learnChild(container(comment.getPageId(), comment.getBlogPostId()), id, kind);
+                    learnChild(container(comment.getPageId(), comment.getBlogPostId()), id,
+                            kind == Kind.COMMENT ? Kind.FOOTER_COMMENT : kind);
                 }
             }
             case ATTACHMENT -> {
@@ -358,8 +456,11 @@ final class ContentInventory {
             case DATABASE -> Kind.DATABASE;
             case FOLDER -> Kind.FOLDER;
             case SMART_LINK -> Kind.EMBED;
-            case COMMENT -> entity.getComment().getKind() == CommentKind.COMMENT_KIND_INLINE
-                    ? Kind.INLINE_COMMENT : Kind.FOOTER_COMMENT;
+            case COMMENT -> switch (entity.getComment().getKind()) {
+                case COMMENT_KIND_INLINE -> Kind.INLINE_COMMENT;
+                case COMMENT_KIND_FOOTER -> Kind.FOOTER_COMMENT;
+                default -> Kind.COMMENT;
+            };
             case ATTACHMENT -> Kind.ATTACHMENT;
             default -> null;
         };
@@ -390,8 +491,10 @@ final class ContentInventory {
         Map<String, Kind> own = children.remove(id);
         if (own != null) {
             own.keySet().forEach(child -> {
-                containerOf.remove(child);
-                suspects.remove(child);
+                if (id.equals(containerOf.get(child))) {
+                    containerOf.remove(child);
+                    suspects.remove(child);
+                }
             });
         }
         String container = containerOf.remove(id);
@@ -430,39 +533,36 @@ final class ContentInventory {
     }
 
     /**
-     * What {@code pass} leads to: the deletes (items neither this pass nor the
-     * pass before that checked them listed), the repairs (items this stream
+     * What {@code pass} leads to: the due items (missed by this pass and by
+     * the pass before that checked them), the repairs (items this feed
      * deleted that this pass lists) and the new suspects. The inventory does
-     * not change until {@link #apply}.
+     * not change until {@link #apply}. When the ids to track would pass
+     * {@link Settings#maxIds}, deletes by absence turn off for this
+     * inventory, its state is dropped and the plan is empty.
      *
      * @param pass the listings of a pass that ended without a failure
      * @throws IllegalStateException when the pass was not {@linkplain Pass#finish finished}
-     * @throws io.grpc.StatusRuntimeException {@code FAILED_PRECONDITION} when
-     *         the pass listed no space while spaces are known, or would delete
-     *         more than the guard allows; {@code RESOURCE_EXHAUSTED} when the
-     *         ids to track would pass {@link Settings#maxIds}
      */
     synchronized Plan plan(Pass pass) {
         if (!pass.finished) {
             throw new IllegalStateException("the pass did not list everything it covers");
         }
-        if (pass.spaces.isEmpty() && !spaces.isEmpty()) {
-            throw Status.FAILED_PRECONDITION.withDescription("deletes by absence: Confluence listed "
-                    + "no space while the stream knows " + spaces.size() + "; an empty space listing "
-                    + "is not proof that every space is deleted, so no item was deleted. Check the "
-                    + "service user's access, then open the stream again to start from what "
-                    + "Confluence lists now.").asRuntimeException();
+        if (size() + pass.newIds(this) > settings.maxIds()) {
+            overLimit = true;
+            spaces.clear();
+            content.clear();
+            children.clear();
+            containerOf.clear();
+            suspects.clear();
+            deleted.clear();
+            return new Plan(pass, List.of(), List.of(), Set.of());
         }
-        long known = (long) spaces.size() + content.size() + containerOf.size();
         Set<String> nextSuspects = new HashSet<>(suspects);
-        List<ConfluenceEntity.Builder> gone = new ArrayList<>();
-        Set<String> goneIds = new HashSet<>();
+        List<Candidate> due = new ArrayList<>();
+        Set<String> dueContainers = new HashSet<>();
         for (Map.Entry<String, String> space : new TreeMap<>(spaces).entrySet()) {
-            String id = space.getKey();
-            if (check(id, pass.spaces.containsKey(id), nextSuspects)) {
-                gone.add(ConfluenceEntity.newBuilder().setEntityId(id)
-                        .setSpace(Space.newBuilder().setId(id).setKey(space.getValue())));
-                goneIds.add(id);
+            if (check(space.getKey(), pass.spaces.containsKey(space.getKey()), nextSuspects)) {
+                due.add(new Candidate(space.getKey(), Kind.SPACE, space.getValue(), "", false));
             }
         }
         for (Map.Entry<String, Item> entry : new TreeMap<>(content).entrySet()) {
@@ -474,25 +574,26 @@ final class ContentInventory {
                 continue;
             }
             if (check(id, listed, nextSuspects)) {
-                gone.add(identity(id, item.kind(), item.spaceId()));
-                goneIds.add(id);
+                due.add(new Candidate(id, item.kind(), item.spaceId(), "", false));
+                if (!tree) {
+                    dueContainers.add(id);
+                }
             }
         }
         for (String container : new TreeSet<>(children.keySet())) {
-            boolean containerGone = goneIds.contains(container);
             Map<String, Kind> listing = pass.children.get(container);
             for (Map.Entry<String, Kind> child : new TreeMap<>(children.get(container)).entrySet()) {
                 String id = child.getKey();
-                boolean listed = pass.childIds.contains(id);
-                if (containerGone && !listed) {
-                    gone.add(identity(id, child.getValue(), ""));
-                    nextSuspects.remove(id);
+                if (!container.equals(containerOf.get(id))) {
                     continue;
                 }
+                boolean listed = pass.childIds.contains(id);
                 boolean checked = listed || listing != null && (child.getValue()
                         != Kind.INLINE_COMMENT || pass.inlineComplete.contains(container));
                 if (checked && check(id, listed, nextSuspects)) {
-                    gone.add(identity(id, child.getValue(), ""));
+                    due.add(new Candidate(id, child.getValue(), "", container, false));
+                } else if (!listed && dueContainers.contains(container)) {
+                    due.add(new Candidate(id, child.getValue(), "", container, true));
                 }
             }
         }
@@ -502,59 +603,43 @@ final class ContentInventory {
                 repairs.add(new Repair(was.getKey(), was.getValue()));
             }
         }
-        long limit = settings.maxDeletes(known);
-        if (gone.size() > limit) {
-            throw Status.FAILED_PRECONDITION.withDescription("deletes by absence: this pass would "
-                    + "delete " + gone.size() + " of the " + known + " items the stream knows, more "
-                    + "than the " + limit + " that " + ENV_DELETE_GUARD_PERCENT + "="
-                    + settings.guardPercent() + " and " + ENV_DELETE_GUARD_MIN + "="
-                    + settings.guardMinimum() + " allow; no item was deleted. Check the service "
-                    + "user's access; if the content is deleted in Confluence, open the stream "
-                    + "again or raise the guard.").asRuntimeException();
-        }
-        long tracked = size() + pass.newIds(this);
-        if (tracked > settings.maxIds()) {
-            throw Status.RESOURCE_EXHAUSTED.withDescription("deletes by absence: the stream would "
-                    + "track " + tracked + " ids, more than " + ENV_MAX_IDS + "="
-                    + settings.maxIds() + "; raise it (about 250 bytes of heap per id)")
-                    .asRuntimeException();
-        }
-        return new Plan(pass, gone, repairs, known, nextSuspects);
+        return new Plan(pass, due, repairs, nextSuspects);
     }
 
     /**
-     * Records one check of a known item; whether it is to be deleted: this
-     * pass did not list it and it is a suspect from an earlier check.
+     * Records one check of a known item; whether it is due: this pass did not
+     * list it and it is a suspect from an earlier check. A due item stays a
+     * suspect until a confirmed delete forgets it or a listing clears it.
      */
     private static boolean check(String id, boolean listed, Set<String> nextSuspects) {
         if (listed) {
             nextSuspects.remove(id);
             return false;
         }
-        if (nextSuspects.remove(id)) {
-            return true;
-        }
-        nextSuspects.add(id);
-        return false;
+        return !nextSuspects.add(id);
     }
 
     /**
-     * Applies a plan whose deletes were sent and whose repairs were read:
-     * the deleted items are forgotten and kept for repair, and the pass's
-     * listings become the known state.
+     * Applies a plan once its confirmed deletes were sent and its repairs
+     * read: the deleted items are forgotten and kept for repair, the items a
+     * read showed to exist are no longer suspects, the held items stay
+     * suspects, and the pass's listings become the known state.
      */
-    synchronized void apply(Plan plan) {
+    synchronized void apply(Plan plan, Outcome outcome) {
         Pass pass = plan.pass();
-        for (ConfluenceEntity.Builder item : plan.deletes()) {
-            forget(item.getEntityId());
-            Kind kind = kindOf(item.build());
-            if (kind != null) {
-                remember(item.getEntityId(), kind);
-            }
+        lastHeld = outcome.held().size();
+        lastHeldRepairs = outcome.heldRepairs().size();
+        if (overLimit) {
+            return;
         }
         suspects.clear();
         suspects.addAll(plan.suspects());
-        plan.repairs().forEach(repair -> deleted.remove(repair.id()));
+        suspects.removeAll(outcome.existing());
+        for (Candidate item : outcome.deleted()) {
+            forget(item.id());
+            remember(item.id(), item.kind());
+        }
+        outcome.repaired().forEach(deleted::remove);
         spaces.putAll(pass.spaces);
         content.putAll(pass.content);
         content.putAll(pass.tree);
@@ -570,7 +655,7 @@ final class ContentInventory {
                         after.putIfAbsent(id, kind);
                     }
                 });
-                before.keySet().forEach(containerOf::remove);
+                before.keySet().forEach(id -> containerOf.remove(id, container));
             }
             after.forEach((id, kind) -> learnChild(container, id, kind));
         }
@@ -579,34 +664,9 @@ final class ContentInventory {
         }
     }
 
-    /** What a delete of an item names: its id and, where known, its space. */
-    private static ConfluenceEntity.Builder identity(String id, Kind kind, String space) {
-        ConfluenceEntity.Builder entity = ConfluenceEntity.newBuilder().setEntityId(id);
-        return switch (kind) {
-            case SPACE -> entity.setSpace(Space.newBuilder().setId(id));
-            case PAGE -> entity.setPage(Page.newBuilder().setId(id).setSpaceId(space));
-            case BLOG_POST -> entity.setBlogPost(BlogPost.newBuilder().setId(id).setSpaceId(space));
-            case WHITEBOARD -> entity.setWhiteboard(Whiteboard.newBuilder().setId(id)
-                    .setSpaceId(space));
-            case DATABASE -> entity.setDatabase(Database.newBuilder().setId(id).setSpaceId(space));
-            case FOLDER -> entity.setFolder(Folder.newBuilder().setId(id).setSpaceId(space));
-            case EMBED -> entity.setSmartLink(SmartLink.newBuilder().setId(id).setSpaceId(space));
-            case FOOTER_COMMENT -> entity.setComment(Comment.newBuilder().setId(id)
-                    .setKind(CommentKind.COMMENT_KIND_FOOTER));
-            case INLINE_COMMENT -> entity.setComment(Comment.newBuilder().setId(id)
-                    .setKind(CommentKind.COMMENT_KIND_INLINE));
-            case ATTACHMENT -> entity.setAttachment(Attachment.newBuilder().setId(id));
-        };
-    }
-
     /** The window of {@code pass}: see {@link Pass#window}. */
     private synchronized List<Container> window(Pass pass, Set<String> crawledInFull) {
-        TreeSet<String> candidates = new TreeSet<>();
-        pass.content.forEach((id, item) -> {
-            if (!crawledInFull.contains(id)) {
-                candidates.add(id);
-            }
-        });
+        TreeSet<String> candidates = new TreeSet<>(pass.content.keySet());
         List<Container> out = new ArrayList<>();
         List<String> order = new ArrayList<>(candidates.tailSet(windowAfter, false));
         order.addAll(candidates.headSet(windowAfter, true));
@@ -614,7 +674,8 @@ final class ContentInventory {
             if (out.size() == settings.window()) {
                 break;
             }
-            out.add(new Container(id, pass.content.get(id).kind() == Kind.BLOG_POST));
+            out.add(new Container(id, pass.content.get(id).kind() == Kind.BLOG_POST,
+                    crawledInFull.contains(id)));
         }
         pass.windowLast = out.isEmpty() ? null : out.getLast().id();
         return out;
@@ -680,9 +741,10 @@ final class ContentInventory {
         }
 
         /**
-         * The full lists of the root comments and the attachments of one page
-         * or blog post; {@code inlineInFull} when the inline comments were
-         * listed with every resolution status.
+         * Listings of the root comments and attachments of one page or blog
+         * post, in full; {@code inlineInFull} when the inline comments were
+         * listed with every resolution status. A second call for the same
+         * page or blog post adds to the first.
          */
         void children(String container, Collection<String> footer, Collection<String> inline,
                 Collection<String> attachments, boolean inlineInFull) {
@@ -691,7 +753,11 @@ final class ContentInventory {
             inline.forEach(id -> listed.put(id, Kind.INLINE_COMMENT));
             attachments.forEach(id -> listed.put(id, Kind.ATTACHMENT));
             childIds.addAll(listed.keySet());
-            children.put(container, listed);
+            children.merge(container, listed, (a, b) -> {
+                Map<String, Kind> both = new HashMap<>(a);
+                both.putAll(b);
+                return both;
+            });
             if (inlineInFull) {
                 inlineComplete.add(container);
             }
@@ -703,7 +769,7 @@ final class ContentInventory {
                 case SPACE -> spaces.containsKey(id);
                 case PAGE, BLOG_POST -> content.containsKey(id);
                 case WHITEBOARD, DATABASE, FOLDER, EMBED -> tree.containsKey(id);
-                case FOOTER_COMMENT, INLINE_COMMENT, ATTACHMENT -> childIds.contains(id);
+                case FOOTER_COMMENT, INLINE_COMMENT, COMMENT, ATTACHMENT -> childIds.contains(id);
             };
         }
 
@@ -726,10 +792,11 @@ final class ContentInventory {
         }
 
         /**
-         * The pages and blog posts listed this pass and not in
-         * {@code crawledInFull} whose comments and attachments the pass lists
-         * now: at most {@link Settings#window}, in id order after the last one
-         * of the previous window, wrapping around.
+         * The pages and blog posts listed this pass whose comments and
+         * attachments the pass lists now: at most {@link Settings#window}, in
+         * id order after the last one of the previous window, wrapping
+         * around. For one in {@code crawledInFull} only the inline comments
+         * are listed.
          */
         List<Container> window(Set<String> crawledInFull) {
             return ContentInventory.this.window(this, crawledInFull);
