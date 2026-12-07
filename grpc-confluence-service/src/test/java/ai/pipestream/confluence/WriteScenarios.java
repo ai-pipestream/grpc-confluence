@@ -98,6 +98,8 @@ final class WriteScenarios {
 
     private final List<Row> rows = new ArrayList<>();
     private final List<String> leftBehind = new ArrayList<>();
+    /** Items already listed as left in the trash. */
+    private final Set<String> inTrash = new LinkedHashSet<>();
     /** Cleanup actions, run last-created first. */
     private final List<Runnable> cleanups = new ArrayList<>();
     private final Channel channel;
@@ -605,6 +607,7 @@ final class WriteScenarios {
                         .setPurge(true).build());
                 purge = "purged";
             } catch (StatusRuntimeException e) {
+                leftInTrash("attachment " + attachment.getId(), e);
                 purge = "purge answered " + describe(e);
             }
             return "trashed; " + purge;
@@ -807,8 +810,8 @@ final class WriteScenarios {
         step("DeleteBlogPost", "DeleteBlogPost (trash, then purge)", () -> {
             BlogPost post = require(created.get(), "no blog post was created");
             stub().deleteBlogPost(DeleteBlogPostRequest.newBuilder().setId(post.getId()).build());
-            stub().deleteBlogPost(DeleteBlogPostRequest.newBuilder().setId(post.getId())
-                    .setPurge(true).build());
+            purgeTrashed("blog post " + post.getId(), () -> stub().deleteBlogPost(
+                    DeleteBlogPostRequest.newBuilder().setId(post.getId()).setPurge(true).build()));
             expectNotFound(() -> stub().getBlogPost(GetBlogPostRequest.newBuilder()
                     .setId(post.getId()).build()));
             return "blog post gone";
@@ -864,8 +867,8 @@ final class WriteScenarios {
             CustomContent content = require(created.get(), "no custom content was created");
             stub().deleteCustomContent(DeleteCustomContentRequest.newBuilder()
                     .setId(content.getId()).build());
-            stub().deleteCustomContent(DeleteCustomContentRequest.newBuilder()
-                    .setId(content.getId()).setPurge(true).build());
+            purgeTrashed("custom content " + content.getId(), () -> stub().deleteCustomContent(
+                    DeleteCustomContentRequest.newBuilder().setId(content.getId()).setPurge(true).build()));
             return "custom content gone";
         });
     }
@@ -1034,7 +1037,8 @@ final class WriteScenarios {
                     .addStatuses(ContentStatus.CONTENT_STATUS_TRASHED).build()).getPage();
             check(trashed.getStatus() == ContentStatus.CONTENT_STATUS_TRASHED,
                     "the status after the delete is " + trashed.getStatus());
-            stub().deletePage(DeletePageRequest.newBuilder().setId(page.getId()).setPurge(true).build());
+            purgeTrashed("page " + page.getId(), () -> stub().deletePage(
+                    DeletePageRequest.newBuilder().setId(page.getId()).setPurge(true).build()));
             expectNotFound(() -> stub().getPage(GetPageRequest.newBuilder().setId(page.getId())
                     .addStatuses(ContentStatus.CONTENT_STATUS_TRASHED).build()));
             return "trashed, then purged";
@@ -1687,8 +1691,12 @@ final class WriteScenarios {
         }
     }
 
-    /** Trashes and purges; a NOT_FOUND means it is already gone. */
+    /**
+     * Trashes and purges. A NOT_FOUND to both means it is already gone; a NOT_FOUND to the purge
+     * of what was just trashed is a refusal, which Confluence answers the same way.
+     */
     private void purge(String what, Runnable trash, Runnable purge) {
+        boolean trashed = true;
         try {
             trash.run();
         } catch (StatusRuntimeException e) {
@@ -1696,13 +1704,31 @@ final class WriteScenarios {
                 leftBehind.add(what + " (not trashed): " + describe(e));
                 return;
             }
+            trashed = false;
         }
         try {
             purge.run();
         } catch (StatusRuntimeException e) {
-            if (e.getStatus().getCode() != Status.Code.NOT_FOUND) {
-                leftBehind.add(what + " (in the trash, not purged): " + describe(e));
+            if (trashed || e.getStatus().getCode() != Status.Code.NOT_FOUND) {
+                leftInTrash(what, e);
             }
+        }
+    }
+
+    /** Purges what a step has just trashed; a refusal fails the step and lists the item. */
+    private void purgeTrashed(String what, Runnable purge) {
+        try {
+            purge.run();
+        } catch (StatusRuntimeException e) {
+            leftInTrash(what, e);
+            throw new AssertionError("trashed, but the purge answered " + describe(e), e);
+        }
+    }
+
+    /** Lists an item whose purge was refused, once. */
+    private void leftInTrash(String what, StatusRuntimeException e) {
+        if (inTrash.add(what)) {
+            leftBehind.add(what + " (in the trash, not purged): " + describe(e));
         }
     }
 

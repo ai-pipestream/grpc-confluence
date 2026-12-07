@@ -7,17 +7,18 @@ rpc is not named here.
 
 Live runs use an account that is an organization and site admin, on the Free
 plan until 2026-11-22 and on a Premium trial after. On 2026-12-07 the read
-coverage also ran with a second account that is no admin: it is in no admin
-group, holds no `administer` operation on the site, and on the test space
-holds `read` and the `create` operations for pages, blog posts, comments and
-attachments. A view-only role was not tried. So:
+coverage and the write suite also ran with a second account that is no admin:
+it is in no admin group, holds no `administer` operation on the site, and on
+the test space holds `read` and the `create` operations for pages, blog
+posts, comments and attachments. It wrote only to content it had created. A
+view-only role was not tried. So:
 
 - **Passed as admin**: the rpc passed in a live run with that account. That a
   lesser account is enough is Atlassian's documented requirement (the "Needs"
   column) and is not proven.
-- **Passed as non-admin**: the rpc passed with the second account (run
-  47849848415), with the same outcome as the admin at the same commit (run
-  47850286600).
+- **Passed as non-admin**: the rpc passed with the second account. Reads: run
+  47849848415, with the same outcome as the admin at the same commit (run
+  47850286600). Writes: run 47852037718.
 - **Proven**: the limit itself was seen live (a refusal on one plan or
   credential, a pass on another).
 - **Not run**: never called against a real site.
@@ -40,8 +41,8 @@ lesser account):
 |---|---|---|
 | Index content | Product access; view on each space. Passed with the non-admin account | Any (passed on Free and Premium) |
 | Index content with its access control | The same. It only sees restricted content it is named on; to see all of it, an organization or site admin with the admin key on | Admin key: Premium (passed there; Free and Standard not tried) |
-| Write content | Add, edit and delete for each content type on the space | Any (passed on Free and Premium) |
-| Write restrictions | Edit on the content, or space admin | Standard or higher (proven refused on Free, pass on Premium; Standard assumed) |
+| Write content | Add, edit and delete for each content type on the space; space admin to purge. Passed with the non-admin account on its own content, the purge refused | Any (passed on Free and Premium) |
+| Write restrictions | Edit on the content, or space admin. Passed with the non-admin account on its own page | Standard or higher (proven refused on Free, pass on Premium; Standard assumed) |
 | Spaces, space roles, groups | Organization or site admin | Passed on Premium; other plans not tried |
 | Change stream | The Forge app, installed by a site admin | Passed on Premium; other plans not tried |
 
@@ -55,11 +56,11 @@ lesser account):
 | `Sync` (group directory) | Product access to list the site's groups (`GET /rest/api/group`); without it the pass still emits the groups a permission names | `ListGroups` passed as non-admin. The group directory pass of `Sync` itself was not run with it |
 | `BatchGetUsers` | Product access and permission to view user profiles | Passed as non-admin |
 | `CheckContentPermission` | Product access for the caller's own access; Confluence administrator to check another user or a group | Proven: a check of another user passes as admin and is refused for the non-admin account (`PERMISSION_DENIED`) |
-| `CreatePage`, `UpdatePage`, `UpdatePageTitle`, `DeletePage`, `CopyPage`, `CopyPageHierarchy`, `CreateBlogPost`, `UpdateBlogPost`, `DeleteBlogPost`, `CreateFooterComment`, `UpdateFooterComment`, `DeleteFooterComment`, `CreateInlineComment`, `UpdateInlineComment`, `DeleteInlineComment`, `CreateDatabase`, `DeleteDatabase`, `CreateFolder`, `DeleteFolder`, `CreateWhiteboard`, `DeleteWhiteboard`, `CreateSmartLink`, `DeleteSmartLink`, `UploadAttachment`, `DeleteAttachment`, `UpdateTask`, `CreateContentProperty`, `UpdateContentProperty`, `DeleteContentProperty`, `AddLabels`, `RemoveLabel`, `Mutate` | View on the space plus add, edit or delete for that content type; a purge also needs `manage/content` on the space | Passed as admin (write suite, recorded) |
+| `CreatePage`, `UpdatePage`, `UpdatePageTitle`, `DeletePage`, `CopyPage`, `CopyPageHierarchy`, `CreateBlogPost`, `UpdateBlogPost`, `DeleteBlogPost`, `CreateFooterComment`, `UpdateFooterComment`, `DeleteFooterComment`, `CreateInlineComment`, `UpdateInlineComment`, `DeleteInlineComment`, `CreateDatabase`, `DeleteDatabase`, `CreateFolder`, `DeleteFolder`, `CreateWhiteboard`, `DeleteWhiteboard`, `CreateSmartLink`, `DeleteSmartLink`, `UploadAttachment`, `DeleteAttachment`, `UpdateTask`, `CreateContentProperty`, `UpdateContentProperty`, `DeleteContentProperty`, `AddLabels`, `RemoveLabel`, `Mutate` | View on the space plus add, edit or delete for that content type; a purge also needs `manage/content` on the space | Passed as non-admin on content the account created, except `CopyPage` and `CopyPageHierarchy`, which that run does not reach and which passed as admin (recorded). Proven: with `purge` set, `DeletePage`, `DeleteBlogPost` and `DeleteAttachment` are refused for the non-admin (`NOT_FOUND`) and the content stays in the trash; they pass as admin |
 | `ArchivePages` | Archive permission on the space | Passed as admin |
 | `CreateCustomContent`, `UpdateCustomContent`, `DeleteCustomContent` | The same as other content, and a custom content type that an installed app declares (`grpc-confluence-forge` declares one) | Passed as admin with the Forge type |
-| `AddContentPermissions`, `SetContentPermissions`, `DeleteContentPermissions`, `SetRestrictionState` | Edit on the content, or space admin. Standard plan or higher | Proven: refused on Free, pass on Premium |
-| `CreateSpaceProperty`, `UpdateSpaceProperty`, `DeleteSpaceProperty`, `DeleteSpace` | Space admin | Passed as admin |
+| `AddContentPermissions`, `SetContentPermissions`, `DeleteContentPermissions`, `SetRestrictionState` | Edit on the content, or space admin. Standard plan or higher | Proven: refused on Free, pass on Premium. Passed as non-admin on a page the account created |
+| `CreateSpaceProperty`, `UpdateSpaceProperty`, `DeleteSpaceProperty`, `DeleteSpace` | Space admin | Passed as admin. Proven: `CreateSpaceProperty` is refused for the non-admin (`NOT_FOUND`) |
 | `SetSpaceRoleAssignments` | Permission to manage roles in the space | Passed as admin (Premium) |
 | `CreateSpace` | The "create spaces" global permission | Passed as admin |
 | `CreateSpaceRole`, `UpdateSpaceRole`, `DeleteSpaceRole` | Organization or site admin | Passed as admin (Premium) |
@@ -111,9 +112,10 @@ reference.
 
 ## Open
 
-- The reads are proven with a non-admin account that can also create content
-  on the space. Not tried: an account with only a viewer role, and any write
-  with a non-admin account.
+- The reads and writes are proven with a non-admin account that can create
+  content on the space. Not tried: an account with only a viewer role, a
+  non-admin write to content another account created, and `ArchivePages`,
+  `CopyPage`, `CopyPageHierarchy` and custom content as non-admin.
 - An Atlassian service account, a scoped API token and OAuth were not tried.
 - The Premium trial of the test site ends about 2026-12-22. After that the
   restriction writes are refused again in live runs.
