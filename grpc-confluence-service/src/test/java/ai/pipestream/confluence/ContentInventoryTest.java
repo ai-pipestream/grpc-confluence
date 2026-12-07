@@ -10,6 +10,7 @@ import ai.pipestream.confluence.v1.Page;
 import ai.pipestream.confluence.v1.Space;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -22,8 +23,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Deletes by absence at the inventory: what two checks in a row no longer
- * list becomes due, what a read confirms or disproves, what is held, and the
- * repair of a delete that a later listing contradicts.
+ * list becomes due, what a read confirms or disproves, what waits, the order
+ * of reads, and the repair of listed items the inventory does not know.
  */
 class ContentInventoryTest {
 
@@ -51,7 +52,7 @@ class ContentInventoryTest {
             return this;
         }
 
-        /** The footer comments, inline comments and attachments of a page, inline in full. */
+        /** The footer comments, inline comments and attachments of a page, all in full. */
         Listing children(String page, List<String> footer, List<String> inline,
                 List<String> attachments) {
             children.put(page, List.of(footer, inline, attachments));
@@ -65,7 +66,7 @@ class ContentInventoryTest {
         listing.pages.forEach(id -> pass.listed(id, false, "1", false));
         listing.tree.forEach(id -> pass.treeItem(id, ContentInventory.Kind.WHITEBOARD, "1"));
         listing.children.forEach((page, lists) -> pass.children(page, lists.get(0), lists.get(1),
-                lists.get(2), true));
+                lists.get(2), true, true));
         if (listing.treeMissing) {
             pass.treeIncomplete();
         }
@@ -75,22 +76,25 @@ class ContentInventoryTest {
 
     /**
      * Runs one pass of {@code listing} where every read confirms the delete
-     * (a candidate due only through its container goes with it); the plan.
+     * (a candidate due only through its container goes with it) and every
+     * repair is done; the plan.
      */
     private static ContentInventory.Plan run(ContentInventory inventory, Listing listing) {
         ContentInventory.Plan plan = inventory.plan(pass(inventory, listing));
         List<ContentInventory.Candidate> deleted = new ArrayList<>();
         Set<String> gone = new HashSet<>();
+        Set<String> read = new HashSet<>();
         for (ContentInventory.Candidate item : plan.candidates()) {
             if (!item.followsOnly() || gone.contains(item.container())) {
                 deleted.add(item);
                 gone.add(item.id());
+                read.add(item.id());
             }
         }
         Set<String> repaired = new HashSet<>();
         plan.repairs().forEach(repair -> repaired.add(repair.id()));
         inventory.apply(plan, new ContentInventory.Outcome(deleted, Set.of(), List.of(), repaired,
-                Set.of()));
+                read));
         return plan;
     }
 
@@ -98,10 +102,14 @@ class ContentInventoryTest {
         return plan.candidates().stream().map(ContentInventory.Candidate::id).toList();
     }
 
-    /** Pages 200 and 201, whiteboard w1, and on page 200 footer c1 and c2, inline i1, attachment a1. */
+    /**
+     * Pages 200 and 201, whiteboard w1; on page 200 footer c1 and c2, inline
+     * i1, attachment a1; page 201's comments and attachments listed, none.
+     */
     private static Listing full() {
         return new Listing().pages("200", "201").tree("w1")
-                .children("200", List.of("c1", "c2"), List.of("i1"), List.of("a1"));
+                .children("200", List.of("c1", "c2"), List.of("i1"), List.of("a1"))
+                .children("201", List.of(), List.of(), List.of());
     }
 
     @Test
@@ -116,12 +124,12 @@ class ContentInventoryTest {
         assertThat(inventory.suspects("w1")).isTrue();
 
         ContentInventory.Plan third = run(inventory, without);
-        assertThat(due(third)).containsExactly("201", "w1", "a1", "c2", "i1");
-        assertThat(third.candidates().get(0).identity().getPage().getSpaceId()).isEqualTo("1");
-        assertThat(third.candidates().get(1).identity().getWhiteboard().getSpaceId())
-                .isEqualTo("1");
-        assertThat(third.candidates().get(4).identity().getComment().getKind())
-                .isEqualTo(CommentKind.COMMENT_KIND_INLINE);
+        assertThat(due(third)).containsExactlyInAnyOrder("201", "w1", "a1", "c2", "i1");
+        assertThat(third.candidates()).filteredOn(c -> c.id().equals("201")).singleElement()
+                .satisfies(c -> assertThat(c.identity().getPage().getSpaceId()).isEqualTo("1"));
+        assertThat(third.candidates()).filteredOn(c -> c.id().equals("i1")).singleElement()
+                .satisfies(c -> assertThat(c.identity().getComment().getKind())
+                        .isEqualTo(CommentKind.COMMENT_KIND_INLINE));
         assertThat(inventory.knows("201")).isFalse();
         assertThat(due(run(inventory, without))).isEmpty();
     }
@@ -139,6 +147,25 @@ class ContentInventoryTest {
     }
 
     @Test
+    void dueItemsAreOrderedByTheirLastReadSoNoneWaitsForever() {
+        ContentInventory inventory = new ContentInventory(SETTINGS);
+        Listing both = new Listing().pages("200", "201", "202");
+        run(inventory, both);
+        Listing without = new Listing().pages("200");
+        run(inventory, without);
+        ContentInventory.Plan first = inventory.plan(pass(inventory, without));
+        assertThat(due(first)).containsExactly("201", "202");
+
+        // 201 is read and its read fails; 202 is not reached.
+        inventory.apply(first, new ContentInventory.Outcome(List.of(), Set.of(),
+                first.candidates(), Set.of(), Set.of("201")));
+        assertThat(inventory.lastHeld()).isEqualTo(2);
+
+        ContentInventory.Plan second = inventory.plan(pass(inventory, without));
+        assertThat(due(second)).as("never read first").containsExactly("202", "201");
+    }
+
+    @Test
     void aReadThatShowsTheItemExistsClearsItAndAHeldItemStaysASuspect() {
         ContentInventory inventory = new ContentInventory(SETTINGS);
         run(inventory, full());
@@ -149,13 +176,12 @@ class ContentInventoryTest {
         assertThat(due(plan)).containsExactly("201", "w1");
 
         inventory.apply(plan, new ContentInventory.Outcome(List.of(), Set.of("201"),
-                List.of(plan.candidates().get(1)), Set.of(), Set.of()));
+                List.of(plan.candidates().get(1)), Set.of(), Set.of("201", "w1")));
 
         assertThat(inventory.knows("201")).isTrue();
         assertThat(inventory.suspects("201")).as("it exists").isFalse();
         assertThat(inventory.suspects("w1")).as("held").isTrue();
         assertThat(inventory.lastHeld()).isEqualTo(1);
-        // The held item is due again on the next miss.
         assertThat(due(inventory.plan(pass(inventory, without)))).contains("w1");
     }
 
@@ -174,9 +200,9 @@ class ContentInventoryTest {
     }
 
     @Test
-    void anItemDeletedByAbsenceThatIsListedAgainIsRepaired() {
+    void aListedItemTheInventoryDoesNotKnowIsRepairedFromTheSecondPassOn() {
         ContentInventory inventory = new ContentInventory(SETTINGS);
-        run(inventory, full());
+        assertThat(run(inventory, full()).repairs()).as("the first pass learns").isEmpty();
         Listing without = new Listing().pages("200").tree("w1")
                 .children("200", List.of("c1", "c2"), List.of("i1"), List.of("a1"));
         run(inventory, without);
@@ -191,34 +217,67 @@ class ContentInventoryTest {
     }
 
     @Test
-    void anAttachmentMovedToAnUnlistedPageIsRepairedWhenThatPageIsListed() {
+    void aRepairNotDoneStaysUnknownAndIsPlannedAgain() {
         ContentInventory inventory = new ContentInventory(SETTINGS);
-        run(inventory, full());
-        Listing moved = new Listing().pages("200", "201").tree("w1")
-                .children("200", List.of("c1", "c2"), List.of("i1"), List.of());
-        run(inventory, moved);
-        assertThat(due(run(inventory, moved))).containsExactly("a1");
+        run(inventory, new Listing().pages("200"));
+        ContentInventory.Plan plan = inventory.plan(pass(inventory, new Listing().pages("200",
+                "300", "301")));
+        assertThat(plan.repairs()).extracting(ContentInventory.Repair::id)
+                .containsExactly("300", "301");
 
-        ContentInventory.Plan listed = run(inventory, moved.children("201", List.of(), List.of(),
-                List.of("a1")));
+        // 300 is read and fails; 301 is past the budget.
+        inventory.apply(plan, new ContentInventory.Outcome(List.of(), Set.of(), List.of(),
+                Set.of(), Set.of("300")));
 
-        assertThat(listed.repairs()).containsExactly(
-                new ContentInventory.Repair("a1", ContentInventory.Kind.ATTACHMENT));
-        assertThat(due(listed)).isEmpty();
+        assertThat(inventory.knows("300")).isFalse();
+        assertThat(inventory.knows("301")).isFalse();
+        assertThat(inventory.pendingRepairs()).isEqualTo(2);
+        assertThat(inventory.plan(pass(inventory, new Listing().pages("200", "300", "301")))
+                .repairs()).as("never read first").extracting(ContentInventory.Repair::id)
+                .containsExactly("301", "300");
     }
 
     @Test
-    void aSentDeleteIsRepairedWhenAListingShowsTheItemAgainAndAKindlessCommentTriesBothRoutes() {
+    void anAttachmentMovedToAPageListedBeforeIsRepairedThere() {
+        ContentInventory inventory = new ContentInventory(SETTINGS);
+        run(inventory, full());
+        // a1 moved from 200 to 201 and was deleted with a read 200 never made.
+        inventory.sent(delete(ConfluenceEntity.newBuilder().setEntityId("a1")
+                .setAttachment(Attachment.newBuilder().setId("a1"))));
+
+        ContentInventory.Plan listed = run(inventory, new Listing().pages("200", "201").tree("w1")
+                .children("200", List.of("c1", "c2"), List.of("i1"), List.of())
+                .children("201", List.of(), List.of(), List.of("a1")));
+
+        assertThat(listed.repairs()).containsExactly(
+                new ContentInventory.Repair("a1", ContentInventory.Kind.ATTACHMENT));
+    }
+
+    @Test
+    void theFirstListingOfAPageLearnsItsChildrenWithoutReadingThem() {
+        ContentInventory inventory = new ContentInventory(SETTINGS);
+        run(inventory, new Listing().pages("200"));
+
+        ContentInventory.Plan plan = run(inventory, new Listing().pages("200")
+                .children("200", List.of("c1"), List.of("i1"), List.of("a1")));
+
+        assertThat(plan.repairs()).isEmpty();
+        assertThat(inventory.knows("c1")).isTrue();
+    }
+
+    @Test
+    void aSentDeleteIsRepairedWithTheKindTheListingShows() {
         ContentInventory inventory = new ContentInventory(SETTINGS);
         run(inventory, full());
         inventory.sent(delete(ConfluenceEntity.newBuilder().setEntityId("201")
                 .setPage(Page.newBuilder().setId("201"))));
+        // A delete of a comment that names no kind.
         inventory.sent(delete(ConfluenceEntity.newBuilder().setEntityId("i1")
                 .setComment(Comment.newBuilder().setId("i1"))));
 
         assertThat(run(inventory, full()).repairs()).containsExactly(
                 new ContentInventory.Repair("201", ContentInventory.Kind.PAGE),
-                new ContentInventory.Repair("i1", ContentInventory.Kind.COMMENT));
+                new ContentInventory.Repair("i1", ContentInventory.Kind.INLINE_COMMENT));
     }
 
     @Test
@@ -279,11 +338,9 @@ class ContentInventoryTest {
         crawl.listed("200", false, "1", false);
         crawl.listed("201", false, "1", false);
         crawl.treeItem("w1", ContentInventory.Kind.WHITEBOARD, "1");
-        crawl.children("200", List.of("c1", "c2"), List.of(), List.of("a1"), false);
+        crawl.children("200", List.of("c1", "c2"), List.of(), List.of("a1"), true, false);
         crawl.finish();
-        ContentInventory.Plan plan = inventory.plan(crawl);
-        inventory.apply(plan, new ContentInventory.Outcome(List.of(), Set.of(), List.of(),
-                Set.of(), Set.of()));
+        inventory.apply(inventory.plan(crawl), ContentInventory.Outcome.none());
         assertThat(inventory.suspects("i1")).isFalse();
         assertThat(inventory.knows("i1")).isTrue();
 
@@ -293,11 +350,10 @@ class ContentInventoryTest {
         both.listed("200", false, "1", false);
         both.listed("201", false, "1", false);
         both.treeItem("w1", ContentInventory.Kind.WHITEBOARD, "1");
-        both.children("200", List.of("c1", "c2"), List.of(), List.of("a1"), false);
-        both.children("200", List.of(), List.of(), List.of(), true);
+        both.children("200", List.of("c1", "c2"), List.of(), List.of("a1"), true, false);
+        both.children("200", List.of(), List.of(), List.of(), false, true);
         both.finish();
-        inventory.apply(inventory.plan(both), new ContentInventory.Outcome(List.of(), Set.of(),
-                List.of(), Set.of(), Set.of()));
+        inventory.apply(inventory.plan(both), ContentInventory.Outcome.none());
         assertThat(inventory.suspects("i1")).isTrue();
         assertThat(inventory.suspects("c1")).isFalse();
     }
@@ -306,14 +362,12 @@ class ContentInventoryTest {
     void aChildListedUnderAnotherPageIsTrackedThere() {
         ContentInventory inventory = new ContentInventory(SETTINGS);
         run(inventory, full());
-        // a1 moved from 200 to 201 and both are listed in the same pass.
         Listing moved = new Listing().pages("200", "201").tree("w1")
                 .children("200", List.of("c1", "c2"), List.of("i1"), List.of())
                 .children("201", List.of(), List.of(), List.of("a1"));
         run(inventory, moved);
         assertThat(inventory.knows("a1")).isTrue();
 
-        // Now 201 lists it no more: it is a suspect of 201.
         Listing gone = new Listing().pages("200", "201").tree("w1")
                 .children("200", List.of("c1", "c2"), List.of("i1"), List.of())
                 .children("201", List.of(), List.of(), List.of());
@@ -354,13 +408,15 @@ class ContentInventoryTest {
         assertThat(inventory.pinScope("https://a/wiki|bot@a|DOCS,ENG")).isTrue();
 
         assertThat(inventory.knows("200")).isFalse();
-        assertThat(due(run(inventory, new Listing()))).isEmpty();
+        ContentInventory.Plan first = run(inventory, full());
+        assertThat(due(first)).isEmpty();
+        assertThat(first.repairs()).as("the first pass after the change learns").isEmpty();
     }
 
     @Test
     void passingTheIdLimitTurnsDeletesByAbsenceOff() {
         ContentInventory inventory = new ContentInventory(new ContentInventory.Settings(true, 10,
-                10, 5));
+                10, 10, 5, Duration.ofDays(1)));
         assertThat(inventory.active()).isTrue();
 
         ContentInventory.Plan plan = run(inventory, full());
@@ -400,7 +456,7 @@ class ContentInventoryTest {
     @Test
     void theWindowTakesTheNextContainersInIdOrderAndWrapsAround() {
         ContentInventory inventory = new ContentInventory(new ContentInventory.Settings(true, 2, 10,
-                1_000_000L));
+                10, 1_000_000L, Duration.ofDays(1)));
         List<String> pages = List.of("10", "11", "12", "13");
         List<List<ContentInventory.Container>> windows = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
@@ -410,8 +466,7 @@ class ContentInventoryTest {
             pass.listed("20", true, "1", false);
             windows.add(pass.window(Set.of("11")));
             pass.finish();
-            inventory.apply(inventory.plan(pass), new ContentInventory.Outcome(List.of(), Set.of(),
-                    List.of(), Set.of(), Set.of()));
+            inventory.apply(inventory.plan(pass), ContentInventory.Outcome.none());
         }
 
         // Page 11 was crawled in full, so the window lists only its inline comments.
@@ -432,19 +487,22 @@ class ContentInventoryTest {
                 ContentInventory.ENV_ENABLED, " OFF ",
                 ContentInventory.ENV_RECONCILE_CONTAINERS, " 250 ",
                 ContentInventory.ENV_CONFIRM_READS, "20",
-                ContentInventory.ENV_MAX_IDS, "5000000000")))
-                .isEqualTo(new ContentInventory.Settings(false, 250, 20, 5_000_000_000L));
-        assertThat(new ContentInventory(new ContentInventory.Settings(false, 1, 1, 1)).active())
-                .isFalse();
+                ContentInventory.ENV_REPAIR_READS, "30",
+                ContentInventory.ENV_MAX_IDS, "5000000000",
+                ContentInventory.ENV_IDLE_MINUTES, "90")))
+                .isEqualTo(new ContentInventory.Settings(false, 250, 20, 30, 5_000_000_000L,
+                        Duration.ofMinutes(90)));
+        assertThat(new ContentInventory(new ContentInventory.Settings(false, 1, 1, 1, 1,
+                Duration.ofMinutes(1))).active()).isFalse();
         assertThatThrownBy(() -> ContentInventory.Settings.fromEnvironment(Map.of(
                 ContentInventory.ENV_ENABLED, "maybe")))
                 .hasMessageContaining(ContentInventory.ENV_ENABLED);
-        assertThatThrownBy(() -> ContentInventory.Settings.fromEnvironment(Map.of(
-                ContentInventory.ENV_RECONCILE_CONTAINERS, "0")))
-                .hasMessageContaining(ContentInventory.ENV_RECONCILE_CONTAINERS);
-        assertThatThrownBy(() -> ContentInventory.Settings.fromEnvironment(Map.of(
-                ContentInventory.ENV_CONFIRM_READS, "0")))
-                .hasMessageContaining(ContentInventory.ENV_CONFIRM_READS);
+        for (String name : List.of(ContentInventory.ENV_RECONCILE_CONTAINERS,
+                ContentInventory.ENV_CONFIRM_READS, ContentInventory.ENV_REPAIR_READS,
+                ContentInventory.ENV_IDLE_MINUTES)) {
+            assertThatThrownBy(() -> ContentInventory.Settings.fromEnvironment(Map.of(name, "0")))
+                    .hasMessageContaining(name);
+        }
         assertThatThrownBy(() -> ContentInventory.Settings.fromEnvironment(Map.of(
                 ContentInventory.ENV_RECONCILE_CONTAINERS, "many")))
                 .hasMessageContaining("whole number");

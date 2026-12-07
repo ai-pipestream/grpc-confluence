@@ -69,16 +69,24 @@ public final class ConfluenceChangeGrpcService
     private final ForgeEventQueue queue;
     private final Clock clock;
     private final RereadRetry retry;
-    /** The window, guards and limit of each stream's {@link ContentInventory}. */
+    /** Whether streams find deletes by absence, and how their {@link ContentInventory} works. */
     private final ContentInventory.Settings inventorySettings;
     /**
      * What each connection and space scope's streams know to exist, kept
-     * after a stream ends so that the next one goes on from it.
+     * after a stream ends so that the next one goes on from it, and dropped
+     * after {@link ContentInventory.Settings#idle} with no stream on it.
      */
-    private final java.util.Map<String, ContentInventory> inventories =
-            new java.util.concurrent.ConcurrentHashMap<>();
-    /** The scopes whose inventory an open stream uses. */
-    private final Set<String> leased = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final java.util.Map<String, Kept> inventories = new java.util.HashMap<>();
+
+    /**
+     * One scope's inventory.
+     *
+     * @param inventory what the scope's streams know to exist
+     * @param leased whether an open stream uses it
+     * @param since when the last stream on it ended; {@code null} while leased
+     */
+    private record Kept(ContentInventory inventory, boolean leased, Instant since) {
+    }
     /** The failed re-reads of each queued event still waiting, by queue key. */
     private final java.util.Map<String, Attempts> attempts =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -160,14 +168,13 @@ public final class ConfluenceChangeGrpcService
         }
         Context context = Context.current();
         String scope = inventoryScope(request.getSync());
-        boolean shared = leased.add(scope);
-        ContentInventory inventory = shared
-                ? inventories.computeIfAbsent(scope, key -> new ContentInventory(inventorySettings))
-                : new ContentInventory(inventorySettings);
-        if (!shared) {
+        ContentInventory inventory = lease(scope);
+        boolean ownsLease = inventory != null;
+        if (!ownsLease) {
             LOG.log(System.Logger.Level.WARNING, "another WatchChanges stream of connection and "
                     + "spaces {0} is open; this one finds deletes by absence from its own memory, "
                     + "which ends with it", scope);
+            inventory = new ContentInventory(inventorySettings);
         }
         Emitter out = new Emitter(observer, request.getResumeCursor().isBlank()
                 ? request.getSync().getSinceCursor() : request.getResumeCursor(), inventory);
@@ -207,10 +214,43 @@ public final class ConfluenceChangeGrpcService
                 observer.onError(ConfluenceGrpcService.Failure.of(t).toException());
             }
         } finally {
-            if (shared) {
-                leased.remove(scope);
+            if (ownsLease) {
+                release(scope);
             }
         }
+    }
+
+    /**
+     * The kept inventory of {@code scope}, now leased to the calling stream;
+     * a new one when none is kept; {@code null} when another open stream has
+     * the lease. Drops first every inventory no stream has used for longer
+     * than {@link ContentInventory.Settings#idle}.
+     */
+    synchronized ContentInventory lease(String scope) {
+        Instant now = clock.instant();
+        inventories.values().removeIf(kept -> !kept.leased()
+                && Duration.between(kept.since(), now).compareTo(inventorySettings.idle()) > 0);
+        Kept kept = inventories.get(scope);
+        if (kept != null && kept.leased()) {
+            return null;
+        }
+        ContentInventory inventory = kept == null ? new ContentInventory(inventorySettings)
+                : kept.inventory();
+        inventories.put(scope, new Kept(inventory, true, null));
+        return inventory;
+    }
+
+    /** Ends the calling stream's lease on {@code scope}'s inventory. */
+    synchronized void release(String scope) {
+        Kept kept = inventories.get(scope);
+        if (kept != null) {
+            inventories.put(scope, new Kept(kept.inventory(), false, clock.instant()));
+        }
+    }
+
+    /** How many scopes have an inventory kept. */
+    synchronized int keptInventories() {
+        return inventories.size();
     }
 
     /** The connection and space scope a stream's inventory belongs to. */
@@ -290,8 +330,8 @@ public final class ConfluenceChangeGrpcService
         out.passCompleted(PassCompleted.newBuilder().setPass(pass).setTrigger(trigger)
                 .setChangeCount(changes.get()).setStartedAt(timestamp(started))
                 .setCompletedAt(timestamp(clock.instant()))
-                .setHeldDeletes(inventory.lastHeld())
-                .setHeldRepairs(inventory.lastHeldRepairs())
+                .setHeldDeleteCount(inventory.lastHeld())
+                .setHeldRepairCount(inventory.pendingRepairs())
                 .setAbsenceDeletesOff(!inventory.active()).build());
     }
 

@@ -103,6 +103,8 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # optional: deletes by absence in WatchChanges (on/off), the direct reads one pass makes to confirm them, and the ids one scope tracks
 # CONFLUENCE_DELETES_BY_ABSENCE=on
 # CONFLUENCE_DELETE_CONFIRM_READS=200
+# CONFLUENCE_REPAIR_READS=200
+# CONFLUENCE_INVENTORY_IDLE_MINUTES=1440
 # CONFLUENCE_RECONCILE_MAX_IDS=2000000
 CONFLUENCE_GRPC_PORT=9095
 # optional: the most bytes in one message of a download stream; a larger chunk_bytes is lowered to it
@@ -225,20 +227,37 @@ with it without a read of their own, so one read confirms a deleted space
 or a space the service user can no longer view, however large. A read that
 shows the item exists clears it, so a short or empty listing deletes
 nothing. A confirmed item is sent as a delete (identity only, with the
-pass's source and cursor, no `modified_at`) before the pass completes. An
-item the stream deleted (by absence, or a delete it sent for an event)
-that a later listing shows again is read again and sent as an upsert.
+pass's source and cursor, no `modified_at`) before the pass completes. A
+403 means the service user may not view the item, which a
+security-trimmed index reads as deleted; the pass log counts the deletes
+a 403 confirmed.
+
+From a scope's second pass on, a listed item the memory does not know (one
+the stream deleted, restored from the trash, moved into the scope, or
+visible again) is read again and sent as an upsert, at most
+`CONFLUENCE_REPAIR_READS` (default 200) per pass; one whose read fails or
+that the budget does not reach stays unknown and is read by a later pass
+(`PassCompleted.held_repair_count`). A 404 or 403 on that read means the
+item is not sent. A comment or attachment counts as unknown only under a
+page or blog post whose comments and attachments an earlier pass listed,
+so the first listing of a page learns its comments without reading them.
+Both budgets are spent on the items read longest ago first, items never
+read before them, so an item whose read keeps failing cannot hold back the
+others: each due item and each repair is read within a bounded number of
+passes.
 
 Nothing confirmed is dropped. A due item whose read fails (401, a lasting
 429 or 5xx) or that the pass's read budget (`CONFLUENCE_DELETE_CONFIRM_READS`,
-default 200) does not reach is held: it stays a suspect, the pass completes,
-`PassCompleted.held_deletes` counts it and a WARN line names it, and the
-next pass that misses it reads it again. A repair whose read fails is held
-the same way (`held_repairs`). What the server remembers outlives the
-stream: a stream opened again for the same connection and spaces, after a
-failure or a disconnect, goes on with the same suspects. A second stream of
-the same scope opened while the first is open keeps its own memory, which
-ends with it. A process restart loses the memory: a stream opened after it
+default 200) does not reach waits: it remains a suspect, the pass
+completes, `PassCompleted.held_delete_count` counts it and a WARN line names
+it, and the next pass that misses it reads it again. What the server
+remembers outlives the stream: a stream opened again for the same
+connection and spaces, after a failure or a disconnect, goes on with the
+same suspects. A second stream of the same scope opened while the first is
+open keeps its own memory, which ends with it. A scope no stream has used
+for `CONFLUENCE_INVENTORY_IDLE_MINUTES` (default 1440, one day) is dropped
+when the next stream opens, and a stream opened for it later starts from
+its first pass. A process restart drops the memory as well: a stream opened after it
 learns from its first pass and sends deletes from its third pass on, and
 deletes made while the process was down are not sent; run a full `Sync`
 to reconcile the ledger and the outputs (stream and Kafka consumers get
@@ -260,7 +279,10 @@ attachment deleted from an unchanged page is sent as a delete after about
 item read that answers 404 keeps the pass from checking tree items, logged
 at WARN with the count. A live doc is not deleted by absence: the v2 page
 listing does not document whether it lists live docs. Comment replies are
-not tracked.
+not tracked. The v2 document gives no default for the `status` of
+`GET /spaces` either; if it leaves archived spaces out, their content is
+read every other pass and found to exist, which the order of reads keeps
+from delaying any real delete by more than a few passes.
 
 The memory is about 200 to 250 bytes of heap per tracked id (an estimate):
 1,000,000 pages, comments and attachments take about 250 MB. When a scope

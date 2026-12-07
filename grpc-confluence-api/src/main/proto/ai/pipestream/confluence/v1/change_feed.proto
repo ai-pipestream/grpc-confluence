@@ -35,12 +35,15 @@ option java_package = "ai.pipestream.confluence.v1";
 // is due. A due item is sent as a CHANGE_OPERATION_DELETE before the pass
 // completes once a direct read confirms it (404, 403, or a trashed status),
 // or its space, page or blog post is confirmed; a read that shows it exists
-// clears it. A due item whose read fails is held for a later pass
-// (PassCompleted.held_deletes). An item deleted earlier that a later listing
-// shows again is sent as an upsert. Live docs are never deleted this way.
+// clears it. A due item whose read fails is kept for a later pass
+// (PassCompleted.held_delete_count). A listed item the server does not know
+// (deleted earlier, restored, moved in, visible again) is read and sent as
+// an upsert. Reads go to the items read longest ago first. Live docs are
+// never deleted this way.
 // What the server remembers belongs to the connection and space scope of
 // the stream and outlives it: a stream opened again goes on from it, unless
-// another stream of the same scope is open. It is lost when the process
+// another stream of the same scope is open. It is dropped after a day with
+// no stream (CONFLUENCE_INVENTORY_IDLE_MINUTES) and when the process
 // restarts. The comments and attachments of pages and blog posts the pass
 // did not crawl in full are listed a window at a time, so a deleted comment
 // or attachment can take many passes to be found.
@@ -101,10 +104,12 @@ message PassCompleted {
   // Deletes by absence this pass found due and did not send, because the
   // read that confirms them failed or the pass's read budget
   // (CONFLUENCE_DELETE_CONFIRM_READS) ran out; a later pass tries them again.
-  int64 held_deletes = 6;
-  // Items listed again after a delete whose read failed; a later pass
-  // reads them again and sends them as upserts.
-  int64 held_repairs = 7;
+  int64 held_delete_count = 6;
+  // Listed items the stream does not know (deleted earlier, restored, moved
+  // into the scope or visible again) whose read this pass failed or did not
+  // reach (CONFLUENCE_REPAIR_READS); a later pass reads them and sends them
+  // as upserts.
+  int64 held_repair_count = 7;
   // True when the stream finds no deletes by absence: they are turned off
   // (CONFLUENCE_DELETES_BY_ABSENCE=off), or the stream passed its id limit
   // (CONFLUENCE_RECONCILE_MAX_IDS). Deletes then reach the stream only

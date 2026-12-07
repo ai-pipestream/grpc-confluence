@@ -119,8 +119,16 @@ a status other than `current` or `archived`), or when its confirmed space,
 page or blog post takes it along. A read that shows the item exists clears
 it. A read that fails, or a due item past the pass's read budget
 (`CONFLUENCE_DELETE_CONFIRM_READS`, default 200), is held for a later pass
-and counted on `PassCompleted.held_deletes`. An item the stream deleted
-that a later listing shows again is read again and sent as an upsert. The
+and counted on `PassCompleted.held_delete_count`. A 403 counts as
+confirmed: the service user may not view the item, which a
+security-trimmed index reads as deleted. From the second pass on, a listed
+item the inventory does not know (deleted by the stream, restored, moved
+in, visible again) is read again and sent as an upsert, at most
+`CONFLUENCE_REPAIR_READS` (default 200) per pass; the rest wait
+(`held_repair_count`) and stay unknown until read. Both budgets go to the
+items read longest ago first, so an item whose read keeps failing does not
+hold back the others. A scope no stream used for
+`CONFLUENCE_INVENTORY_IDLE_MINUTES` (default one day) is dropped. The
 listings are the ones each pass already makes: `GET /spaces`,
 `GET /pages` and `GET /blogposts` per space (default statuses `current` and
 `archived`), and `direct-children` below every page. Comments and

@@ -776,8 +776,8 @@ public final class ConfluenceCrawler {
         if (known.overLimit()) {
             LOG.log(System.Logger.Level.ERROR, "deletes by absence are off for this change feed: it "
                     + "tracked more than {0}={1} ids. No delete by absence is sent; raise the limit "
-                    + "and open the stream again, or set {2}=off, and run a full Sync to reconcile "
-                    + "the ledger and the outputs", ContentInventory.ENV_MAX_IDS,
+                    + "and restart the server, or set {2}=off, and run a full Sync to reconcile the "
+                    + "ledger and the outputs", ContentInventory.ENV_MAX_IDS,
                     String.valueOf(known.settings().maxIds()), ContentInventory.ENV_ENABLED);
             return;
         }
@@ -802,13 +802,13 @@ public final class ConfluenceCrawler {
     /**
      * The deletes by absence of a pass that has listed everything it covers
      * and read its principals: asks the inventory for its plan, reads again
-     * and sends as upserts the items this feed deleted that the pass lists
-     * again, confirms each due item with a direct read (or through its
-     * confirmed space, page or blog post), sends a delete for each confirmed
-     * one, and only then applies the plan. A due item whose read fails or is
-     * past the read budget is held for a later pass, as is a repair whose
-     * read fails; both are logged at WARN and counted on the pass. Nothing
-     * happens without an inventory.
+     * and sends as upserts at most {@code repairReads} listed items it does
+     * not know, confirms at most {@code confirmReads} due items with a direct
+     * read (others through their confirmed space, page or blog post), sends a
+     * delete for each confirmed one, and only then applies the plan. Reads go
+     * to the items read longest ago first. A due item or repair whose read
+     * fails or that the budget does not reach waits for a later pass, logged
+     * at WARN and counted on the pass. Nothing happens without an inventory.
      */
     private void reconcile(ChangeSource source, String changeCursor)
             throws IOException, InterruptedException {
@@ -821,25 +821,32 @@ public final class ConfluenceCrawler {
         if (inventory.overLimit()) {
             LOG.log(System.Logger.Level.ERROR, "deletes by absence turned off for this change feed: "
                     + "it would track more than {0}={1} ids. No delete by absence is sent from now "
-                    + "on; raise the limit (about 250 bytes of heap per id) and open the stream "
-                    + "again, or set {2}=off, and run a full Sync to reconcile the ledger and the "
+                    + "on; raise the limit (about 250 bytes of heap per id) and restart the "
+                    + "server, or set {2}=off, and run a full Sync to reconcile the ledger and the "
                     + "outputs", ContentInventory.ENV_MAX_IDS,
                     String.valueOf(inventory.settings().maxIds()), ContentInventory.ENV_ENABLED);
-            inventory.apply(plan, new ContentInventory.Outcome(List.of(), Set.of(), List.of(),
-                    Set.of(), Set.of()));
+            inventory.apply(plan, ContentInventory.Outcome.none());
             return;
         }
         ConfluenceClient.Usage usage = client.measure();
         Set<String> repaired = new HashSet<>();
-        Set<String> heldRepairs = new HashSet<>();
+        Set<String> read = new HashSet<>();
         List<ContentInventory.Candidate> deleted = new ArrayList<>();
         Set<String> existing = new HashSet<>();
         List<ContentInventory.Candidate> held = new ArrayList<>();
+        int[] forbidden = {0};
         try {
+            int budget = inventory.settings().repairReads();
             for (ContentInventory.Repair repair : plan.repairs()) {
-                (repair(repair, source, changeCursor) ? repaired : heldRepairs).add(repair.id());
+                if (read.size() >= budget) {
+                    break;
+                }
+                read.add(repair.id());
+                if (repair(repair, source, changeCursor)) {
+                    repaired.add(repair.id());
+                }
             }
-            confirm(plan.candidates(), deleted, existing, held);
+            confirm(plan.candidates(), deleted, existing, held, read, forbidden);
         } finally {
             usage.close();
         }
@@ -854,25 +861,32 @@ public final class ConfluenceCrawler {
                     .build());
         }
         inventory.apply(plan, new ContentInventory.Outcome(deleted, existing, held, repaired,
-                heldRepairs));
-        boolean warn = running.treeMisses() > 0 || !held.isEmpty() || !heldRepairs.isEmpty();
+                read));
+        int pendingRepairs = plan.repairs().size() - repaired.size();
+        boolean warn = running.treeMisses() > 0 || !held.isEmpty() || pendingRepairs > 0;
         LOG.log(warn ? System.Logger.Level.WARNING : System.Logger.Level.INFO,
-                "deletes by absence: {0} due, {1} deleted, {2} still exist, {3} held for a later "
-                        + "pass (their read failed or passed {4}={5}), {6} repaired, {7} repairs "
-                        + "held ({8} requests); {9} tree listings or reads answered 404, so this "
-                        + "pass checked no tree item it did not find when that is above 0",
+                "deletes by absence: {0} due, {1} deleted ({2} confirmed by a 403: the service user "
+                        + "may not view them), {3} still exist, {4} kept for a later pass (their "
+                        + "read failed or passed {5}={6}), {7} of {8} repairs done (the rest wait for "
+                        + "a later pass, {9}={10}) ({11} requests); {12} tree listings or reads "
+                        + "answered 404, so this pass checked no tree item it did not find when "
+                        + "that is above 0",
                 String.valueOf(plan.candidates().size()), String.valueOf(deleted.size()),
-                String.valueOf(existing.size()), String.valueOf(held.size()),
-                ContentInventory.ENV_CONFIRM_READS,
+                String.valueOf(forbidden[0]), String.valueOf(existing.size()),
+                String.valueOf(held.size()), ContentInventory.ENV_CONFIRM_READS,
                 String.valueOf(inventory.settings().confirmReads()),
-                String.valueOf(repaired.size()), String.valueOf(heldRepairs.size()),
+                String.valueOf(repaired.size()), String.valueOf(plan.repairs().size()),
+                ContentInventory.ENV_REPAIR_READS,
+                String.valueOf(inventory.settings().repairReads()),
                 String.valueOf(usage.requests()), String.valueOf(running.treeMisses()));
     }
 
     /** What a direct read of a due item showed. */
     private enum Confirmed {
-        /** 404, 403, or a status outside current and archived. */
+        /** 404, or a status outside current and archived. */
         GONE,
+        /** 403: the service user may not view it, which reads as deleted. */
+        FORBIDDEN,
         /** It exists. */
         EXISTS,
         /** The read failed; a later pass tries again. */
@@ -880,17 +894,19 @@ public final class ConfluenceCrawler {
     }
 
     /**
-     * Confirms due items, in order: a page, blog post or tree item of a
-     * confirmed space and a comment or attachment of a confirmed page or blog
-     * post need no read; every other item is read directly, at most
+     * Confirms due items, in the plan's order: a page, blog post or tree item
+     * of a confirmed space and a comment or attachment of a confirmed page or
+     * blog post need no read; every other item is read directly, at most
      * {@code confirmReads} times per pass. Each item ends in exactly one of
      * {@code deleted}, {@code existing} or {@code held}, except an item due
      * only through its container, which is left out when the container is
-     * not confirmed.
+     * not confirmed. The ids read go to {@code read}; the 403 answers are
+     * counted in {@code forbidden}.
      */
     private void confirm(List<ContentInventory.Candidate> candidates,
             List<ContentInventory.Candidate> deleted, Set<String> existing,
-            List<ContentInventory.Candidate> held) throws InterruptedException {
+            List<ContentInventory.Candidate> held, Set<String> read, int[] forbidden)
+            throws InterruptedException {
         Set<String> goneSpaces = new HashSet<>();
         Set<String> goneContainers = new HashSet<>();
         int reads = 0;
@@ -909,10 +925,14 @@ public final class ConfluenceCrawler {
                 continue;
             } else {
                 reads++;
+                read.add(item.id());
                 result = read(item);
             }
             switch (result) {
-                case GONE -> {
+                case GONE, FORBIDDEN -> {
+                    if (result == Confirmed.FORBIDDEN) {
+                        forbidden[0]++;
+                    }
                     deleted.add(item);
                     if (item.kind() == ContentInventory.Kind.SPACE) {
                         goneSpaces.add(item.id());
@@ -927,9 +947,9 @@ public final class ConfluenceCrawler {
         }
     }
 
-    /** One direct read of a due item. */
-    private Confirmed read(ContentInventory.Candidate item) throws InterruptedException {
-        String path = "/api/v2/" + switch (item.kind()) {
+    /** The v2 route of one item of {@code kind}. */
+    private static String itemPath(ContentInventory.Kind kind, String id) {
+        return "/api/v2/" + switch (kind) {
             case SPACE -> "spaces";
             case PAGE -> "pages";
             case BLOG_POST -> "blogposts";
@@ -939,33 +959,43 @@ public final class ConfluenceCrawler {
             case EMBED -> "embeds";
             case ATTACHMENT -> "attachments";
             case INLINE_COMMENT -> "inline-comments";
-            case FOOTER_COMMENT, COMMENT -> "footer-comments";
-        } + "/" + item.id();
+            case FOOTER_COMMENT -> "footer-comments";
+        } + "/" + id;
+    }
+
+    /** One direct read of a due item. */
+    private Confirmed read(ContentInventory.Candidate item) throws InterruptedException {
         try {
-            String status = client.get(path, Map.of()).path("status").asText("current");
+            String status = client.get(itemPath(item.kind(), item.id()), Map.of()).path("status")
+                    .asText("current");
             return status.equals("current") || status.equals("archived") ? Confirmed.EXISTS
                     : Confirmed.GONE;
         } catch (ConfluenceClient.ConfluenceApiException e) {
-            if (e.status() == 404 || e.status() == 403) {
+            if (e.status() == 404) {
                 return Confirmed.GONE;
             }
+            if (e.status() == 403) {
+                return Confirmed.FORBIDDEN;
+            }
             LOG.log(System.Logger.Level.WARNING, "the read that confirms the delete of {0} {1} "
-                    + "failed; the delete is held for a later pass: {2}", item.kind(), item.id(),
+                    + "failed; the delete waits for a later pass: {2}", item.kind(), item.id(),
                     e.getMessage());
             return Confirmed.FAILED;
         } catch (IOException e) {
             LOG.log(System.Logger.Level.WARNING, "the read that confirms the delete of {0} {1} "
-                    + "failed; the delete is held for a later pass: {2}", item.kind(), item.id(),
+                    + "failed; the delete waits for a later pass: {2}", item.kind(), item.id(),
                     e.toString());
             return Confirmed.FAILED;
         }
     }
 
     /**
-     * Reads one item this feed deleted again and sends it as an upsert.
-     * Whether the repair is done: true when it was sent, or when the read
-     * answered 404 (it is still deleted); false when the read failed, so a
-     * later pass tries again (logged at WARN).
+     * Reads one listed item the inventory does not know again and sends it
+     * as an upsert. Whether the repair is done: true when it was sent, or
+     * when the read answered 404 or 403 (deleted, or not viewable by the
+     * service user, as a confirmed delete reads it), so that it is not sent;
+     * false when the read failed, so a later pass tries again (logged at
+     * WARN).
      */
     private boolean repair(ContentInventory.Repair repair, ChangeSource source, String cursor)
             throws InterruptedException {
@@ -978,43 +1008,28 @@ public final class ConfluenceCrawler {
                 case WHITEBOARD, DATABASE, FOLDER, EMBED ->
                         rereadTreeItem(repair.kind().treeType(), id, source, cursor);
                 case ATTACHMENT -> emit(entity(id).setAttachment(mapper.toAttachment(
-                        client.get("/api/v2/attachments/" + id, Map.of()))).build(), source, cursor);
-                case FOOTER_COMMENT, INLINE_COMMENT, COMMENT -> {
-                    List<CommentKind> kinds = switch (repair.kind()) {
-                        case FOOTER_COMMENT -> List.of(CommentKind.COMMENT_KIND_FOOTER);
-                        case INLINE_COMMENT -> List.of(CommentKind.COMMENT_KIND_INLINE);
-                        default -> List.of(CommentKind.COMMENT_KIND_FOOTER,
-                                CommentKind.COMMENT_KIND_INLINE);
-                    };
-                    for (CommentKind kind : kinds) {
-                        String route = kind == CommentKind.COMMENT_KIND_INLINE ? "inline-comments"
-                                : "footer-comments";
-                        try {
-                            emit(entity(id).setComment(mapper.toComment(client.get("/api/v2/"
-                                    + route + "/" + id, Map.of("body-format",
-                                    config.bodyFormat())), kind)).build(), source, cursor);
-                            return true;
-                        } catch (ConfluenceClient.ConfluenceApiException e) {
-                            if (e.status() != 404 || kind == kinds.getLast()) {
-                                throw e;
-                            }
-                        }
-                    }
+                        client.get(itemPath(repair.kind(), id), Map.of()))).build(), source, cursor);
+                case FOOTER_COMMENT, INLINE_COMMENT -> {
+                    CommentKind kind = repair.kind() == ContentInventory.Kind.INLINE_COMMENT
+                            ? CommentKind.COMMENT_KIND_INLINE : CommentKind.COMMENT_KIND_FOOTER;
+                    emit(entity(id).setComment(mapper.toComment(client.get(itemPath(repair.kind(),
+                            id), Map.of("body-format", config.bodyFormat())), kind)).build(),
+                            source, cursor);
                 }
             }
             return true;
         } catch (ConfluenceClient.ConfluenceApiException e) {
-            if (e.status() == 404) {
-                LOG.log(System.Logger.Level.INFO, "{0} {1} listed again after its delete answered "
-                        + "404 when read; it stays deleted", repair.kind(), id);
+            if (e.status() == 404 || e.status() == 403) {
+                LOG.log(System.Logger.Level.INFO, "{0} {1} is listed but its read answered {2}; "
+                        + "it is not sent", repair.kind(), id, String.valueOf(e.status()));
                 return true;
             }
-            LOG.log(System.Logger.Level.WARNING, "the read that repairs the delete of {0} {1} "
-                    + "failed; a later pass tries again: {2}", repair.kind(), id, e.getMessage());
+            LOG.log(System.Logger.Level.WARNING, "the read that repairs {0} {1} failed; a later "
+                    + "pass tries again: {2}", repair.kind(), id, e.getMessage());
             return false;
         } catch (IOException e) {
-            LOG.log(System.Logger.Level.WARNING, "the read that repairs the delete of {0} {1} "
-                    + "failed; a later pass tries again: {2}", repair.kind(), id, e.toString());
+            LOG.log(System.Logger.Level.WARNING, "the read that repairs {0} {1} failed; a later "
+                    + "pass tries again: {2}", repair.kind(), id, e.toString());
             return false;
         }
     }
@@ -1093,7 +1108,8 @@ public final class ConfluenceCrawler {
             return;
         }
         running.children(container.id(), ids.getOrDefault("footer-comments", List.of()),
-                ids.get("inline-comments"), ids.getOrDefault("attachments", List.of()), true);
+                ids.get("inline-comments"), ids.getOrDefault("attachments", List.of()),
+                !container.inlineOnly(), true);
     }
 
     /** The walk of one page or blog post. */
@@ -1194,7 +1210,7 @@ public final class ConfluenceCrawler {
             List<String> attachments = crawlSubEntities("/api/v2/pages/" + page.getId(),
                     "page:" + page.getId(), source, cursor, counts);
             observe(p -> p.children(page.getId(), comments.footer(), comments.inline(),
-                    attachments, false));
+                    attachments, true, false));
         }
     }
 
@@ -1308,7 +1324,7 @@ public final class ConfluenceCrawler {
         List<String> attachments = crawlSubEntities("/api/v2/pages/" + page.getId(),
                 "page:" + page.getId(), source, changeCursor, counts);
         observe(p -> p.children(page.getId(), comments.footer(), comments.inline(), attachments,
-                false));
+                true, false));
         crawlTreeChildren("pages", page.getId(), page.getSpaceId(), source, changeCursor, counts,
                 seenTree, stopAt);
     }
@@ -1326,7 +1342,7 @@ public final class ConfluenceCrawler {
         List<String> attachments = crawlSubEntities("/api/v2/blogposts/" + blogPost.getId(),
                 "blogpost:" + blogPost.getId(), source, changeCursor, counts);
         observe(p -> p.children(blogPost.getId(), comments.footer(), comments.inline(),
-                attachments, false));
+                attachments, true, false));
     }
 
     /**

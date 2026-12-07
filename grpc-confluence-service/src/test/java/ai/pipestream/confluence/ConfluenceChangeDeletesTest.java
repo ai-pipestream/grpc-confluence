@@ -247,7 +247,7 @@ class ConfluenceChangeDeletesTest {
         assertThat(fake.requestsTo(SPACES + "/300")).hasSize(1);
         assertThat(fake.requestsTo(PAGES + "/3000")).isEmpty();
         assertThat(passes(watch.messages())).hasSizeGreaterThanOrEqualTo(4)
-                .allSatisfy(done -> assertThat(done.getHeldDeletes()).isZero());
+                .allSatisfy(done -> assertThat(done.getHeldDeleteCount()).isZero());
     }
 
     @Test
@@ -272,11 +272,11 @@ class ConfluenceChangeDeletesTest {
 
         assertThat(watch.failure()).isNull();
         List<PassCompleted> passes = passes(watch.messages());
-        assertThat(passes.get(2).getHeldDeletes()).isEqualTo(1);
+        assertThat(passes.get(2).getHeldDeleteCount()).isEqualTo(1);
         assertThat(deletesUpTo(watch.messages(), 3)).isEmpty();
         assertThat(deletes(watch.messages())).extracting(c -> c.getEntity().getEntityId())
                 .containsExactly("201");
-        assertThat(passes.get(3).getHeldDeletes()).isZero();
+        assertThat(passes.get(3).getHeldDeleteCount()).isZero();
     }
 
     @Test
@@ -347,7 +347,7 @@ class ConfluenceChangeDeletesTest {
         page201Gone(status(404));
         ConfluenceChangeGrpcService limited = new ConfluenceChangeGrpcService(confluence, null,
                 Clock.systemUTC(), RereadRetry.DEFAULTS,
-                new ContentInventory.Settings(true, 100, 200, 5));
+                ContentInventory.Settings.DEFAULTS.withMaxIds(5));
 
         Watch watch = watch(limited, 4);
 
@@ -362,7 +362,7 @@ class ConfluenceChangeDeletesTest {
         page201Gone(status(404));
         ConfluenceChangeGrpcService off = new ConfluenceChangeGrpcService(confluence, null,
                 Clock.systemUTC(), RereadRetry.DEFAULTS,
-                new ContentInventory.Settings(false, 100, 200, 2_000_000L));
+                ContentInventory.Settings.DEFAULTS.withEnabled(false));
 
         Watch watch = watch(off, 3);
 
@@ -389,6 +389,196 @@ class ConfluenceChangeDeletesTest {
                 m.getChange().getOperation() == ChangeOperation.CHANGE_OPERATION_DELETE);
         assertThat(inventory.knows("201")).isFalse();
         assertThat(inventory.knows("200")).isTrue();
+    }
+
+    /** Lists page {@code id} (old, no children) with 200 and 201 from pass {@code from} on. */
+    private void addPage(int fromPass, String... ids) {
+        List<String> pages = new ArrayList<>(List.of(
+                ConfluenceFixtures.pageJson("200", "100", "Design", OLD),
+                ConfluenceFixtures.pageJson("201", "100", "Notes", OLD)));
+        for (String id : ids) {
+            pages.add(ConfluenceFixtures.pageJson(id, "100", "Extra " + id, OLD));
+            for (String sub : List.of("direct-children", "footer-comments", "inline-comments",
+                    "attachments", "labels", "properties")) {
+                fake.stub(PAGES + "/" + id + "/" + sub, ConfluenceFixtures.emptyListJson());
+            }
+            fake.stub(PAGES + "/" + id, ConfluenceFixtures.pageJson(id, "100", "Extra " + id, OLD));
+        }
+        from(fromPass, PAGES, FakeConfluenceServer.Stub.json(ConfluenceFixtures.pageListJson(null,
+                pages.toArray(String[]::new))));
+    }
+
+    @Test
+    void aDueItemWhoseReadAlwaysFailsDoesNotStarveTheNextOne() throws Exception {
+        // Budget 1. 201 and 202 are due from pass 3; 201's read fails on every pass.
+        addPage(1, "202");
+        from(2, PAGES, onlyPage200());
+        from(2, PAGES + "/201", status(401));
+        from(2, PAGES + "/202", status(404));
+        ConfluenceChangeGrpcService one = new ConfluenceChangeGrpcService(confluence, null,
+                Clock.systemUTC(), RereadRetry.DEFAULTS,
+                ContentInventory.Settings.DEFAULTS.withReads(1, 200));
+
+        Watch watch = watch(one, 4);
+
+        assertThat(watch.failure()).isNull();
+        assertThat(deletesUpTo(watch.messages(), 3)).as("one read in pass 3, and it failed")
+                .isEmpty();
+        assertThat(passes(watch.messages()).get(2).getHeldDeleteCount()).isEqualTo(2);
+        assertThat(deletes(watch.messages())).extracting(c -> c.getEntity().getEntityId())
+                .containsExactly("202");
+        assertThat(fake.requestsTo(PAGES + "/202")).hasSize(1);
+    }
+
+    @Test
+    void aConfirmedPageTakesItsCommentsAndAttachmentsWithoutReadingThem() throws Exception {
+        fake.stub(PAGES + "/201/footer-comments", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.footerCommentJson("c7", "201")));
+        fake.stub(PAGES + "/201/attachments", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.attachmentJson("a7", "201")));
+        page201Gone(status(404));
+
+        Watch watch = watch(service, 3);
+
+        assertThat(watch.failure()).isNull();
+        assertThat(deletes(watch.messages())).extracting(c -> c.getEntity().getEntityId())
+                .containsExactlyInAnyOrder("201", "c7", "a7");
+        assertThat(fake.requestsTo("/wiki/api/v2/footer-comments/c7")).isEmpty();
+        assertThat(fake.requestsTo("/wiki/api/v2/attachments/a7")).isEmpty();
+        assertThat(fake.requestsTo(PAGES + "/201")).hasSize(1);
+    }
+
+    @Test
+    void aSecondStreamOfTheSameScopeKeepsItsOwnInventory() throws Exception {
+        // Page 203 is listed from pass 2 on, old: a stream that knew pass 1
+        // would read it again and send it; a stream that starts at pass 2 learns it.
+        addPage(2, "203");
+        BlockingQueue<WatchChangesResponse> firstMessages = new LinkedBlockingQueue<>();
+        Context.CancellableContext firstContext = Context.current().withCancellation();
+        WatchChangesRequest slow = WatchChangesRequest.newBuilder()
+                .setResumeCursor(Instant.now().minus(Duration.ofMinutes(10)).toString())
+                .setPollInterval(com.google.protobuf.Duration.newBuilder().setSeconds(60)).build();
+        Thread first = Thread.ofVirtual().start(() -> firstContext.run(() ->
+                service.watchChanges(slow, new StreamObserver<>() {
+                    @Override
+                    public void onNext(WatchChangesResponse value) {
+                        firstMessages.add(value);
+                    }
+
+                    @Override
+                    public void onError(Throwable t) {
+                        firstMessages.add(WatchChangesResponse.getDefaultInstance());
+                    }
+
+                    @Override
+                    public void onCompleted() {
+                        // Ends on cancel.
+                    }
+                })));
+        try {
+            WatchChangesResponse message;
+            do {
+                message = firstMessages.poll(30, TimeUnit.SECONDS);
+                assertThat(message).as("the first stream's first pass").isNotNull();
+            } while (!message.hasPassCompleted());
+
+            Watch second = watch(service, 1);
+
+            assertThat(second.failure()).isNull();
+            assertThat(second.messages()).filteredOn(m -> m.hasChange()
+                    && m.getChange().getEntity().getEntityId().equals("203")).isEmpty();
+        } finally {
+            firstContext.cancel(null);
+            first.join(TimeUnit.SECONDS.toMillis(10));
+        }
+    }
+
+    @Test
+    void aListedItemWhoseReadAnswers403IsNotSentAndNotReadAgain() throws Exception {
+        page201Gone(status(404));
+        from(4, PAGES, FakeConfluenceServer.Stub.json(ConfluenceFixtures.pageListJson(null,
+                ConfluenceFixtures.pageJson("200", "100", "Design", OLD),
+                ConfluenceFixtures.pageJson("201", "100", "Notes", OLD))));
+        from(4, PAGES + "/201", status(403));
+
+        Watch watch = watch(service, 5);
+
+        assertThat(watch.failure()).isNull();
+        assertThat(deletes(watch.messages())).extracting(c -> c.getEntity().getEntityId())
+                .containsExactly("201");
+        int third = indexOfPass(watch.messages(), 3);
+        assertThat(watch.messages().subList(third, watch.messages().size()))
+                .noneMatch(m -> m.hasChange() && m.getChange().getEntity().hasPage());
+        List<PassCompleted> passes = passes(watch.messages());
+        assertThat(passes.get(3).getHeldRepairCount()).isZero();
+        // One confirming read in pass 3 and one repair read in pass 4, then no more.
+        assertThat(fake.requestsTo(PAGES + "/201")).hasSize(2);
+    }
+
+    @Test
+    void repairsAreReadWithinTheirBudgetAndTheRestInALaterPass() throws Exception {
+        addPage(2, "203", "204");
+        ConfluenceChangeGrpcService one = new ConfluenceChangeGrpcService(confluence, null,
+                Clock.systemUTC(), RereadRetry.DEFAULTS,
+                ContentInventory.Settings.DEFAULTS.withReads(200, 1));
+
+        Watch watch = watch(one, 3);
+
+        assertThat(watch.failure()).isNull();
+        List<PassCompleted> passes = passes(watch.messages());
+        assertThat(passes.get(1).getHeldRepairCount()).isEqualTo(1);
+        assertThat(passes.get(2).getHeldRepairCount()).isZero();
+        List<String> upserted = watch.messages().stream().filter(m -> m.hasChange()
+                        && m.getChange().getEntity().hasPage())
+                .map(m -> m.getChange().getEntity().getEntityId()).toList();
+        assertThat(upserted).containsExactly("203", "204");
+        assertThat(indexOfUpsert(watch.messages(), "203")).isLessThan(indexOfPass(
+                watch.messages(), 2));
+        assertThat(indexOfUpsert(watch.messages(), "204")).isGreaterThan(indexOfPass(
+                watch.messages(), 2));
+    }
+
+    private static int indexOfUpsert(List<WatchChangesResponse> messages, String id) {
+        for (int i = 0; i < messages.size(); i++) {
+            if (messages.get(i).hasChange()
+                    && messages.get(i).getChange().getEntity().getEntityId().equals(id)) {
+                return i;
+            }
+        }
+        throw new AssertionError(id + " was not sent: " + messages);
+    }
+
+    @Test
+    void anInventoryNoStreamUsedForTheIdleTimeIsDropped() {
+        AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-01T00:00:00Z"));
+        Clock clock = new Clock() {
+            @Override
+            public java.time.ZoneId getZone() {
+                return java.time.ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(java.time.ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                return now.get();
+            }
+        };
+        ConfluenceChangeGrpcService kept = new ConfluenceChangeGrpcService(confluence, null, clock,
+                RereadRetry.DEFAULTS, ContentInventory.Settings.DEFAULTS);
+        ContentInventory a = kept.lease("a");
+        assertThat(kept.lease("a")).as("a second stream of the scope").isNull();
+        kept.release("a");
+        now.set(now.get().plus(ContentInventory.DEFAULT_IDLE));
+        assertThat(kept.lease("a")).as("kept for the idle time").isSameAs(a);
+        kept.release("a");
+        now.set(now.get().plus(ContentInventory.DEFAULT_IDLE).plusSeconds(1));
+        assertThat(kept.lease("b")).isNotNull();
+        assertThat(kept.keptInventories()).isEqualTo(1);
+        assertThat(kept.lease("a")).as("dropped after the idle time").isNotSameAs(a);
     }
 
     @Test

@@ -14,11 +14,12 @@ import ai.pipestream.confluence.v1.SmartLink;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.Whiteboard;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -35,24 +36,34 @@ import java.util.concurrent.atomic.AtomicInteger;
  * deletes that follow when its passes list their scope in full without them.
  *
  * <p>An item is known once a pass's listing has shown it, or once the feed
- * has sent an upsert of it (whiteboards, databases, folders and Smart Links
- * only from listings: the tree walk is the only way a pass finds them). A
- * sent delete forgets it. Each pass collects what its listings showed in a
- * {@link Pass}. When the pass has listed everything it covers, {@link #plan}
- * compares: a known item the pass would have listed and did not becomes a
- * suspect; a suspect that the next pass which checks it does not list
- * either is <em>due</em>. A due item is deleted only once a direct read
- * confirms it ({@link Candidate}): the read answers 404 or 403, or a status
- * outside {@code current} and {@code archived}; a page, blog post or tree
- * item of a confirmed space, and a comment or attachment of a confirmed page
- * or blog post, are confirmed with it. A read that shows the item exists
- * clears it. A due item whose read fails, or that the pass's read budget
- * ({@link Settings#confirmReads}) does not reach, is held: it stays a
- * suspect and the next pass that misses it again tries again. An item the
- * feed deleted (by absence or as a sent delete) that a later listing shows
- * again is read again and sent as an upsert ({@link Plan#repairs}). A live
- * doc is never deleted by absence: the v2 page listing does not document
- * whether it lists live docs.</p>
+ * has sent an upsert of it. A sent delete forgets it. Each pass collects
+ * what its listings showed in a {@link Pass}. When the pass has listed
+ * everything it covers, {@link #plan} compares: a known item the pass would
+ * have listed and did not becomes a suspect; a suspect that the next pass
+ * which checks it does not list either is <em>due</em>. A due item is
+ * deleted only once a direct read confirms it ({@link Candidate}): the read
+ * answers 404 or 403 (the service user may not view it, which a
+ * security-trimmed index treats as deleted), or a status outside
+ * {@code current} and {@code archived}; a page, blog post or tree item of a
+ * confirmed space, and a comment or attachment of a confirmed page or blog
+ * post, are confirmed with it. A read that shows the item exists clears it.
+ * A due item whose read fails, or that the pass's read budget
+ * ({@link Settings#confirmReads}) does not reach, stays a suspect for a later
+ * pass.</p>
+ *
+ * <p>A listed item the inventory does not know, after its first pass, is a
+ * repair ({@link Plan#repairs}): an item this feed deleted that is listed
+ * again, an item restored, moved into the scope or made visible again. It
+ * is read again and sent as an upsert, at most {@link Settings#repairReads}
+ * per pass; until then it stays unknown, so a later pass tries again. A
+ * comment or attachment is a repair only under a page or blog post whose
+ * comments and attachments (or inline comments) an earlier pass listed, so
+ * the first listing of a page learns its comments without reading them.
+ * Reads of due items and of repairs are spent in the order of their last
+ * read, items never read first, so each one is read within a bounded number
+ * of passes whatever the others answer. A live doc is never deleted by
+ * absence: the v2 page listing does not document whether it lists live
+ * docs.</p>
  *
  * <p>An inventory outlives the stream that used it: {@link
  * ConfluenceChangeGrpcService} keeps one per connection and space scope, so
@@ -82,15 +93,23 @@ final class ContentInventory {
     static final String ENV_RECONCILE_CONTAINERS = "CONFLUENCE_RECONCILE_CONTAINERS";
     /** Environment variable for {@link Settings#confirmReads}. */
     static final String ENV_CONFIRM_READS = "CONFLUENCE_DELETE_CONFIRM_READS";
+    /** Environment variable for {@link Settings#repairReads}. */
+    static final String ENV_REPAIR_READS = "CONFLUENCE_REPAIR_READS";
     /** Environment variable for {@link Settings#maxIds}. */
     static final String ENV_MAX_IDS = "CONFLUENCE_RECONCILE_MAX_IDS";
+    /** Environment variable for {@link Settings#idle}, in minutes. */
+    static final String ENV_IDLE_MINUTES = "CONFLUENCE_INVENTORY_IDLE_MINUTES";
 
     /** Default for {@link #ENV_RECONCILE_CONTAINERS}. */
     static final int DEFAULT_RECONCILE_CONTAINERS = 100;
     /** Default for {@link #ENV_CONFIRM_READS}. */
     static final int DEFAULT_CONFIRM_READS = 200;
+    /** Default for {@link #ENV_REPAIR_READS}. */
+    static final int DEFAULT_REPAIR_READS = 200;
     /** Default for {@link #ENV_MAX_IDS}. */
     static final long DEFAULT_MAX_IDS = 2_000_000L;
+    /** Default for {@link #ENV_IDLE_MINUTES}: one day. */
+    static final Duration DEFAULT_IDLE = Duration.ofDays(1);
 
     /**
      * How an inventory works.
@@ -101,14 +120,16 @@ final class ContentInventory {
      *        full; at least 1
      * @param confirmReads the most direct reads one pass makes to confirm
      *        due deletes; at least 1
-     * @param maxIds the most ids one inventory tracks (known, suspected and
-     *        deleted); at least 1
+     * @param repairReads the most items one pass reads again to repair; at least 1
+     * @param maxIds the most ids one inventory tracks; at least 1
+     * @param idle how long an inventory no stream uses is kept; positive
      */
-    record Settings(boolean enabled, int window, int confirmReads, long maxIds) {
+    record Settings(boolean enabled, int window, int confirmReads, int repairReads, long maxIds,
+            Duration idle) {
 
         /** The settings used when the environment sets none. */
         static final Settings DEFAULTS = new Settings(true, DEFAULT_RECONCILE_CONTAINERS,
-                DEFAULT_CONFIRM_READS, DEFAULT_MAX_IDS);
+                DEFAULT_CONFIRM_READS, DEFAULT_REPAIR_READS, DEFAULT_MAX_IDS, DEFAULT_IDLE);
 
         /** Validates the fields. */
         Settings {
@@ -118,9 +139,31 @@ final class ContentInventory {
             if (confirmReads < 1) {
                 throw new IllegalArgumentException(ENV_CONFIRM_READS + " must be at least 1");
             }
+            if (repairReads < 1) {
+                throw new IllegalArgumentException(ENV_REPAIR_READS + " must be at least 1");
+            }
             if (maxIds < 1) {
                 throw new IllegalArgumentException(ENV_MAX_IDS + " must be at least 1");
             }
+            Objects.requireNonNull(idle, "idle");
+            if (!idle.isPositive()) {
+                throw new IllegalArgumentException(ENV_IDLE_MINUTES + " must be at least 1");
+            }
+        }
+
+        /** These settings with another read budget for confirmations and repairs. */
+        Settings withReads(int confirm, int repair) {
+            return new Settings(enabled, window, confirm, repair, maxIds, idle);
+        }
+
+        /** These settings with another id limit. */
+        Settings withMaxIds(long limit) {
+            return new Settings(enabled, window, confirmReads, repairReads, limit, idle);
+        }
+
+        /** These settings with deletes by absence turned on or off. */
+        Settings withEnabled(boolean on) {
+            return new Settings(on, window, confirmReads, repairReads, maxIds, idle);
         }
 
         /**
@@ -140,7 +183,10 @@ final class ContentInventory {
             return new Settings(on,
                     (int) number(env, ENV_RECONCILE_CONTAINERS, DEFAULT_RECONCILE_CONTAINERS, true),
                     (int) number(env, ENV_CONFIRM_READS, DEFAULT_CONFIRM_READS, true),
-                    number(env, ENV_MAX_IDS, DEFAULT_MAX_IDS, false));
+                    (int) number(env, ENV_REPAIR_READS, DEFAULT_REPAIR_READS, true),
+                    number(env, ENV_MAX_IDS, DEFAULT_MAX_IDS, false),
+                    Duration.ofMinutes(number(env, ENV_IDLE_MINUTES, DEFAULT_IDLE.toMinutes(),
+                            false)));
         }
 
         private static long number(Map<String, String> env, String name, long fallback,
@@ -182,14 +228,17 @@ final class ContentInventory {
         FOOTER_COMMENT,
         /** A root inline comment of a page or blog post. */
         INLINE_COMMENT,
-        /** A comment a delete named without saying footer or inline. */
-        COMMENT,
         /** An attachment of a page or blog post. */
         ATTACHMENT;
 
         /** Whether this kind is found by the walk of the non-page tree. */
         boolean tree() {
             return this == WHITEBOARD || this == DATABASE || this == FOLDER || this == EMBED;
+        }
+
+        /** Whether this kind hangs under a page or blog post. */
+        boolean child() {
+            return this == FOOTER_COMMENT || this == INLINE_COMMENT || this == ATTACHMENT;
         }
 
         /** The kind of a tree node type as the v2 routes name it; {@code null} for others. */
@@ -237,7 +286,7 @@ final class ContentInventory {
     }
 
     /**
-     * An item a listing shows again after this feed deleted it.
+     * A listed item the inventory does not know: read it again and send it.
      *
      * @param id its id
      * @param kind what it is
@@ -280,36 +329,44 @@ final class ContentInventory {
                         .setKind(CommentKind.COMMENT_KIND_FOOTER));
                 case INLINE_COMMENT -> entity.setComment(Comment.newBuilder().setId(id)
                         .setKind(CommentKind.COMMENT_KIND_INLINE));
-                case COMMENT -> entity.setComment(Comment.newBuilder().setId(id));
                 case ATTACHMENT -> entity.setAttachment(Attachment.newBuilder().setId(id));
             };
         }
     }
 
     /**
-     * What a finished pass leads to, before its candidates are read.
+     * What a finished pass leads to, before its reads.
      *
      * @param pass the listings of the pass
-     * @param candidates the due items, spaces first, then pages, blog posts
-     *        and tree items, then comments and attachments
-     * @param repairs the items to read again and send as upserts
+     * @param candidates the due items, in the order to read them: by last
+     *        read, never read first, then spaces before content before
+     *        comments and attachments; the items due only through their
+     *        container last
+     * @param repairs the listed items to read again and send, in the same
+     *        order of last read
      * @param suspects the suspects after the pass, the due items included
      */
     record Plan(Pass pass, List<Candidate> candidates, List<Repair> repairs, Set<String> suspects) {
     }
 
     /**
-     * What the reads of a plan's candidates and repairs showed.
+     * What the reads of a plan showed.
      *
      * @param deleted the candidates confirmed deleted (to be sent as deletes)
      * @param existing the candidates a read showed to exist
      * @param held the candidates not confirmed this pass (a failed read, or
      *        past the read budget); they stay suspects
-     * @param repaired the repairs read and sent, or read and found deleted
-     * @param heldRepairs the repairs whose read failed; tried again later
+     * @param repaired the repairs done: read and sent, or read and found
+     *        deleted or not viewable (404, 403)
+     * @param read the ids read this pass, for the order of later reads
      */
     record Outcome(List<Candidate> deleted, Set<String> existing, List<Candidate> held,
-            Set<String> repaired, Set<String> heldRepairs) {
+            Set<String> repaired, Set<String> read) {
+
+        /** An outcome of no reads. */
+        static Outcome none() {
+            return new Outcome(List.of(), Set.of(), List.of(), Set.of(), Set.of());
+        }
     }
 
     private final Settings settings;
@@ -321,10 +378,18 @@ final class ContentInventory {
     private final Map<String, Map<String, Kind>> children = new HashMap<>();
     /** The container of each known comment and attachment. */
     private final Map<String, String> containerOf = new HashMap<>();
+    /** The pages and blog posts whose footer comments and attachments a pass listed. */
+    private final Set<String> listedContainers = new HashSet<>();
+    /** The pages and blog posts whose inline comments a pass listed in full. */
+    private final Set<String> inlineContainers = new HashSet<>();
     /** The ids a completed pass that checked them did not list. */
     private final Set<String> suspects = new HashSet<>();
-    /** What this feed deleted, oldest first; the oldest go first past the limit. */
-    private final LinkedHashMap<String, Kind> deleted = new LinkedHashMap<>();
+    /** The repairs of the last pass not done yet. */
+    private final Set<String> pendingRepairs = new HashSet<>();
+    /** The pass each due item or repair was last read in. */
+    private final Map<String, Long> lastRead = new HashMap<>();
+    /** The passes applied since the inventory started. */
+    private long passes;
     /** The site, account and allowlist of the first pass; {@code null} before it. */
     private String scope;
     /** The id the next window starts after. */
@@ -333,13 +398,11 @@ final class ContentInventory {
     private boolean overLimit;
     /** How many due deletes the last pass held. */
     private int lastHeld;
-    /** How many repairs the last pass held. */
-    private int lastHeldRepairs;
 
     /**
      * Creates an empty inventory.
      *
-     * @param settings the window, read budget and limit
+     * @param settings the window, read budgets and limits
      */
     ContentInventory(Settings settings) {
         this.settings = Objects.requireNonNull(settings, "settings");
@@ -365,9 +428,9 @@ final class ContentInventory {
         return lastHeld;
     }
 
-    /** How many repairs the last pass held (their read failed). */
-    synchronized int lastHeldRepairs() {
-        return lastHeldRepairs;
+    /** How many repairs the last pass left for a later one (read failed or not reached). */
+    synchronized int pendingRepairs() {
+        return pendingRepairs.size();
     }
 
     /** Starts collecting the listings of one pass. */
@@ -391,20 +454,28 @@ final class ContentInventory {
             return false;
         }
         scope = passScope;
+        clear();
+        return true;
+    }
+
+    private void clear() {
         spaces.clear();
         content.clear();
         children.clear();
         containerOf.clear();
+        listedContainers.clear();
+        inlineContainers.clear();
         suspects.clear();
-        deleted.clear();
+        pendingRepairs.clear();
+        lastRead.clear();
         windowAfter = "";
-        return true;
+        passes = 0;
     }
 
     /**
      * Learns from one change the feed sent: an upsert of a space, page, blog
-     * post, root comment or attachment of a page or blog post makes it known
-     * and clears it as a suspect; a delete forgets it and keeps it for repair.
+     * post, tree item, root comment or attachment of a page or blog post
+     * makes it known and clears it as a suspect; a delete forgets it.
      */
     synchronized void sent(ConfluenceChange change) {
         ConfluenceEntity entity = change.getEntity();
@@ -412,15 +483,11 @@ final class ContentInventory {
         Kind kind = kindOf(entity);
         if (change.getOperation() == ChangeOperation.CHANGE_OPERATION_DELETE) {
             forget(id);
-            if (kind != null) {
-                remember(id, kind);
-            }
             return;
         }
         if (change.getOperation() != ChangeOperation.CHANGE_OPERATION_UPSERT || kind == null) {
             return;
         }
-        deleted.remove(id);
         suspects.remove(id);
         switch (kind) {
             case SPACE -> spaces.put(id, entity.getSpace().getKey());
@@ -428,20 +495,21 @@ final class ContentInventory {
                     "live".equals(entity.getPage().getSubtype())));
             case BLOG_POST -> content.put(id,
                     new Item(Kind.BLOG_POST, entity.getBlogPost().getSpaceId(), false));
-            case FOOTER_COMMENT, INLINE_COMMENT, COMMENT -> {
+            case WHITEBOARD -> content.put(id,
+                    new Item(kind, entity.getWhiteboard().getSpaceId(), false));
+            case DATABASE -> content.put(id, new Item(kind, entity.getDatabase().getSpaceId(), false));
+            case FOLDER -> content.put(id, new Item(kind, entity.getFolder().getSpaceId(), false));
+            case EMBED -> content.put(id, new Item(kind, entity.getSmartLink().getSpaceId(), false));
+            case FOOTER_COMMENT, INLINE_COMMENT -> {
                 Comment comment = entity.getComment();
                 if (comment.getParentCommentId().isEmpty()) {
-                    learnChild(container(comment.getPageId(), comment.getBlogPostId()), id,
-                            kind == Kind.COMMENT ? Kind.FOOTER_COMMENT : kind);
+                    learnChild(container(comment.getPageId(), comment.getBlogPostId()), id, kind);
                 }
             }
             case ATTACHMENT -> {
                 Attachment attachment = entity.getAttachment();
                 learnChild(container(attachment.getPageId(), attachment.getBlogPostId()), id,
                         Kind.ATTACHMENT);
-            }
-            default -> {
-                // Tree items are learned from listings only.
             }
         }
     }
@@ -456,11 +524,8 @@ final class ContentInventory {
             case DATABASE -> Kind.DATABASE;
             case FOLDER -> Kind.FOLDER;
             case SMART_LINK -> Kind.EMBED;
-            case COMMENT -> switch (entity.getComment().getKind()) {
-                case COMMENT_KIND_INLINE -> Kind.INLINE_COMMENT;
-                case COMMENT_KIND_FOOTER -> Kind.FOOTER_COMMENT;
-                default -> Kind.COMMENT;
-            };
+            case COMMENT -> entity.getComment().getKind() == CommentKind.COMMENT_KIND_INLINE
+                    ? Kind.INLINE_COMMENT : Kind.FOOTER_COMMENT;
             case ATTACHMENT -> Kind.ATTACHMENT;
             default -> null;
         };
@@ -488,6 +553,8 @@ final class ContentInventory {
         spaces.remove(id);
         content.remove(id);
         suspects.remove(id);
+        listedContainers.remove(id);
+        inlineContainers.remove(id);
         Map<String, Kind> own = children.remove(id);
         if (own != null) {
             own.keySet().forEach(child -> {
@@ -506,16 +573,6 @@ final class ContentInventory {
         }
     }
 
-    /** Keeps a deleted id for repair; past a tenth of the id limit the oldest go first. */
-    private void remember(String id, Kind kind) {
-        deleted.remove(id);
-        deleted.put(id, kind);
-        long keep = Math.max(1, settings.maxIds() / 10);
-        while (deleted.size() > keep) {
-            deleted.remove(deleted.firstEntry().getKey());
-        }
-    }
-
     /** Whether {@code id} is known, of any kind. */
     synchronized boolean knows(String id) {
         return spaces.containsKey(id) || content.containsKey(id) || containerOf.containsKey(id);
@@ -526,19 +583,26 @@ final class ContentInventory {
         return suspects.contains(id);
     }
 
-    /** How many ids the inventory tracks: known, suspected and kept for repair. */
+    /** How many ids the inventory tracks. */
     synchronized long size() {
         return (long) spaces.size() + content.size() + containerOf.size() + suspects.size()
-                + deleted.size();
+                + listedContainers.size() + inlineContainers.size() + pendingRepairs.size()
+                + lastRead.size();
+    }
+
+    /** The order of reads: never read first, then the longest ago. */
+    private Comparator<String> byLastRead() {
+        return Comparator.comparingLong(id -> lastRead.getOrDefault(id, -1L));
     }
 
     /**
      * What {@code pass} leads to: the due items (missed by this pass and by
-     * the pass before that checked them), the repairs (items this feed
-     * deleted that this pass lists) and the new suspects. The inventory does
-     * not change until {@link #apply}. When the ids to track would pass
-     * {@link Settings#maxIds}, deletes by absence turn off for this
-     * inventory, its state is dropped and the plan is empty.
+     * the pass before that checked them), the repairs (listed items the
+     * inventory does not know, from its second pass on) and the new
+     * suspects. The inventory does not change until {@link #apply}. When the
+     * ids to track would pass {@link Settings#maxIds}, deletes by absence
+     * turn off for this inventory, its state is dropped and the plan is
+     * empty.
      *
      * @param pass the listings of a pass that ended without a failure
      * @throws IllegalStateException when the pass was not {@linkplain Pass#finish finished}
@@ -549,16 +613,12 @@ final class ContentInventory {
         }
         if (size() + pass.newIds(this) > settings.maxIds()) {
             overLimit = true;
-            spaces.clear();
-            content.clear();
-            children.clear();
-            containerOf.clear();
-            suspects.clear();
-            deleted.clear();
+            clear();
             return new Plan(pass, List.of(), List.of(), Set.of());
         }
         Set<String> nextSuspects = new HashSet<>(suspects);
         List<Candidate> due = new ArrayList<>();
+        List<Candidate> follows = new ArrayList<>();
         Set<String> dueContainers = new HashSet<>();
         for (Map.Entry<String, String> space : new TreeMap<>(spaces).entrySet()) {
             if (check(space.getKey(), pass.spaces.containsKey(space.getKey()), nextSuspects)) {
@@ -587,23 +647,56 @@ final class ContentInventory {
                 if (!container.equals(containerOf.get(id))) {
                     continue;
                 }
-                boolean listed = pass.childIds.contains(id);
+                boolean listed = pass.childIds.containsKey(id);
                 boolean checked = listed || listing != null && (child.getValue()
                         != Kind.INLINE_COMMENT || pass.inlineComplete.contains(container));
                 if (checked && check(id, listed, nextSuspects)) {
                     due.add(new Candidate(id, child.getValue(), "", container, false));
                 } else if (!listed && dueContainers.contains(container)) {
-                    due.add(new Candidate(id, child.getValue(), "", container, true));
+                    follows.add(new Candidate(id, child.getValue(), "", container, true));
                 }
             }
         }
-        List<Repair> repairs = new ArrayList<>();
-        for (Map.Entry<String, Kind> was : deleted.entrySet()) {
-            if (pass.lists(was.getKey(), was.getValue())) {
-                repairs.add(new Repair(was.getKey(), was.getValue()));
-            }
-        }
+        Comparator<Candidate> order = Comparator.<Candidate, String>comparing(Candidate::id,
+                byLastRead()).thenComparing(Candidate::kind).thenComparing(Candidate::id);
+        due.sort(order);
+        due.addAll(follows);
+        List<Repair> repairs = passes == 0 ? List.of() : repairs(pass);
         return new Plan(pass, due, repairs, nextSuspects);
+    }
+
+    /** The listed items the inventory does not know, in the order of last read. */
+    private List<Repair> repairs(Pass pass) {
+        List<Repair> out = new ArrayList<>();
+        pass.spaces.keySet().forEach(id -> {
+            if (!spaces.containsKey(id)) {
+                out.add(new Repair(id, Kind.SPACE));
+            }
+        });
+        pass.content.forEach((id, item) -> {
+            if (!content.containsKey(id)) {
+                out.add(new Repair(id, item.kind()));
+            }
+        });
+        pass.tree.forEach((id, item) -> {
+            if (!content.containsKey(id)) {
+                out.add(new Repair(id, item.kind()));
+            }
+        });
+        pass.childIds.forEach((id, listing) -> {
+            if (containerOf.containsKey(id)) {
+                return;
+            }
+            boolean before = listing.kind() == Kind.INLINE_COMMENT
+                    ? inlineContainers.contains(listing.container())
+                    : listedContainers.contains(listing.container());
+            if (before) {
+                out.add(new Repair(id, listing.kind()));
+            }
+        });
+        out.sort(Comparator.<Repair, String>comparing(Repair::id, byLastRead())
+                .thenComparing(Repair::kind).thenComparing(Repair::id));
+        return out;
     }
 
     /**
@@ -621,31 +714,44 @@ final class ContentInventory {
 
     /**
      * Applies a plan once its confirmed deletes were sent and its repairs
-     * read: the deleted items are forgotten and kept for repair, the items a
-     * read showed to exist are no longer suspects, the held items stay
-     * suspects, and the pass's listings become the known state.
+     * read: the deleted items are forgotten, the items a read showed to exist
+     * are no longer suspects, the held items stay suspects, and the pass's
+     * listings become the known state, except the repairs not done, which
+     * stay unknown so that a later pass reads them.
      */
     synchronized void apply(Plan plan, Outcome outcome) {
         Pass pass = plan.pass();
         lastHeld = outcome.held().size();
-        lastHeldRepairs = outcome.heldRepairs().size();
         if (overLimit) {
             return;
         }
+        passes++;
         suspects.clear();
         suspects.addAll(plan.suspects());
         suspects.removeAll(outcome.existing());
-        for (Candidate item : outcome.deleted()) {
-            forget(item.id());
-            remember(item.id(), item.kind());
-        }
-        outcome.repaired().forEach(deleted::remove);
-        spaces.putAll(pass.spaces);
-        content.putAll(pass.content);
-        content.putAll(pass.tree);
+        outcome.deleted().forEach(item -> forget(item.id()));
+        pendingRepairs.clear();
+        plan.repairs().forEach(repair -> pendingRepairs.add(repair.id()));
+        pendingRepairs.removeAll(outcome.repaired());
+        pass.spaces.forEach((id, key) -> {
+            if (!pendingRepairs.contains(id)) {
+                spaces.put(id, key);
+            }
+        });
+        pass.content.forEach((id, item) -> {
+            if (!pendingRepairs.contains(id)) {
+                content.put(id, item);
+            }
+        });
+        pass.tree.forEach((id, item) -> {
+            if (!pendingRepairs.contains(id)) {
+                content.put(id, item);
+            }
+        });
         for (Map.Entry<String, Map<String, Kind>> listed : pass.children.entrySet()) {
             String container = listed.getKey();
             Map<String, Kind> after = new HashMap<>(listed.getValue());
+            after.keySet().removeAll(pendingRepairs);
             Map<String, Kind> before = children.remove(container);
             if (before != null) {
                 // Known children this listing did not show stay until a check deletes them.
@@ -658,10 +764,26 @@ final class ContentInventory {
                 before.keySet().forEach(id -> containerOf.remove(id, container));
             }
             after.forEach((id, kind) -> learnChild(container, id, kind));
+            if (pass.footerComplete.contains(container)) {
+                listedContainers.add(container);
+            }
+            if (pass.inlineComplete.contains(container)) {
+                inlineContainers.add(container);
+            }
         }
+        for (String id : outcome.read()) {
+            lastRead.put(id, passes);
+        }
+        lastRead.keySet().retainAll(union(suspects, pendingRepairs));
         if (pass.windowLast != null) {
             windowAfter = pass.windowLast;
         }
+    }
+
+    private static Set<String> union(Set<String> a, Set<String> b) {
+        Set<String> both = new HashSet<>(a);
+        both.addAll(b);
+        return both;
     }
 
     /** The window of {@code pass}: see {@link Pass#window}. */
@@ -681,6 +803,15 @@ final class ContentInventory {
         return out;
     }
 
+    /**
+     * Where a pass listed a comment or attachment.
+     *
+     * @param kind what it is
+     * @param container the page or blog post it was listed under
+     */
+    private record Listed(Kind kind, String container) {
+    }
+
     /** The listings of one pass. Thread-safe; the crawler fills it from its workers. */
     final class Pass {
         /** The key of each space listed, by id. */
@@ -691,10 +822,12 @@ final class ContentInventory {
         private final Map<String, Item> tree = new ConcurrentHashMap<>();
         /** The comments and attachments of each page or blog post listed in full. */
         private final Map<String, Map<String, Kind>> children = new ConcurrentHashMap<>();
+        /** The pages and blog posts whose footer comments and attachments were listed. */
+        private final Set<String> footerComplete = ConcurrentHashMap.newKeySet();
         /** The pages and blog posts whose inline comments were listed with every resolution status. */
         private final Set<String> inlineComplete = ConcurrentHashMap.newKeySet();
-        /** Every comment and attachment listed, under any page or blog post. */
-        private final Set<String> childIds = ConcurrentHashMap.newKeySet();
+        /** Every comment and attachment listed, with where. */
+        private final Map<String, Listed> childIds = new ConcurrentHashMap<>();
         /** How many tree listings or tree node reads answered 404. */
         private final AtomicInteger treeMisses = new AtomicInteger();
         private volatile boolean finished;
@@ -742,35 +875,30 @@ final class ContentInventory {
 
         /**
          * Listings of the root comments and attachments of one page or blog
-         * post, in full; {@code inlineInFull} when the inline comments were
-         * listed with every resolution status. A second call for the same
-         * page or blog post adds to the first.
+         * post: {@code footerAndAttachments} when its footer comments and
+         * attachments were listed in full, {@code inlineInFull} when its
+         * inline comments were listed with every resolution status. A second
+         * call for the same page or blog post adds to the first.
          */
         void children(String container, Collection<String> footer, Collection<String> inline,
-                Collection<String> attachments, boolean inlineInFull) {
+                Collection<String> attachments, boolean footerAndAttachments,
+                boolean inlineInFull) {
             Map<String, Kind> listed = new HashMap<>();
             footer.forEach(id -> listed.put(id, Kind.FOOTER_COMMENT));
             inline.forEach(id -> listed.put(id, Kind.INLINE_COMMENT));
             attachments.forEach(id -> listed.put(id, Kind.ATTACHMENT));
-            childIds.addAll(listed.keySet());
+            listed.forEach((id, kind) -> childIds.put(id, new Listed(kind, container)));
             children.merge(container, listed, (a, b) -> {
                 Map<String, Kind> both = new HashMap<>(a);
                 both.putAll(b);
                 return both;
             });
+            if (footerAndAttachments) {
+                footerComplete.add(container);
+            }
             if (inlineInFull) {
                 inlineComplete.add(container);
             }
-        }
-
-        /** Whether this pass listed {@code id} as {@code kind}. */
-        private boolean lists(String id, Kind kind) {
-            return switch (kind) {
-                case SPACE -> spaces.containsKey(id);
-                case PAGE, BLOG_POST -> content.containsKey(id);
-                case WHITEBOARD, DATABASE, FOLDER, EMBED -> tree.containsKey(id);
-                case FOOTER_COMMENT, INLINE_COMMENT, COMMENT, ATTACHMENT -> childIds.contains(id);
-            };
         }
 
         /** How many ids this pass listed that {@code inventory} does not know yet. */
@@ -785,7 +913,7 @@ final class ContentInventory {
             for (String id : tree.keySet()) {
                 count += inventory.content.containsKey(id) ? 0 : 1;
             }
-            for (String id : childIds) {
+            for (String id : childIds.keySet()) {
                 count += inventory.containerOf.containsKey(id) ? 0 : 1;
             }
             return count;
