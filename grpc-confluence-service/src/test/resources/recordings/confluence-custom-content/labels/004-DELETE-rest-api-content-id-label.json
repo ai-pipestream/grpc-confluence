@@ -4,10 +4,10 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/43581441/label",
+    "path" : "/wiki/rest/api/content/43974715/label",
     "query" : [ {
       "name" : "name",
-      "value" : "live-write-6109b598"
+      "value" : "live-write-7cfec426"
     } ],
     "headers" : {
       "accept" : "application/json"

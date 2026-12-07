@@ -4,7 +4,7 @@
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/41320619/label",
+    "path" : "/wiki/rest/api/content/44269634/label",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -14,7 +14,7 @@
     "body" : {
       "json" : [ {
         "prefix" : "global",
-        "name" : "live-watch-6109b598"
+        "name" : "live-watch-7cfec426"
       } ]
     }
   },
@@ -27,9 +27,9 @@
       "json" : {
         "results" : [ {
           "prefix" : "global",
-          "name" : "live-watch-6109b598",
-          "id" : "43974657",
-          "label" : "live-watch-6109b598"
+          "name" : "live-watch-7cfec426",
+          "id" : "43876667",
+          "label" : "live-watch-7cfec426"
         } ],
         "start" : 0,
         "limit" : 200,

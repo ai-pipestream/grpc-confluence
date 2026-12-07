@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/43515912",
+    "path" : "/wiki/api/v2/pages/44335112",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -23,34 +23,34 @@
       "json" : {
         "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "41156776",
+        "parentId" : "43417688",
         "ownerId" : "account-1",
-        "createdAt" : "2026-12-07T15:37:22.895Z",
+        "createdAt" : "2026-12-07T18:21:30.093Z",
         "lastOwnerId" : null,
-        "position" : 875,
+        "position" : 1753,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T15:37:22.895Z",
+          "createdAt" : "2026-12-07T18:21:30.093Z",
           "ncsStepVersion" : "1"
         },
-        "id" : "43515912",
+        "id" : "44335112",
         "spaceId" : "7798786",
-        "status" : "current",
         "body" : {
           "storage" : {
             "representation" : "storage",
             "value" : "<p>mutate a</p>"
           }
         },
-        "title" : "pipestream-live-write-20261207T153607Z-6109b598 mutate a",
+        "status" : "current",
+        "title" : "pipestream-live-write-20261207T182003Z-7cfec426 mutate a",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43515912",
-          "webui" : "/spaces/CLAUDEGRPC/pages/43515912/pipestream-live-write-20261207T153607Z-6109b598+mutate+a",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43515912",
-          "tinyui" : "/x/CACYAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/44335112",
+          "webui" : "/spaces/CLAUDEGRPC/pages/44335112/pipestream-live-write-20261207T182003Z-7cfec426+mutate+a",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/44335112",
+          "tinyui" : "/x/CICkAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

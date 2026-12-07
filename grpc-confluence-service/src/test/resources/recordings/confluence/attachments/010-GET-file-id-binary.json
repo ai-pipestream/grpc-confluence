@@ -4,13 +4,13 @@
   "request" : {
     "method" : "GET",
     "host" : "api.media.atlassian.com",
-    "path" : "/file/c2386d03-72c0-49cd-a669-1b0d45e5e6be/binary",
+    "path" : "/file/0371ffc1-fa78-4aa7-b49d-b6e799a1b620/binary",
     "query" : [ {
       "name" : "client",
       "value" : "6dccb467-4095-4617-b5f0-a97bb96d422a"
     }, {
       "name" : "name",
-      "value" : "pipestream-live-write-20261207T182003Z-7cfec426.bin"
+      "value" : "pipestream-live-write-20261207T160056Z-0faccacc.bin"
     }, {
       "name" : "token",
       "value" : "token-3"

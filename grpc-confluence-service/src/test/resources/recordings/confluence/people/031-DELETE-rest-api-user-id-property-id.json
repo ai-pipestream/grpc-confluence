@@ -4,7 +4,7 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/user/account-1/property/pipestream-live-7cfec426",
+    "path" : "/wiki/rest/api/user/account-1/property/pipestream-live-0faccacc",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"

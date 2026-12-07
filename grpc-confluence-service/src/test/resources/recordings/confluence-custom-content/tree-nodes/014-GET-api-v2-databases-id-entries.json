@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/databases/42369139/entries",
+    "path" : "/wiki/api/v2/databases/44269597/entries",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
@@ -25,7 +25,7 @@
           "status" : 404,
           "code" : "DATABASE_NOT_FOUND",
           "title" : "Database not found",
-          "detail" : "No database with id \"42369139\" exists, or you do not have permission to view it."
+          "detail" : "No database with id \"44269597\" exists, or you do not have permission to view it."
         } ]
       }
     }

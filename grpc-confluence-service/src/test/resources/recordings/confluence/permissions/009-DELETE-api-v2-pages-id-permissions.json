@@ -4,7 +4,7 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/43974715/permissions",
+    "path" : "/wiki/api/v2/pages/43647014/permissions",
     "query" : [ {
       "name" : "allow-self-lockout",
       "value" : "true"

@@ -13,19 +13,19 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "name" : "pipestream-live-write-20261207T153607Z-6109b598 template edited",
+        "name" : "pipestream-live-write-20261207T182003Z-7cfec426 template edited",
         "templateType" : "page",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>edited template of pipestream-live-write-20261207T153607Z-6109b598</p>"
+            "value" : "<p>edited template of pipestream-live-write-20261207T182003Z-7cfec426</p>"
           }
         },
         "description" : "Edited by the live write run",
         "space" : {
-          "key" : "LW6109B598"
+          "key" : "LW7CFEC426"
         },
-        "templateId" : "42467450"
+        "templateId" : "42991946"
       }
     }
   },
@@ -36,19 +36,19 @@
     },
     "body" : {
       "json" : {
-        "templateId" : "42467450",
-        "name" : "pipestream-live-write-20261207T153607Z-6109b598 template edited",
+        "templateId" : "42991946",
+        "name" : "pipestream-live-write-20261207T182003Z-7cfec426 template edited",
         "description" : "Edited by the live write run",
         "space" : {
-          "id" : 42991632,
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/42991632",
-          "key" : "LW6109B598",
-          "alias" : "LW6109B598",
-          "name" : "pipestream-live-write-20261207T153607Z-6109b598 renamed",
+          "id" : 42893395,
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/42893395",
+          "key" : "LW7CFEC426",
+          "alias" : "LW7CFEC426",
+          "name" : "pipestream-live-write-20261207T182003Z-7cfec426 renamed",
           "type" : "global",
           "status" : "current",
           "_expandable" : {
-            "settings" : "/rest/api/space/LW6109B598/settings",
+            "settings" : "/rest/api/space/LW7CFEC426/settings",
             "metadata" : "",
             "identifiers" : "",
             "roles" : "",
@@ -57,14 +57,14 @@
             "description" : "",
             "history" : "",
             "operations" : "",
-            "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LW6109B598",
+            "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LW7CFEC426",
             "permissions" : "",
-            "theme" : "/rest/api/space/LW6109B598/theme",
-            "homepage" : "/rest/api/content/42991738"
+            "theme" : "/rest/api/space/LW7CFEC426/theme",
+            "homepage" : "/rest/api/content/42893501"
           },
           "_links" : {
-            "webui" : "/spaces/LW6109B598",
-            "self" : "https://site-1.example.invalid/wiki/rest/api/space/LW6109B598"
+            "webui" : "/spaces/LW7CFEC426",
+            "self" : "https://site-1.example.invalid/wiki/rest/api/space/LW7CFEC426"
           }
         },
         "labels" : [ ],
@@ -72,13 +72,13 @@
         "editorVersion" : "v2",
         "body" : {
           "storage" : {
-            "value" : "<p>edited template of pipestream-live-write-20261207T153607Z-6109b598</p>",
+            "value" : "<p>edited template of pipestream-live-write-20261207T182003Z-7cfec426</p>",
             "representation" : "storage",
             "embeddedContent" : [ ]
           }
         },
         "_links" : {
-          "self" : "https://site-1.example.invalid/wiki/rest/api/template/42467450",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/template/42991946",
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki"
         }

@@ -4,7 +4,7 @@
   "request" : {
     "method" : "PUT",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/blueprint/instance/41025743",
+    "path" : "/wiki/rest/api/content/blueprint/instance/43384871",
     "query" : [ {
       "name" : "status",
       "value" : "draft"
@@ -19,14 +19,14 @@
         "version" : {
           "number" : 1
         },
-        "title" : "pipestream-live-write-20261207T153607Z-6109b598 shared draft, published",
+        "title" : "pipestream-live-write-20261207T182003Z-7cfec426 shared draft, published",
         "type" : "page",
         "status" : "current",
         "space" : {
           "key" : "CLAUDEGRPC"
         },
         "ancestors" : [ {
-          "id" : "41156776"
+          "id" : "43417688"
         } ]
       }
     }
@@ -38,12 +38,12 @@
     },
     "body" : {
       "json" : {
-        "id" : "41025743",
+        "id" : "43384871",
         "type" : "page",
-        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/41025743",
+        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/43384871",
         "base64EncodedAri" : "opaque-8",
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T153607Z-6109b598 shared draft, published",
+        "title" : "pipestream-live-write-20261207T182003Z-7cfec426 shared draft, published",
         "space" : {
           "id" : 7798786,
           "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/7798786",
@@ -126,7 +126,7 @@
               "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
             }
           },
-          "createdDate" : "2026-12-07T15:37:43.242Z",
+          "createdDate" : "2026-12-07T18:22:06.320Z",
           "_expandable" : {
             "lastUpdated" : "",
             "previousVersion" : "",
@@ -134,7 +134,7 @@
             "nextVersion" : ""
           },
           "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/api/content/41025743/history"
+            "self" : "https://site-1.example.invalid/wiki/rest/api/content/43384871/history"
           }
         },
         "version" : {
@@ -164,21 +164,21 @@
               "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
             }
           },
-          "when" : "2026-12-07T15:37:43.758Z",
+          "when" : "2026-12-07T18:22:06.842Z",
           "friendlyWhen" : "just a moment ago",
           "message" : "",
           "number" : 1,
           "minorEdit" : false,
           "ncsStepVersion" : "1",
           "ncsStepVersionSource" : "ncs-ack",
-          "confRev" : "confluence$content$41025743.5",
+          "confRev" : "confluence$content$43384871.5",
           "contentTypeModified" : false,
           "_expandable" : {
             "collaborators" : "",
-            "content" : "/rest/api/content/41025743"
+            "content" : "/rest/api/content/43384871"
           },
           "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/api/content/41025743/version/1"
+            "self" : "https://site-1.example.invalid/wiki/rest/api/content/43384871/version/1"
           }
         },
         "ancestors" : [ {
@@ -217,39 +217,39 @@
             "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/7798963"
           }
         }, {
-          "id" : "41156776",
+          "id" : "43417688",
           "type" : "page",
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/41156776",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/43417688",
           "base64EncodedAri" : "opaque-10",
           "status" : "current",
-          "title" : "pipestream-live-write-20261207T153607Z-6109b598",
+          "title" : "pipestream-live-write-20261207T182003Z-7cfec426",
           "macroRenderedOutput" : { },
           "extensions" : {
-            "position" : 1316
+            "position" : 1773
           },
           "_expandable" : {
             "container" : "/rest/api/space/CLAUDEGRPC",
             "metadata" : "",
-            "restrictions" : "/rest/api/content/41156776/restriction/byOperation",
-            "history" : "/rest/api/content/41156776/history",
+            "restrictions" : "/rest/api/content/43417688/restriction/byOperation",
+            "history" : "/rest/api/content/43417688/history",
             "body" : "",
             "version" : "",
-            "descendants" : "/rest/api/content/41156776/descendant",
+            "descendants" : "/rest/api/content/43417688/descendant",
             "space" : "/rest/api/space/CLAUDEGRPC",
             "childTypes" : "",
             "schedulePublishInfo" : "",
             "operations" : "",
             "schedulePublishDate" : "",
-            "children" : "/rest/api/content/41156776/child",
+            "children" : "/rest/api/content/43417688/child",
             "ancestors" : "",
             "draftVersion" : ""
           },
           "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/api/content/41156776",
-            "tinyui" : "/x/qAB0Ag",
-            "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41156776",
-            "webui" : "/spaces/CLAUDEGRPC/pages/41156776/pipestream-live-write-20261207T153607Z-6109b598",
-            "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41156776"
+            "self" : "https://site-1.example.invalid/wiki/rest/api/content/43417688",
+            "tinyui" : "/x/WICWAg",
+            "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43417688",
+            "webui" : "/spaces/CLAUDEGRPC/pages/43417688/pipestream-live-write-20261207T182003Z-7cfec426",
+            "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43417688"
           }
         } ],
         "container" : {
@@ -315,7 +315,7 @@
             "representation" : "storage",
             "embeddedContent" : [ ],
             "_expandable" : {
-              "content" : "/rest/api/content/41025743"
+              "content" : "/rest/api/content/43384871"
             }
           },
           "_expandable" : {
@@ -331,7 +331,7 @@
           }
         },
         "extensions" : {
-          "position" : 4221
+          "position" : 5400
         },
         "_expandable" : {
           "childTypes" : "",
@@ -339,18 +339,18 @@
           "metadata" : "",
           "operations" : "",
           "schedulePublishDate" : "",
-          "children" : "/rest/api/content/41025743/child",
-          "restrictions" : "/rest/api/content/41025743/restriction/byOperation",
+          "children" : "/rest/api/content/43384871/child",
+          "restrictions" : "/rest/api/content/43384871/restriction/byOperation",
           "draftVersion" : "",
-          "descendants" : "/rest/api/content/41025743/descendant"
+          "descendants" : "/rest/api/content/43384871/descendant"
         },
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41025743",
-          "webui" : "/spaces/CLAUDEGRPC/pages/41025743/pipestream-live-write-20261207T153607Z-6109b598+shared+draft+published",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41025743",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43384871",
+          "webui" : "/spaces/CLAUDEGRPC/pages/43384871/pipestream-live-write-20261207T182003Z-7cfec426+shared+draft+published",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43384871",
           "context" : "/wiki",
-          "self" : "https://site-1.example.invalid/wiki/rest/api/content/41025743",
-          "tinyui" : "/x/zwByAg",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/content/43384871",
+          "tinyui" : "/x/JwCWAg",
           "collection" : "/rest/api/content",
           "base" : "https://site-1.example.invalid/wiki"
         }

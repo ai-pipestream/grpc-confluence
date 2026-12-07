@@ -15,8 +15,8 @@
       "json" : {
         "spaceId" : "7798786",
         "status" : "draft",
-        "title" : "pipestream-live-write-20261207T153607Z-6109b598 shared draft",
-        "parentId" : "41156776",
+        "title" : "pipestream-live-write-20261207T182003Z-7cfec426 shared draft",
+        "parentId" : "43417688",
         "body" : {
           "representation" : "storage",
           "value" : "<p>a draft to publish</p>"
@@ -33,19 +33,19 @@
       "json" : {
         "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "41156776",
+        "parentId" : "43417688",
         "ownerId" : "account-1",
+        "createdAt" : "2026-12-07T18:22:06.320Z",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T15:37:43.242Z",
-        "position" : 4221,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T15:37:43.242Z",
+          "createdAt" : "2026-12-07T18:22:06.320Z",
           "ncsStepVersion" : "1"
         },
+        "position" : 5400,
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
@@ -54,13 +54,13 @@
           }
         },
         "status" : "draft",
-        "title" : "pipestream-live-write-20261207T153607Z-6109b598 shared draft",
-        "id" : "41025743",
+        "title" : "pipestream-live-write-20261207T182003Z-7cfec426 shared draft",
+        "id" : "43384871",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41025743?draftShareId=f8f655f6-ad17-404d-82f2-542ec0879aa2",
-          "webui" : "/pages/resumedraft.action?draftId=41025743&draftShareId=f8f655f6-ad17-404d-82f2-542ec0879aa2",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41025743?draftShareId=f8f655f6-ad17-404d-82f2-542ec0879aa2",
-          "tinyui" : "/x/zwByAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43384871?draftShareId=6dfefa50-526c-4ef1-a627-143bd3defe78",
+          "webui" : "/pages/resumedraft.action?draftId=43384871&draftShareId=6dfefa50-526c-4ef1-a627-143bd3defe78",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43384871?draftShareId=6dfefa50-526c-4ef1-a627-143bd3defe78",
+          "tinyui" : "/x/JwCWAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

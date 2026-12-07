@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/contentbody/convert/async/account-1_-38347555_1796657870413",
+    "path" : "/wiki/rest/api/contentbody/convert/async/account-1_-806851169_1796667732491",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,9 +18,10 @@
     },
     "body" : {
       "json" : {
-        "renderTaskId" : "account-1_-38347555_1796657870413",
-        "status" : "WORKING",
-        "representation" : "export_view",
+        "renderTaskId" : "account-1_-806851169_1796667732491",
+        "status" : "COMPLETED",
+        "value" : "<p>conversion of <strong>pipestream-live-write-20261207T182003Z-7cfec426</strong></p>",
+        "representation" : "view",
         "embeddedContent" : [ ],
         "_expandable" : {
           "mediaToken" : ""

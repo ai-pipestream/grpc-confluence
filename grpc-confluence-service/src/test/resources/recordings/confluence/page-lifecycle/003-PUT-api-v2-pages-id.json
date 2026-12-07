@@ -4,7 +4,7 @@
   "request" : {
     "method" : "PUT",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/43974715",
+    "path" : "/wiki/api/v2/pages/43647014",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -13,12 +13,12 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "id" : "43974715",
+        "id" : "43647014",
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T182003Z-7cfec426 storage",
+        "title" : "pipestream-live-write-20261207T160056Z-0faccacc storage",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>Updated body pipestream-live-write-20261207T182003Z-7cfec426 inlinetarget</p>"
+          "value" : "<p>Updated body pipestream-live-write-20261207T160056Z-0faccacc inlinetarget</p>"
         },
         "version" : {
           "number" : 2,
@@ -34,36 +34,36 @@
     },
     "body" : {
       "json" : {
-        "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "43417688",
+        "parentType" : "page",
+        "parentId" : "43155469",
         "ownerId" : "account-1",
-        "createdAt" : "2026-12-07T18:20:08.485Z",
+        "createdAt" : "2026-12-07T16:00:59.924Z",
         "lastOwnerId" : null,
-        "position" : 964,
         "version" : {
           "number" : 2,
           "message" : "live write update",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T18:20:09.383Z",
+          "createdAt" : "2026-12-07T16:01:00.622Z",
           "ncsStepVersion" : "1"
         },
+        "position" : 629,
+        "id" : "43647014",
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Updated body pipestream-live-write-20261207T182003Z-7cfec426 inlinetarget</p>"
+            "value" : "<p>Updated body pipestream-live-write-20261207T160056Z-0faccacc inlinetarget</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T182003Z-7cfec426 storage",
-        "id" : "43974715",
+        "title" : "pipestream-live-write-20261207T160056Z-0faccacc storage",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43974715",
-          "webui" : "/spaces/CLAUDEGRPC/pages/43974715/pipestream-live-write-20261207T182003Z-7cfec426+storage",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43974715",
-          "tinyui" : "/x/OwCfAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43647014",
+          "webui" : "/spaces/CLAUDEGRPC/pages/43647014/pipestream-live-write-20261207T160056Z-0faccacc+storage",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43647014",
+          "tinyui" : "/x/JgCaAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

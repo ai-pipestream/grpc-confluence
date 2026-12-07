@@ -13,10 +13,10 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "pageId" : "43974715",
+        "pageId" : "43647014",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>inline pipestream-live-write-20261207T182003Z-7cfec426</p>"
+          "value" : "<p>inline pipestream-live-write-20261207T160056Z-0faccacc</p>"
         },
         "inlineCommentProperties" : {
           "textSelection" : "inlinetarget",
@@ -30,37 +30,37 @@
     "status" : 201,
     "headers" : {
       "content-type" : "application/json",
-      "location" : "/wiki/api/v2/inline-comments/43516003"
+      "location" : "/wiki/api/v2/inline-comments/43941936"
     },
     "body" : {
       "json" : {
-        "id" : "43516003",
+        "id" : "43941936",
         "status" : "current",
-        "title" : "Re: pipestream-live-write-20261207T182003Z-7cfec426 retitled",
-        "pageId" : "43974715",
+        "title" : "Re: pipestream-live-write-20261207T160056Z-0faccacc retitled",
+        "pageId" : "43647014",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T18:20:46.145Z",
+          "createdAt" : "2026-12-07T16:01:30.186Z",
           "contributorIds" : [ ]
         },
         "resolutionStatus" : "open",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>inline pipestream-live-write-20261207T182003Z-7cfec426</p>"
+            "value" : "<p>inline pipestream-live-write-20261207T160056Z-0faccacc</p>"
           }
         },
         "properties" : {
-          "inlineMarkerRef" : "46b154f4-81f6-427e-a2fc-3870544dfc5e",
+          "inlineMarkerRef" : "6273b302-4df9-45f9-8334-77638be3076c",
           "inlineOriginalSelection" : "inlinetarget",
           "inline-original-selection" : "inlinetarget",
-          "inline-marker-ref" : "46b154f4-81f6-427e-a2fc-3870544dfc5e"
+          "inline-marker-ref" : "6273b302-4df9-45f9-8334-77638be3076c"
         },
         "_links" : {
-          "webui" : "/spaces/CLAUDEGRPC/pages/43974715/pipestream-live-write-20261207T182003Z-7cfec426+retitled?focusedCommentId=43516003",
+          "webui" : "/spaces/CLAUDEGRPC/pages/43647014/pipestream-live-write-20261207T160056Z-0faccacc+retitled?focusedCommentId=43941936",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

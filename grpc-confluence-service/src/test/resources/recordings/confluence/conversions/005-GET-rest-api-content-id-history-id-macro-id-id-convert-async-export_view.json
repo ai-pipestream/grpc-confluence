@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/44040244/history/1/macro/id/686b2340-0365-439a-be96-b4b7d947d053/convert/async/export_view",
+    "path" : "/wiki/rest/api/content/43614281/history/1/macro/id/81b302b0-a1cb-40c1-9d06-8530075e0064/convert/async/export_view",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,7 +18,7 @@
     },
     "body" : {
       "json" : {
-        "asyncId" : "account-1_837013563_1796667729839"
+        "asyncId" : "account-1_54883029_1796659347056"
       }
     }
   }

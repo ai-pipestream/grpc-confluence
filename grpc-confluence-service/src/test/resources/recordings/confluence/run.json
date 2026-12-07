@@ -1,9 +1,9 @@
 {
   "baseUrl" : "https://site-1.example.invalid/wiki",
   "spaceKey" : "CLAUDEGRPC",
-  "run" : "pipestream-live-write-20261207T182003Z-7cfec426",
+  "run" : "pipestream-live-write-20261207T160056Z-0faccacc",
   "admin" : true,
-  "customContentType" : "forge:d16971ce-921a-40d5-a97b-84b84a4cbfe1:b5506979-43d3-4c0e-9bd5-60f77934bdf3:pipestream-record",
+  "customContentType" : null,
   "inviteEmail" : null,
   "outcomes" : [ {
     "rpc" : "CreatePage",
@@ -180,19 +180,15 @@
   }, {
     "rpc" : "CreateCustomContent",
     "step" : "CreateCustomContent",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "ListCustomContent",
-    "step" : "ListCustomContent [type, page]",
-    "outcome" : "PASS"
+    "outcome" : "SKIPPED"
   }, {
     "rpc" : "UpdateCustomContent",
     "step" : "UpdateCustomContent",
-    "outcome" : "PASS"
+    "outcome" : "SKIPPED"
   }, {
     "rpc" : "DeleteCustomContent",
-    "step" : "DeleteCustomContent (trash, then purge)",
-    "outcome" : "PASS"
+    "step" : "DeleteCustomContent",
+    "outcome" : "SKIPPED"
   }, {
     "rpc" : "CreateFolder",
     "step" : "CreateFolder",
@@ -511,12 +507,12 @@
     "outcome" : "SKIPPED"
   }, {
     "rpc" : "SetAuditRetentionPeriod",
-    "step" : "SetAuditRetentionPeriod (to its current value)",
-    "outcome" : "PASS"
+    "step" : "SetAuditRetentionPeriod",
+    "outcome" : "SKIPPED"
   }, {
     "rpc" : "CreateAuditRecord",
     "step" : "CreateAuditRecord",
-    "outcome" : "PASS"
+    "outcome" : "SKIPPED"
   } ],
   "scenarios" : [ "setup", "pages-adf", "page-lifecycle", "labels", "content-properties", "comments", "attachments", "permissions", "classification", "tasks-redaction", "space-properties", "blog-posts", "custom-content", "tree-nodes", "mutate", "delete-purge", "content-states", "versions", "attachment-properties", "page-tree", "people", "conversions", "tenant", "cleanup" ]
 }

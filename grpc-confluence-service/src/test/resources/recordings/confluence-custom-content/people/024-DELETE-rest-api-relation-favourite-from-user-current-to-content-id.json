@@ -4,7 +4,7 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/relation/favourite/from/user/current/to/content/41320619",
+    "path" : "/wiki/rest/api/relation/favourite/from/user/current/to/content/44269634",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"

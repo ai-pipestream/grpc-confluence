@@ -4,7 +4,7 @@
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/user/watch/label/live-watch-7cfec426",
+    "path" : "/wiki/rest/api/user/watch/label/live-watch-0faccacc",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",

@@ -1,7 +1,7 @@
 {
   "baseUrl" : "https://site-1.example.invalid/wiki",
   "spaceKey" : "CLAUDEGRPC",
-  "run" : "pipestream-live-write-20261207T153607Z-6109b598",
+  "run" : "pipestream-live-write-20261207T182003Z-7cfec426",
   "admin" : true,
   "customContentType" : "forge:d16971ce-921a-40d5-a97b-84b84a4cbfe1:b5506979-43d3-4c0e-9bd5-60f77934bdf3:pipestream-record",
   "inviteEmail" : null,
@@ -511,12 +511,12 @@
     "outcome" : "SKIPPED"
   }, {
     "rpc" : "SetAuditRetentionPeriod",
-    "step" : "SetAuditRetentionPeriod",
-    "outcome" : "SKIPPED"
+    "step" : "SetAuditRetentionPeriod (to its current value)",
+    "outcome" : "PASS"
   }, {
     "rpc" : "CreateAuditRecord",
     "step" : "CreateAuditRecord",
-    "outcome" : "SKIPPED"
+    "outcome" : "PASS"
   } ],
   "scenarios" : [ "setup", "pages-adf", "page-lifecycle", "labels", "content-properties", "comments", "attachments", "permissions", "classification", "tasks-redaction", "space-properties", "blog-posts", "custom-content", "tree-nodes", "mutate", "delete-purge", "content-states", "versions", "attachment-properties", "page-tree", "people", "conversions", "tenant", "cleanup" ]
 }

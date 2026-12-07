@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/attachments/att43614381",
+    "path" : "/wiki/api/v2/attachments/att43417636",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -19,27 +19,27 @@
     "body" : {
       "json" : {
         "mediaTypeDescription" : "Text File",
-        "webuiLink" : "/pages/viewpageattachments.action?pageId=43974715&preview=%2F43974715%2F43614381%2Fpipestream-live-write-20261207T182003Z-7cfec426-renamed.txt",
-        "downloadLink" : "/rest/api/content/43974715/child/attachment/att43614381/download",
-        "createdAt" : "2026-12-07T18:21:38.756Z",
+        "webuiLink" : "/pages/viewpageattachments.action?pageId=43647014&preview=%2F43647014%2F43417636%2Fpipestream-live-write-20261207T160056Z-0faccacc-renamed.txt",
+        "fileId" : "cb18320a-c410-4d46-9cc8-6cfc1a3a80e7",
+        "downloadLink" : "/rest/api/content/43647014/child/attachment/att43417636/download",
+        "createdAt" : "2026-12-07T16:02:12.113Z",
+        "comment" : "renamed by the live write run",
         "version" : {
           "number" : 1,
           "message" : "renamed by the live write run",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T18:21:39.750Z"
+          "createdAt" : "2026-12-07T16:02:13.012Z"
         },
-        "id" : "att43614381",
-        "comment" : "renamed by the live write run",
-        "pageId" : "43974715",
+        "id" : "att43417636",
         "mediaType" : "text/plain",
-        "fileId" : "c65683bf-3997-4bb4-ac4b-c1b6d148cf9b",
+        "pageId" : "43647014",
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T182003Z-7cfec426-renamed.txt",
+        "title" : "pipestream-live-write-20261207T160056Z-0faccacc-renamed.txt",
         "fileSize" : 70,
         "_links" : {
-          "download" : "/rest/api/content/43974715/child/attachment/att43614381/download",
-          "webui" : "/pages/viewpageattachments.action?pageId=43974715&preview=%2F43974715%2F43614381%2Fpipestream-live-write-20261207T182003Z-7cfec426-renamed.txt",
+          "download" : "/rest/api/content/43647014/child/attachment/att43417636/download",
+          "webui" : "/pages/viewpageattachments.action?pageId=43647014&preview=%2F43647014%2F43417636%2Fpipestream-live-write-20261207T160056Z-0faccacc-renamed.txt",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

@@ -4,7 +4,7 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/43483205/state",
+    "path" : "/wiki/rest/api/content/44007453/state",
     "query" : [ {
       "name" : "status",
       "value" : "current"
@@ -21,7 +21,7 @@
     },
     "body" : {
       "json" : {
-        "lastUpdated" : "2026-12-07T18:21:35.608Z"
+        "lastUpdated" : "2026-12-07T16:02:09.525Z"
       }
     }
   }
