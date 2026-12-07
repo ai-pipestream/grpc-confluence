@@ -118,6 +118,20 @@ class RecordingScrubberTest {
     }
 
     @Test
+    void anAccountIdInAUrlBecomesItsPlaceholder() throws Exception {
+        RecordingScrubber scrubber = new RecordingScrubber();
+        String encoded = ACCOUNT.replace(":", "%3A");
+        JsonNode out = scrubber.scrub(json("{\"accountId\":\"" + ACCOUNT + "\","
+                + "\"self\":\"/wiki/rest/api/user/memberof?accountId=" + encoded + "\"}"));
+
+        assertThat(out.path("self").asString())
+                .isEqualTo("/wiki/rest/api/user/memberof?accountId=account-1");
+        assertThat(scrubber.scrub("user%3D%22" + ACCOUNT.replace(":", "%3a") + "%22"))
+                .isEqualTo("user%3D%22account-1%22");
+        assertThat(RecordingScrubber.leaks("accountId=" + encoded)).containsExactly("account id");
+    }
+
+    @Test
     void leaksNamesWhatAScrubMustRemove() {
         assertThat(RecordingScrubber.leaks("https://acme.atlassian.net/wiki")).contains("site hostname");
         assertThat(RecordingScrubber.leaks("mail ada@acme.example")).containsExactly("email address");

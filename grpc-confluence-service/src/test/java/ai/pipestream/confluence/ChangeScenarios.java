@@ -17,12 +17,16 @@ import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
@@ -36,8 +40,15 @@ final class ChangeScenarios {
 
     /** How long a live step waits for Forge to queue an event. */
     static final Duration EVENT_WAIT = Duration.ofMinutes(6);
+    /** How long a live step waits for an event whose delivery is not known; none ends the step as LOST. */
+    static final Duration UNSURE_WAIT = Duration.ofMinutes(3);
     /** How long a step waits for a drain or a streamed change. */
     static final Duration STREAM_WAIT = Duration.ofMinutes(2);
+    /** How long a step waits for one pass of a stream. */
+    static final Duration PASS_WAIT = Duration.ofMinutes(5);
+    /** Most passes a step runs while the site's search index or listings catch up. */
+    private static final int MAX_PASSES = 12;
+    private static final Duration PASS_PAUSE = Duration.ofSeconds(10);
     /** Page updates queued at once by the backlog step; more than one take answers. */
     static final int BACKLOG = 105;
     /** How long the Forge app keeps an uncollected event. */
@@ -57,8 +68,13 @@ final class ChangeScenarios {
 
     /** Where queued events come from: live waits for Forge, replay does nothing. */
     interface Events {
-        /** Live: waits until an event matching {@code match} is queued. */
-        void await(Predicate<ConfluenceEvent> match) throws Exception;
+        /** Live: waits until an event matching {@code match} is queued, at most {@link #EVENT_WAIT}. */
+        default void await(Predicate<ConfluenceEvent> match) throws Exception {
+            await(match, EVENT_WAIT);
+        }
+
+        /** Live: waits until an event matching {@code match} is queued, at most {@code wait}. */
+        void await(Predicate<ConfluenceEvent> match, Duration wait) throws Exception;
 
         /** Live: waits until at least {@code count} events are queued. */
         void awaitQueued(int count) throws Exception;
@@ -110,7 +126,9 @@ final class ChangeScenarios {
         WHITEBOARD("whiteboard", ContentType.CONTENT_TYPE_WHITEBOARD,
                 ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_WHITEBOARD),
         DATABASE("database", ContentType.CONTENT_TYPE_DATABASE,
-                ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_DATABASE);
+                ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_DATABASE),
+        SMART_LINK("Smart Link", ContentType.CONTENT_TYPE_SMART_LINK,
+                ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_EMBED);
 
         private final String kind;
         private final ContentType type;
@@ -135,6 +153,8 @@ final class ChangeScenarios {
     private final ForgeEventQueue queue;
     private final ConfluenceChangeGrpcService second;
     private final WatchedChanges secondWatched;
+    private final ConfluenceChangeGrpcService passes;
+    private final ExchangeTape tape;
     private final List<Row> rows = new ArrayList<>();
     private final List<Runnable> cleanups = new ArrayList<>();
     private final Map<String, ForgeEventQueue.Queued> allTaken = new LinkedHashMap<>();
@@ -161,6 +181,26 @@ final class ChangeScenarios {
     private String groupId;
     private boolean groupDeleted;
     private final String groupName;
+    private final String labelName;
+    private Label label;
+    private boolean labelRemoved;
+    private int attachmentVersion;
+    private boolean blogRestricted;
+    private boolean blogUnrestricted;
+    private boolean blogRestored;
+    private Page liveDoc;
+    private boolean rolesSet;
+    private Page keptPage;
+    private Page purgedPage;
+    private Page trashedPage;
+    private Comment keptComment;
+    private Comment removedComment;
+    private Attachment keptAttachment;
+    private Attachment removedAttachment;
+    private String removedFolderId;
+    private String passCursor;
+    private boolean absenceChecked;
+    private boolean absenceDeleted;
 
     /**
      * The steps of one run.
@@ -173,13 +213,19 @@ final class ChangeScenarios {
      * @param events where queued events come from
      * @param queue the event queue of {@code service}
      * @param second a second change service that collects from the same queue
+     * @param passes a change service without an event queue, for the steps that run passes
+     * @param tape the tape the exchanges go through
      */
     ChangeScenarios(ManagedChannel channel, ConfluenceChangeGrpcService service, String spaceKey,
             String run, boolean memberSteps, Events events, ForgeEventQueue queue,
-            ConfluenceChangeGrpcService second) {
+            ConfluenceChangeGrpcService second, ConfluenceChangeGrpcService passes,
+            ExchangeTape tape) {
         this.channel = channel;
         this.memberSteps = memberSteps;
         this.groupName = run + "-group";
+        this.labelName = "lc-" + run.substring(run.length() - 8).toLowerCase(Locale.ROOT);
+        this.passes = passes;
+        this.tape = tape;
         this.confluence = ConfluenceServiceGrpc.newBlockingStub(channel);
         this.changes = ConfluenceChangeServiceGrpc.newStub(channel);
         this.service = service;
@@ -208,6 +254,12 @@ final class ChangeScenarios {
                 new Scenario("05-update-page", "UpdatePage", this::updatePage),
                 new Scenario("06-updated-event", "page updated event resolved", () -> contentEvent(
                         pageObject, ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_UPDATED, 2)),
+                new Scenario("06a-add-label", "AddLabels (page)", this::addLabel),
+                new Scenario("06b-label-added-event", "label added event resolved",
+                        this::labelAddedEvent),
+                new Scenario("06c-remove-label", "RemoveLabel (page)", this::removeLabel),
+                new Scenario("06d-label-removed-event", "label removed event resolved",
+                        this::labelRemovedEvent),
                 new Scenario("07-move-page", "UpdatePage (new parent)", this::movePage),
                 new Scenario("08-moved-event", "page moved event resolved", this::movedEvent),
                 new Scenario("08a-copy-page", "CopyPage", this::copyPage),
@@ -231,6 +283,10 @@ final class ChangeScenarios {
                 new Scenario("15-upload-attachment", "UploadAttachment", this::uploadAttachment),
                 new Scenario("16-attachment-created-event", "attachment created event resolved",
                         this::attachmentCreatedEvent),
+                new Scenario("16a-update-attachment", "UploadAttachment (new version of the file)",
+                        this::updateAttachment),
+                new Scenario("16b-attachment-updated-event", "attachment updated event resolved",
+                        this::attachmentUpdatedEvent),
                 new Scenario("17-trash-attachment", "DeleteAttachment (trash)",
                         () -> deleteAttachment(false)),
                 new Scenario("18-attachment-trashed-event", "attachment trashed event resolved",
@@ -246,7 +302,10 @@ final class ChangeScenarios {
                         this::unrestrictPage),
                 new Scenario("24-unrestricted-event", "page permissions event drops the permission",
                         this::unrestrictedEvent),
-                new Scenario("24a-restrict-folder", "CreateFolder, AddContentPermissions (folder)",
+                new Scenario("24a-create-folder", "CreateFolder", () -> createItem(Item.FOLDER)),
+                new Scenario("24a1-folder-created-event", "folder created event resolved",
+                        () -> itemCreatedEvent(Item.FOLDER)),
+                new Scenario("24a2-restrict-folder", "AddContentPermissions (folder)",
                         () -> restrictItem(Item.FOLDER)),
                 new Scenario("24b-folder-restricted-event", "folder permissions event carries the permission",
                         () -> itemRestrictedEvent(Item.FOLDER)),
@@ -255,8 +314,11 @@ final class ChangeScenarios {
                 new Scenario("24d-folder-unrestricted-event",
                         "folder permissions event drops the permission",
                         () -> itemUnrestrictedEvent(Item.FOLDER)),
-                new Scenario("24e-restrict-whiteboard",
-                        "CreateWhiteboard, AddContentPermissions (whiteboard)",
+                new Scenario("24e-create-whiteboard", "CreateWhiteboard",
+                        () -> createItem(Item.WHITEBOARD)),
+                new Scenario("24e1-whiteboard-created-event", "whiteboard created event resolved",
+                        () -> itemCreatedEvent(Item.WHITEBOARD)),
+                new Scenario("24e2-restrict-whiteboard", "AddContentPermissions (whiteboard)",
                         () -> restrictItem(Item.WHITEBOARD)),
                 new Scenario("24f-whiteboard-restricted-event",
                         "whiteboard permissions event carries the permission",
@@ -266,7 +328,10 @@ final class ChangeScenarios {
                 new Scenario("24h-whiteboard-unrestricted-event",
                         "whiteboard permissions event drops the permission",
                         () -> itemUnrestrictedEvent(Item.WHITEBOARD)),
-                new Scenario("24i-restrict-database", "CreateDatabase, AddContentPermissions (database)",
+                new Scenario("24i-create-database", "CreateDatabase", () -> createItem(Item.DATABASE)),
+                new Scenario("24i1-database-created-event", "database created event resolved",
+                        () -> itemCreatedEvent(Item.DATABASE)),
+                new Scenario("24i2-restrict-database", "AddContentPermissions (database)",
                         () -> restrictItem(Item.DATABASE)),
                 new Scenario("24j-database-restricted-event",
                         "database permissions event carries the permission",
@@ -276,6 +341,10 @@ final class ChangeScenarios {
                 new Scenario("24l-database-unrestricted-event",
                         "database permissions event drops the permission",
                         () -> itemUnrestrictedEvent(Item.DATABASE)),
+                new Scenario("24m-create-smart-link", "CreateSmartLink",
+                        () -> createItem(Item.SMART_LINK)),
+                new Scenario("24n-smart-link-created-event", "Smart Link created event resolved",
+                        () -> itemCreatedEvent(Item.SMART_LINK)),
                 new Scenario("25-complete-task", "UpdateTask (complete)", this::completeTask),
                 new Scenario("26-task-event", "task updated event resolved", this::taskEvent),
                 new Scenario("27-create-blog", "CreateBlogPost", this::createBlog),
@@ -284,13 +353,27 @@ final class ChangeScenarios {
                 new Scenario("29-update-blog", "UpdateBlogPost", this::updateBlog),
                 new Scenario("30-blog-updated-event", "blog post updated event resolved",
                         () -> contentEvent(blogObject, ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_UPDATED, 2)),
+                new Scenario("30a-restrict-blog", "AddContentPermissions (blog post)",
+                        this::restrictBlog),
+                new Scenario("30b-blog-restricted-event",
+                        "blog post permissions event carries the permission",
+                        this::blogRestrictedEvent),
+                new Scenario("30c-unrestrict-blog", "DeleteContentPermissions (blog post)",
+                        this::unrestrictBlog),
+                new Scenario("30d-blog-unrestricted-event",
+                        "blog post permissions event drops the permission",
+                        this::blogUnrestrictedEvent),
                 new Scenario("31-blog-comment", "CreateFooterComment (blog post)", this::blogComment),
                 new Scenario("32-blog-comment-event", "blog comment event re-reads the blog post",
                         this::blogCommentEvent),
                 new Scenario("33-trash-blog", "DeleteBlogPost (trash)", () -> deleteBlog(false)),
                 new Scenario("34-blog-trashed-event", "blog post trashed event resolved",
                         () -> goneEvent(blogObject, ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_TRASHED)),
-                new Scenario("35-purge-blog", "DeleteBlogPost (purge)", () -> deleteBlog(true)),
+                new Scenario("34a-restore-blog", "UpdateBlogPost (restore from trash)",
+                        this::restoreBlog),
+                new Scenario("34b-blog-restored-event", "blog post restored event resolved",
+                        this::blogRestoredEvent),
+                new Scenario("35-purge-blog", "DeleteBlogPost (purge)", this::purgeBlog),
                 new Scenario("36-blog-deleted-event", "blog post deleted event resolved",
                         () -> goneEvent(blogObject, ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_DELETED)),
                 new Scenario("37-backlog", "backlog of " + BACKLOG + " page updates", this::backlog),
@@ -302,9 +385,34 @@ final class ChangeScenarios {
                 new Scenario("42-purge-page", "DeletePage (purge)", this::purgePage),
                 new Scenario("43-deleted-event", "page deleted event resolved",
                         () -> goneEvent(pageObject, ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_DELETED)),
+                new Scenario("43a-create-live-doc", "CreatePage (live doc)", this::createLiveDoc),
+                new Scenario("43b-live-doc-event", "live doc created event resolved",
+                        this::liveDocEvent),
                 new Scenario("44-create-space", "CreateSpace (own throwaway space)", this::createSpace),
                 new Scenario("45-space-created-event", "space created event resolved",
                         this::spaceCreatedEvent),
+                new Scenario("45a-space-roles",
+                        "SetSpaceRoleAssignments (own throwaway space, re-sets one assignment)",
+                        this::setSpaceRoles),
+                new Scenario("45b-space-permissions-event", "space permissions event resolved",
+                        this::spacePermissionsEvent),
+                new Scenario("45c-pass-setup",
+                        "CreatePage, CreateFooterComment, UploadAttachment, CreateFolder (own space)",
+                        this::passSetup),
+                new Scenario("45d-cql-pass",
+                        "WatchChanges pass without the event queue: the CQL step finds a new comment"
+                                + " and attachment",
+                        this::cqlPass),
+                new Scenario("45e-absence-first-miss",
+                        "pass after deletes: nothing is deleted on the first miss",
+                        this::absenceFirstMiss),
+                new Scenario("45f-absence-deletes",
+                        "pass after the second miss: deletes by absence, each confirmed by a read",
+                        this::absenceDeletes),
+                new Scenario("45g-absence-repair",
+                        "pass after a restore: the page deleted by absence is read again and sent",
+                        this::absenceRepair),
+                new Scenario("45h-search", "SearchContent, SearchUsers", this::search),
                 new Scenario("46-delete-space", "DeleteSpace (own throwaway space)", this::deleteSpace),
                 new Scenario("47-space-deleted-event", "space deleted event resolved",
                         this::spaceDeletedEvent),
@@ -1000,7 +1108,7 @@ final class ChangeScenarios {
         return ContentRef.newBuilder().setType(item.type).setId(items.get(item)).build();
     }
 
-    private String restrictItem(Item item) {
+    private String createItem(Item item) {
         String title = run + " " + item.kind;
         String id = switch (item) {
             case FOLDER -> stub().createFolder(CreateFolderRequest.newBuilder().setSpaceId(space.getId())
@@ -1011,7 +1119,11 @@ final class ChangeScenarios {
             case DATABASE -> stub().createDatabase(CreateDatabaseRequest.newBuilder()
                     .setSpaceId(space.getId()).setParentId(parent.getId()).setTitle(title).build())
                     .getDatabase().getId();
+            case SMART_LINK -> stub().createSmartLink(CreateSmartLinkRequest.newBuilder()
+                    .setSpaceId(space.getId()).setParentId(parent.getId()).setTitle(title)
+                    .setEmbedUrl("https://www.atlassian.com/").build()).getSmartLink().getId();
         };
+        check(!id.isEmpty(), "the " + item.kind + " answered no id");
         items.put(item, id);
         cleanups.add(() -> {
             try {
@@ -1021,6 +1133,8 @@ final class ChangeScenarios {
                             .setId(id).build());
                     case DATABASE -> stub().deleteDatabase(DeleteDatabaseRequest.newBuilder().setId(id)
                             .build());
+                    case SMART_LINK -> stub().deleteSmartLink(DeleteSmartLinkRequest.newBuilder()
+                            .setId(id).build());
                 }
             } catch (StatusRuntimeException e) {
                 if (e.getStatus().getCode() != Status.Code.NOT_FOUND) {
@@ -1028,6 +1142,37 @@ final class ChangeScenarios {
                 }
             }
         });
+        return item.kind + " " + id;
+    }
+
+    /** A created folder, whiteboard, database or Smart Link is read and sent. */
+    private String itemCreatedEvent(Item item) throws Exception {
+        String id = items.get(item);
+        if (id == null) {
+            throw new Skip("the " + item.kind + " was not created");
+        }
+        ConfluenceChange change = expectUnsure(event -> isAbout(event, item.object,
+                ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_CREATED, id), item.kind + " created",
+                c -> c.getEntity().getEntityId().equals(id) && holds(c.getEntity(), item));
+        check(change.getOperation() == ChangeOperation.CHANGE_OPERATION_UPSERT,
+                "operation " + change.getOperation());
+        return event(change) + " -> " + item.kind + " upsert";
+    }
+
+    private static boolean holds(ConfluenceEntity entity, Item item) {
+        return switch (item) {
+            case FOLDER -> entity.hasFolder();
+            case WHITEBOARD -> entity.hasWhiteboard();
+            case DATABASE -> entity.hasDatabase();
+            case SMART_LINK -> entity.hasSmartLink();
+        };
+    }
+
+    private String restrictItem(Item item) throws Skip {
+        String id = items.get(item);
+        if (id == null) {
+            throw new Skip("the " + item.kind + " was not created");
+        }
         stub().addContentPermissions(AddContentPermissionsRequest.newBuilder().setContent(ref(item))
                 .addPermissions(ContentPermissionGrant.newBuilder()
                         .setOperation(ContentPermissionOperation.CONTENT_PERMISSION_OPERATION_UPDATE)
@@ -1282,6 +1427,648 @@ final class ChangeScenarios {
         return event(change) + " -> group delete" + late;
     }
 
+    // --- labels ----------------------------------------------------------------------------
+
+    private String addLabel() {
+        AddLabelsResponse added = stub().addLabels(AddLabelsRequest.newBuilder()
+                .setContentId(page.getId())
+                .addLabels(LabelInput.newBuilder().setPrefix(LabelPrefix.LABEL_PREFIX_GLOBAL)
+                        .setName(labelName))
+                .build());
+        for (Label next : added.getLabelsList()) {
+            if (next.getName().equals(labelName)) {
+                label = next;
+            }
+        }
+        check(label != null && !label.getId().isEmpty(), "AddLabels did not answer the label "
+                + labelName);
+        return "label " + label.getId() + " " + labelName;
+    }
+
+    private Predicate<ConfluenceEvent> labelEvent(ConfluenceEventAction action) {
+        return event -> event.getObject() == ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_LABEL
+                && event.getAction() == action
+                && (event.getLabelName().equals(labelName) || event.getLabelId().equals(label.getId()));
+    }
+
+    /** An added label re-reads the page it is on; the label comes back as its own record. */
+    private String labelAddedEvent() throws Exception {
+        if (label == null) {
+            throw new Skip("the label was not added");
+        }
+        String id = "page:" + page.getId() + "/label/" + label.getId();
+        ConfluenceChange change = expectUnsure(
+                labelEvent(ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_ADDED), "label added",
+                c -> c.getEntity().hasLabel() && c.getEntity().getEntityId().equals(id));
+        check(change.getOperation() == ChangeOperation.CHANGE_OPERATION_UPSERT,
+                "operation " + change.getOperation());
+        check(change.getEntity().getLabel().getName().equals(labelName),
+                "re-read label " + change.getEntity().getLabel().getName());
+        return event(change) + " -> label upsert from the page re-read";
+    }
+
+    private String removeLabel() throws Skip {
+        if (label == null) {
+            throw new Skip("the label was not added");
+        }
+        stub().removeLabel(RemoveLabelRequest.newBuilder().setContentId(page.getId())
+                .setName(labelName).build());
+        labelRemoved = true;
+        return "label " + labelName + " removed";
+    }
+
+    /** A removed label is streamed as a delete of the page's label record. */
+    private String labelRemovedEvent() throws Exception {
+        if (!labelRemoved) {
+            throw new Skip("the label was not removed");
+        }
+        String id = "page:" + page.getId() + "/label/" + label.getId();
+        ConfluenceChange change = expectUnsure(
+                labelEvent(ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_REMOVED), "label removed",
+                c -> c.getEntity().getEntityId().equals(id)
+                        && c.getOperation() == ChangeOperation.CHANGE_OPERATION_DELETE);
+        return event(change) + " -> label delete";
+    }
+
+    // --- a new version of an attachment ----------------------------------------------------
+
+    private String updateAttachment() throws Exception {
+        byte[] bytes = ("change feed attachment " + run + ", second version\n")
+                .getBytes(StandardCharsets.UTF_8);
+        Attachment updated = upload(page.getId(), run + ".txt", bytes, true);
+        String first = attachment.getId();
+        if (!updated.getId().isEmpty()) {
+            attachment = updated;
+        }
+        attachmentVersion = updated.getVersion().getNumber();
+        return "attachment " + attachment.getId() + (attachment.getId().equals(first) ? ""
+                : " (the first upload answered " + first + ")") + ", version " + attachmentVersion;
+    }
+
+    /** A new version of an attachment arrives as an updated or a created attachment event. */
+    private String attachmentUpdatedEvent() throws Exception {
+        ConfluenceChange change = expectUnsure(event -> event.getObject()
+                == ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_ATTACHMENT
+                && (event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_UPDATED
+                        || event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_CREATED)
+                && onContainer(event, page.getId(), attachment.getId()), "attachment updated",
+                c -> c.getEntity().hasAttachment()
+                        && c.getEntity().getEntityId().equals(attachment.getId()));
+        int read = change.getEntity().getAttachment().getVersion().getNumber();
+        check(read >= Math.max(2, attachmentVersion), "re-read attachment version " + read);
+        return event(change) + " -> attachment upsert from the page re-read, version " + read;
+    }
+
+    // --- restrictions on a blog post -------------------------------------------------------
+
+    private ContentRef blogRef() {
+        return ContentRef.newBuilder().setType(ContentType.CONTENT_TYPE_BLOG_POST).setId(blog.getId())
+                .build();
+    }
+
+    private String restrictBlog() {
+        stub().addContentPermissions(AddContentPermissionsRequest.newBuilder().setContent(blogRef())
+                .addPermissions(ContentPermissionGrant.newBuilder()
+                        .setOperation(ContentPermissionOperation.CONTENT_PERMISSION_OPERATION_UPDATE)
+                        .addPrincipals(self()))
+                .build());
+        stub().setRestrictionState(SetRestrictionStateRequest.newBuilder().setContent(blogRef())
+                .setState(ContentRestrictionState.CONTENT_RESTRICTION_STATE_EDIT_RESTRICTED).build());
+        blogRestricted = true;
+        return "update permission for the author; edit restricted";
+    }
+
+    private Predicate<ConfluenceEvent> blogPermissionsEvent() {
+        return event -> isAbout(event, ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_BLOG_POST,
+                ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_PERMISSIONS_UPDATED, blog.getId());
+    }
+
+    private String blogRestrictedEvent() throws Exception {
+        if (!blogRestricted) {
+            throw new Skip("the blog post was not restricted");
+        }
+        String owner = "blogpost:" + blog.getId() + "/permission/";
+        ConfluenceChange change = expectUnsure(blogPermissionsEvent(), "blog post permissions",
+                c -> c.getEntity().hasContentPermission()
+                        && c.getEntity().getEntityId().startsWith(owner)
+                        && c.getEntity().getContentPermission().getPrincipal().getPrincipalId()
+                                .equals(page.getAuthorId()));
+        return event(change) + " -> " + change.getEntity().getContentPermission().getOperation()
+                + " permission for the author";
+    }
+
+    private String unrestrictBlog() throws Skip {
+        if (!blogRestricted) {
+            throw new Skip("the blog post was not restricted");
+        }
+        stub().setRestrictionState(SetRestrictionStateRequest.newBuilder().setContent(blogRef())
+                .setState(ContentRestrictionState.CONTENT_RESTRICTION_STATE_OPEN).build());
+        stub().deleteContentPermissions(DeleteContentPermissionsRequest.newBuilder()
+                .setContent(blogRef()).setAllowSelfLockout(true).build());
+        blogUnrestricted = true;
+        return "open; direct permissions removed";
+    }
+
+    private String blogUnrestrictedEvent() throws Exception {
+        if (!blogUnrestricted) {
+            throw new Skip("the blog post restrictions were not removed");
+        }
+        String state = "blogpost:" + blog.getId() + "/restriction-state";
+        String owner = "blogpost:" + blog.getId() + "/permission/";
+        Predicate<ConfluenceChange> isState = c -> c.getEntity().getEntityId().equals(state);
+        awaitUnsure(blogPermissionsEvent(), "blog post permissions");
+        Drained drained = drain(blogPermissionsEvent(), isState);
+        ConfluenceChange restriction = find(drained, blogPermissionsEvent(), isState);
+        String eventId = restriction.getEvent().getEventId();
+        for (WatchChangesResponse message : drained.streamed()) {
+            if (message.hasChange() && message.getChange().getEvent().getEventId().equals(eventId)) {
+                check(!message.getChange().getEntity().getEntityId().startsWith(owner),
+                        "a direct permission is still streamed: "
+                                + message.getChange().getEntity().getEntityId());
+            }
+        }
+        return event(restriction) + " -> restriction state "
+                + restriction.getEntity().getRestrictionState().getState() + ", no direct permission";
+    }
+
+    // --- a blog post back from the trash ---------------------------------------------------
+
+    private String restoreBlog() throws Skip {
+        try {
+            blog = stub().getBlogPost(GetBlogPostRequest.newBuilder().setId(blog.getId()).build())
+                    .getBlogPost();
+            blog = stub().updateBlogPost(UpdateBlogPostRequest.newBuilder().setId(blog.getId())
+                    .setTitle(run).setStatus(ContentStatus.CONTENT_STATUS_CURRENT)
+                    .setBody(storage("<p>Change feed blog " + run + ", restored.</p>"))
+                    .setExpectedVersion(blog.getVersion().getNumber()).build()).getBlogPost();
+        } catch (StatusRuntimeException e) {
+            throw new Skip("the site refused the restore: " + e.getStatus().getCode() + " "
+                    + e.getStatus().getDescription());
+        }
+        blogRestored = true;
+        return "restored at version " + blog.getVersion().getNumber();
+    }
+
+    private String blogRestoredEvent() throws Exception {
+        if (!blogRestored) {
+            throw new Skip("the blog post was not restored");
+        }
+        ConfluenceChange change = expectUnsure(event -> isAbout(event,
+                ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_BLOG_POST,
+                ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_RESTORED, blog.getId()),
+                "blog post restored",
+                c -> c.getEntity().hasBlogPost() && c.getEntity().getEntityId().equals(blog.getId()));
+        check(change.getOperation() == ChangeOperation.CHANGE_OPERATION_UPSERT,
+                "operation " + change.getOperation());
+        return event(change) + " -> blog post upsert, version "
+                + change.getEntity().getBlogPost().getVersion().getNumber();
+    }
+
+    private String purgeBlog() {
+        if (blogRestored) {
+            stub().deleteBlogPost(DeleteBlogPostRequest.newBuilder().setId(blog.getId()).build());
+        }
+        stub().deleteBlogPost(DeleteBlogPostRequest.newBuilder().setId(blog.getId()).setPurge(true)
+                .build());
+        return blogRestored ? "trashed and purged" : "purged";
+    }
+
+    // --- a live doc ------------------------------------------------------------------------
+
+    private String createLiveDoc() throws Skip {
+        try {
+            liveDoc = stub().createPage(CreatePageRequest.newBuilder().setSpaceId(space.getId())
+                    .setParentId(parent.getId()).setTitle(run + " live")
+                    .setSubtype(PageSubtype.PAGE_SUBTYPE_LIVE)
+                    .setBody(storage("<p>Live doc of " + run + ".</p>")).build()).getPage();
+        } catch (StatusRuntimeException e) {
+            throw new Skip("the site refused the live doc: " + e.getStatus().getCode() + " "
+                    + e.getStatus().getDescription());
+        }
+        String id = liveDoc.getId();
+        cleanups.add(() -> purgePage(id));
+        return "live doc " + id + ", subtype "
+                + (liveDoc.getSubtype().isEmpty() ? "not answered" : liveDoc.getSubtype());
+    }
+
+    /** A new live doc arrives as an initialized or a created page event and is read like a page. */
+    private String liveDocEvent() throws Exception {
+        if (liveDoc == null) {
+            throw new Skip("no live doc was created");
+        }
+        String id = liveDoc.getId();
+        ConfluenceChange change = expectUnsure(event -> event.getObject()
+                == ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_PAGE
+                && event.getContentId().equals(id)
+                && (event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_INITIALIZED
+                        || event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_CREATED),
+                "live doc created",
+                c -> c.getEntity().getEntityId().equals(id)
+                        && (c.getEntity().hasPage()
+                                || c.getOperation() == ChangeOperation.CHANGE_OPERATION_DELETE));
+        check(change.getOperation() == ChangeOperation.CHANGE_OPERATION_UPSERT,
+                "the live doc was streamed as " + change.getOperation());
+        String subtype = change.getEntity().getPage().getSubtype();
+        return event(change) + " (event subtype "
+                + (change.getEvent().getContentSubType().isEmpty() ? "none"
+                        : change.getEvent().getContentSubType())
+                + ") -> page upsert, subtype " + (subtype.isEmpty() ? "none" : subtype);
+    }
+
+    // --- space permissions -----------------------------------------------------------------
+
+    private String setSpaceRoles() throws Skip {
+        if (ownSpace == null) {
+            throw new Skip("the own space was not created");
+        }
+        List<SpaceRoleAssignment> existing = new ArrayList<>();
+        int answered;
+        try {
+            stub().listSpaceRoleAssignments(ListSpaceRoleAssignmentsRequest.newBuilder()
+                    .setSpaceId(ownSpace.getId()).build())
+                    .forEachRemaining(next -> existing.add(next.getAssignment()));
+            if (existing.isEmpty()) {
+                throw new Skip("the space has no role assignment to re-set");
+            }
+            answered = stub().setSpaceRoleAssignments(SetSpaceRoleAssignmentsRequest.newBuilder()
+                    .setSpaceId(ownSpace.getId()).addAssignments(existing.getFirst()).build())
+                    .getAssignmentsCount();
+        } catch (StatusRuntimeException e) {
+            throw new Skip("the site refused: " + e.getStatus().getCode() + " "
+                    + e.getStatus().getDescription());
+        }
+        rolesSet = true;
+        return "one of " + existing.size() + " assignment(s) set again; " + answered + " answered";
+    }
+
+    private String spacePermissionsEvent() throws Exception {
+        if (!rolesSet) {
+            throw new Skip("no role assignment was set");
+        }
+        ConfluenceChange change = expectUnsure(event -> isSpace(event,
+                ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_PERMISSIONS_UPDATED),
+                "space permissions",
+                c -> c.getEntity().hasSpace() && c.getEntity().getEntityId().equals(ownSpace.getId()));
+        check(change.getOperation() == ChangeOperation.CHANGE_OPERATION_UPSERT,
+                "operation " + change.getOperation());
+        return event(change) + " -> space upsert with its permissions read again";
+    }
+
+    // --- passes without the event queue ----------------------------------------------------
+
+    /** What one pass sent. */
+    private record PassResult(List<ConfluenceChange> changes, PassCompleted completed) {
+
+        /** The first change about {@code entityId}, or {@code null}. */
+        ConfluenceChange change(String entityId) {
+            for (ConfluenceChange change : changes) {
+                if (change.getEntity().getEntityId().equals(entityId)) {
+                    return change;
+                }
+            }
+            return null;
+        }
+    }
+
+    /** The client end of a stream that is read until its first pass ends. */
+    private static final class PassObserver implements StreamObserver<WatchChangesResponse> {
+        private final List<ConfluenceChange> changes = new ArrayList<>();
+        private final CompletableFuture<PassCompleted> done = new CompletableFuture<>();
+
+        @Override
+        public void onNext(WatchChangesResponse value) {
+            if (value.hasChange() && !done.isDone()) {
+                synchronized (changes) {
+                    changes.add(value.getChange());
+                }
+            } else if (value.hasPassCompleted()) {
+                done.complete(value.getPassCompleted());
+            }
+        }
+
+        @Override
+        public void onError(Throwable t) {
+            done.completeExceptionally(t);
+        }
+
+        @Override
+        public void onCompleted() {
+            done.completeExceptionally(new IllegalStateException("the stream ended before its pass"));
+        }
+
+        List<ConfluenceChange> changes() {
+            synchronized (changes) {
+                return List.copyOf(changes);
+            }
+        }
+    }
+
+    /**
+     * Runs one pass over the own space from {@code cursor}, on a new stream
+     * of the service that has no event queue. The stream is ended after the
+     * pass; the next one goes on with what this one learned to exist. The
+     * pass reads concurrently, so its exchanges are one unordered group.
+     */
+    private PassResult pass(String cursor) throws Exception {
+        PassObserver observer = new PassObserver();
+        WatchChangesRequest request = WatchChangesRequest.newBuilder()
+                .setSync(SyncRequest.newBuilder().addSpaceKeys(ownSpaceKey))
+                .setResumeCursor(cursor)
+                .setPollInterval(com.google.protobuf.Duration.newBuilder().setSeconds(86_400))
+                .build();
+        Context.CancellableContext context = Context.current().withCancellation();
+        tape.unordered(true);
+        Thread stream = Thread.ofVirtual().name("pass-stream").start(
+                () -> context.run(() -> passes.watchChanges(request, observer)));
+        try {
+            PassCompleted completed = observer.done.get(PASS_WAIT.toSeconds(), TimeUnit.SECONDS);
+            return new PassResult(observer.changes(), completed);
+        } catch (ExecutionException e) {
+            throw new AssertionError("the pass failed: " + Status.fromThrowable(e.getCause()));
+        } catch (TimeoutException e) {
+            throw new AssertionError("the pass did not end within " + PASS_WAIT);
+        } finally {
+            context.cancel(null);
+            stream.interrupt();
+            stream.join(Duration.ofSeconds(30));
+            tape.unordered(false);
+        }
+    }
+
+    private Page ownPage(String name) {
+        return stub().createPage(CreatePageRequest.newBuilder().setSpaceId(ownSpace.getId())
+                .setTitle(run + " " + name)
+                .setBody(storage("<p>The " + name + " page of " + run + ".</p>")).build()).getPage();
+    }
+
+    private Comment ownComment(String text) {
+        return stub().createFooterComment(CreateFooterCommentRequest.newBuilder()
+                .setPageId(keptPage.getId()).setBody(storage("<p>" + text + " " + run + "</p>"))
+                .build()).getComment();
+    }
+
+    private static Instant instant(com.google.protobuf.Timestamp at) {
+        return Instant.ofEpochSecond(at.getSeconds(), at.getNanos());
+    }
+
+    /**
+     * Fills the own space: a page that stays, with a comment, an attachment
+     * and a folder that will be removed, a page that will be purged and a
+     * page that will be trashed. The passes start from a cursor one second
+     * after the last of them was created, so none is crawled in full.
+     */
+    private String passSetup() throws Exception {
+        if (ownSpace == null) {
+            throw new Skip("the own space was not created");
+        }
+        keptPage = ownPage("kept");
+        purgedPage = ownPage("purged");
+        removedComment = ownComment("removed comment");
+        removedAttachment = upload(keptPage.getId(), run + "-removed.txt",
+                ("removed attachment " + run + "\n").getBytes(StandardCharsets.UTF_8));
+        removedFolderId = stub().createFolder(CreateFolderRequest.newBuilder()
+                .setSpaceId(ownSpace.getId()).setParentId(keptPage.getId())
+                .setTitle(run + " removed folder").build()).getFolder().getId();
+        trashedPage = ownPage("trashed");
+        check(trashedPage.getVersion().hasCreatedAt(), "the last page answered no version time");
+        passCursor = instant(trashedPage.getVersion().getCreatedAt()).plusSeconds(1).toString();
+        return "pages " + keptPage.getId() + " (kept), " + purgedPage.getId() + ", "
+                + trashedPage.getId() + "; comment " + removedComment.getId() + ", attachment "
+                + removedAttachment.getId() + ", folder " + removedFolderId + "; cursor " + passCursor;
+    }
+
+    private void requirePassSetup() throws Skip {
+        if (passCursor == null) {
+            throw new Skip("the own space was not filled");
+        }
+    }
+
+    /**
+     * A comment and an attachment added to a page do not change its version.
+     * A pass from a cursor after the page's last version sends them from its
+     * CQL search and does not send the page again. The search index lags, so
+     * the pass is run again until it does.
+     */
+    private String cqlPass() throws Exception {
+        requirePassSetup();
+        events.pause(Duration.ofSeconds(5));
+        keptComment = ownComment("added comment");
+        keptAttachment = upload(keptPage.getId(), run + "-added.txt",
+                ("added attachment " + run + "\n").getBytes(StandardCharsets.UTF_8));
+        String missing = "";
+        for (int number = 1; number <= MAX_PASSES; number++) {
+            if (number > 1) {
+                events.pause(PASS_PAUSE);
+            }
+            PassResult result = pass(passCursor);
+            ConfluenceChange comment = result.change(keptComment.getId());
+            ConfluenceChange file = result.change(keptAttachment.getId());
+            if (comment == null || file == null) {
+                missing = (comment == null ? "the comment" : "") + (comment == null && file == null
+                        ? " and " : "") + (file == null ? "the attachment" : "");
+                continue;
+            }
+            for (ConfluenceChange change : List.of(comment, file)) {
+                check(change.getOperation() == ChangeOperation.CHANGE_OPERATION_UPSERT,
+                        "operation " + change.getOperation());
+                check(change.getSource() == ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL,
+                        "source " + change.getSource());
+                check(change.hasModifiedAt(), change.getEntity().getEntityId()
+                        + " carries no modified_at, so it did not come from the CQL search");
+            }
+            check(comment.getEntity().hasComment(), "the comment change holds no comment");
+            check(file.getEntity().hasAttachment(), "the attachment change holds no attachment");
+            check(result.change(keptPage.getId()) == null,
+                    "the page was sent again, so the pass crawled it in full");
+            check(result.change(removedComment.getId()) == null,
+                    "the comment from before the cursor was sent");
+            check(!result.completed().getAbsenceDeletesOff(), "deletes by absence are off");
+            return "pass " + number + " sent the comment and the attachment from the CQL search,"
+                    + " not the page; " + result.changes().size() + " change(s) in the pass";
+        }
+        throw new AssertionError("after " + MAX_PASSES + " passes the CQL step had not sent "
+                + missing);
+    }
+
+    private Map<String, String> removedItems() {
+        Map<String, String> removed = new LinkedHashMap<>();
+        removed.put(purgedPage.getId(), "the purged page");
+        removed.put(trashedPage.getId(), "the trashed page");
+        removed.put(removedComment.getId(), "the comment");
+        removed.put(removedAttachment.getId(), "the attachment");
+        removed.put(removedFolderId, "the folder");
+        return removed;
+    }
+
+    /** Removes five items; the first pass that does not list them deletes nothing. */
+    private String absenceFirstMiss() throws Exception {
+        requirePassSetup();
+        purgePage(purgedPage.getId());
+        stub().deletePage(DeletePageRequest.newBuilder().setId(trashedPage.getId()).build());
+        stub().deleteFooterComment(DeleteFooterCommentRequest.newBuilder()
+                .setId(removedComment.getId()).build());
+        stub().deleteAttachment(DeleteAttachmentRequest.newBuilder()
+                .setId(removedAttachment.getId()).build());
+        stub().deleteAttachment(DeleteAttachmentRequest.newBuilder()
+                .setId(removedAttachment.getId()).setPurge(true).build());
+        stub().deleteFolder(DeleteFolderRequest.newBuilder().setId(removedFolderId).build());
+        absenceChecked = true;
+        PassResult result = pass(passCursor);
+        Map<String, String> removed = removedItems();
+        List<String> early = new ArrayList<>();
+        for (ConfluenceChange change : result.changes()) {
+            if (change.getOperation() == ChangeOperation.CHANGE_OPERATION_DELETE) {
+                early.add(removed.getOrDefault(change.getEntity().getEntityId(),
+                        change.getEntity().getEntityId()));
+            }
+        }
+        check(early.isEmpty(), "the first pass after the removal already deleted " + early);
+        return "a page purged, a page trashed, a comment, an attachment and a folder removed; the"
+                + " pass sent no delete (" + result.changes().size() + " change(s))";
+    }
+
+    /**
+     * The passes after the first miss delete what is still not listed, once
+     * a direct read confirms each; nothing else is deleted. A listing can
+     * show a removed item a little longer, so the pass is run again until
+     * all five deletes were sent.
+     */
+    private String absenceDeletes() throws Exception {
+        if (!absenceChecked) {
+            throw new Skip("nothing was removed");
+        }
+        Map<String, String> removed = removedItems();
+        Set<String> deleted = new LinkedHashSet<>();
+        PassResult result = null;
+        int number = 0;
+        while (deleted.size() < removed.size() && number < MAX_PASSES) {
+            if (number > 0) {
+                events.pause(PASS_PAUSE);
+            }
+            number++;
+            result = pass(passCursor);
+            for (ConfluenceChange change : result.changes()) {
+                if (change.getOperation() == ChangeOperation.CHANGE_OPERATION_DELETE) {
+                    String id = change.getEntity().getEntityId();
+                    check(removed.containsKey(id), "pass " + number + " deleted " + id
+                            + ", which was not removed");
+                    deleted.add(id);
+                }
+            }
+        }
+        List<String> missing = new ArrayList<>();
+        removed.forEach((id, name) -> {
+            if (!deleted.contains(id)) {
+                missing.add(name);
+            }
+        });
+        check(missing.isEmpty(), "after " + number + " more pass(es) no delete was sent for "
+                + missing);
+        check(result.completed().getHeldDeleteCount() == 0, result.completed().getHeldDeleteCount()
+                + " delete(s) are still held");
+        absenceDeleted = true;
+        return "after " + number + " more pass(es) deletes were sent for the purged page, the"
+                + " trashed page, the comment, the attachment and the folder, and for nothing else";
+    }
+
+    /**
+     * Restores the trashed page. A pass from a cursor after the restore does
+     * not find it changed; it lists a page it no longer knows, reads it and
+     * sends it.
+     */
+    private String absenceRepair() throws Exception {
+        if (!absenceDeleted) {
+            throw new Skip("the trashed page was not deleted by absence");
+        }
+        Page restoredPage;
+        try {
+            Page current = stub().getPage(GetPageRequest.newBuilder().setId(trashedPage.getId())
+                    .build()).getPage();
+            restoredPage = update(current, UpdatePageRequest.newBuilder()
+                    .setTitle(trashedPage.getTitle()).setStatus(ContentStatus.CONTENT_STATUS_CURRENT)
+                    .setBody(storage("<p>The trashed page of " + run + ", restored.</p>")));
+        } catch (StatusRuntimeException e) {
+            throw new Skip("the site refused the restore: " + e.getStatus().getCode() + " "
+                    + e.getStatus().getDescription());
+        }
+        check(restoredPage.getVersion().hasCreatedAt(), "the restored page answered no version time");
+        String cursor = instant(restoredPage.getVersion().getCreatedAt()).plusSeconds(1).toString();
+        for (int number = 1; number <= MAX_PASSES; number++) {
+            if (number > 1) {
+                events.pause(PASS_PAUSE);
+            }
+            PassResult result = pass(cursor);
+            ConfluenceChange change = result.change(trashedPage.getId());
+            if (change == null) {
+                continue;
+            }
+            check(change.getOperation() == ChangeOperation.CHANGE_OPERATION_UPSERT
+                    && change.getEntity().hasPage(), "the page was streamed as "
+                    + change.getOperation());
+            check(result.completed().getHeldRepairCount() == 0,
+                    result.completed().getHeldRepairCount() + " repair(s) are still held");
+            return "pass " + number + " from a cursor after the restore listed the page, read it"
+                    + " and sent it at version "
+                    + change.getEntity().getPage().getVersion().getNumber();
+        }
+        throw new AssertionError("after " + MAX_PASSES + " passes the restored page was not sent");
+    }
+
+    // --- CQL search ------------------------------------------------------------------------
+
+    /** Searches the own space for its pages and the site's users for the caller; the index lags. */
+    private String search() throws Exception {
+        requirePassSetup();
+        SearchResult found = null;
+        SearchPage answered = null;
+        int searches = 0;
+        while (found == null && searches < MAX_PASSES) {
+            if (searches > 0) {
+                events.pause(PASS_PAUSE);
+            }
+            searches++;
+            Iterator<SearchContentResponse> results = stub().searchContent(
+                    SearchContentRequest.newBuilder()
+                            .setCql("space = \"" + ownSpaceKey + "\" and type = page")
+                            .addExpand(SearchContentExpansion.SEARCH_CONTENT_EXPANSION_SPACE)
+                            .addExpand(SearchContentExpansion.SEARCH_CONTENT_EXPANSION_VERSION)
+                            .build());
+            while (results.hasNext()) {
+                SearchContentResponse next = results.next();
+                if (next.hasPage()) {
+                    answered = next.getPage();
+                } else if (next.getResult().getContent().getId().equals(keptPage.getId())) {
+                    found = next.getResult();
+                }
+            }
+        }
+        check(found != null, "after " + searches + " search(es) SearchContent did not answer the"
+                + " kept page");
+        check(found.getContent().getTitle().equals(keptPage.getTitle()),
+                "the title answered is " + found.getContent().getTitle());
+        check(found.getContent().getSpaceKey().equals(ownSpaceKey),
+                "the space key answered is " + found.getContent().getSpaceKey());
+        check(found.getContent().getVersion().getNumber() == keptPage.getVersion().getNumber(),
+                "the version answered is " + found.getContent().getVersion().getNumber());
+        check(answered != null && answered.getTotalSize() >= 1, "no page of results was answered");
+        String account = page.getAuthorId();
+        int users = 0;
+        boolean caller = false;
+        Iterator<SearchUsersResponse> people = stub().searchUsers(SearchUsersRequest.newBuilder()
+                .setCql("type = user").build());
+        while (people.hasNext()) {
+            SearchUsersResponse next = people.next();
+            if (next.hasResult()) {
+                users++;
+                caller |= next.getResult().getUser().getAccountId().equals(account);
+            }
+        }
+        check(caller, "SearchUsers answered " + users + " user(s) without the caller");
+        return "SearchContent answered the kept page after " + searches + " search(es), "
+                + answered.getTotalSize() + " result(s) in all; SearchUsers answered the caller among "
+                + users + " user(s)";
+    }
+
     // --- event checks ----------------------------------------------------------------------
 
     /** A page or blog post event streamed as a re-read upsert at {@code minVersion} or later. */
@@ -1341,6 +2128,35 @@ final class ChangeScenarios {
     }
 
     /**
+     * Waits for an event Forge is not known to send for the change just
+     * made; none within {@link #UNSURE_WAIT} ends the step as LOST.
+     */
+    private void awaitUnsure(Predicate<ConfluenceEvent> event, String what) throws Exception {
+        try {
+            events.await(event, UNSURE_WAIT);
+        } catch (AssertionError e) {
+            throw new Lost("Forge delivered no " + what + " event: " + e.getMessage());
+        }
+    }
+
+    /** As {@link #expect}, for an event Forge is not known to send. */
+    private ConfluenceChange expectUnsure(Predicate<ConfluenceEvent> event, String what,
+            Predicate<ConfluenceChange> wanted) throws Exception {
+        awaitUnsure(event, what);
+        return find(drain(event, wanted), event, wanted);
+    }
+
+    /** One line about an event, for a failure message. */
+    private static String brief(ConfluenceEvent event) {
+        return event.getEventType() + " content=" + event.getContentId() + "/" + event.getContentType()
+                + (event.getContentSubType().isEmpty() ? "" : "/" + event.getContentSubType())
+                + (event.getContainerId().isEmpty() ? "" : " container=" + event.getContainerId() + "/"
+                        + event.getContainerType())
+                + (event.getLabelId().isEmpty() && event.getLabelName().isEmpty() ? ""
+                        : " label=" + event.getLabelId() + "/" + event.getLabelName());
+    }
+
+    /**
      * Waits for the event, then drains until a change matching {@code wanted}
      * and stamped with a matching event is streamed, at most three drains.
      */
@@ -1380,8 +2196,14 @@ final class ChangeScenarios {
                         + unresolved.getContainerType());
             }
         }
-        throw new AssertionError("the drains took " + taken.size() + " event(s) but streamed no"
-                + " matching change; streamed: " + seen);
+        List<String> events = new ArrayList<>();
+        for (ForgeEventQueue.Queued queued : taken) {
+            if (events.size() < 30) {
+                events.add(brief(queued.event()));
+            }
+        }
+        throw new AssertionError("the drains took " + taken.size() + " event(s) " + events
+                + " but streamed no matching change; streamed: " + seen);
     }
 
     private static ConfluenceChange find(Drained drained, Predicate<ConfluenceEvent> event,
@@ -1532,6 +2354,12 @@ final class ChangeScenarios {
     }
 
     private Attachment upload(String contentId, String fileName, byte[] bytes) throws Exception {
+        return upload(contentId, fileName, bytes, false);
+    }
+
+    /** Uploads a file; with {@code replace} a file of that name gets a new version. */
+    private Attachment upload(String contentId, String fileName, byte[] bytes, boolean replace)
+            throws Exception {
         List<UploadAttachmentResponse> answers = new ArrayList<>();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         CountDownLatch done = new CountDownLatch(1);
@@ -1557,7 +2385,8 @@ final class ChangeScenarios {
                 });
         frames.onNext(UploadAttachmentRequest.newBuilder().setHeader(UploadAttachmentHeader.newBuilder()
                 .setContentId(contentId).setFileName(fileName).setMediaType("text/plain")
-                .setComment("live change run").setMinorEdit(true)).build());
+                .setComment("live change run").setMinorEdit(true).setReplaceExisting(replace))
+                .build());
         frames.onNext(UploadAttachmentRequest.newBuilder().setChunk(ByteString.copyFrom(bytes)).build());
         frames.onNext(UploadAttachmentRequest.newBuilder()
                 .setEnd(UploadAttachmentEnd.getDefaultInstance()).build());
