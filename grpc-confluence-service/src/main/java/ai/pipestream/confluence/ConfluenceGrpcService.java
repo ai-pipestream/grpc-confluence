@@ -1729,7 +1729,7 @@ public final class ConfluenceGrpcService
                 // Verbatim: a string argument is its text, any other value
                 // (null, number, boolean, object, array) is its JSON text.
                 for (JsonNode arg : message.path("args")) {
-                    reason.addArgs(arg.isString() ? arg.asString() : arg.toString());
+                    reason.addArgs(arg.isString() ? arg.asString() : ConfluenceClient.writeJson(arg));
                 }
                 response.addReasons(reason);
             }

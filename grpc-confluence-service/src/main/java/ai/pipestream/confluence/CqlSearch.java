@@ -366,7 +366,7 @@ final class CqlSearch {
             throw invalid("cql_context is set but names no space_key, content_id or "
                     + "content_statuses");
         }
-        return node.toString();
+        return ConfluenceClient.writeJson(node);
     }
 
     private static StatusRuntimeException invalid(String description) {
@@ -382,7 +382,8 @@ final class CqlSearch {
      * document marks required must be there: a missing one fails as a
      * malformed answer naming it, not as a 0.
      *
-     * @throws ConfluenceClient.MalformedResponseException when a required member is missing
+     * @throws ConfluenceClient.MalformedResponseException when a required member is missing,
+     *     or an integer member does not fit its typed field
      */
     static SearchPage toPage(JsonNode body, String route, String pageCursor, String nextCursor)
             throws ConfluenceClient.MalformedResponseException {
@@ -390,6 +391,14 @@ final class CqlSearch {
             if (!body.path(number).isIntegralNumber()) {
                 throw ConfluenceClient.MalformedResponseException.missing(route, number, body);
             }
+        }
+        for (String number : List.of("start", "limit", "size", "totalSize")) {
+            if (!body.path(number).canConvertToInt()) {
+                throw ConfluenceClient.MalformedResponseException.outOfRange(route, number, "int", body);
+            }
+        }
+        if (!body.path("searchDuration").canConvertToLong()) {
+            throw ConfluenceClient.MalformedResponseException.outOfRange(route, "searchDuration", "long", body);
         }
         if (!body.path("cqlQuery").isString()) {
             throw ConfluenceClient.MalformedResponseException.missing(route, "cqlQuery", body);
@@ -404,6 +413,10 @@ final class CqlSearch {
                 .setNextCursor(nextCursor)
                 .setPageCursor(pageCursor);
         if (body.path("archivedResultCount").isNumber()) {
+            if (!body.path("archivedResultCount").canConvertToInt()) {
+                throw ConfluenceClient.MalformedResponseException.outOfRange(route, "archivedResultCount",
+                        "int", body);
+            }
             page.setArchivedResultCount(body.path("archivedResultCount").asInt());
         }
         return page.build();

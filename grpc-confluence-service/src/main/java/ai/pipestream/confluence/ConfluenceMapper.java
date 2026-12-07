@@ -1354,7 +1354,7 @@ public final class ConfluenceMapper {
     private static BodyType adf(JsonNode document) {
         return BodyType.newBuilder()
                 .setFormat(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT)
-                .setValue(document.toString())
+                .setValue(ConfluenceClient.writeJson(document))
                 .build();
     }
 

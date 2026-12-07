@@ -137,7 +137,7 @@ final class ForgeEventQueue {
         HttpRequest request = HttpRequest.newBuilder(url).timeout(Duration.ofSeconds(30))
                 .header("content-type", "application/json")
                 .header(SECRET_HEADER, secret)
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build();
+                .POST(HttpRequest.BodyPublishers.ofString(ConfluenceClient.writeJson(body))).build();
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
         for (int attempt = 1; busy(response.statusCode()) && attempt < ATTEMPTS; attempt++) {
             sleeper.sleep(wait(response, attempt));

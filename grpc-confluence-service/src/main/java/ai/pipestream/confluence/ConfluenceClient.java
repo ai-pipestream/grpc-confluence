@@ -284,7 +284,7 @@ public final class ConfluenceClient implements AutoCloseable {
         if (status < 200 || status >= 300) {
             // A 3xx is no answer either: nothing here follows it.
             throw new ConfluenceApiException(status == 0 ? 502 : status,
-                    answered.isMissingNode() || answered.isNull() ? "" : answered.toString());
+                    answered.isMissingNode() || answered.isNull() ? "" : writeJson(answered));
         }
         return new JsonResponse(status, answered.isObject() || answered.isArray() ? answered
                 : JSON.createObjectNode());
@@ -978,6 +978,22 @@ public final class ConfluenceClient implements AutoCloseable {
                     + describe(body) + ", which has no " + field);
         }
 
+        /**
+         * A 2xx answer of {@code route} whose integer {@code field} does not fit
+         * the {@code type} the typed field carries.
+         *
+         * @param route the route or URL that answered
+         * @param field the JSON member
+         * @param type the Java type it must fit, such as {@code int}
+         * @param body the answer
+         * @return the failure
+         */
+        static MalformedResponseException outOfRange(String route, String field, String type, JsonNode body) {
+            return new MalformedResponseException("Confluence answered " + pathOf(route) + " with "
+                    + describe(body) + ", whose " + field + " " + writeJson(body.path(field))
+                    + " does not fit in an " + type);
+        }
+
         /** The path of a route or URL, without its query (a cursor is long and opaque). */
         private static String pathOf(String route) {
             int query = route.indexOf('?');
@@ -994,7 +1010,7 @@ public final class ConfluenceClient implements AutoCloseable {
             if (body == null || body.isMissingNode() || (body.isObject() && body.isEmpty())) {
                 return "an empty body";
             }
-            String text = body.toString();
+            String text = writeJson(body);
             return "the body " + (text.length() <= 200 ? text : text.substring(0, 200) + "...");
         }
     }
@@ -1299,6 +1315,19 @@ public final class ConfluenceClient implements AutoCloseable {
             return JSON.createObjectNode();
         }
         return parse(JSON, body);
+    }
+
+    /**
+     * Writes {@code node} as compact JSON text with the client's nesting limit.
+     * Jackson 3's {@code JsonNode.toString()} writes through Jackson's shared
+     * default mapper, whose write limit is 500 levels, so every JSON text this
+     * service builds from a tree goes through here instead.
+     *
+     * @param node the tree
+     * @return its JSON text
+     */
+    static String writeJson(JsonNode node) {
+        return JSON.writeValueAsString(node);
     }
 
     /**

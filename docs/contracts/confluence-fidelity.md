@@ -194,7 +194,10 @@ contract models them anyway, and the mapper fills them through the shared
      and `-0.0` maps to `0.0` because `BigDecimal` has no signed zero.
      Jackson's default 1000-character limit on number tokens still applies.
    - Parser limits (`ConfluenceClient.JSON_FACTORY`, used for every
-     response, request body and Forge queue answer): nesting depth is set
+     response, request body and Forge queue answer, and through
+     `ConfluenceClient.writeJson` for every JSON text built from a tree,
+     such as an ADF `value`; Jackson 3's `JsonNode.toString()` would use the
+     default 500): nesting depth is set
      to 1000 for reading and writing, the Jackson 2 default; Jackson 3's
      own default is 500. A property value deeper than the limit fails the
      whole response read with an `IOException`, so the limit keeps its

@@ -322,6 +322,19 @@ class ConfluenceSearchRpcTest {
                 });
     }
 
+    @Test
+    void aSearchAnswerWithAnIntegerTooLargeForItsFieldIsInternalNamingIt() {
+        fake.stub(SEARCH, page(null, 1, pageResult("501", "One")).replace("\"totalSize\":1,",
+                "\"totalSize\":2147483648,"));
+        assertThatThrownBy(() -> drain(stub.searchContent(SearchContentRequest.newBuilder()
+                .setCql("x").build())))
+                .isInstanceOfSatisfying(StatusRuntimeException.class, e -> {
+                    assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.INTERNAL);
+                    assertThat(e.getStatus().getDescription())
+                            .contains("whose totalSize 2147483648 does not fit in an int");
+                });
+    }
+
     // ======================================================================
     // USER SEARCH
     // ======================================================================

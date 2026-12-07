@@ -21,6 +21,7 @@ import ai.pipestream.confluence.v1.ContentProperty;
 import ai.pipestream.confluence.v1.ContentStatus;
 import ai.pipestream.confluence.v1.CustomContent;
 import ai.pipestream.confluence.v1.Database;
+import ai.pipestream.confluence.v1.DatabaseEntry;
 import ai.pipestream.confluence.v1.Folder;
 import ai.pipestream.confluence.v1.InlineCommentResolutionStatus;
 import ai.pipestream.confluence.v1.Label;
@@ -62,6 +63,17 @@ class ConfluenceMapperTest {
 
     private static JsonNode tree(String json) throws Exception {
         return JSON.readTree(json);
+    }
+
+    @Test
+    void anAdfValueDeeperThanJacksonsDefaultWriteLimitKeepsItsText() throws Exception {
+        // 700 levels: past Jackson 3's default write limit (500), within the
+        // client's (ConfluenceClient.MAX_JSON_DEPTH).
+        String rich = "{\"c\":".repeat(699) + "{}" + "}".repeat(699);
+        DatabaseEntry entry = mapper.toDatabaseEntry(tree("{\"id\":\"e1\",\"databaseId\":\"d1\","
+                + "\"values\":{\"f1\":{\"type\":\"text\",\"plain\":\"p\",\"rich\":" + rich + "}}}"));
+
+        assertThat(entry.getValuesMap().get("f1").getText().getRich().getValue()).isEqualTo(rich);
     }
 
     @Test

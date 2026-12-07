@@ -340,6 +340,15 @@ class ConfluenceClientTest {
     }
 
     @Test
+    void jsonTextIsWrittenToTheLimitAndNotOneLevelDeeper() {
+        assertThat(ConfluenceClient.writeJson(nestedArrayNode(ConfluenceClient.MAX_JSON_DEPTH)))
+                .isEqualTo(nestedArrays(ConfluenceClient.MAX_JSON_DEPTH));
+        assertThatThrownBy(() -> ConfluenceClient.writeJson(nestedArrayNode(ConfluenceClient.MAX_JSON_DEPTH + 1)))
+                .isInstanceOf(JacksonException.class)
+                .hasMessageContaining("nesting depth");
+    }
+
+    @Test
     void contentAfterTheJsonValueFailsTheCall() {
         fake.stub("/wiki/api/v2/spaces", "{\"results\":[]} {}");
 

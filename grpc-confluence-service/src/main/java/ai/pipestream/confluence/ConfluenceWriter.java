@@ -1047,7 +1047,7 @@ final class ConfluenceWriter {
         ObjectNode json = object.putObject("body");
         switch (format) {
             case ADF -> json.put("representation", "atlas_doc_format")
-                    .put("value", AdfCodec.toJson(body.getAdf()).toString());
+                    .put("value", ConfluenceClient.writeJson(AdfCodec.toJson(body.getAdf())));
             case STORAGE -> json.put("representation", "storage")
                     .put("value", body.getStorage().getValue());
             case WIKI -> json.put("representation", "wiki").put("value", body.getWiki().getValue());
