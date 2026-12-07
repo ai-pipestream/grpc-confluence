@@ -135,7 +135,13 @@ class ConfluenceWriteRpcTest {
                         + concrete(route);
                 fake.clearRequests();
                 try {
-                    call(method, filled(prototype(method).newBuilderForType(), route));
+                    Message request = filled(prototype(method).newBuilderForType(), route);
+                    FieldDescriptor legacy = request.getDescriptorForType()
+                            .findFieldByName("legacy_draft");
+                    if (legacy != null) {
+                        request = request.toBuilder().setField(legacy, verb.equals("POST")).build();
+                    }
+                    call(method, request);
                 } catch (StatusRuntimeException e) {
                     assertThat(e.getStatus().getCode()).as("%s via %s: %s", template, rpc, e)
                             .isEqualTo(Status.Code.NOT_FOUND);
@@ -1317,6 +1323,7 @@ class ConfluenceWriteRpcTest {
         for (String segment : route.split("/")) {
             if (!segment.isEmpty()) {
                 path.append('/').append(segment.equals("{position}") ? "before"
+                        : segment.endsWith("Type}") ? "user"
                         : segment.startsWith("{") ? "77" : segment);
             }
         }
@@ -1357,7 +1364,15 @@ class ConfluenceWriteRpcTest {
             }
             case MESSAGE -> switch (field.getMessageType().getName()) {
                 case "ContentRef" -> ref(contentType(route), "77");
-                case "PropertyValue" -> PropertyValue.newBuilder().setStringValue("v").build();
+                case "WatchTarget" -> switch (route.split("/")[5]) {
+                    case "content" -> WatchTarget.newBuilder().setContentId("77").build();
+                    case "label" -> WatchTarget.newBuilder().setLabelName("77").build();
+                    default -> WatchTarget.newBuilder().setSpaceKey("77").build();
+                };
+                case "PropertyValue" -> owner.getDescriptorForType().getName().contains("UserProperty")
+                        ? PropertyValue.newBuilder().setObjectValue(PropertyObject.getDefaultInstance())
+                                .build()
+                        : PropertyValue.newBuilder().setStringValue("v").build();
                 case "Timestamp" -> Timestamp.newBuilder().setSeconds(1).build();
                 case "ContentBody" -> ContentBody.newBuilder()
                         .setStorage(StorageBody.newBuilder().setValue("<p/>")).build();

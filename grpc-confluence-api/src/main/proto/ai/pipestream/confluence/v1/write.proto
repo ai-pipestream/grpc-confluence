@@ -5,6 +5,7 @@ package ai.pipestream.confluence.v1;
 import "ai/pipestream/confluence/v1/access.proto";
 import "ai/pipestream/confluence/v1/admin_key.proto";
 import "ai/pipestream/confluence/v1/attachment.proto";
+import "ai/pipestream/confluence/v1/audit.proto";
 import "ai/pipestream/confluence/v1/blogpost.proto";
 import "ai/pipestream/confluence/v1/comment.proto";
 import "ai/pipestream/confluence/v1/common.proto";
@@ -15,8 +16,11 @@ import "ai/pipestream/confluence/v1/page.proto";
 import "ai/pipestream/confluence/v1/permission.proto";
 import "ai/pipestream/confluence/v1/property.proto";
 import "ai/pipestream/confluence/v1/redaction.proto";
+import "ai/pipestream/confluence/v1/relation.proto";
+import "ai/pipestream/confluence/v1/settings.proto";
 import "ai/pipestream/confluence/v1/space.proto";
 import "ai/pipestream/confluence/v1/task.proto";
+import "ai/pipestream/confluence/v1/watch.proto";
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -1811,3 +1815,281 @@ message RemoveSpacePermissionRequest {
 
 // Response of RemoveSpacePermission.
 message RemoveSpacePermissionResponse {}
+
+// ============================================================================
+// WATCHES, TEMPLATES, RELATIONS, USER PROPERTIES AND BLUEPRINT DRAFTS
+// (REST API v1)
+// ============================================================================
+
+// Request of AddWatcher.
+message AddWatcherRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // What to watch.
+  WatchTarget target = 2;
+  // Account ID of the user who starts watching; empty = the caller. Naming
+  // another user needs the Confluence administrator permission.
+  string account_id = 3;
+}
+
+// Response of AddWatcher.
+message AddWatcherResponse {}
+
+// Request of RemoveWatcher.
+message RemoveWatcherRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // What is watched.
+  WatchTarget target = 2;
+  // Account ID of the user who stops watching; empty = the caller. Naming
+  // another user needs the Confluence administrator permission.
+  string account_id = 3;
+}
+
+// Response of RemoveWatcher.
+message RemoveWatcherResponse {}
+
+// Request of DeleteContentTemplate.
+message DeleteContentTemplateRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // ID of the template.
+  string template_id = 2;
+}
+
+// Response of DeleteContentTemplate.
+message DeleteContentTemplateResponse {}
+
+// Request of CreateRelation.
+message CreateRelationRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Name of the relation; `favourite` is the one Confluence itself uses.
+  string relation_name = 2;
+  // The source of the relation.
+  RelationEntity source = 3;
+  // The target of the relation.
+  RelationEntity target = 4;
+}
+
+// Response of CreateRelation.
+message CreateRelationResponse {
+  // The relation as Confluence answers it.
+  Relation relation = 1;
+}
+
+// Request of DeleteRelation.
+message DeleteRelationRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Name of the relation.
+  string relation_name = 2;
+  // The source of the relation.
+  RelationEntity source = 3;
+  // The target of the relation.
+  RelationEntity target = 4;
+}
+
+// Response of DeleteRelation.
+message DeleteRelationResponse {}
+
+// Request of CreateUserProperty.
+message CreateUserPropertyRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Account ID of the user.
+  string user_id = 2;
+  // Key of the property.
+  string key = 3;
+  // Value of the property; must be an `object_value`.
+  PropertyValue value = 4;
+}
+
+// Response of CreateUserProperty.
+message CreateUserPropertyResponse {}
+
+// Request of UpdateUserProperty.
+message UpdateUserPropertyRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Account ID of the user.
+  string user_id = 2;
+  // Key of the property.
+  string key = 3;
+  // New value of the property; must be an `object_value`.
+  PropertyValue value = 4;
+}
+
+// Response of UpdateUserProperty.
+message UpdateUserPropertyResponse {}
+
+// Request of DeleteUserProperty.
+message DeleteUserPropertyRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Account ID of the user.
+  string user_id = 2;
+  // Key of the property.
+  string key = 3;
+}
+
+// Response of DeleteUserProperty.
+message DeleteUserPropertyResponse {}
+
+// Request of PublishBlueprintDraft.
+message PublishBlueprintDraftRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // ID of the draft page a blueprint created.
+  string draft_id = 2;
+  // Title of the published page.
+  string title = 3;
+  // Key of the space the page is published in; empty = the draft's space.
+  string space_key = 4;
+  // ID of the parent page; empty = no parent is sent. Needs `space_key`.
+  string parent_id = 5;
+  // Whether the draft is a legacy draft, published with POST, not a shared
+  // draft, published with PUT.
+  bool legacy_draft = 6;
+}
+
+// Response of PublishBlueprintDraft.
+message PublishBlueprintDraftResponse {
+  // The published page, read again by its ID; when that read answers 404,
+  // only the ID, title, status and space ID of the publish answer.
+  Page page = 1;
+}
+
+// ============================================================================
+// AUDIT LOG, LOOK AND FEEL AND THEMES (REST API v1)
+// ============================================================================
+
+// Request of SetAuditRetentionPeriod.
+message SetAuditRetentionPeriodRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // How long records are kept; Confluence takes at most one year. `units` is
+  // required and `number` must not be negative.
+  AuditRetentionPeriod period = 2;
+}
+
+// Response of SetAuditRetentionPeriod.
+message SetAuditRetentionPeriodResponse {
+  // The retention period as Confluence answers it.
+  AuditRetentionPeriod period = 1;
+}
+
+// Request of CreateAuditRecord.
+message CreateAuditRecordRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Display name of the user who did the action; empty = no author.
+  string author_display_name = 2;
+  // Address the action came from. Required.
+  string remote_address = 3;
+  // When the action happened; unset = now.
+  google.protobuf.Timestamp created_at = 4;
+  // Summary of the action.
+  string summary = 5;
+  // Description of the action.
+  string description = 6;
+  // Category of the action.
+  string category = 7;
+  // Whether a system administrator did the action.
+  bool sys_admin = 8;
+  // The object the action changed.
+  AuditAffectedObject affected_object = 9;
+  // The values the action changed.
+  repeated AuditChangedValue changed_values = 10;
+  // Other objects the action touched.
+  repeated AuditAffectedObject associated_objects = 11;
+}
+
+// Response of CreateAuditRecord.
+message CreateAuditRecordResponse {
+  // The record as Confluence answers it.
+  AuditRecord record = 1;
+}
+
+// Request of SelectLookAndFeel.
+message SelectLookAndFeelRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Key of the space. Required.
+  string space_key = 2;
+  // The settings the space uses from now on. Required.
+  LookAndFeelType type = 3;
+}
+
+// Response of SelectLookAndFeel.
+message SelectLookAndFeelResponse {
+  // Key of the space, as Confluence answers it.
+  string space_key = 1;
+  // The settings the space uses, as Confluence answers it.
+  LookAndFeelType type = 2;
+}
+
+// Request of UpdateCustomLookAndFeel.
+message UpdateCustomLookAndFeelRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Whose custom settings are written. Required.
+  oneof scope {
+    // Key of a space.
+    string space_key = 2;
+    // The site's own settings; must be true when set.
+    bool site = 3;
+  }
+  // The custom settings. Required; they replace the stored ones whole, so set
+  // every property that is to be kept.
+  LookAndFeel look_and_feel = 4;
+}
+
+// Response of UpdateCustomLookAndFeel.
+message UpdateCustomLookAndFeelResponse {
+  // The custom settings as Confluence answers them.
+  LookAndFeel look_and_feel = 1;
+}
+
+// Request of ResetCustomLookAndFeel.
+message ResetCustomLookAndFeelRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Whose custom settings are reset. Required.
+  oneof scope {
+    // Key of a space.
+    string space_key = 2;
+    // The site's own settings; must be true when set.
+    bool site = 3;
+  }
+}
+
+// Response of ResetCustomLookAndFeel.
+message ResetCustomLookAndFeelResponse {}
+
+// Request of SetSpaceTheme.
+message SetSpaceThemeRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Key of the space.
+  string space_key = 2;
+  // Key of the theme. Required.
+  string theme_key = 3;
+}
+
+// Response of SetSpaceTheme.
+message SetSpaceThemeResponse {
+  // The theme of the space as Confluence answers it.
+  Theme theme = 1;
+}
+
+// Request of ResetSpaceTheme.
+message ResetSpaceThemeRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Key of the space.
+  string space_key = 2;
+}
+
+// Response of ResetSpaceTheme.
+message ResetSpaceThemeResponse {}

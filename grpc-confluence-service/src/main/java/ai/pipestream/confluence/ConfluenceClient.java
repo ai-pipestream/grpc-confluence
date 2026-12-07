@@ -720,11 +720,35 @@ public final class ConfluenceClient implements AutoCloseable {
      */
     public JsonResponse exchange(String method, String path, Map<String, String> query,
             JsonNode body) throws IOException, InterruptedException {
+        return exchange(method, path, query, body, false);
+    }
+
+    /**
+     * Send a body-less write that Confluence checks for a cross-site request
+     * token, with the {@code X-Atlassian-Token: no-check} header.
+     *
+     * @param method the HTTP method
+     * @param path a route path
+     * @param query query parameters
+     * @return the parsed JSON response body
+     * @throws IOException if the request fails or the service returns an error status
+     * @throws InterruptedException if the calling thread is interrupted while waiting
+     */
+    public JsonNode sendUnchecked(String method, String path, Map<String, String> query)
+            throws IOException, InterruptedException {
+        return exchange(method, path, query, null, true).body();
+    }
+
+    private JsonResponse exchange(String method, String path, Map<String, String> query,
+            JsonNode body, boolean noTokenCheck) throws IOException, InterruptedException {
         String url = url(path, query);
         if (throughForge(url)) {
             return viaForge(method, url, body);
         }
         HttpRequest.Builder builder = request(url);
+        if (noTokenCheck) {
+            builder.header("X-Atlassian-Token", "no-check");
+        }
         if (body == null) {
             builder.method(method, HttpRequest.BodyPublishers.noBody());
         } else {

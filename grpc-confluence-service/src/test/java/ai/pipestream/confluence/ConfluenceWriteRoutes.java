@@ -214,7 +214,50 @@ final class ConfluenceWriteRoutes {
             Map.entry("SetSpaceCustomContentPermissions", List.of(
                     "POST /rest/api/space/{spaceKey}/permission/custom-content")),
             Map.entry("RemoveSpacePermission", List.of(
-                    "DELETE /rest/api/space/{spaceKey}/permission/{id}")));
+                    "DELETE /rest/api/space/{spaceKey}/permission/{id}")),
+            Map.entry("AddWatcher", List.of(
+                    "POST /rest/api/user/watch/content/{contentId}",
+                    "POST /rest/api/user/watch/label/{labelName}",
+                    "POST /rest/api/user/watch/space/{spaceKey}")),
+            Map.entry("RemoveWatcher", List.of(
+                    "DELETE /rest/api/user/watch/content/{contentId}",
+                    "DELETE /rest/api/user/watch/label/{labelName}",
+                    "DELETE /rest/api/user/watch/space/{spaceKey}")),
+            Map.entry("CreateContentTemplate", List.of(
+                    "POST /rest/api/template")),
+            Map.entry("UpdateContentTemplate", List.of(
+                    "PUT /rest/api/template")),
+            Map.entry("DeleteContentTemplate", List.of(
+                    "DELETE /rest/api/template/{contentTemplateId}")),
+            Map.entry("CreateRelation", List.of(
+                    "PUT /rest/api/relation/{relationName}/from/{sourceType}/{sourceKey}"
+                            + "/to/{targetType}/{targetKey}")),
+            Map.entry("DeleteRelation", List.of(
+                    "DELETE /rest/api/relation/{relationName}/from/{sourceType}/{sourceKey}"
+                            + "/to/{targetType}/{targetKey}")),
+            Map.entry("CreateUserProperty", List.of(
+                    "POST /rest/api/user/{userId}/property/{key}")),
+            Map.entry("UpdateUserProperty", List.of(
+                    "PUT /rest/api/user/{userId}/property/{key}")),
+            Map.entry("DeleteUserProperty", List.of(
+                    "DELETE /rest/api/user/{userId}/property/{key}")),
+            Map.entry("PublishBlueprintDraft", List.of(
+                    "PUT /rest/api/content/blueprint/instance/{draftId}",
+                    "POST /rest/api/content/blueprint/instance/{draftId}")),
+            Map.entry("SetAuditRetentionPeriod", List.of(
+                    "PUT /rest/api/audit/retention")),
+            Map.entry("CreateAuditRecord", List.of(
+                    "POST /rest/api/audit")),
+            Map.entry("SelectLookAndFeel", List.of(
+                    "PUT /rest/api/settings/lookandfeel")),
+            Map.entry("UpdateCustomLookAndFeel", List.of(
+                    "POST /rest/api/settings/lookandfeel/custom")),
+            Map.entry("ResetCustomLookAndFeel", List.of(
+                    "DELETE /rest/api/settings/lookandfeel/custom")),
+            Map.entry("SetSpaceTheme", List.of(
+                    "PUT /rest/api/space/{spaceKey}/theme")),
+            Map.entry("ResetSpaceTheme", List.of(
+                    "DELETE /rest/api/space/{spaceKey}/theme")));
 
     /** Write rpcs whose live steps are in {@link ChangeScenarios}, next to the events they cause. */
     static final Set<String> CHANGE_SUITE = Set.of("CopyPage", "CopyPageHierarchy", "ArchivePages",

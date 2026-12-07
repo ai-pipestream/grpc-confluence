@@ -137,7 +137,7 @@ final class WriteScenarios {
                 "comments", "attachments", "permissions", "classification", "tasks-redaction",
                 "space-properties", "blog-posts", "custom-content", "tree-nodes", "mutate",
                 "delete-purge", "content-states", "versions", "attachment-properties", "page-tree",
-                "tenant", CLEANUP);
+                "people", "conversions", "tenant", CLEANUP);
     }
 
     /** The scenarios in the order of {@link #names()}; each one needs those before it. */
@@ -178,12 +178,16 @@ final class WriteScenarios {
                 new Scenario("attachment-properties", () -> onPage(() -> attachmentProperties(page),
                         "UpdateAttachmentProperties")),
                 new Scenario("page-tree", () -> inRun(() -> pageTree(space, parent))),
+                new Scenario("people", () -> inRun(() -> people(space, parent))),
+                new Scenario("conversions", () -> inRun(() -> conversions(space, parent))),
                 new Scenario("tenant", () -> inRun(() -> {
                     tenantLevel(space, backend.admin());
                     skipAll("tenant-wide permission transition, never run", "BulkAssignSpaceRoles",
                             "BulkRemoveSpaceAccess");
                     skipAll("needs a Forge app; run by the app property suite", "SetAppProperty",
                             "DeleteAppProperty");
+                    skipAll("changes the whole site; not run without the owner's OK",
+                            "SetAuditRetentionPeriod", "CreateAuditRecord");
                 })),
                 new Scenario(CLEANUP, this::cleanUp));
     }
@@ -1443,11 +1447,528 @@ final class WriteScenarios {
         return assignments;
     }
 
+    /** Creates, changes and deletes a page template of the run's own space. */
+    private void ownSpaceTemplates(AtomicReference<Space> ownSpace) {
+        AtomicReference<String> templateId = new AtomicReference<>();
+        String name = run + " template";
+        step("CreateContentTemplate", "CreateContentTemplate", () -> {
+            Space created = require(ownSpace.get(), "no space was created");
+            ContentTemplate made = stub().createContentTemplate(CreateContentTemplateRequest
+                    .newBuilder().setName(name).setBody(storage("<p>template of " + run + "</p>"))
+                    .setDescription("Created by the live write run")
+                    .addLabels(LabelInput.newBuilder().setName("live-template"))
+                    .setSpaceKey(created.getKey()).build()).getTemplate();
+            check(!made.getTemplateId().isEmpty(), "no template id was answered");
+            templateId.set(made.getTemplateId());
+            cleanups.add(() -> {
+                if (templateId.get() != null && ownSpace.get() != null) {
+                    remove("template " + made.getTemplateId(), () -> stub().deleteContentTemplate(
+                            DeleteContentTemplateRequest.newBuilder()
+                                    .setTemplateId(made.getTemplateId()).build()));
+                }
+            });
+            ContentTemplate read = stub().getContentTemplate(GetContentTemplateRequest.newBuilder()
+                    .setTemplateId(made.getTemplateId()).setIncludeBody(true).build()).getTemplate();
+            check(read.getName().equals(name), "the name read back is " + read.getName());
+            check(read.getBody().getStorage().getValue().contains("template of " + run),
+                    "the body read back is " + read.getBody().getStorage().getValue());
+            check(templateIds(created.getKey()).contains(made.getTemplateId()),
+                    "the space does not list the template");
+            return "template " + made.getTemplateId() + " (" + read.getTemplateType() + "), labels "
+                    + read.getLabelsList().stream().map(Label::getName).toList();
+        });
+        step("UpdateContentTemplate", "UpdateContentTemplate", () -> {
+            Space created = require(ownSpace.get(), "no space was created");
+            String id = require(templateId.get(), "no template was created");
+            ContentTemplate updated = stub().updateContentTemplate(UpdateContentTemplateRequest
+                    .newBuilder().setTemplateId(id).setName(name + " edited")
+                    .setBody(storage("<p>edited template of " + run + "</p>"))
+                    .setDescription("Edited by the live write run")
+                    .setSpaceKey(created.getKey()).build()).getTemplate();
+            check(updated.getName().equals(name + " edited"),
+                    "the name answered is " + updated.getName());
+            ContentTemplate read = stub().getContentTemplate(GetContentTemplateRequest.newBuilder()
+                    .setTemplateId(id).setIncludeBody(true).build()).getTemplate();
+            check(read.getName().equals(name + " edited"), "the name read back is " + read.getName());
+            check(read.getBody().getStorage().getValue().contains("edited template"),
+                    "the body read back is " + read.getBody().getStorage().getValue());
+            return "name, description and body read back";
+        });
+        step("DeleteContentTemplate", "DeleteContentTemplate", () -> {
+            Space created = require(ownSpace.get(), "no space was created");
+            String id = require(templateId.get(), "no template was created");
+            stub().deleteContentTemplate(DeleteContentTemplateRequest.newBuilder()
+                    .setTemplateId(id).build());
+            templateId.set(null);
+            check(!templateIds(created.getKey()).contains(id), "the space still lists the template");
+            return "the space no longer lists the template";
+        });
+    }
+
+    private List<String> templateIds(String spaceKey) {
+        List<String> ids = new ArrayList<>();
+        stub().listContentTemplates(ListContentTemplatesRequest.newBuilder().setSpaceKey(spaceKey)
+                .build()).forEachRemaining(row -> ids.add(row.getTemplate().getTemplateId()));
+        return ids;
+    }
+
+    /** The theme and the look and feel of the run's own space. */
+    private void ownSpaceLookAndFeel(AtomicReference<Space> ownSpace) {
+        optional("SetSpaceTheme", "SetSpaceTheme", () -> {
+            Space created = require(ownSpace.get(), "no space was created");
+            Iterator<ListThemesResponse> themes = stub().listThemes(
+                    ListThemesRequest.getDefaultInstance());
+            if (!themes.hasNext()) {
+                throw new Skip("the site lists no theme");
+            }
+            String themeKey = themes.next().getTheme().getThemeKey();
+            Theme set = stub().setSpaceTheme(SetSpaceThemeRequest.newBuilder()
+                    .setSpaceKey(created.getKey()).setThemeKey(themeKey).build()).getTheme();
+            check(set.getThemeKey().equals(themeKey), "the theme answered is " + set.getThemeKey());
+            Theme read = stub().getSpaceTheme(GetSpaceThemeRequest.newBuilder()
+                    .setSpaceKey(created.getKey()).build()).getTheme();
+            check(read.getThemeKey().equals(themeKey), "the theme read back is " + read.getThemeKey());
+            return "theme " + themeKey + " read back";
+        });
+        optional("ResetSpaceTheme", "ResetSpaceTheme", () -> {
+            Space created = require(ownSpace.get(), "no space was created");
+            stub().resetSpaceTheme(ResetSpaceThemeRequest.newBuilder()
+                    .setSpaceKey(created.getKey()).build());
+            try {
+                Theme read = stub().getSpaceTheme(GetSpaceThemeRequest.newBuilder()
+                        .setSpaceKey(created.getKey()).build()).getTheme();
+                return "the space then reads theme \"" + read.getThemeKey() + "\"";
+            } catch (StatusRuntimeException e) {
+                check(e.getStatus().getCode() == Status.Code.NOT_FOUND, "the read answered "
+                        + describe(e));
+                return "the space then has no theme of its own (NOT_FOUND)";
+            }
+        });
+        String colour = "#123456";
+        optional("UpdateCustomLookAndFeel", "UpdateCustomLookAndFeel (own space)", () -> {
+            Space created = require(ownSpace.get(), "no space was created");
+            LookAndFeelSettings before = lookAndFeel(created.getKey());
+            LookAndFeel base = before.hasCustom() ? before.getCustom() : before.getGlobal();
+            LookAndFeel answered = stub().updateCustomLookAndFeel(UpdateCustomLookAndFeelRequest
+                    .newBuilder().setSpaceKey(created.getKey())
+                    .setLookAndFeel(base.toBuilder()
+                            .setHeadings(LookAndFeelColor.newBuilder().setColor(colour)))
+                    .build()).getLookAndFeel();
+            check(answered.getHeadings().getColor().equalsIgnoreCase(colour),
+                    "the heading colour answered is " + answered.getHeadings().getColor());
+            LookAndFeel read = lookAndFeel(created.getKey()).getCustom();
+            check(read.getHeadings().getColor().equalsIgnoreCase(colour),
+                    "the heading colour read back is " + read.getHeadings().getColor());
+            check(read.getLinks().equals(base.getLinks()), "the link colour changed to "
+                    + read.getLinks().getColor());
+            return "heading colour " + colour + " read back; selected was " + before.getSelected();
+        });
+        optional("SelectLookAndFeel", "SelectLookAndFeel (own space, custom then global)", () -> {
+            Space created = require(ownSpace.get(), "no space was created");
+            SelectLookAndFeelResponse custom = stub().selectLookAndFeel(SelectLookAndFeelRequest
+                    .newBuilder().setSpaceKey(created.getKey())
+                    .setType(LookAndFeelType.LOOK_AND_FEEL_TYPE_CUSTOM).build());
+            check(custom.getType() == LookAndFeelType.LOOK_AND_FEEL_TYPE_CUSTOM,
+                    "the selection answered is " + custom.getType());
+            LookAndFeelType read = lookAndFeel(created.getKey()).getSelected();
+            check(read == LookAndFeelType.LOOK_AND_FEEL_TYPE_CUSTOM,
+                    "the selection read back is " + read);
+            stub().selectLookAndFeel(SelectLookAndFeelRequest.newBuilder()
+                    .setSpaceKey(created.getKey())
+                    .setType(LookAndFeelType.LOOK_AND_FEEL_TYPE_GLOBAL).build());
+            LookAndFeelType after = lookAndFeel(created.getKey()).getSelected();
+            check(after == LookAndFeelType.LOOK_AND_FEEL_TYPE_GLOBAL,
+                    "the selection read back after the second change is " + after);
+            return "custom, then global, each read back";
+        });
+        optional("ResetCustomLookAndFeel", "ResetCustomLookAndFeel (own space)", () -> {
+            Space created = require(ownSpace.get(), "no space was created");
+            stub().resetCustomLookAndFeel(ResetCustomLookAndFeelRequest.newBuilder()
+                    .setSpaceKey(created.getKey()).build());
+            LookAndFeelSettings read = lookAndFeel(created.getKey());
+            check(!read.getCustom().getHeadings().getColor().equalsIgnoreCase(colour),
+                    "the custom heading colour is still " + colour);
+            return "the custom heading colour is back to \""
+                    + read.getCustom().getHeadings().getColor() + "\"";
+        });
+    }
+
+    private LookAndFeelSettings lookAndFeel(String spaceKey) {
+        return stub().getLookAndFeelSettings(GetLookAndFeelSettingsRequest.newBuilder()
+                .setSpaceKey(spaceKey).build()).getSettings();
+    }
+
+    /** Body conversions, and the macro of a page of the run read and converted. */
+    private void conversions(Space space, Page parent) {
+        AtomicReference<Page> macroPage = new AtomicReference<>();
+        AtomicReference<String> macroId = new AtomicReference<>();
+        step("GetMacroBody", "GetMacroBody", () -> {
+            Page created = stub().createPage(CreatePageRequest.newBuilder().setSpaceId(space.getId())
+                    .setParentId(parent.getId()).setTitle(run + " macro")
+                    .setBody(storage("<p>before the macro</p><ac:structured-macro ac:name=\"info\""
+                            + " ac:schema-version=\"1\"><ac:parameter ac:name=\"title\">live"
+                            + "</ac:parameter><ac:rich-text-body><p>macro body of " + run
+                            + "</p></ac:rich-text-body></ac:structured-macro>")).build()).getPage();
+            trackPage(created.getId());
+            Page read = stub().getPage(GetPageRequest.newBuilder().setId(created.getId())
+                    .setBodyFormat(BodyFormat.BODY_FORMAT_STORAGE_XHTML).build()).getPage();
+            String stored = read.getBody().getStorage().getValue();
+            String marker = "ac:macro-id=\"";
+            int at = stored.indexOf(marker);
+            check(at >= 0, "the stored body names no macro id: " + stored);
+            String id = stored.substring(at + marker.length(),
+                    stored.indexOf('"', at + marker.length()));
+            macroPage.set(read);
+            macroId.set(id);
+            MacroInstance macro = stub().getMacroBody(GetMacroBodyRequest.newBuilder()
+                    .setContentId(read.getId()).setVersion(read.getVersion().getNumber())
+                    .setMacroId(id).build()).getMacro();
+            check(macro.getName().equals("info"), "the macro read is " + macro.getName());
+            check(macro.getBody().contains("macro body of " + run),
+                    "the macro body read is " + macro.getBody());
+            return "macro \"" + macro.getName() + "\" of page " + read.getId() + ", parameters "
+                    + macro.getParameters().getEntriesList().stream().map(PropertyEntry::getKey)
+                            .toList();
+        });
+        step("ConvertMacroBody", "ConvertMacroBody (to view)", () -> {
+            Page page = require(macroPage.get(), "no macro page was created");
+            ConvertedBody body = stub().convertMacroBody(ConvertMacroBodyRequest.newBuilder()
+                    .setContentId(page.getId()).setVersion(page.getVersion().getNumber())
+                    .setMacroId(require(macroId.get(), "no macro id was read"))
+                    .setTo(BodyFormat.BODY_FORMAT_RENDERED_XHTML).build()).getBody();
+            check(body.getBody().getFormat() == BodyFormat.BODY_FORMAT_RENDERED_XHTML,
+                    "the format answered is " + body.getBody().getFormat());
+            check(body.getBody().getValue().contains("macro body of " + run),
+                    "the converted body is " + body.getBody().getValue());
+            return body.getBody().getValue().length() + " characters of view";
+        });
+        step("StartMacroBodyConversion", "StartMacroBodyConversion (to export_view)", () -> {
+            Page page = require(macroPage.get(), "no macro page was created");
+            String asyncId = stub().startMacroBodyConversion(StartMacroBodyConversionRequest
+                    .newBuilder().setContentId(page.getId())
+                    .setVersion(page.getVersion().getNumber())
+                    .setMacroId(require(macroId.get(), "no macro id was read"))
+                    .setTo(BodyFormat.BODY_FORMAT_EXPORT_XHTML).build()).getAsyncId();
+            BodyConversion done = awaitConversion(asyncId);
+            check(done.getBody().getBody().getValue().contains("macro body of " + run),
+                    "the converted body is " + done.getBody().getBody().getValue());
+            return "task " + done.getStatus() + ", "
+                    + done.getBody().getBody().getValue().length() + " characters of export_view";
+        });
+        BodyConversionInput input = BodyConversionInput.newBuilder()
+                .setBody(storage("<p>conversion of <strong>" + run + "</strong></p>"))
+                .setTo(BodyFormat.BODY_FORMAT_EXPORT_XHTML).setContentIdContext(parent.getId())
+                .build();
+        step("StartBodyConversion", "StartBodyConversion and GetBodyConversion", () -> {
+            String asyncId = stub().startBodyConversion(StartBodyConversionRequest.newBuilder()
+                    .setInput(input).build()).getAsyncId();
+            BodyConversion done = awaitConversion(asyncId);
+            check(done.getBody().getBody().getFormat() == BodyFormat.BODY_FORMAT_EXPORT_XHTML,
+                    "the format answered is " + done.getBody().getBody().getFormat());
+            check(done.getBody().getBody().getValue().contains(run),
+                    "the converted body is " + done.getBody().getBody().getValue());
+            return "task " + done.getStatus() + ", "
+                    + done.getBody().getBody().getValue().length() + " characters of export_view";
+        });
+        step("StartBodyConversions", "StartBodyConversions and BatchGetBodyConversions", () -> {
+            List<String> asyncIds = stub().startBodyConversions(StartBodyConversionsRequest
+                    .newBuilder().addInputs(input)
+                    .addInputs(input.toBuilder().setSpaceKeyContext(space.getKey())
+                            .clearContentIdContext().setTo(BodyFormat.BODY_FORMAT_RENDERED_XHTML))
+                    .build()).getAsyncIdsList();
+            check(asyncIds.size() == 2, "the start answered " + asyncIds.size() + " task(s)");
+            for (String asyncId : asyncIds) {
+                awaitConversion(asyncId);
+            }
+            List<BodyConversion> done = stub().batchGetBodyConversions(
+                    BatchGetBodyConversionsRequest.newBuilder().addAllAsyncIds(asyncIds).build())
+                    .getConversionsList();
+            check(done.size() == 2, "the read answered " + done.size() + " conversion(s)");
+            for (BodyConversion conversion : done) {
+                check(conversion.getStatus() == BodyConversionStatus.BODY_CONVERSION_STATUS_COMPLETED,
+                        "a conversion read back is " + conversion.getStatus());
+                check(conversion.getBody().getBody().getValue().contains(run),
+                        "a converted body is " + conversion.getBody().getBody().getValue());
+            }
+            return "2 conversions read back: " + done.stream()
+                    .map(conversion -> conversion.getBody().getBody().getFormat().name()).toList();
+        });
+    }
+
+    /** Waits until a body conversion has completed and answers it. */
+    private BodyConversion awaitConversion(String asyncId) throws InterruptedException {
+        check(!asyncId.isEmpty(), "no task id was answered");
+        for (int attempt = 0; attempt < 30; attempt++) {
+            BodyConversion conversion = stub().getBodyConversion(GetBodyConversionRequest
+                    .newBuilder().setAsyncId(asyncId).build()).getConversion();
+            switch (conversion.getStatus()) {
+                case BODY_CONVERSION_STATUS_COMPLETED -> {
+                    return conversion;
+                }
+                case BODY_CONVERSION_STATUS_FAILED -> throw new AssertionError("conversion "
+                        + asyncId + " failed: " + conversion.getError());
+                default -> backend.tape().pause(Duration.ofSeconds(2));
+            }
+        }
+        throw new AssertionError("conversion " + asyncId + " did not complete in a minute");
+    }
+
+    /**
+     * The caller's watches, relations and user properties on a page of the run, and the
+     * publish of a draft through the blueprint routes.
+     */
+    private void people(Space space, Page parent) {
+        String me = parent.getAuthorId();
+        String suffix = run.substring(run.length() - 8);
+        AtomicReference<String> pageId = new AtomicReference<>();
+        step("AddWatcher", "AddWatcher (page)", () -> {
+            Page created = stub().createPage(CreatePageRequest.newBuilder().setSpaceId(space.getId())
+                    .setParentId(parent.getId()).setTitle(run + " watched")
+                    .setBody(storage("<p>watches and relations</p>")).build()).getPage();
+            trackPage(created.getId());
+            pageId.set(created.getId());
+            WatchTarget target = WatchTarget.newBuilder().setContentId(created.getId()).build();
+            boolean before = watching(target);
+            stub().addWatcher(AddWatcherRequest.newBuilder().setTarget(target).build());
+            check(watching(target), "the caller does not watch the page after the add");
+            List<String> watchers = new ArrayList<>();
+            stub().listContentWatches(ListContentWatchesRequest.newBuilder()
+                    .setContentId(created.getId()).build())
+                    .forEachRemaining(row -> watchers.add(row.getWatch().getWatcher().getAccountId()));
+            check(watchers.contains(me), "the page's watches do not name the caller");
+            return "watching before: " + before + "; " + watchers.size() + " watch(es) on the page";
+        });
+        step("RemoveWatcher", "RemoveWatcher (page)", () -> {
+            WatchTarget target = WatchTarget.newBuilder()
+                    .setContentId(require(pageId.get(), "no page was created")).build();
+            stub().removeWatcher(RemoveWatcherRequest.newBuilder().setTarget(target).build());
+            check(!watching(target), "the caller still watches the page");
+            return "no longer watching";
+        });
+        String label = "live-watch-" + suffix;
+        WatchTarget labelTarget = WatchTarget.newBuilder().setLabelName(label).build();
+        boolean labelWatched = step("AddWatcher", "AddWatcher (label)", () -> {
+            stub().addLabels(AddLabelsRequest.newBuilder()
+                    .setContentId(require(pageId.get(), "no page was created"))
+                    .addLabels(LabelInput.newBuilder().setName(label)).build());
+            stub().addWatcher(AddWatcherRequest.newBuilder().setTarget(labelTarget).build());
+            check(watching(labelTarget), "the caller does not watch the label after the add");
+            return "watching label " + label;
+        });
+        step("RemoveWatcher", "RemoveWatcher (label)", () -> {
+            if (!labelWatched) {
+                throw new Skip("no label was watched");
+            }
+            stub().removeWatcher(RemoveWatcherRequest.newBuilder().setTarget(labelTarget).build());
+            check(!watching(labelTarget), "the caller still watches the label");
+            return "no longer watching";
+        });
+        WatchTarget spaceTarget = WatchTarget.newBuilder().setSpaceKey(space.getKey()).build();
+        AtomicReference<Boolean> spaceWatchedBefore = new AtomicReference<>();
+        step("AddWatcher", "AddWatcher (space)", () -> {
+            boolean before = watching(spaceTarget);
+            if (before) {
+                stub().removeWatcher(RemoveWatcherRequest.newBuilder().setTarget(spaceTarget).build());
+                check(!watching(spaceTarget), "the caller still watches the space");
+            }
+            spaceWatchedBefore.set(before);
+            cleanups.add(() -> {
+                if (Boolean.TRUE.equals(spaceWatchedBefore.get())) {
+                    remove("space watch of the caller", () -> stub().addWatcher(
+                            AddWatcherRequest.newBuilder().setTarget(spaceTarget).build()));
+                }
+            });
+            stub().addWatcher(AddWatcherRequest.newBuilder().setTarget(spaceTarget).build());
+            check(watching(spaceTarget), "the caller does not watch the space after the add");
+            List<SpaceWatch> bySpace = new ArrayList<>();
+            stub().listSpaceWatches(ListSpaceWatchesRequest.newBuilder()
+                    .setSpaceKey(space.getKey()).build())
+                    .forEachRemaining(row -> bySpace.add(row.getWatch()));
+            check(bySpace.stream().anyMatch(watch -> watch.getWatcher().getAccountId().equals(me)),
+                    "the space's watches do not name the caller");
+            List<SpaceWatch> byContent = new ArrayList<>();
+            stub().listSpaceWatches(ListSpaceWatchesRequest.newBuilder()
+                    .setContentId(require(pageId.get(), "no page was created")).build())
+                    .forEachRemaining(row -> byContent.add(row.getWatch()));
+            check(byContent.stream().anyMatch(watch -> watch.getWatcher().getAccountId().equals(me)),
+                    "the watches of the page's space do not name the caller");
+            return "watching before: " + before + "; " + bySpace.size() + " watch(es) by space key, "
+                    + byContent.size() + " by content id";
+        });
+        step("RemoveWatcher", "RemoveWatcher (space)", () -> {
+            boolean before = require(spaceWatchedBefore.get(), "the space was not watched");
+            stub().removeWatcher(RemoveWatcherRequest.newBuilder().setTarget(spaceTarget).build());
+            check(!watching(spaceTarget), "the caller still watches the space");
+            if (before) {
+                stub().addWatcher(AddWatcherRequest.newBuilder().setTarget(spaceTarget).build());
+                check(watching(spaceTarget), "the caller's earlier watch was not put back");
+            }
+            spaceWatchedBefore.set(false);
+            return before ? "removed, then put back as it was before the run" : "no longer watching";
+        });
+
+        RelationEntity caller = RelationEntity.newBuilder()
+                .setType(RelationEntityType.RELATION_ENTITY_TYPE_USER).setKey("current").build();
+        boolean related = step("CreateRelation", "CreateRelation (favourite, caller to page)", () -> {
+            String id = require(pageId.get(), "no page was created");
+            RelationEntity target = RelationEntity.newBuilder()
+                    .setType(RelationEntityType.RELATION_ENTITY_TYPE_CONTENT).setKey(id).build();
+            Relation made = stub().createRelation(CreateRelationRequest.newBuilder()
+                    .setRelationName("favourite").setSource(caller).setTarget(target).build())
+                    .getRelation();
+            check(made.getName().equals("favourite"), "the relation answered is " + made.getName());
+            Relation read = stub().getRelation(GetRelationRequest.newBuilder()
+                    .setRelationName("favourite").setSource(caller).setTarget(target)
+                    .addExpand(RelationExpansion.RELATION_EXPANSION_RELATION_DATA)
+                    .addExpand(RelationExpansion.RELATION_EXPANSION_SOURCE)
+                    .addExpand(RelationExpansion.RELATION_EXPANSION_TARGET).build()).getRelation();
+            check(read.getTarget().getContent().getId().equals(id),
+                    "the target read back is " + read.getTarget().getContent().getId());
+            check(read.getSource().getUser().getAccountId().equals(me),
+                    "the source read back is not the caller");
+            check(favourites().contains(id), "the caller's favourites do not hold the page");
+            List<String> sources = new ArrayList<>();
+            stub().listRelationSources(ListRelationSourcesRequest.newBuilder()
+                    .setRelationName("favourite").setTarget(target)
+                    .setSourceType(RelationEntityType.RELATION_ENTITY_TYPE_USER)
+                    .addExpand(RelationExpansion.RELATION_EXPANSION_SOURCE).build())
+                    .forEachRemaining(row ->
+                            sources.add(row.getRelation().getSource().getUser().getAccountId()));
+            check(sources.contains(me), "the page's favourite sources do not name the caller");
+            return "read back with its data (created " + (read.getData().hasCreatedAt() ? "at a time"
+                    : "with no time") + "), listed from the source and to the target";
+        });
+        step("DeleteRelation", "DeleteRelation", () -> {
+            if (!related) {
+                throw new Skip("no relation was created");
+            }
+            String id = require(pageId.get(), "no page was created");
+            stub().deleteRelation(DeleteRelationRequest.newBuilder().setRelationName("favourite")
+                    .setSource(caller).setTarget(RelationEntity.newBuilder()
+                            .setType(RelationEntityType.RELATION_ENTITY_TYPE_CONTENT).setKey(id))
+                    .build());
+            check(!favourites().contains(id), "the caller's favourites still hold the page");
+            return "the caller's favourites no longer hold the page";
+        });
+
+        String key = "pipestream-live-" + suffix;
+        AtomicReference<Boolean> stored = new AtomicReference<>(false);
+        step("CreateUserProperty", "CreateUserProperty", () -> {
+            stub().createUserProperty(CreateUserPropertyRequest.newBuilder().setUserId(me)
+                    .setKey(key).setValue(userPropertyValue(1)).build());
+            stored.set(true);
+            cleanups.add(() -> {
+                if (stored.get()) {
+                    remove("user property " + key, () -> stub().deleteUserProperty(
+                            DeleteUserPropertyRequest.newBuilder().setUserId(me).setKey(key).build()));
+                }
+            });
+            UserProperty read = stub().getUserProperty(GetUserPropertyRequest.newBuilder()
+                    .setUserId(me).setKey(key).build()).getProperty();
+            check(entries(read.getValue()).equals(entries(userPropertyValue(1))),
+                    "the value read back is " + read.getValue());
+            check(userPropertyKeys(me).contains(key), "the user's property keys do not hold " + key);
+            return "read back and listed";
+        });
+        step("UpdateUserProperty", "UpdateUserProperty", () -> {
+            if (!stored.get()) {
+                throw new Skip("no user property was created");
+            }
+            stub().updateUserProperty(UpdateUserPropertyRequest.newBuilder().setUserId(me)
+                    .setKey(key).setValue(userPropertyValue(2)).build());
+            UserProperty read = stub().getUserProperty(GetUserPropertyRequest.newBuilder()
+                    .setUserId(me).setKey(key).build()).getProperty();
+            check(entries(read.getValue()).equals(entries(userPropertyValue(2))),
+                    "the value read back is " + read.getValue());
+            return "new value read back";
+        });
+        step("DeleteUserProperty", "DeleteUserProperty", () -> {
+            if (!stored.get()) {
+                throw new Skip("no user property was created");
+            }
+            stub().deleteUserProperty(DeleteUserPropertyRequest.newBuilder().setUserId(me)
+                    .setKey(key).build());
+            stored.set(false);
+            check(!userPropertyKeys(me).contains(key), "the user's property keys still hold " + key);
+            return "the key is no longer listed";
+        });
+
+        optional("PublishBlueprintDraft", "PublishBlueprintDraft (shared draft)",
+                () -> publishDraft(space, parent, false));
+        optional("PublishBlueprintDraft", "PublishBlueprintDraft (legacy draft)",
+                () -> publishDraft(space, parent, true));
+    }
+
+    private boolean watching(WatchTarget target) {
+        return stub().getWatchStatus(GetWatchStatusRequest.newBuilder().setTarget(target).build())
+                .getWatching();
+    }
+
+    /** The ids of the content the caller holds as a favourite. */
+    private List<String> favourites() {
+        List<String> ids = new ArrayList<>();
+        stub().listRelationTargets(ListRelationTargetsRequest.newBuilder()
+                .setRelationName("favourite")
+                .setSource(RelationEntity.newBuilder()
+                        .setType(RelationEntityType.RELATION_ENTITY_TYPE_USER).setKey("current"))
+                .setTargetType(RelationEntityType.RELATION_ENTITY_TYPE_CONTENT)
+                .addExpand(RelationExpansion.RELATION_EXPANSION_TARGET).build())
+                .forEachRemaining(row -> ids.add(row.getRelation().getTarget().getContent().getId()));
+        return ids;
+    }
+
+    private List<String> userPropertyKeys(String userId) {
+        List<String> keys = new ArrayList<>();
+        stub().listUserPropertyKeys(ListUserPropertyKeysRequest.newBuilder().setUserId(userId)
+                .build()).forEachRemaining(row -> keys.add(row.getKey()));
+        return keys;
+    }
+
+    private PropertyValue userPropertyValue(int step) {
+        return PropertyValue.newBuilder().setObjectValue(PropertyObject.newBuilder()
+                .addEntries(PropertyEntry.newBuilder().setKey("run")
+                        .setValue(PropertyValue.newBuilder().setStringValue(run)))
+                .addEntries(PropertyEntry.newBuilder().setKey("step")
+                        .setValue(PropertyValue.newBuilder().setIntegerValue(step)))).build();
+    }
+
+    private static Map<String, PropertyValue> entries(PropertyValue object) {
+        Map<String, PropertyValue> entries = new java.util.TreeMap<>();
+        object.getObjectValue().getEntriesList().forEach(entry ->
+                entries.put(entry.getKey(), entry.getValue()));
+        return entries;
+    }
+
+    /** Publishes a draft page of the run through a blueprint route and reads it back. */
+    private String publishDraft(Space space, Page parent, boolean legacy) {
+        String title = run + (legacy ? " legacy draft" : " shared draft");
+        Page draft = stub().createPage(CreatePageRequest.newBuilder().setSpaceId(space.getId())
+                .setParentId(parent.getId()).setStatus(ContentStatus.CONTENT_STATUS_DRAFT)
+                .setTitle(title).setBody(storage("<p>a draft to publish</p>")).build()).getPage();
+        trackPage(draft.getId());
+        Page published = stub().publishBlueprintDraft(PublishBlueprintDraftRequest.newBuilder()
+                .setDraftId(draft.getId()).setTitle(title + ", published")
+                .setSpaceKey(space.getKey()).setParentId(parent.getId()).setLegacyDraft(legacy)
+                .build()).getPage();
+        check(published.getStatus() == ContentStatus.CONTENT_STATUS_CURRENT,
+                "the page answered is " + published.getStatus());
+        Page read = stub().getPage(GetPageRequest.newBuilder().setId(published.getId()).build())
+                .getPage();
+        check(read.getStatus() == ContentStatus.CONTENT_STATUS_CURRENT,
+                "the page read back is " + read.getStatus());
+        check(read.getTitle().equals(title + ", published"), "the title read back is "
+                + read.getTitle());
+        return "draft " + draft.getId() + " published as page " + published.getId();
+    }
+
     private void tenantLevel(Space space, boolean admin) {
         if (!admin) {
             skipAll("tenant-level, not run", "CreateSpace", "UpdateSpace", "UpdateSpaceSettings",
                     "AddSpaceLabels", "RemoveSpaceLabel", "RemoveSpacePermission", "AddSpacePermission",
-                    "SetSpaceCustomContentPermissions", "DeleteSpace", "CreateSpaceRole",
+                    "SetSpaceCustomContentPermissions", "CreateContentTemplate",
+                    "UpdateContentTemplate", "DeleteContentTemplate", "SetSpaceTheme",
+                    "ResetSpaceTheme", "UpdateCustomLookAndFeel", "SelectLookAndFeel",
+                    "ResetCustomLookAndFeel", "DeleteSpace", "CreateSpaceRole",
                     "UpdateSpaceRole", "DeleteSpaceRole", "SetSpaceRoleAssignments", "InviteByEmail",
                     "EnableAdminKey", "DisableAdminKey");
             return;
@@ -1472,6 +1993,8 @@ final class WriteScenarios {
         });
         ownSpaceSettings(ownSpace);
         ownSpacePermissions(ownSpace);
+        ownSpaceTemplates(ownSpace);
+        ownSpaceLookAndFeel(ownSpace);
         step("DeleteSpace", "DeleteSpace", () -> {
             Space created = require(ownSpace.get(), "no space was created");
             String task = stub().deleteSpace(DeleteSpaceRequest.newBuilder()

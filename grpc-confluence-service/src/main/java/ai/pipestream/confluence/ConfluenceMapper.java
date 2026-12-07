@@ -1,12 +1,19 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ContentState;
+import ai.pipestream.confluence.v1.UserKind;
 import ai.pipestream.confluence.v1.ContentStateAssignment;
 import ai.pipestream.confluence.v1.ContentStateSettings;
 import ai.pipestream.confluence.v1.SpaceSettings;
 import ai.pipestream.confluence.v1.SpaceContentMode;
 import ai.pipestream.confluence.v1.SpaceEditorSettings;
 import ai.pipestream.confluence.v1.AnonymousUser;
+import ai.pipestream.confluence.v1.ContentTemplate;
+import ai.pipestream.confluence.v1.ContentWatch;
+import ai.pipestream.confluence.v1.RelationData;
+import ai.pipestream.confluence.v1.SpaceWatch;
+import ai.pipestream.confluence.v1.TemplateOrigin;
+import ai.pipestream.confluence.v1.UserProperty;
 import ai.pipestream.confluence.v1.Group;
 import ai.pipestream.confluence.v1.GroupManagedBy;
 import ai.pipestream.confluence.v1.GroupUsageType;
@@ -517,6 +524,25 @@ public final class ConfluenceMapper {
             b.setProfilePicture(toIcon(picture));
         }
         return b.build();
+    }
+
+    /**
+     * Maps a REST v1 user: what {@link #toUser} maps, with the kind, the guest flag and the
+     * personal space of the v1 shape.
+     *
+     * @param node the API object
+     * @return the proto; missing fields stay unset
+     */
+    public User toV1User(JsonNode node) {
+        User.Builder user = toUser(node).toBuilder()
+                .setKind(wireEnum(UserKind.class, "USER_KIND_", text(node, "type"),
+                        UserKind.USER_KIND_UNSPECIFIED))
+                .setIsGuest(node.path("isGuest").asBoolean(false));
+        JsonNode personalSpace = node.path("personalSpace");
+        if (personalSpace.isObject() && !scalar(personalSpace.path("id")).isEmpty()) {
+            user.setPersonalSpaceId(scalar(personalSpace.path("id")));
+        }
+        return user.build();
     }
 
     // ======================================================================
@@ -1062,7 +1088,7 @@ public final class ConfluenceMapper {
     }
 
     /** Maps a v1 {@code Icon}. */
-    private static Icon toIcon(JsonNode node) {
+    static Icon toIcon(JsonNode node) {
         return Icon.newBuilder().setPath(text(node, "path"))
                 .setIsDefault(node.path("isDefault").asBoolean(false))
                 .setWidth(node.path("width").asInt(0))
@@ -2073,6 +2099,99 @@ public final class ConfluenceMapper {
                                 SpacePermissionOperationTargetType
                                         .SPACE_PERMISSION_OPERATION_TARGET_TYPE_UNSPECIFIED)))
                 .build();
+    }
+
+    /**
+     * Maps a v1 {@code Watch}.
+     *
+     * @param node the API object
+     * @return the watch on a piece of content
+     */
+    public ContentWatch toContentWatch(JsonNode node) {
+        ContentWatch.Builder watch = ContentWatch.newBuilder().setType(text(node, "type"))
+                .setContentId(scalar(node.path("contentId")));
+        if (node.path("watcher").isObject()) {
+            watch.setWatcher(toV1User(node.path("watcher")));
+        }
+        return watch.build();
+    }
+
+    /**
+     * Maps a v1 {@code SpaceWatch}.
+     *
+     * @param node the API object
+     * @return the watch on a space
+     */
+    public SpaceWatch toSpaceWatch(JsonNode node) {
+        SpaceWatch.Builder watch = SpaceWatch.newBuilder().setType(text(node, "type"))
+                .setSpaceKey(text(node, "spaceKey")).setLabelName(text(node, "labelName"))
+                .setPrefix(text(node, "prefix"));
+        if (node.path("watcher").isObject()) {
+            watch.setWatcher(toV1User(node.path("watcher")));
+        }
+        return watch.build();
+    }
+
+    /**
+     * Maps a v1 {@code ContentTemplate} or {@code BlueprintTemplate}.
+     *
+     * @param node the API object
+     * @return the template; the body is set when the answer carries one
+     */
+    public ContentTemplate toContentTemplate(JsonNode node) {
+        ContentTemplate.Builder template = ContentTemplate.newBuilder()
+                .setTemplateId(scalar(node.path("templateId")))
+                .setReferencingBlueprint(text(node, "referencingBlueprint"))
+                .setName(text(node, "name")).setDescription(text(node, "description"))
+                .setSpaceKey(text(node.path("space"), "key"))
+                .setTemplateType(text(node, "templateType"))
+                .setEditorVersion(text(node, "editorVersion"));
+        JsonNode origin = node.path("originalTemplate");
+        if (origin.isObject()) {
+            template.setOriginalTemplate(TemplateOrigin.newBuilder()
+                    .setPluginKey(text(origin, "pluginKey")).setModuleKey(text(origin, "moduleKey")));
+        }
+        node.path("labels").forEach(label -> template.addLabels(toLabel(label)));
+        setBody(node, template::setBody);
+        return template.build();
+    }
+
+    /**
+     * Maps a v1 {@code RelationData}.
+     *
+     * @param node the API object
+     * @return who made the relation and when
+     */
+    public RelationData toRelationData(JsonNode node) {
+        RelationData.Builder data = RelationData.newBuilder();
+        if (node.path("createdBy").isObject()) {
+            data.setCreatedBy(toV1User(node.path("createdBy")));
+        }
+        if (hasText(node, "createdDate")) {
+            data.setCreatedAt(timestamp(text(node, "createdDate")));
+        }
+        return data.build();
+    }
+
+    /**
+     * Maps a v1 {@code UserProperty}.
+     *
+     * @param node the API object
+     * @return the property
+     */
+    public static UserProperty toUserProperty(JsonNode node) {
+        UserProperty.Builder property = UserProperty.newBuilder().setKey(text(node, "key"))
+                .setId(scalar(node.path("id")));
+        if (!node.path("value").isMissingNode()) {
+            property.setValue(toPropertyValue(node.path("value")));
+        }
+        if (hasText(node, "lastModifiedDate")) {
+            property.setLastModifiedAt(timestamp(text(node, "lastModifiedDate")));
+        }
+        if (hasText(node, "createdDate")) {
+            property.setCreatedAt(timestamp(text(node, "createdDate")));
+        }
+        return property.build();
     }
 
     /**

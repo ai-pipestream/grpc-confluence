@@ -58,6 +58,9 @@ final class ConfluenceWriter {
     /** Body formats custom content accepts. */
     private static final Set<ContentBody.FormatCase> CUSTOM_BODY = EnumSet.of(
             ContentBody.FormatCase.ADF, ContentBody.FormatCase.STORAGE, ContentBody.FormatCase.RAW);
+    /** The one body format a template takes. */
+    private static final Set<ContentBody.FormatCase> STORAGE_BODY =
+            EnumSet.of(ContentBody.FormatCase.STORAGE);
     /** Content kinds with their own {@code /properties} route. */
     private static final Set<ContentType> PROPERTY_HOLDERS = EnumSet.of(
             ContentType.CONTENT_TYPE_PAGE, ContentType.CONTENT_TYPE_BLOG_POST,
@@ -157,6 +160,24 @@ final class ConfluenceWriter {
         register(ops, AddSpacePermissionRequest.class, ConfluenceWriter::addSpacePermission);
         register(ops, SetSpaceCustomContentPermissionsRequest.class, ConfluenceWriter::setSpaceCustomContentPermissions);
         register(ops, RemoveSpacePermissionRequest.class, ConfluenceWriter::removeSpacePermission);
+        register(ops, AddWatcherRequest.class, ConfluenceWriter::addWatcher);
+        register(ops, RemoveWatcherRequest.class, ConfluenceWriter::removeWatcher);
+        register(ops, CreateContentTemplateRequest.class, ConfluenceWriter::createContentTemplate);
+        register(ops, UpdateContentTemplateRequest.class, ConfluenceWriter::updateContentTemplate);
+        register(ops, DeleteContentTemplateRequest.class, ConfluenceWriter::deleteContentTemplate);
+        register(ops, CreateRelationRequest.class, ConfluenceWriter::createRelation);
+        register(ops, DeleteRelationRequest.class, ConfluenceWriter::deleteRelation);
+        register(ops, CreateUserPropertyRequest.class, ConfluenceWriter::createUserProperty);
+        register(ops, UpdateUserPropertyRequest.class, ConfluenceWriter::updateUserProperty);
+        register(ops, DeleteUserPropertyRequest.class, ConfluenceWriter::deleteUserProperty);
+        register(ops, PublishBlueprintDraftRequest.class, ConfluenceWriter::publishBlueprintDraft);
+        register(ops, SetAuditRetentionPeriodRequest.class, ConfluenceWriter::setAuditRetentionPeriod);
+        register(ops, CreateAuditRecordRequest.class, ConfluenceWriter::createAuditRecord);
+        register(ops, SelectLookAndFeelRequest.class, ConfluenceWriter::selectLookAndFeel);
+        register(ops, UpdateCustomLookAndFeelRequest.class, ConfluenceWriter::updateCustomLookAndFeel);
+        register(ops, ResetCustomLookAndFeelRequest.class, ConfluenceWriter::resetCustomLookAndFeel);
+        register(ops, SetSpaceThemeRequest.class, ConfluenceWriter::setSpaceTheme);
+        register(ops, ResetSpaceThemeRequest.class, ConfluenceWriter::resetSpaceTheme);
         return Map.copyOf(ops);
     }
 
@@ -1106,6 +1127,371 @@ final class ConfluenceWriter {
         session.client().delete(spacePath(request.getSpaceKey()) + "/permission/"
                 + id(request.getPermissionId(), "permission_id"), NO_QUERY);
         return RemoveSpacePermissionResponse.getDefaultInstance();
+    }
+
+    // ======================================================================
+    // WATCHES, TEMPLATES, RELATIONS, USER PROPERTIES, BLUEPRINT DRAFTS (REST API v1)
+    // ======================================================================
+
+    static AddWatcherResponse addWatcher(Session session, AddWatcherRequest request)
+            throws IOException, InterruptedException {
+        session.client().sendUnchecked("POST", watchPath(request.getTarget()),
+                watcher(request.getAccountId()));
+        return AddWatcherResponse.getDefaultInstance();
+    }
+
+    static RemoveWatcherResponse removeWatcher(Session session, RemoveWatcherRequest request)
+            throws IOException, InterruptedException {
+        session.client().sendUnchecked("DELETE", watchPath(request.getTarget()),
+                watcher(request.getAccountId()));
+        return RemoveWatcherResponse.getDefaultInstance();
+    }
+
+    /** The v1 route of one user's watch on a piece of content, a label or a space. */
+    static String watchPath(WatchTarget target) {
+        return "/rest/api/user/watch/" + switch (target.getTargetCase()) {
+            case CONTENT_ID -> "content/" + id(target.getContentId(), "target.content_id");
+            case LABEL_NAME -> "label/" + id(target.getLabelName(), "target.label_name");
+            case SPACE_KEY -> "space/" + id(target.getSpaceKey(), "target.space_key");
+            case TARGET_NOT_SET -> throw invalid("target is required");
+        };
+    }
+
+    /** The query that names the watching user; none for the caller. */
+    static Map<String, String> watcher(String accountId) {
+        return new Query().put("accountId", accountId).map();
+    }
+
+    static CreateContentTemplateResponse createContentTemplate(Session session,
+            CreateContentTemplateRequest request) throws IOException, InterruptedException {
+        ObjectNode body = template(request.getName(), request.getBody(), request.getDescription(),
+                request.getLabelsList(), request.getSpaceKey(), "CreateContentTemplate");
+        JsonNode node = session.client().post("/rest/api/template", NO_QUERY, body);
+        return CreateContentTemplateResponse.newBuilder()
+                .setTemplate(valid(ConfluenceGrpcService.toTemplate(session, node))).build();
+    }
+
+    static UpdateContentTemplateResponse updateContentTemplate(Session session,
+            UpdateContentTemplateRequest request) throws IOException, InterruptedException {
+        String templateId = requireId(request.getTemplateId(), "template_id");
+        ObjectNode body = template(request.getName(), request.getBody(), request.getDescription(),
+                request.getLabelsList(), request.getSpaceKey(), "UpdateContentTemplate");
+        body.put("templateId", templateId);
+        JsonNode node = session.client().put("/rest/api/template", NO_QUERY, body);
+        return UpdateContentTemplateResponse.newBuilder()
+                .setTemplate(valid(ConfluenceGrpcService.toTemplate(session, node))).build();
+    }
+
+    static DeleteContentTemplateResponse deleteContentTemplate(Session session,
+            DeleteContentTemplateRequest request) throws IOException, InterruptedException {
+        session.client().delete("/rest/api/template/"
+                + id(request.getTemplateId(), "template_id"), NO_QUERY);
+        return DeleteContentTemplateResponse.getDefaultInstance();
+    }
+
+    /** The body of a template create or update. */
+    private static ObjectNode template(String name, ContentBody content, String description,
+            List<LabelInput> labels, String spaceKey, String route) {
+        ObjectNode body = NODES.objectNode();
+        body.put("name", requireId(name, "name"));
+        body.put("templateType", "page");
+        if (content.getFormatCase() == ContentBody.FormatCase.FORMAT_NOT_SET) {
+            throw invalid("body is required");
+        }
+        ObjectNode holder = NODES.objectNode();
+        putBody(holder, content, STORAGE_BODY, route);
+        body.putObject("body").set("storage", holder.path("body"));
+        put(body, "description", description);
+        if (!labels.isEmpty()) {
+            ArrayNode array = body.putArray("labels");
+            for (LabelInput label : labels) {
+                array.addObject().put("prefix", labelPrefix(label.getPrefix()))
+                        .put("name", requireId(label.getName(), "labels.name"));
+            }
+        }
+        if (!spaceKey.isEmpty()) {
+            body.putObject("space").put("key", spaceKey);
+        }
+        return body;
+    }
+
+    static CreateRelationResponse createRelation(Session session, CreateRelationRequest request)
+            throws IOException, InterruptedException {
+        RelationEntity source = request.getSource();
+        RelationEntity target = request.getTarget();
+        JsonNode node = session.client().put(
+                relationPath(request.getRelationName(), source, target),
+                relationQuery(source, target).map(), null);
+        return CreateRelationResponse.newBuilder().setRelation(valid(
+                ConfluenceGrpcService.toRelation(session, node, source.getType(), target.getType())))
+                .build();
+    }
+
+    static DeleteRelationResponse deleteRelation(Session session, DeleteRelationRequest request)
+            throws IOException, InterruptedException {
+        session.client().delete(relationPath(request.getRelationName(), request.getSource(),
+                request.getTarget()), relationQuery(request.getSource(), request.getTarget()).map());
+        return DeleteRelationResponse.getDefaultInstance();
+    }
+
+    /** The v1 route of one relation between a source and a target. */
+    static String relationPath(String name, RelationEntity source, RelationEntity target) {
+        return "/rest/api/relation/" + id(name, "relation_name")
+                + "/from/" + relationType(source.getType(), "source.type")
+                + "/" + id(source.getKey(), "source.key")
+                + "/to/" + relationType(target.getType(), "target.type")
+                + "/" + id(target.getKey(), "target.key");
+    }
+
+    /** The status and version query of a relation's two ends. */
+    static Query relationQuery(RelationEntity source, RelationEntity target) {
+        return new Query()
+                .put("sourceStatus", relationStatus(source.getStatus(), "source.status"))
+                .put("targetStatus", relationStatus(target.getStatus(), "target.status"))
+                .put("sourceVersion", source.hasVersion() ? String.valueOf(source.getVersion()) : null)
+                .put("targetVersion", target.hasVersion() ? String.valueOf(target.getVersion()) : null);
+    }
+
+    /** The content status of a relation's end as Confluence names it; {@code null} when unset. */
+    static String relationStatus(ContentStatus status, String field) {
+        return status == ContentStatus.CONTENT_STATUS_UNSPECIFIED ? null
+                : lower(status, "CONTENT_STATUS_", field);
+    }
+
+    /** The entity type of a relation's end as Confluence names it. */
+    static String relationType(RelationEntityType type, String field) {
+        return lower(type, "RELATION_ENTITY_TYPE_", field);
+    }
+
+    static CreateUserPropertyResponse createUserProperty(Session session,
+            CreateUserPropertyRequest request) throws IOException, InterruptedException {
+        ObjectNode body = NODES.objectNode();
+        body.set("value", userPropertyValue(request.getValue()));
+        session.client().post(userPropertyPath(request.getUserId(), request.getKey()),
+                NO_QUERY, body);
+        return CreateUserPropertyResponse.getDefaultInstance();
+    }
+
+    static UpdateUserPropertyResponse updateUserProperty(Session session,
+            UpdateUserPropertyRequest request) throws IOException, InterruptedException {
+        ObjectNode body = NODES.objectNode();
+        body.set("value", userPropertyValue(request.getValue()));
+        session.client().put(userPropertyPath(request.getUserId(), request.getKey()),
+                NO_QUERY, body);
+        return UpdateUserPropertyResponse.getDefaultInstance();
+    }
+
+    static DeleteUserPropertyResponse deleteUserProperty(Session session,
+            DeleteUserPropertyRequest request) throws IOException, InterruptedException {
+        session.client().delete(userPropertyPath(request.getUserId(), request.getKey()),
+                NO_QUERY);
+        return DeleteUserPropertyResponse.getDefaultInstance();
+    }
+
+    /** The JSON object of a user property; any other kind of value is refused. */
+    private static JsonNode userPropertyValue(PropertyValue value) {
+        if (value.getValueCase() != PropertyValue.ValueCase.OBJECT_VALUE) {
+            throw invalid("value must be an object_value");
+        }
+        return PropertyJson.toJson(value, "value");
+    }
+
+    /** The v1 route of a user's properties. */
+    static String userPropertiesPath(String userId) {
+        return "/rest/api/user/" + id(userId, "user_id") + "/property";
+    }
+
+    /** The v1 route of one property of a user. */
+    static String userPropertyPath(String userId, String key) {
+        return userPropertiesPath(userId) + "/" + id(key, "key");
+    }
+
+    static PublishBlueprintDraftResponse publishBlueprintDraft(Session session,
+            PublishBlueprintDraftRequest request) throws IOException, InterruptedException {
+        ObjectNode body = NODES.objectNode();
+        body.putObject("version").put("number", 1);
+        body.put("title", requireId(request.getTitle(), "title"));
+        body.put("type", "page");
+        body.put("status", "current");
+        if (!request.getSpaceKey().isEmpty()) {
+            body.putObject("space").put("key", request.getSpaceKey());
+        }
+        if (!request.getParentId().isEmpty()) {
+            if (request.getSpaceKey().isEmpty()) {
+                throw invalid("parent_id needs space_key");
+            }
+            body.putArray("ancestors").addObject().put("id", request.getParentId());
+        }
+        String path = "/rest/api/content/blueprint/instance/"
+                + id(request.getDraftId(), "draft_id");
+        Map<String, String> query = Map.of("status", "draft");
+        JsonNode node = request.getLegacyDraft() ? session.client().post(path, query, body)
+                : session.client().put(path, query, body);
+        return PublishBlueprintDraftResponse.newBuilder()
+                .setPage(valid(copiedPage(session, path, node))).build();
+    }
+
+    // ======================================================================
+    // AUDIT LOG, LOOK AND FEEL AND THEMES (REST API v1)
+    // ======================================================================
+
+    static SetAuditRetentionPeriodResponse setAuditRetentionPeriod(Session session,
+            SetAuditRetentionPeriodRequest request) throws IOException, InterruptedException {
+        AuditRetentionPeriod period = request.getPeriod();
+        if (period.getNumber() < 0) {
+            throw invalid("period.number must not be negative, got " + period.getNumber());
+        }
+        ObjectNode body = NODES.objectNode();
+        body.put("number", period.getNumber());
+        body.put("units", upper(period.getUnits(), "AUDIT_TIME_UNIT_", "period.units"));
+        JsonNode node = session.client().put("/rest/api/audit/retention", NO_QUERY, body);
+        return SetAuditRetentionPeriodResponse.newBuilder()
+                .setPeriod(ConfluenceSiteMapper.toRetentionPeriod(node)).build();
+    }
+
+    static CreateAuditRecordResponse createAuditRecord(Session session,
+            CreateAuditRecordRequest request) throws IOException, InterruptedException {
+        ObjectNode body = NODES.objectNode();
+        if (!request.getAuthorDisplayName().isEmpty()) {
+            body.putObject("author").put("type", "user")
+                    .put("displayName", request.getAuthorDisplayName());
+        }
+        body.put("remoteAddress", requireId(request.getRemoteAddress(), "remote_address"));
+        if (request.hasCreatedAt()) {
+            body.put("creationDate", epochMillis(request.getCreatedAt(), "created_at"));
+        }
+        put(body, "summary", request.getSummary());
+        put(body, "description", request.getDescription());
+        put(body, "category", request.getCategory());
+        if (request.getSysAdmin()) {
+            body.put("sysAdmin", true);
+        }
+        if (request.hasAffectedObject()) {
+            body.set("affectedObject", affectedObject(request.getAffectedObject(), "affected_object"));
+        }
+        if (request.getChangedValuesCount() > 0) {
+            ArrayNode values = body.putArray("changedValues");
+            for (AuditChangedValue value : request.getChangedValuesList()) {
+                ObjectNode json = values.addObject();
+                json.put("name", requireId(value.getName(), "changed_values.name"));
+                json.put("oldValue", value.getOldValue());
+                put(json, "hiddenOldValue", value.getHiddenOldValue());
+                json.put("newValue", value.getNewValue());
+                put(json, "hiddenNewValue", value.getHiddenNewValue());
+            }
+        }
+        if (request.getAssociatedObjectsCount() > 0) {
+            ArrayNode objects = body.putArray("associatedObjects");
+            request.getAssociatedObjectsList().forEach(object ->
+                    objects.add(affectedObject(object, "associated_objects")));
+        }
+        JsonNode node = session.client().post("/rest/api/audit", NO_QUERY, body);
+        return CreateAuditRecordResponse.newBuilder()
+                .setRecord(valid(ConfluenceSiteMapper.toAuditRecord(session.mapper(), node))).build();
+    }
+
+    private static ObjectNode affectedObject(AuditAffectedObject object, String field) {
+        return NODES.objectNode().put("name", requireId(object.getName(), field + ".name"))
+                .put("objectType", requireId(object.getObjectType(), field + ".object_type"));
+    }
+
+    static SelectLookAndFeelResponse selectLookAndFeel(Session session,
+            SelectLookAndFeelRequest request) throws IOException, InterruptedException {
+        ObjectNode body = NODES.objectNode();
+        body.put("spaceKey", requireId(request.getSpaceKey(), "space_key"));
+        body.put("lookAndFeelType", lower(request.getType(), "LOOK_AND_FEEL_TYPE_", "type"));
+        JsonNode node = session.client().put("/rest/api/settings/lookandfeel", NO_QUERY, body);
+        return SelectLookAndFeelResponse.newBuilder().setSpaceKey(node.path("spaceKey").asString(""))
+                .setType(ConfluenceSiteMapper.toLookAndFeelType(
+                        node.path("lookAndFeelType").asString(""))).build();
+    }
+
+    static UpdateCustomLookAndFeelResponse updateCustomLookAndFeel(Session session,
+            UpdateCustomLookAndFeelRequest request) throws IOException, InterruptedException {
+        Map<String, String> query = switch (request.getScopeCase()) {
+            case SPACE_KEY -> Map.of("spaceKey", requireId(request.getSpaceKey(), "space_key"));
+            case SITE -> siteScope(request.getSite());
+            case SCOPE_NOT_SET -> throw invalid("space_key or site is required");
+        };
+        if (!request.hasLookAndFeel()) {
+            throw invalid("look_and_feel is required");
+        }
+        JsonNode node = session.client().post("/rest/api/settings/lookandfeel/custom", query,
+                ConfluenceSiteMapper.lookAndFeelJson(request.getLookAndFeel()));
+        return UpdateCustomLookAndFeelResponse.newBuilder()
+                .setLookAndFeel(ConfluenceSiteMapper.toLookAndFeel(node)).build();
+    }
+
+    static ResetCustomLookAndFeelResponse resetCustomLookAndFeel(Session session,
+            ResetCustomLookAndFeelRequest request) throws IOException, InterruptedException {
+        Map<String, String> query = switch (request.getScopeCase()) {
+            case SPACE_KEY -> Map.of("spaceKey", requireId(request.getSpaceKey(), "space_key"));
+            case SITE -> siteScope(request.getSite());
+            case SCOPE_NOT_SET -> throw invalid("space_key or site is required");
+        };
+        session.client().delete("/rest/api/settings/lookandfeel/custom", query);
+        return ResetCustomLookAndFeelResponse.getDefaultInstance();
+    }
+
+    /** No query: the look and feel route then works on the site's own settings. */
+    private static Map<String, String> siteScope(boolean site) {
+        if (!site) {
+            throw invalid("site must be true when set");
+        }
+        return NO_QUERY;
+    }
+
+    static SetSpaceThemeResponse setSpaceTheme(Session session, SetSpaceThemeRequest request)
+            throws IOException, InterruptedException {
+        ObjectNode body = NODES.objectNode();
+        body.put("themeKey", requireId(request.getThemeKey(), "theme_key"));
+        JsonNode node = session.client().put(spacePath(request.getSpaceKey()) + "/theme",
+                NO_QUERY, body);
+        return SetSpaceThemeResponse.newBuilder().setTheme(ConfluenceSiteMapper.toTheme(node))
+                .build();
+    }
+
+    static ResetSpaceThemeResponse resetSpaceTheme(Session session, ResetSpaceThemeRequest request)
+            throws IOException, InterruptedException {
+        session.client().delete(spacePath(request.getSpaceKey()) + "/theme", NO_QUERY);
+        return ResetSpaceThemeResponse.getDefaultInstance();
+    }
+
+    /** A request time as an instant; INVALID_ARGUMENT when it is outside what an instant holds. */
+    static Instant instant(Timestamp time, String field) {
+        try {
+            return Instant.ofEpochSecond(time.getSeconds(), time.getNanos());
+        } catch (java.time.DateTimeException | ArithmeticException e) {
+            throw invalid(field + " is not a valid time");
+        }
+    }
+
+    /** A request time in milliseconds since the epoch; INVALID_ARGUMENT when it has none. */
+    static long epochMillis(Timestamp time, String field) {
+        try {
+            return instant(time, field).toEpochMilli();
+        } catch (ArithmeticException e) {
+            throw invalid(field + " is not a valid time");
+        }
+    }
+
+    /** The {@code value} and {@code representation} of a body a conversion takes. */
+    static ObjectNode conversionSource(BodyConversionInput input, String field) {
+        return switch (input.getSourceCase()) {
+            case BODY -> {
+                ObjectNode holder = NODES.objectNode();
+                putBody(holder, input.getBody(),
+                        EnumSet.of(ContentBody.FormatCase.ADF, ContentBody.FormatCase.STORAGE),
+                        "a body conversion");
+                if (!holder.has("body")) {
+                    throw invalid(field + ".body is required");
+                }
+                yield (ObjectNode) holder.get("body");
+            }
+            case EDITOR -> NODES.objectNode().put("representation", "editor")
+                    .put("value", input.getEditor());
+            case SOURCE_NOT_SET -> throw invalid(field + " needs body or editor");
+        };
     }
 
     /** The v1 route of a space. */

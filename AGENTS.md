@@ -55,7 +55,10 @@ build. Do not change how tests are run.
   routes of section 1d of the gap analysis: content states, page move with
   a position, page tree delete, version restore and delete, attachment
   properties, space update, settings, labels and classic permissions, the
-  group picker, the task list and the anonymous user).
+  group picker, the task list, the anonymous user, watches, templates,
+  relations, user properties, blueprint draft publishes, the audit log,
+  themes, look and feel, system info, body conversion, macro bodies and
+  analytics).
 
 ## Tests
 

@@ -80,6 +80,23 @@ lesser account):
 | `DeletePageTree` | Delete on the space | Passed as admin (run 47842370199, recorded) |
 | `RestoreContentVersion`, `DeleteContentVersion`, `UpdateAttachmentProperties` | Edit on the content | Passed as admin (run 47842370199, recorded) |
 | `SearchGroups`, `ListLongRunningTasks`, `GetAnonymousUser` | Product access | Passed as admin (read coverage run 47849929967) |
+| `GetWatchStatus`, `AddWatcher`, `RemoveWatcher` | Product access, and view on the content or space watched; naming another user in `account_id` needs the Confluence administrator permission (as Confluence documents it) | Not run against a real site: fake-server tests only |
+| `ListContentWatches`, `ListSpaceWatches` | Product access (as Confluence documents it) | Not run against a real site: fake-server tests only |
+| `ListContentTemplates`, `ListBlueprintTemplates`, `GetContentTemplate` | View on the space for its templates; product access for the global ones | Not run against a real site: fake-server tests only |
+| `CreateContentTemplate`, `UpdateContentTemplate`, `DeleteContentTemplate` | Space admin for a template of a space; the Confluence administrator permission for a global one | Not run against a real site: fake-server tests only |
+| `ListRelationTargets`, `ListRelationSources`, `GetRelation`, `DeleteRelation` | View on the source and the target of the relation (as Confluence documents it) | Not run against a real site: fake-server tests only |
+| `CreateRelation` | Product access (as Confluence documents it) | Not run against a real site: fake-server tests only |
+| `ListUserPropertyKeys`, `GetUserProperty`, `CreateUserProperty`, `UpdateUserProperty`, `DeleteUserProperty` | Product access | Not run against a real site: fake-server tests only |
+| `PublishBlueprintDraft` | View on the draft and add on the space | Not run against a real site: fake-server tests only |
+| `ListAuditRecords`, `ListRecentAuditRecords`, `ExportAuditRecords`, `GetAuditRetentionPeriod` | The Confluence administrator permission | Not run against a real site: fake-server tests only |
+| `SetAuditRetentionPeriod`, `CreateAuditRecord` | The Confluence administrator permission. Both change the whole site: the retention period is one site setting, and an audit record cannot be removed | Not run against a real site: fake-server tests only |
+| `ListThemes`, `GetGlobalTheme`, `GetTheme`, `GetSystemInfo` | Product access | Not run against a real site: fake-server tests only |
+| `GetSpaceTheme`, `GetLookAndFeelSettings` | View on the space named; product access for the site's own settings | Not run against a real site: fake-server tests only |
+| `SetSpaceTheme`, `ResetSpaceTheme`, `SelectLookAndFeel` | Space admin | Not run against a real site: fake-server tests only |
+| `UpdateCustomLookAndFeel`, `ResetCustomLookAndFeel` | Space admin for a space; the Confluence administrator permission for the site | Not run against a real site: fake-server tests only |
+| `StartBodyConversion`, `GetBodyConversion`, `StartBodyConversions`, `BatchGetBodyConversions` | Product access, and view on the content or space a conversion names as its context | Not run against a real site: fake-server tests only |
+| `GetMacroBody`, `ConvertMacroBody`, `StartMacroBodyConversion` | View on the content that holds the macro | Not run against a real site: fake-server tests only |
+| `GetContentViews`, `GetContentViewers` | View on the content (as Confluence documents it) | Not run against a real site: fake-server tests only |
 | `WatchChanges` | The Forge app's event queue (`CONFLUENCE_FORGE_QUEUE_URL`, `CONFLUENCE_FORGE_QUEUE_SECRET`), and for the service user what the reads above need plus what `SearchContent` needs: every incremental pass runs the CQL step (`GET /rest/api/search`, `GET /rest/api/user/current`), and lists the comments and attachments of the pages and blog posts in its delete window (`footer-comments`, `inline-comments`, `attachments`, which need view access to the page or blog post). Without the queue the stream still sends deletes, found by absence and confirmed by a direct read of the item (`GET /spaces/{id}`, `/pages/{id}`, `/attachments/{id}`, ...): anything the service user cannot view (403) or that is deleted (404) is sent as a delete after two passes miss it | Passed as admin, on the app's development and production environments. The CQL step and the deletes by absence passed as admin on a stream without the queue (run 47829155301) |
 
 ## The Forge app

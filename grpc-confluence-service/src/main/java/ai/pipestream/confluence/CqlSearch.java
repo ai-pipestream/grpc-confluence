@@ -620,15 +620,7 @@ final class CqlSearch {
 
     /** A REST v1 user of a search result. */
     User toUser(JsonNode node) {
-        User.Builder user = mapper.toUser(node).toBuilder()
-                .setKind(ConfluenceMapper.wireEnum(UserKind.class, "USER_KIND_",
-                        node.path("type").asString(""), UserKind.USER_KIND_UNSPECIFIED))
-                .setIsGuest(node.path("isGuest").asBoolean(false));
-        JsonNode personalSpace = node.path("personalSpace");
-        if (personalSpace.isObject() && !scalar(personalSpace.path("id")).isEmpty()) {
-            user.setPersonalSpaceId(scalar(personalSpace.path("id")));
-        }
-        return user.build();
+        return mapper.toV1User(node);
     }
 
     /** A JSON string or number as text; empty for anything else. */
