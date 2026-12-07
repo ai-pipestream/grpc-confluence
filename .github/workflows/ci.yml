@@ -260,11 +260,11 @@ jobs:
             status=$(curl -sS -o /dev/null -w '%{http_code}' -u "$SCOPED_EMAIL:$SCOPED_TOKEN" -H 'Accept: application/json' "$1/api/v2/spaces?limit=1")
             [[ "$1" == "$gateway" && "$status" == "200" ]]
           }
-          if signed_in "$gateway"; then
-            echo "The token is a scoped one: REST calls go through api.atlassian.com."
+          if signed_in "$site"; then
+            echo "The site accepts the token: REST calls go to the site."
+          elif signed_in "$gateway"; then
+            echo "Only api.atlassian.com accepts the token (a scoped one): REST calls go through it."
             echo "CONFLUENCE_API_BASE_URL=$gateway" >> "$GITHUB_ENV"
-          elif signed_in "$site"; then
-            echo "The token is not a scoped one: REST calls go to the site."
           else
             echo "::error::neither api.atlassian.com nor the site accepts the non-admin account's email and token"
             exit 1
@@ -361,11 +361,11 @@ jobs:
             status=$(curl -sS -o /dev/null -w '%{http_code}' -u "$SCOPED_EMAIL:$SCOPED_TOKEN" -H 'Accept: application/json' "$1/api/v2/spaces?limit=1")
             [[ "$1" == "$gateway" && "$status" == "200" ]]
           }
-          if signed_in "$gateway"; then
-            echo "The token is a scoped one: REST calls go through api.atlassian.com."
+          if signed_in "$site"; then
+            echo "The site accepts the token: REST calls go to the site."
+          elif signed_in "$gateway"; then
+            echo "Only api.atlassian.com accepts the token (a scoped one): REST calls go through it."
             echo "CONFLUENCE_API_BASE_URL=$gateway" >> "$GITHUB_ENV"
-          elif signed_in "$site"; then
-            echo "The token is not a scoped one: REST calls go to the site."
           else
             echo "::error::neither api.atlassian.com nor the site accepts the non-admin account's email and token"
             exit 1
@@ -754,11 +754,11 @@ jobs:
             status=$(curl -sS -o /dev/null -w '%{http_code}' -u "$SCOPED_EMAIL:$SCOPED_TOKEN" -H 'Accept: application/json' "$1/api/v2/spaces?limit=1")
             [[ "$1" == "$gateway" && "$status" == "200" ]]
           }
-          if signed_in "$gateway"; then
-            echo "The token is a scoped one: REST calls go through api.atlassian.com."
+          if signed_in "$site"; then
+            echo "The site accepts the token: REST calls go to the site."
+          elif signed_in "$gateway"; then
+            echo "Only api.atlassian.com accepts the token (a scoped one): REST calls go through it."
             echo "CONFLUENCE_API_BASE_URL=$gateway" >> "$GITHUB_ENV"
-          elif signed_in "$site"; then
-            echo "The token is not a scoped one: REST calls go to the site."
           else
             echo "::error::neither api.atlassian.com nor the site accepts the non-admin account's email and token"
             exit 1
@@ -941,11 +941,11 @@ jobs:
             status=$(curl -sS -o /dev/null -w '%{http_code}' -u "$SCOPED_EMAIL:$SCOPED_TOKEN" -H 'Accept: application/json' "$1/api/v2/spaces?limit=1")
             [[ "$1" == "$gateway" && "$status" == "200" ]]
           }
-          if signed_in "$gateway"; then
-            echo "The token is a scoped one: REST calls go through api.atlassian.com."
+          if signed_in "$site"; then
+            echo "The site accepts the token: REST calls go to the site."
+          elif signed_in "$gateway"; then
+            echo "Only api.atlassian.com accepts the token (a scoped one): REST calls go through it."
             echo "CONFLUENCE_API_BASE_URL=$gateway" >> "$GITHUB_ENV"
-          elif signed_in "$site"; then
-            echo "The token is not a scoped one: REST calls go to the site."
           else
             echo "::error::neither api.atlassian.com nor the site accepts the non-admin account's email and token"
             exit 1
