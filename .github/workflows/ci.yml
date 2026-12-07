@@ -1023,6 +1023,15 @@ jobs:
             status=$(curl -sS -o /dev/null -w '%{http_code}' -u "$SCOPED_EMAIL:$SCOPED_TOKEN" -H 'Accept: application/json' "$base/rest/api/user/current")
             echo "$where v1 current user as the non-admin account: HTTP $status"
           done
+          reason() {
+            curl -sS -o /dev/null -D "$RUNNER_TEMP/headers.txt" -u "$2" -H 'Accept: application/json' "$3" || true
+            echo "$1: $(grep -iE '^(HTTP/|x-seraph-loginreason:|x-failure-category:|www-authenticate:|x-ausername:)' "$RUNNER_TEMP/headers.txt" | grep -viE '^x-ausername: *(anonymous)?[[:space:]]*$' | sed -E 's/^(x-ausername):.*/\1: (an account)/I' | tr -d '\r' | tr '\n' ' ')"
+          }
+          reason "login headers, site, non-admin account" "$SCOPED_EMAIL:$SCOPED_TOKEN" "$site/rest/api/user/current"
+          reason "login headers, site, non-admin email with a wrong token" "$SCOPED_EMAIL:not-the-token" "$site/rest/api/user/current"
+          reason "login headers, site, admin account (control)" "$ADMIN_EMAIL:$ADMIN_TOKEN" "$site/rest/api/user/current"
+          reason "login headers, gateway, non-admin account" "$SCOPED_EMAIL:$SCOPED_TOKEN" "$gateway/wiki/rest/api/user/current"
+          reason "login headers, gateway, non-admin email with a wrong token" "$SCOPED_EMAIL:not-the-token" "$gateway/wiki/rest/api/user/current"
           case "$SCOPED_EMAIL" in *+*@*) echo "the non-admin email has a + tag, length ${#SCOPED_EMAIL}" ;; *@*) echo "the non-admin email has no + tag, length ${#SCOPED_EMAIL}" ;; *) echo "the non-admin email secret is not an email address" ;; esac
           [ "$SCOPED_EMAIL" = "$ADMIN_EMAIL" ] && echo "the scoped account email equals the admin account email" || echo "the scoped account email differs from the admin account email"
           [ "$SCOPED_EMAIL" = "$(printf '%s' "$SCOPED_EMAIL" | tr -d '[:space:]')" ] || echo "the scoped account email secret contains whitespace"
