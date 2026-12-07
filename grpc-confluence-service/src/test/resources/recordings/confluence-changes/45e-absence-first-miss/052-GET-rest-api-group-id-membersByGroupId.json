@@ -1,0 +1,40 @@
+{
+  "scenario" : "45e-absence-first-miss",
+  "sequence" : 52,
+  "unordered" : 3,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/group/b7dfaa1d-0dc9-4949-b90f-10a6175027a6/membersByGroupId",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    }, {
+      "name" : "start",
+      "value" : "0"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ ],
+        "start" : 0,
+        "limit" : 25,
+        "size" : 0,
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/group/b7dfaa1d-0dc9-4949-b90f-10a6175027a6/membersByGroupId"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "scenario" : "34b-blog-restored-event",
+  "sequence" : 5,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/blogposts/41189662/footer-comments",
+    "query" : [ {
+      "name" : "body-format",
+      "value" : "storage"
+    }, {
+      "name" : "limit",
+      "value" : "25"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "id" : "41943046",
+          "status" : "current",
+          "title" : "Re: pipestream-live-change-20261207T132045Z-df23fc8d",
+          "blogPostId" : "41189662",
+          "version" : {
+            "number" : 1,
+            "message" : "",
+            "minorEdit" : false,
+            "authorId" : "account-1",
+            "createdAt" : "2026-12-07T13:31:02.005Z",
+            "contributorIds" : [ ]
+          },
+          "resolutionStatus" : "open",
+          "body" : {
+            "storage" : {
+              "representation" : "storage",
+              "value" : "<p>blog comment pipestream-live-change-20261207T132045Z-df23fc8d</p>"
+            }
+          },
+          "_links" : {
+            "webui" : "/spaces/CLAUDEGRPC/blog/2026/12/07/41189662/pipestream-live-change-20261207T132045Z-df23fc8d?focusedCommentId=41943046"
+          }
+        } ],
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

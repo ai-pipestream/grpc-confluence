@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/36470939/descendants",
+    "path" : "/wiki/api/v2/pages/40927282/descendants",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
@@ -22,50 +22,50 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "id" : "36438136",
+          "id" : "41123932",
           "status" : "current",
-          "title" : "pipestream-live-change-20261125T093638Z-b48677b9",
-          "parentId" : "36470939",
+          "title" : "pipestream-live-change-20261207T132045Z-df23fc8d",
+          "parentId" : "40927282",
           "depth" : 1,
-          "childPosition" : 146309452,
+          "childPosition" : 151425892,
           "type" : "page",
-          "lastModified" : "2026-11-25T09:37:20.110Z"
+          "lastModified" : "2026-12-07T13:22:19.569Z"
         }, {
-          "id" : "36306968",
+          "id" : "40992770",
           "status" : "current",
-          "title" : "Copy of pipestream-live-change-20261125T093638Z-b48677b9 tree",
-          "parentId" : "36470939",
+          "title" : "Copy of pipestream-live-change-20261207T132045Z-df23fc8d tree",
+          "parentId" : "40927282",
           "depth" : 1,
-          "childPosition" : 146310046,
+          "childPosition" : 151426429,
           "type" : "page",
-          "lastModified" : "2026-11-25T09:38:04.685Z"
+          "lastModified" : "2026-12-07T13:23:09.776Z"
         }, {
-          "id" : "36405690",
+          "id" : "41386040",
           "status" : "current",
-          "title" : "pipestream-live-change-20261125T093638Z-b48677b9 tree",
-          "parentId" : "36470939",
+          "title" : "pipestream-live-change-20261207T132045Z-df23fc8d tree",
+          "parentId" : "40927282",
           "depth" : 1,
-          "childPosition" : 146310046,
+          "childPosition" : 151426429,
           "type" : "page",
-          "lastModified" : "2026-11-25T09:38:03.540Z"
+          "lastModified" : "2026-12-07T13:23:08.206Z"
         }, {
-          "id" : "36306984",
+          "id" : "40927304",
           "status" : "current",
-          "title" : "Copy of pipestream-live-change-20261125T093638Z-b48677b9 tree leaf",
-          "parentId" : "36306968",
+          "title" : "pipestream-live-change-20261207T132045Z-df23fc8d tree leaf",
+          "parentId" : "41386040",
           "depth" : 2,
-          "childPosition" : 511,
+          "childPosition" : 232,
           "type" : "page",
-          "lastModified" : "2026-11-25T09:38:05.004Z"
+          "lastModified" : "2026-12-07T13:23:08.793Z"
         }, {
-          "id" : "36470959",
+          "id" : "40992786",
           "status" : "current",
-          "title" : "pipestream-live-change-20261125T093638Z-b48677b9 tree leaf",
-          "parentId" : "36405690",
+          "title" : "Copy of pipestream-live-change-20261207T132045Z-df23fc8d tree leaf",
+          "parentId" : "40992770",
           "depth" : 2,
-          "childPosition" : 511,
+          "childPosition" : 232,
           "type" : "page",
-          "lastModified" : "2026-11-25T09:38:04.038Z"
+          "lastModified" : "2026-12-07T13:23:10.026Z"
         } ],
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki"

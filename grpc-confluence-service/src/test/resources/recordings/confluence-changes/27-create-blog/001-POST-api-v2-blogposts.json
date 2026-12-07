@@ -14,10 +14,10 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-change-20261125T093638Z-b48677b9",
+        "title" : "pipestream-live-change-20261207T132045Z-df23fc8d",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>Change feed blog pipestream-live-change-20261125T093638Z-b48677b9.</p>"
+          "value" : "<p>Change feed blog pipestream-live-change-20261207T132045Z-df23fc8d.</p>"
         }
       }
     }
@@ -30,30 +30,30 @@
     "body" : {
       "json" : {
         "authorId" : "account-1",
-        "spaceId" : "7798786",
-        "createdAt" : "2026-11-25T09:42:58.971Z",
+        "createdAt" : "2026-12-07T13:29:48.076Z",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-11-25T09:42:58.971Z",
+          "createdAt" : "2026-12-07T13:29:48.076Z",
           "ncsStepVersion" : "1"
         },
+        "id" : "41189662",
+        "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Change feed blog pipestream-live-change-20261125T093638Z-b48677b9.</p>"
+            "value" : "<p>Change feed blog pipestream-live-change-20261207T132045Z-df23fc8d.</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-change-20261125T093638Z-b48677b9",
-        "id" : "36601988",
+        "title" : "pipestream-live-change-20261207T132045Z-df23fc8d",
         "_links" : {
-          "editui" : "/pages/resumedraft.action?draftId=36601988",
-          "webui" : "/spaces/CLAUDEGRPC/blog/2026/11/25/36601988/pipestream-live-change-20261125T093638Z-b48677b9",
-          "edituiv2" : "/spaces/CLAUDEGRPC/blog/edit-v2/36601988",
-          "tinyui" : "/x/hIAuAg",
+          "editui" : "/spaces/CLAUDEGRPC/blog/edit-v2/41189662",
+          "webui" : "/spaces/CLAUDEGRPC/blog/2026/12/07/41189662/pipestream-live-change-20261207T132045Z-df23fc8d",
+          "edituiv2" : "/spaces/CLAUDEGRPC/blog/edit-v2/41189662",
+          "tinyui" : "/x/HoF0Ag",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

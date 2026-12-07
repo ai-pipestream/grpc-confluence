@@ -13,7 +13,7 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "name" : "pipestream-live-change-20261125T093638Z-b48677b9-group"
+        "name" : "pipestream-live-change-20261207T132045Z-df23fc8d-group"
       }
     }
   },
@@ -24,12 +24,14 @@
     },
     "body" : {
       "json" : {
-        "id" : "db2396c2-b7f4-427a-be34-ab40a7c1c970",
-        "name" : "pipestream-live-change-20261125T093638Z-b48677b9-group",
-        "resourceAri" : "ari:cloud:identity::group/db2396c2-b7f4-427a-be34-ab40a7c1c970",
+        "id" : "bd38f486-4f5d-4ea4-9db2-a5beefc9a608",
+        "name" : "pipestream-live-change-20261207T132045Z-df23fc8d-group",
+        "managedBy" : "ADMINS",
+        "usageType" : "USERBASE_GROUP",
+        "resourceAri" : "ari:cloud:identity::group/bd38f486-4f5d-4ea4-9db2-a5beefc9a608",
         "type" : "group",
         "_links" : {
-          "self" : "https://site-1.example.invalid/wiki/rest/experimental/group/pipestream-live-change-20261125T093638Z-b48677b9-group",
+          "self" : "https://site-1.example.invalid/wiki/rest/experimental/group/pipestream-live-change-20261207T132045Z-df23fc8d-group",
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki"
         }

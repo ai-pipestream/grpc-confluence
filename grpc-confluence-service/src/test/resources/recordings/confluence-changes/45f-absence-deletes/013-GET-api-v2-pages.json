@@ -1,0 +1,89 @@
+{
+  "scenario" : "45f-absence-deletes",
+  "sequence" : 13,
+  "unordered" : 4,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    }, {
+      "name" : "space-id",
+      "value" : "42074152"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "parentType" : null,
+          "authorId" : "account-1",
+          "parentId" : null,
+          "ownerId" : "account-1",
+          "lastOwnerId" : null,
+          "createdAt" : "2026-12-07T13:34:40.317Z",
+          "version" : {
+            "number" : 1,
+            "message" : "",
+            "minorEdit" : false,
+            "authorId" : "account-1",
+            "createdAt" : "2026-12-07T13:34:40.317Z",
+            "ncsStepVersion" : null
+          },
+          "id" : "42074258",
+          "position" : 853,
+          "spaceId" : "42074152",
+          "body" : { },
+          "status" : "current",
+          "title" : "pipestream-live-change-20261207T132045Z-df23fc8d Home",
+          "_links" : {
+            "editui" : "/spaces/LCDF23FC8D/pages/edit-v2/42074258",
+            "webui" : "/spaces/LCDF23FC8D/overview",
+            "edituiv2" : "/spaces/LCDF23FC8D/pages/edit-v2/42074258",
+            "tinyui" : "/x/kgCCAg"
+          }
+        }, {
+          "parentType" : "page",
+          "authorId" : "account-1",
+          "parentId" : "42074258",
+          "ownerId" : "account-1",
+          "lastOwnerId" : null,
+          "createdAt" : "2026-12-07T13:38:07.705Z",
+          "version" : {
+            "number" : 1,
+            "message" : "",
+            "minorEdit" : false,
+            "authorId" : "account-1",
+            "createdAt" : "2026-12-07T13:38:07.705Z",
+            "ncsStepVersion" : "1"
+          },
+          "id" : "42139681",
+          "position" : 480,
+          "spaceId" : "42074152",
+          "body" : { },
+          "status" : "current",
+          "title" : "pipestream-live-change-20261207T132045Z-df23fc8d kept",
+          "_links" : {
+            "editui" : "/spaces/LCDF23FC8D/pages/edit-v2/42139681",
+            "webui" : "/spaces/LCDF23FC8D/pages/42139681/pipestream-live-change-20261207T132045Z-df23fc8d+kept",
+            "edituiv2" : "/spaces/LCDF23FC8D/pages/edit-v2/42139681",
+            "tinyui" : "/x/IQCDAg"
+          }
+        } ],
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}
