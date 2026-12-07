@@ -13,7 +13,7 @@
     "body" : {
       "json" : {
         "action" : "ack",
-        "keys" : [ "evt:001795599847621:77f3093b-22be-4ea3-a9c9-3ae68d89016e" ]
+        "keys" : [ "evt:001796650315675:cca7a85c-fb5d-49d2-95e1-d4ac5eec9fab", "evt:001796650318565:d67c9fbd-02ab-474f-8794-8c19e6be8a2c" ]
       }
     }
   },
@@ -24,7 +24,7 @@
     },
     "body" : {
       "json" : {
-        "acked" : 1
+        "acked" : 2
       }
     }
   }

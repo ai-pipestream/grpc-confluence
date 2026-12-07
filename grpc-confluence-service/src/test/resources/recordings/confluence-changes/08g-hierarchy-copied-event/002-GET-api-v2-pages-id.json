@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/36405690",
+    "path" : "/wiki/api/v2/pages/41386040",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -21,36 +21,36 @@
     },
     "body" : {
       "json" : {
-        "authorId" : "account-1",
         "parentType" : "page",
-        "parentId" : "36470939",
+        "authorId" : "account-1",
+        "parentId" : "40927282",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-11-25T09:38:03.540Z",
-        "position" : 146310046,
+        "createdAt" : "2026-12-07T13:23:08.206Z",
+        "position" : 151426429,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-11-25T09:38:03.540Z",
+          "createdAt" : "2026-12-07T13:23:08.206Z",
           "ncsStepVersion" : "1"
         },
-        "id" : "36405690",
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Tree of pipestream-live-change-20261125T093638Z-b48677b9.</p>"
+            "value" : "<p>Tree of pipestream-live-change-20261207T132045Z-df23fc8d.</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-change-20261125T093638Z-b48677b9 tree",
+        "title" : "pipestream-live-change-20261207T132045Z-df23fc8d tree",
+        "id" : "41386040",
         "_links" : {
-          "editui" : "/pages/resumedraft.action?draftId=36405690",
-          "webui" : "/spaces/CLAUDEGRPC/pages/36405690/pipestream-live-change-20261125T093638Z-b48677b9+tree",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/36405690",
-          "tinyui" : "/x/uoErAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41386040",
+          "webui" : "/spaces/CLAUDEGRPC/pages/41386040/pipestream-live-change-20261207T132045Z-df23fc8d+tree",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41386040",
+          "tinyui" : "/x/OIB3Ag",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

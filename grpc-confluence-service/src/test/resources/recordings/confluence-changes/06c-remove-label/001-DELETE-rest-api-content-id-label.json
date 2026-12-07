@@ -1,0 +1,21 @@
+{
+  "scenario" : "06c-remove-label",
+  "sequence" : 1,
+  "request" : {
+    "method" : "DELETE",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/content/41123932/label",
+    "query" : [ {
+      "name" : "name",
+      "value" : "lc-df23fc8d"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 204,
+    "headers" : { }
+  }
+}
