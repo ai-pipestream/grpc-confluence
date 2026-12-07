@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/spaces/42074152",
+    "path" : "/wiki/api/v2/spaces/41386201",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -19,21 +19,21 @@
     "body" : {
       "json" : {
         "spaceOwnerId" : "account-1",
-        "homepageId" : "42074258",
         "authorId" : "account-1",
-        "createdAt" : "2026-12-07T13:34:39.354Z",
+        "homepageId" : "41386377",
+        "createdAt" : "2026-12-07T14:51:58.030Z",
         "icon" : null,
-        "name" : "pipestream-live-change-20261207T132045Z-df23fc8d",
-        "key" : "LCDF23FC8D",
-        "id" : "42074152",
+        "name" : "pipestream-live-change-20261207T143829Z-281c81d7",
+        "key" : "LC281C81D7",
+        "id" : "41386201",
         "type" : "global",
         "description" : { },
         "status" : "current",
         "_links" : {
-          "webui" : "/spaces/LCDF23FC8D",
+          "webui" : "/spaces/LC281C81D7",
           "base" : "https://site-1.example.invalid/wiki"
         },
-        "currentActiveAlias" : "LCDF23FC8D"
+        "currentActiveAlias" : "LC281C81D7"
       }
     }
   }

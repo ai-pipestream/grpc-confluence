@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/42074258",
+    "path" : "/wiki/api/v2/pages/41386377",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -26,17 +26,18 @@
         "parentId" : null,
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T13:34:40.317Z",
-        "position" : 853,
+        "createdAt" : "2026-12-07T14:51:58.880Z",
+        "position" : 601,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T13:34:40.317Z",
+          "createdAt" : "2026-12-07T14:51:58.880Z",
           "ncsStepVersion" : null
         },
-        "spaceId" : "42074152",
+        "id" : "41386377",
+        "spaceId" : "41386201",
         "body" : {
           "storage" : {
             "representation" : "storage",
@@ -44,13 +45,12 @@
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-change-20261207T132045Z-df23fc8d Home",
-        "id" : "42074258",
+        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 Home",
         "_links" : {
-          "editui" : "/spaces/LCDF23FC8D/pages/edit-v2/42074258",
-          "webui" : "/spaces/LCDF23FC8D/overview",
-          "edituiv2" : "/spaces/LCDF23FC8D/pages/edit-v2/42074258",
-          "tinyui" : "/x/kgCCAg",
+          "editui" : "/spaces/LC281C81D7/pages/edit-v2/41386377",
+          "webui" : "/spaces/LC281C81D7/overview",
+          "edituiv2" : "/spaces/LC281C81D7/pages/edit-v2/41386377",
+          "tinyui" : "/x/iYF3Ag",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

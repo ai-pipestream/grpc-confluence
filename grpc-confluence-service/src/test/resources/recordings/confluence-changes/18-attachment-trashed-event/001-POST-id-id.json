@@ -25,7 +25,7 @@
     "body" : {
       "json" : {
         "events" : [ {
-          "key" : "evt:001796649906017:56525481-6fef-486a-886c-c4cc27383d52",
+          "key" : "evt:001796654591187:ce6783d6-403a-4430-b21e-b7f13c922d8c",
           "event" : {
             "atlassianId" : "account-1",
             "attachment" : {
@@ -47,7 +47,7 @@
                     "type" : "known",
                     "username" : "account-1"
                   },
-                  "createdDate" : "2026-12-07T13:20:53.365Z",
+                  "createdDate" : "2026-12-07T14:38:37.525Z",
                   "latest" : true,
                   "ownedBy" : {
                     "accountId" : "account-1",
@@ -66,9 +66,9 @@
                     "username" : "account-1"
                   }
                 },
-                "id" : "41123932",
+                "id" : "42139751",
                 "status" : "current",
-                "title" : "pipestream-live-change-20261207T132045Z-df23fc8d",
+                "title" : "pipestream-live-change-20261207T143829Z-281c81d7",
                 "type" : "page",
                 "version" : {
                   "by" : {
@@ -88,13 +88,13 @@
                     "username" : "account-1"
                   },
                   "number" : 3,
-                  "when" : "2026-12-07T13:22:19.569Z"
+                  "when" : "2026-12-07T14:39:49.738Z"
                 }
               },
               "extensions" : {
                 "comment" : "live change run",
-                "downloadPath" : "https://site-1.example.invalid/wiki/download/attachments/41123932/pipestream-live-change-20261207T132045Z-df23fc8d.txt?version=2&modificationDate=1796649885255&cacheVersion=1&api=v2",
-                "fileId" : "f27b9dc1-2273-4e0c-93b6-57ced69b1d90",
+                "downloadPath" : "https://site-1.example.invalid/wiki/download/attachments/42139751/pipestream-live-change-20261207T143829Z-281c81d7.txt?version=2&modificationDate=1796654571351&cacheVersion=1&api=v2",
+                "fileId" : "18535e88-36a0-4133-9dd1-70a00c768459",
                 "fileSize" : 88,
                 "mediaType" : "text/plain",
                 "mediaTypeDescription" : "Text File"
@@ -116,7 +116,7 @@
                   "type" : "known",
                   "username" : "account-1"
                 },
-                "createdDate" : "2026-12-07T13:24:45.255Z",
+                "createdDate" : "2026-12-07T14:42:51.351Z",
                 "latest" : true,
                 "ownedBy" : {
                   "accountId" : "account-1",
@@ -135,7 +135,7 @@
                   "username" : "account-1"
                 }
               },
-              "id" : "att41418807",
+              "id" : "att42401799",
               "space" : {
                 "alias" : "CLAUDEGRPC",
                 "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/7798786",
@@ -152,7 +152,7 @@
                 "type" : "global"
               },
               "status" : "trashed",
-              "title" : "pipestream-live-change-20261207T132045Z-df23fc8d.txt",
+              "title" : "pipestream-live-change-20261207T143829Z-281c81d7.txt",
               "type" : "attachment",
               "version" : {
                 "by" : {
@@ -172,7 +172,7 @@
                   "username" : "account-1"
                 },
                 "number" : 2,
-                "when" : "2026-12-07T13:24:45.255Z"
+                "when" : "2026-12-07T14:42:51.351Z"
               }
             },
             "context" : {
@@ -182,7 +182,7 @@
                 "enabled" : false
               }
             },
-            "eventCreatedDate" : "2026-12-07T13:25:04.483Z",
+            "eventCreatedDate" : "2026-12-07T14:43:09.815Z",
             "eventType" : "avi:confluence:trashed:attachment",
             "permissions" : {
               "scopes" : [ "delete:custom-content:confluence", "read:app-data:confluence", "read:confluence-content.all", "read:confluence-content.summary", "read:confluence-groups", "read:confluence-space.summary", "read:confluence-user", "read:custom-content:confluence", "storage:app", "write:app-data:confluence", "write:confluence-content", "write:confluence-space", "write:custom-content:confluence" ]
@@ -190,7 +190,7 @@
             "selfGenerated" : false,
             "suppressNotifications" : false
           },
-          "expireTime" : "2026-12-14T13:25:06.000Z"
+          "expireTime" : "2026-12-14T14:43:11.000Z"
         } ]
       }
     }

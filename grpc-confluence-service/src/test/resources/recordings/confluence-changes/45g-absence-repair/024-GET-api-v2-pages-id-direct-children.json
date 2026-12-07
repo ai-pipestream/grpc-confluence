@@ -1,0 +1,44 @@
+{
+  "scenario" : "45g-absence-repair",
+  "sequence" : 24,
+  "unordered" : 5,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages/41386377/direct-children",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "id" : "41353377",
+          "status" : "current",
+          "title" : "pipestream-live-change-20261207T143829Z-281c81d7 kept",
+          "childPosition" : 179,
+          "type" : "page"
+        }, {
+          "id" : "41025685",
+          "status" : "current",
+          "title" : "pipestream-live-change-20261207T143829Z-281c81d7 trashed",
+          "childPosition" : 1177,
+          "type" : "page"
+        } ],
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

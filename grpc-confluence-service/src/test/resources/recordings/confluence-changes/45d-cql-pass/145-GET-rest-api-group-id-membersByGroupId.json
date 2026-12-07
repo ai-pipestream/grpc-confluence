@@ -30,14 +30,14 @@
           "accountId" : "account-7",
           "accountType" : "atlassian",
           "email" : "",
-          "publicName" : "User 1",
+          "publicName" : "User 2",
           "profilePicture" : {
             "path" : "/avatars/avatar-3.png",
             "width" : 48,
             "height" : 48,
             "isDefault" : false
           },
-          "displayName" : "User 1",
+          "displayName" : "User 2",
           "isExternalCollaborator" : false,
           "isGuest" : false,
           "locale" : "en_US",
@@ -54,7 +54,7 @@
           "accountId" : "account-1",
           "accountType" : "atlassian",
           "email" : "user-1@example.invalid",
-          "publicName" : "User 1",
+          "publicName" : "User 2",
           "timeZone" : "America/New_York",
           "profilePicture" : {
             "path" : "/avatars/avatar-1.png",
@@ -62,7 +62,7 @@
             "height" : 48,
             "isDefault" : false
           },
-          "displayName" : "User 1",
+          "displayName" : "User 2",
           "isExternalCollaborator" : false,
           "isGuest" : false,
           "locale" : "en_US",

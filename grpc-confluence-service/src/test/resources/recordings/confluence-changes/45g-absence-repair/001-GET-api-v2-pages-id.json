@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/42172417",
+    "path" : "/wiki/api/v2/pages/41025685",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -26,31 +26,31 @@
         "parentId" : null,
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T13:38:11.794Z",
+        "createdAt" : "2026-12-07T14:58:27.300Z",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T13:38:11.794Z",
+          "createdAt" : "2026-12-07T14:58:27.300Z",
           "ncsStepVersion" : "1"
         },
         "position" : null,
-        "spaceId" : "42074152",
+        "spaceId" : "41386201",
+        "status" : "trashed",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>The trashed page of pipestream-live-change-20261207T132045Z-df23fc8d.</p>"
+            "value" : "<p>The trashed page of pipestream-live-change-20261207T143829Z-281c81d7.</p>"
           }
         },
-        "status" : "trashed",
-        "title" : "pipestream-live-change-20261207T132045Z-df23fc8d trashed",
-        "id" : "42172417",
+        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 trashed",
+        "id" : "41025685",
         "_links" : {
-          "editui" : "/spaces/LCDF23FC8D/pages/edit-v2/42172417",
-          "webui" : "/spaces/LCDF23FC8D/pages/42172417/pipestream-live-change-20261207T132045Z-df23fc8d+trashed",
-          "edituiv2" : "/spaces/LCDF23FC8D/pages/edit-v2/42172417",
-          "tinyui" : "/x/AYCDAg",
+          "editui" : "/spaces/LC281C81D7/pages/edit-v2/41025685",
+          "webui" : "/spaces/LC281C81D7/pages/41025685/pipestream-live-change-20261207T143829Z-281c81d7+trashed",
+          "edituiv2" : "/spaces/LC281C81D7/pages/edit-v2/41025685",
+          "tinyui" : "/x/lQByAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

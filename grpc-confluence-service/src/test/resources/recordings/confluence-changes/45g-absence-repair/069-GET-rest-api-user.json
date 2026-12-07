@@ -29,7 +29,7 @@
         "accountId" : "account-1",
         "accountType" : "atlassian",
         "email" : "user-1@example.invalid",
-        "publicName" : "User 1",
+        "publicName" : "User 2",
         "timeZone" : "America/New_York",
         "profilePicture" : {
           "path" : "/avatars/avatar-1.png",
@@ -37,7 +37,7 @@
           "height" : 48,
           "isDefault" : false
         },
-        "displayName" : "User 1",
+        "displayName" : "User 2",
         "operations" : [ {
           "operation" : "use",
           "targetType" : "application"

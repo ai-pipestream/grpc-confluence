@@ -1,0 +1,143 @@
+{
+  "scenario" : "45d-cql-pass",
+  "sequence" : 94,
+  "unordered" : 2,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    }, {
+      "name" : "space-id",
+      "value" : "41386201"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "authorId" : "account-1",
+          "parentType" : "page",
+          "parentId" : "41386377",
+          "ownerId" : "account-1",
+          "lastOwnerId" : null,
+          "createdAt" : "2026-12-07T14:58:27.300Z",
+          "position" : 1606,
+          "version" : {
+            "number" : 1,
+            "message" : "",
+            "minorEdit" : false,
+            "authorId" : "account-1",
+            "createdAt" : "2026-12-07T14:58:27.300Z",
+            "ncsStepVersion" : "1"
+          },
+          "id" : "41025685",
+          "spaceId" : "41386201",
+          "body" : { },
+          "status" : "current",
+          "title" : "pipestream-live-change-20261207T143829Z-281c81d7 trashed",
+          "_links" : {
+            "editui" : "/spaces/LC281C81D7/pages/edit-v2/41025685",
+            "webui" : "/spaces/LC281C81D7/pages/41025685/pipestream-live-change-20261207T143829Z-281c81d7+trashed",
+            "edituiv2" : "/spaces/LC281C81D7/pages/edit-v2/41025685",
+            "tinyui" : "/x/lQByAg"
+          }
+        }, {
+          "authorId" : "account-1",
+          "parentType" : "page",
+          "parentId" : "41386377",
+          "ownerId" : "account-1",
+          "lastOwnerId" : null,
+          "createdAt" : "2026-12-07T14:58:24.568Z",
+          "position" : 179,
+          "version" : {
+            "number" : 1,
+            "message" : "",
+            "minorEdit" : false,
+            "authorId" : "account-1",
+            "createdAt" : "2026-12-07T14:58:24.568Z",
+            "ncsStepVersion" : "1"
+          },
+          "id" : "41353377",
+          "spaceId" : "41386201",
+          "body" : { },
+          "status" : "current",
+          "title" : "pipestream-live-change-20261207T143829Z-281c81d7 kept",
+          "_links" : {
+            "editui" : "/spaces/LC281C81D7/pages/edit-v2/41353377",
+            "webui" : "/spaces/LC281C81D7/pages/41353377/pipestream-live-change-20261207T143829Z-281c81d7+kept",
+            "edituiv2" : "/spaces/LC281C81D7/pages/edit-v2/41353377",
+            "tinyui" : "/x/oQB3Ag"
+          }
+        }, {
+          "authorId" : "account-1",
+          "parentType" : null,
+          "parentId" : null,
+          "ownerId" : "account-1",
+          "lastOwnerId" : null,
+          "createdAt" : "2026-12-07T14:51:58.880Z",
+          "position" : 601,
+          "version" : {
+            "number" : 1,
+            "message" : "",
+            "minorEdit" : false,
+            "authorId" : "account-1",
+            "createdAt" : "2026-12-07T14:51:58.880Z",
+            "ncsStepVersion" : null
+          },
+          "id" : "41386377",
+          "spaceId" : "41386201",
+          "body" : { },
+          "status" : "current",
+          "title" : "pipestream-live-change-20261207T143829Z-281c81d7 Home",
+          "_links" : {
+            "editui" : "/spaces/LC281C81D7/pages/edit-v2/41386377",
+            "webui" : "/spaces/LC281C81D7/overview",
+            "edituiv2" : "/spaces/LC281C81D7/pages/edit-v2/41386377",
+            "tinyui" : "/x/iYF3Ag"
+          }
+        }, {
+          "authorId" : "account-1",
+          "parentType" : "page",
+          "parentId" : "41386377",
+          "ownerId" : "account-1",
+          "lastOwnerId" : null,
+          "createdAt" : "2026-12-07T14:58:25.201Z",
+          "position" : 614,
+          "version" : {
+            "number" : 1,
+            "message" : "",
+            "minorEdit" : false,
+            "authorId" : "account-1",
+            "createdAt" : "2026-12-07T14:58:25.201Z",
+            "ncsStepVersion" : "1"
+          },
+          "id" : "41877651",
+          "spaceId" : "41386201",
+          "body" : { },
+          "status" : "current",
+          "title" : "pipestream-live-change-20261207T143829Z-281c81d7 purged",
+          "_links" : {
+            "editui" : "/spaces/LC281C81D7/pages/edit-v2/41877651",
+            "webui" : "/spaces/LC281C81D7/pages/41877651/pipestream-live-change-20261207T143829Z-281c81d7+purged",
+            "edituiv2" : "/spaces/LC281C81D7/pages/edit-v2/41877651",
+            "tinyui" : "/x/kwB-Ag"
+          }
+        } ],
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

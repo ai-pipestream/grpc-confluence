@@ -5,7 +5,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/42139681/direct-children",
+    "path" : "/wiki/api/v2/pages/41353377/direct-children",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
