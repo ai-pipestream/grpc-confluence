@@ -100,6 +100,8 @@ final class WriteScenarios {
     private final List<String> leftBehind = new ArrayList<>();
     /** Items already listed as left in the trash. */
     private final Set<String> inTrash = new LinkedHashSet<>();
+    /** Items that answered NOT_FOUND to the trash and to the purge: gone, or trashed by a step. */
+    private final List<String> goneOrInTrash = new ArrayList<>();
     /** Cleanup actions, run last-created first. */
     private final List<Runnable> cleanups = new ArrayList<>();
     private final Channel channel;
@@ -1037,10 +1039,8 @@ final class WriteScenarios {
                     .setBody(storage("<p>delete me</p>")).build()).getPage();
             trackPage(page.getId());
             stub().deletePage(DeletePageRequest.newBuilder().setId(page.getId()).build());
-            Page trashed = stub().getPage(GetPageRequest.newBuilder().setId(page.getId())
-                    .addStatuses(ContentStatus.CONTENT_STATUS_TRASHED).build()).getPage();
-            check(trashed.getStatus() == ContentStatus.CONTENT_STATUS_TRASHED,
-                    "the status after the delete is " + trashed.getStatus());
+            ContentStatus status = trashedStatus(page.getId());
+            check(status == ContentStatus.CONTENT_STATUS_TRASHED, "the status after the delete is " + status);
             purgeTrashed("page " + page.getId(), () -> stub().deletePage(
                     DeletePageRequest.newBuilder().setId(page.getId()).setPurge(true).build()));
             expectNotFound(() -> stub().getPage(GetPageRequest.newBuilder().setId(page.getId())
@@ -1292,8 +1292,7 @@ final class WriteScenarios {
             task.set(taskId);
             String state = awaitTask(taskId);
             for (String id : List.of(root.get(), children[1])) {
-                ContentStatus status = stub().getPage(GetPageRequest.newBuilder().setId(id)
-                        .addStatuses(ContentStatus.CONTENT_STATUS_TRASHED).build()).getPage().getStatus();
+                ContentStatus status = trashedStatus(id);
                 check(status == ContentStatus.CONTENT_STATUS_TRASHED,
                         "the status of page " + id + " after the delete is " + status);
             }
@@ -2249,6 +2248,10 @@ final class WriteScenarios {
                 leftBehind.add("a clean-up step failed: " + scrub(String.valueOf(e.getMessage())));
             }
         }
+        if (!inTrash.isEmpty()) {
+            goneOrInTrash.stream().filter(inTrash::add).forEach(what -> leftBehind.add(what
+                    + " (in the trash if a step trashed it: this account's purges are refused)"));
+        }
         if (appProperties) {
             return;
         }
@@ -2264,8 +2267,9 @@ final class WriteScenarios {
     }
 
     /**
-     * Trashes and purges. A NOT_FOUND to both means it is already gone; a NOT_FOUND to the purge
-     * of what was just trashed is a refusal, which Confluence answers the same way.
+     * Trashes and purges. Confluence answers a refused purge with NOT_FOUND, so a NOT_FOUND to
+     * the purge of what was just trashed is a refusal, and a NOT_FOUND to both is decided at the
+     * end of the clean-up: gone, unless the run saw a purge refused.
      */
     private void purge(String what, Runnable trash, Runnable purge) {
         boolean trashed = true;
@@ -2283,7 +2287,19 @@ final class WriteScenarios {
         } catch (StatusRuntimeException e) {
             if (trashed || e.getStatus().getCode() != Status.Code.NOT_FOUND) {
                 leftInTrash(what, e);
+            } else {
+                goneOrInTrash.add(what);
             }
+        }
+    }
+
+    /** Reads the status of a page a step has just trashed; a refused read fails the step by name. */
+    private ContentStatus trashedStatus(String pageId) {
+        try {
+            return stub().getPage(GetPageRequest.newBuilder().setId(pageId)
+                    .addStatuses(ContentStatus.CONTENT_STATUS_TRASHED).build()).getPage().getStatus();
+        } catch (StatusRuntimeException e) {
+            throw new AssertionError("trashed, but the read of the trashed page answered " + describe(e), e);
         }
     }
 
