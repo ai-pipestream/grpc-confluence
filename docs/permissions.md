@@ -5,12 +5,19 @@ known. Update this file in the same pull request that adds an rpc or changes
 what the service user must hold; `PermissionsDocTest` fails the build when an
 rpc is not named here.
 
-Every live run so far used one account that is an organization and site
-admin, on the Free plan until 2026-11-22 and on a Premium trial after. So:
+Live runs use an account that is an organization and site admin, on the Free
+plan until 2026-11-22 and on a Premium trial after. On 2026-12-07 the read
+coverage also ran with a second account that is no admin: it is in no admin
+group, holds no `administer` operation on the site, and on the test space
+holds `read` and the `create` operations for pages, blog posts, comments and
+attachments. A view-only role was not tried. So:
 
 - **Passed as admin**: the rpc passed in a live run with that account. That a
   lesser account is enough is Atlassian's documented requirement (the "Needs"
   column) and is not proven.
+- **Passed as non-admin**: the rpc passed with the second account (run
+  47849848415), with the same outcome as the admin at the same commit (run
+  47850286600).
 - **Proven**: the limit itself was seen live (a refusal on one plan or
   credential, a pass on another).
 - **Not run**: never called against a real site.
@@ -31,7 +38,7 @@ lesser account):
 
 | Use | Account | Plan |
 |---|---|---|
-| Index content | Product access; view on each space | Any (passed on Free and Premium) |
+| Index content | Product access; view on each space. Passed with the non-admin account | Any (passed on Free and Premium) |
 | Index content with its access control | The same. It only sees restricted content it is named on; to see all of it, an organization or site admin with the admin key on | Admin key: Premium (passed there; Free and Standard not tried) |
 | Write content | Add, edit and delete for each content type on the space | Any (passed on Free and Premium) |
 | Write restrictions | Edit on the content, or space admin | Standard or higher (proven refused on Free, pass on Premium; Standard assumed) |
@@ -42,12 +49,12 @@ lesser account):
 
 | rpcs | Needs | How it is known |
 |---|---|---|
-| `ProbeConnection`, `ListSpaces`, `StreamSpaces`, `GetSpace`, `GetPage`, `GetBlogPost`, `ListPages`, `ListBlogPosts`, `GetAttachment`, `ListAttachments`, `DownloadAttachment`, `DownloadAttachmentThumbnail`, `ListComments`, `GetComment`, `ListCustomContent`, `GetCustomContent`, `GetWhiteboard`, `GetDatabase`, `GetFolder`, `GetSmartLink`, `ListChildren`, `ListDescendants`, `ListAncestors`, `ListLabels`, `ListVersions`, `GetVersion`, `ListLikes`, `GetLikeCount`, `ListOperations`, `ListTasks`, `GetTask`, `ListContentProperties`, `GetContentProperty`, `ListSpaceProperties`, `GetSpaceProperty`, `ResolveContentTypes`, `GetLongRunningTask`, `Sync` | Product access and view on the space; view on the content where it is restricted | Passed as admin: read coverage run 46046332397 (`ci` workflow, `run_live_coverage`), and the write suite for content the site holds none of |
-| `ListDatabaseFields`, `ListDatabaseEntries`, `ListDatabaseViews`, `GetDatabaseEntry` | The same | Passed as admin on a database with fields, a view and a row (run 46150078222). Confluence answers `404 DATABASE_NOT_FOUND` on these routes for a database created with `CreateDatabase`, still a minute later (runs 46047429351, 46047937322) |
-| `GetRestrictionState`, `ListContentPermissions`, `ListSpacePermissions`, `ListSpacePermissionAssignments`, `ListSpaceRoles`, `GetSpaceRole`, `ListSpaceRoleAssignments`, `GetSpaceRoleMode`, `GetContentAccess`, `ListGroups`, `GetGroup`, `ListGroupMembers`, `ListUserGroups`, `CheckAccessByEmail` | Product access; view on the space or content read | Passed as admin (access control suite, recorded) |
-| `Sync` (group directory) | Product access to list the site's groups (`GET /rest/api/group`); without it the pass still emits the groups a permission names | Assumed: not yet run with a non-admin account |
-| `BatchGetUsers` | Product access and permission to view user profiles | Passed as admin |
-| `CheckContentPermission` | Product access for the caller's own access; Confluence administrator to check another user or a group | Passed as admin |
+| `ProbeConnection`, `ListSpaces`, `StreamSpaces`, `GetSpace`, `GetPage`, `GetBlogPost`, `ListPages`, `ListBlogPosts`, `GetAttachment`, `ListAttachments`, `DownloadAttachment`, `DownloadAttachmentThumbnail`, `ListComments`, `GetComment`, `ListCustomContent`, `GetCustomContent`, `GetWhiteboard`, `GetDatabase`, `GetFolder`, `GetSmartLink`, `ListChildren`, `ListDescendants`, `ListAncestors`, `ListLabels`, `ListVersions`, `GetVersion`, `ListLikes`, `GetLikeCount`, `ListOperations`, `ListTasks`, `GetTask`, `ListContentProperties`, `GetContentProperty`, `ListSpaceProperties`, `GetSpaceProperty`, `ResolveContentTypes`, `GetLongRunningTask`, `Sync` | Product access and view on the space; view on the content where it is restricted | Passed as non-admin (`ci` workflow, `run_live_coverage` with `live_minimal_account`), except `GetBlogPost`, an inline `GetComment`, `ListCustomContent`, `GetCustomContent`, `GetWhiteboard`, `GetFolder`, `GetSmartLink` and `GetSpaceProperty`: the coverage run finds none on the site, so they passed as admin only, in the write suite. `GetLongRunningTask` was only called with an unknown id |
+| `ListDatabaseFields`, `ListDatabaseEntries`, `ListDatabaseViews`, `GetDatabaseEntry` | The same | Passed as non-admin on a database with fields, a view and a row. Confluence answers `404 DATABASE_NOT_FOUND` on these routes for a database created with `CreateDatabase`, still a minute later (runs 46047429351, 46047937322) |
+| `GetRestrictionState`, `ListContentPermissions`, `ListSpacePermissions`, `ListSpacePermissionAssignments`, `ListSpaceRoles`, `GetSpaceRole`, `ListSpaceRoleAssignments`, `GetSpaceRoleMode`, `GetContentAccess`, `ListGroups`, `GetGroup`, `ListGroupMembers`, `ListUserGroups`, `CheckAccessByEmail` | Product access; view on the space or content read | Passed as non-admin, except `GetGroup`, `ListGroupMembers` and `ListUserGroups`, which the coverage run does not reach and which passed as admin (access control suite, recorded) |
+| `Sync` (group directory) | Product access to list the site's groups (`GET /rest/api/group`); without it the pass still emits the groups a permission names | `ListGroups` passed as non-admin. The group directory pass of `Sync` itself was not run with it |
+| `BatchGetUsers` | Product access and permission to view user profiles | Passed as non-admin |
+| `CheckContentPermission` | Product access for the caller's own access; Confluence administrator to check another user or a group | Proven: a check of another user passes as admin and is refused for the non-admin account (`PERMISSION_DENIED`) |
 | `CreatePage`, `UpdatePage`, `UpdatePageTitle`, `DeletePage`, `CopyPage`, `CopyPageHierarchy`, `CreateBlogPost`, `UpdateBlogPost`, `DeleteBlogPost`, `CreateFooterComment`, `UpdateFooterComment`, `DeleteFooterComment`, `CreateInlineComment`, `UpdateInlineComment`, `DeleteInlineComment`, `CreateDatabase`, `DeleteDatabase`, `CreateFolder`, `DeleteFolder`, `CreateWhiteboard`, `DeleteWhiteboard`, `CreateSmartLink`, `DeleteSmartLink`, `UploadAttachment`, `DeleteAttachment`, `UpdateTask`, `CreateContentProperty`, `UpdateContentProperty`, `DeleteContentProperty`, `AddLabels`, `RemoveLabel`, `Mutate` | View on the space plus add, edit or delete for that content type; a purge also needs `manage/content` on the space | Passed as admin (write suite, recorded) |
 | `ArchivePages` | Archive permission on the space | Passed as admin |
 | `CreateCustomContent`, `UpdateCustomContent`, `DeleteCustomContent` | The same as other content, and a custom content type that an installed app declares (`grpc-confluence-forge` declares one) | Passed as admin with the Forge type |
@@ -58,17 +65,17 @@ lesser account):
 | `CreateSpaceRole`, `UpdateSpaceRole`, `DeleteSpaceRole` | Organization or site admin | Passed as admin (Premium) |
 | `GetAdminKey`, `EnableAdminKey`, `DisableAdminKey` | Organization or site admin | Passed as admin (Premium) |
 | `CreateGroup`, `DeleteGroup`, `AddGroupMember`, `RemoveGroupMember` | Site admin | Passed as admin (change suite, recorded) |
-| `ListSpacePermissionTransitionCombinations`, `GetSpacePermissionTransitionTask` | Confluence administrator | The list passed as admin. The task read was only called with an unknown id (`NOT_FOUND`) |
+| `ListSpacePermissionTransitionCombinations`, `GetSpacePermissionTransitionTask` | Confluence administrator | Proven for the list: it passes as admin and answers `NOT_FOUND` for the non-admin account. The task read was only called with an unknown id (`NOT_FOUND`) |
 | `BulkAssignSpaceRoles`, `BulkRemoveSpaceAccess` | Confluence administrator | Not run: they change every space of the site |
 | `InviteByEmail` | Product access | Not run: it sends real mail |
-| `ListClassificationLevels`, `GetClassificationLevel` | Product access; view on the content | The list passed as admin and is empty: the test site defines no levels, so `GetClassificationLevel` answers `NOT_FOUND` |
+| `ListClassificationLevels`, `GetClassificationLevel` | Product access; view on the content | The list passed as non-admin and is empty: the test site defines no levels, so `GetClassificationLevel` answers `NOT_FOUND` |
 | `SetContentClassificationLevel`, `ResetContentClassificationLevel` | Edit on the content. Levels exist only with Atlassian Guard Premium | Not run |
 | `UpdateSpaceDefaultClassificationLevel`, `DeleteSpaceDefaultClassificationLevel` | `manage/space` on the space. Atlassian Guard Premium | Not run |
 | `RedactPage`, `RedactBlogPost` | Edit on the content. Atlassian Guard Premium | Not run |
 | `ListAppProperties`, `GetAppProperty`, `SetAppProperty`, `DeleteAppProperty` | A Forge app: Confluence serves them to apps only. They go through the `app-api` trigger of `grpc-confluence-forge` (`CONFLUENCE_FORGE_APP_URL`, `CONFLUENCE_FORGE_APP_SECRET`) | Proven: passed through the app, `PERMISSION_DENIED` with the token alone (run 46045053396) |
 | `ListDataPolicySpaces`, `GetDataPolicyMetadata` | An app credential; no route for an API token | Proven: refused with the token (`NOT_FOUND`, run 46045053396). Not served today |
-| `SearchContent` | Product access (OAuth scope `search:confluence`). Confluence answers only the content the account can view | Passed as admin (change suite, recorded; run 47829155301) |
-| `SearchUsers` | Product access (OAuth scope `read:content-details:confluence`); some profile fields stay empty under the users' privacy settings | Passed as admin (change suite, recorded; run 47829155301) |
+| `SearchContent` | Product access (OAuth scope `search:confluence`). Confluence answers only the content the account can view | Passed as non-admin, and as admin in the change suite (recorded; run 47829155301) |
+| `SearchUsers` | Product access (OAuth scope `read:content-details:confluence`); some profile fields stay empty under the users' privacy settings | Passed as non-admin, and as admin in the change suite (recorded; run 47829155301) |
 | `WatchChanges` | The Forge app's event queue (`CONFLUENCE_FORGE_QUEUE_URL`, `CONFLUENCE_FORGE_QUEUE_SECRET`), and for the service user what the reads above need plus what `SearchContent` needs: every incremental pass runs the CQL step (`GET /rest/api/search`, `GET /rest/api/user/current`), and lists the comments and attachments of the pages and blog posts in its delete window (`footer-comments`, `inline-comments`, `attachments`, which need view access to the page or blog post). Without the queue the stream still sends deletes, found by absence and confirmed by a direct read of the item (`GET /spaces/{id}`, `/pages/{id}`, `/attachments/{id}`, ...): anything the service user cannot view (403) or that is deleted (404) is sent as a delete after two passes miss it | Passed as admin, on the app's development and production environments. The CQL step and the deletes by absence passed as admin on a stream without the queue (run 47829155301) |
 
 ## The Forge app
@@ -93,9 +100,10 @@ reference.
 
 ## Open
 
-- Nothing is proven with a non-admin account. A second account on the test
-  site with only a viewer role, then only a collaborator role, would prove
-  the first three rows of the table above.
+- The reads are proven with a non-admin account that can also create content
+  on the space. Not tried: an account with only a viewer role, and any write
+  with a non-admin account.
+- An Atlassian service account, a scoped API token and OAuth were not tried.
 - The Premium trial of the test site ends about 2026-12-22. After that the
   restriction writes are refused again in live runs.
 - Classification and redaction need Atlassian Guard Premium and stay
