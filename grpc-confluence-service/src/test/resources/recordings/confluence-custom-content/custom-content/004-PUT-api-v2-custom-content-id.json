@@ -4,7 +4,7 @@
   "request" : {
     "method" : "PUT",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/custom-content/42401795",
+    "path" : "/wiki/api/v2/custom-content/41844959",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -13,14 +13,14 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "id" : "42401795",
+        "id" : "41844959",
         "type" : "forge:d16971ce-921a-40d5-a97b-84b84a4cbfe1:b5506979-43d3-4c0e-9bd5-60f77934bdf3:pipestream-record",
         "status" : "current",
-        "pageId" : "41255108",
-        "title" : "pipestream-live-write-20261207T142017Z-9dbe6e89 custom edited",
+        "pageId" : "41156776",
+        "title" : "pipestream-live-write-20261207T153607Z-6109b598 custom edited",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>custom edited pipestream-live-write-20261207T142017Z-9dbe6e89</p>"
+          "value" : "<p>custom edited pipestream-live-write-20261207T153607Z-6109b598</p>"
         },
         "version" : {
           "number" : 2
@@ -35,18 +35,18 @@
     },
     "body" : {
       "json" : {
-        "id" : "42401795",
+        "id" : "41844959",
         "type" : "forge:d16971ce-921a-40d5-a97b-84b84a4cbfe1:b5506979-43d3-4c0e-9bd5-60f77934bdf3:pipestream-record",
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T142017Z-9dbe6e89 custom edited",
-        "createdAt" : "2026-12-07T14:21:16.377Z",
+        "title" : "pipestream-live-write-20261207T153607Z-6109b598 custom edited",
+        "createdAt" : "2026-12-07T15:36:59.153Z",
         "authorId" : "account-1",
         "spaceId" : "7798786",
-        "pageId" : "41255108",
+        "pageId" : "41156776",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>custom edited pipestream-live-write-20261207T142017Z-9dbe6e89</p>"
+            "value" : "<p>custom edited pipestream-live-write-20261207T153607Z-6109b598</p>"
           }
         },
         "version" : {
@@ -54,10 +54,10 @@
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:21:17.374Z"
+          "createdAt" : "2026-12-07T15:36:59.612Z"
         },
         "_links" : {
-          "webui" : "/display/CLAUDEGRPC/customcontent/42401795",
+          "webui" : "/display/CLAUDEGRPC/customcontent/41844959",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

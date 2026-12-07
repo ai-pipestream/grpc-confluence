@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/inline-comments/42172445",
+    "path" : "/wiki/api/v2/inline-comments/43614215",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -21,35 +21,35 @@
     },
     "body" : {
       "json" : {
-        "id" : "42172445",
+        "id" : "43614215",
         "status" : "current",
-        "title" : "Re: pipestream-live-write-20261207T142017Z-9dbe6e89 retitled",
-        "pageId" : "41386117",
+        "title" : "Re: pipestream-live-write-20261207T153607Z-6109b598 retitled",
+        "pageId" : "43581441",
         "version" : {
           "number" : 2,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:21:00.534Z",
+          "createdAt" : "2026-12-07T15:36:47.629Z",
           "contributorIds" : [ ]
         },
         "resolutionStatus" : "resolved",
         "resolutionLastModifierId" : "account-1",
-        "resolutionLastModifiedAt" : "2026-12-07T14:21:00.494Z",
+        "resolutionLastModifiedAt" : "2026-12-07T15:36:47.608Z",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>inline edited pipestream-live-write-20261207T142017Z-9dbe6e89</p>"
+            "value" : "<p>inline edited pipestream-live-write-20261207T153607Z-6109b598</p>"
           }
         },
         "properties" : {
-          "inlineMarkerRef" : "2e020a32-f3b1-438e-95c5-433b24862499",
+          "inlineMarkerRef" : "a00292de-17e1-4cd0-b876-3ff37e821ff6",
           "inlineOriginalSelection" : "inlinetarget",
-          "inline-marker-ref" : "2e020a32-f3b1-438e-95c5-433b24862499",
-          "inline-original-selection" : "inlinetarget"
+          "inline-original-selection" : "inlinetarget",
+          "inline-marker-ref" : "a00292de-17e1-4cd0-b876-3ff37e821ff6"
         },
         "_links" : {
-          "webui" : "/spaces/CLAUDEGRPC/pages/41386117/pipestream-live-write-20261207T142017Z-9dbe6e89+retitled?focusedCommentId=42172445",
+          "webui" : "/spaces/CLAUDEGRPC/pages/43581441/pipestream-live-write-20261207T153607Z-6109b598+retitled?focusedCommentId=43614215",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

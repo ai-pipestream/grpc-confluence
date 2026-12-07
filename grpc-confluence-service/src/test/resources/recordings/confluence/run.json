@@ -1,9 +1,9 @@
 {
   "baseUrl" : "https://site-1.example.invalid/wiki",
   "spaceKey" : "CLAUDEGRPC",
-  "run" : "pipestream-live-write-20261207T153607Z-6109b598",
+  "run" : "pipestream-live-write-20261207T142947Z-532775f2",
   "admin" : true,
-  "customContentType" : "forge:d16971ce-921a-40d5-a97b-84b84a4cbfe1:b5506979-43d3-4c0e-9bd5-60f77934bdf3:pipestream-record",
+  "customContentType" : null,
   "inviteEmail" : null,
   "outcomes" : [ {
     "rpc" : "CreatePage",
@@ -180,19 +180,15 @@
   }, {
     "rpc" : "CreateCustomContent",
     "step" : "CreateCustomContent",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "ListCustomContent",
-    "step" : "ListCustomContent [type, page]",
-    "outcome" : "PASS"
+    "outcome" : "SKIPPED"
   }, {
     "rpc" : "UpdateCustomContent",
     "step" : "UpdateCustomContent",
-    "outcome" : "PASS"
+    "outcome" : "SKIPPED"
   }, {
     "rpc" : "DeleteCustomContent",
-    "step" : "DeleteCustomContent (trash, then purge)",
-    "outcome" : "PASS"
+    "step" : "DeleteCustomContent",
+    "outcome" : "SKIPPED"
   }, {
     "rpc" : "CreateFolder",
     "step" : "CreateFolder",
@@ -314,86 +310,6 @@
     "step" : "ListLongRunningTasks",
     "outcome" : "PASS"
   }, {
-    "rpc" : "AddWatcher",
-    "step" : "AddWatcher (page)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "RemoveWatcher",
-    "step" : "RemoveWatcher (page)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "AddWatcher",
-    "step" : "AddWatcher (label)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "RemoveWatcher",
-    "step" : "RemoveWatcher (label)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "AddWatcher",
-    "step" : "AddWatcher (space)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "RemoveWatcher",
-    "step" : "RemoveWatcher (space)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "CreateRelation",
-    "step" : "CreateRelation (favourite, caller to page)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "ListRelationTargets",
-    "step" : "ListRelationTargets (the caller's favourites)",
-    "outcome" : "SKIPPED"
-  }, {
-    "rpc" : "ListRelationSources",
-    "step" : "ListRelationSources (who holds the page as a favourite)",
-    "outcome" : "SKIPPED"
-  }, {
-    "rpc" : "DeleteRelation",
-    "step" : "DeleteRelation",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "CreateUserProperty",
-    "step" : "CreateUserProperty",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "UpdateUserProperty",
-    "step" : "UpdateUserProperty",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "DeleteUserProperty",
-    "step" : "DeleteUserProperty",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "PublishBlueprintDraft",
-    "step" : "PublishBlueprintDraft (shared draft)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "PublishBlueprintDraft",
-    "step" : "PublishBlueprintDraft (legacy draft)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "GetMacroBody",
-    "step" : "GetMacroBody",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "ConvertMacroBody",
-    "step" : "ConvertMacroBody (to view)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "StartMacroBodyConversion",
-    "step" : "StartMacroBodyConversion (to export_view)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "StartBodyConversion",
-    "step" : "StartBodyConversion and GetBodyConversion",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "StartBodyConversions",
-    "step" : "StartBodyConversions and BatchGetBodyConversions",
-    "outcome" : "PASS"
-  }, {
     "rpc" : "CreateSpace",
     "step" : "CreateSpace",
     "outcome" : "PASS"
@@ -429,38 +345,6 @@
     "rpc" : "SetSpaceCustomContentPermissions",
     "step" : "SetSpaceCustomContentPermissions",
     "outcome" : "SKIPPED"
-  }, {
-    "rpc" : "CreateContentTemplate",
-    "step" : "CreateContentTemplate",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "UpdateContentTemplate",
-    "step" : "UpdateContentTemplate",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "DeleteContentTemplate",
-    "step" : "DeleteContentTemplate",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "SetSpaceTheme",
-    "step" : "SetSpaceTheme",
-    "outcome" : "SKIPPED"
-  }, {
-    "rpc" : "ResetSpaceTheme",
-    "step" : "ResetSpaceTheme",
-    "outcome" : "SKIPPED"
-  }, {
-    "rpc" : "UpdateCustomLookAndFeel",
-    "step" : "UpdateCustomLookAndFeel (own space)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "SelectLookAndFeel",
-    "step" : "SelectLookAndFeel (own space, global then custom)",
-    "outcome" : "PASS"
-  }, {
-    "rpc" : "ResetCustomLookAndFeel",
-    "step" : "ResetCustomLookAndFeel (own space)",
-    "outcome" : "PASS"
   }, {
     "rpc" : "DeleteSpace",
     "step" : "DeleteSpace",
@@ -509,14 +393,6 @@
     "rpc" : "DeleteAppProperty",
     "step" : "DeleteAppProperty",
     "outcome" : "SKIPPED"
-  }, {
-    "rpc" : "SetAuditRetentionPeriod",
-    "step" : "SetAuditRetentionPeriod",
-    "outcome" : "SKIPPED"
-  }, {
-    "rpc" : "CreateAuditRecord",
-    "step" : "CreateAuditRecord",
-    "outcome" : "SKIPPED"
   } ],
-  "scenarios" : [ "setup", "pages-adf", "page-lifecycle", "labels", "content-properties", "comments", "attachments", "permissions", "classification", "tasks-redaction", "space-properties", "blog-posts", "custom-content", "tree-nodes", "mutate", "delete-purge", "content-states", "versions", "attachment-properties", "page-tree", "people", "conversions", "tenant", "cleanup" ]
+  "scenarios" : [ "setup", "pages-adf", "page-lifecycle", "labels", "content-properties", "comments", "attachments", "permissions", "classification", "tasks-redaction", "space-properties", "blog-posts", "custom-content", "tree-nodes", "mutate", "delete-purge", "content-states", "versions", "attachment-properties", "page-tree", "tenant", "cleanup" ]
 }

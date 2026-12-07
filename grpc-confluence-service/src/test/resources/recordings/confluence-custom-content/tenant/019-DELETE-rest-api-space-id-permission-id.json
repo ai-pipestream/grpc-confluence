@@ -4,7 +4,7 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/space/LW9DBE6E89/permission/42172514",
+    "path" : "/wiki/rest/api/space/LW6109B598/permission/42991671",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"

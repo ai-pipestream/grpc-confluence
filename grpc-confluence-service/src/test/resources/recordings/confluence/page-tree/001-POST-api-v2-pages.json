@@ -14,8 +14,8 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-write-20261207T153607Z-6109b598 tree",
-        "parentId" : "41156776",
+        "title" : "pipestream-live-write-20261207T142947Z-532775f2 tree",
+        "parentId" : "41189811",
         "body" : {
           "representation" : "storage",
           "value" : "<p>page tree</p>"
@@ -30,21 +30,21 @@
     },
     "body" : {
       "json" : {
-        "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "41156776",
+        "parentType" : "page",
+        "parentId" : "41189811",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T15:37:33.944Z",
-        "position" : 2984,
+        "createdAt" : "2026-12-07T14:31:14.508Z",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T15:37:33.944Z",
+          "createdAt" : "2026-12-07T14:31:14.508Z",
           "ncsStepVersion" : "1"
         },
+        "position" : 2819,
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
@@ -53,13 +53,13 @@
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T153607Z-6109b598 tree",
-        "id" : "43810818",
+        "title" : "pipestream-live-write-20261207T142947Z-532775f2 tree",
+        "id" : "41550113",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43810818",
-          "webui" : "/spaces/CLAUDEGRPC/pages/43810818/pipestream-live-write-20261207T153607Z-6109b598+tree",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43810818",
-          "tinyui" : "/x/AoCcAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41550113",
+          "webui" : "/spaces/CLAUDEGRPC/pages/41550113/pipestream-live-write-20261207T142947Z-532775f2+tree",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41550113",
+          "tinyui" : "/x/IQF6Ag",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

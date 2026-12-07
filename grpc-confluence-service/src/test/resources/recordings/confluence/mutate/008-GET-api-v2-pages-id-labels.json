@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/43581441/labels",
+    "path" : "/wiki/api/v2/pages/42500097/labels",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
@@ -27,8 +27,8 @@
           "id" : "28770311"
         }, {
           "prefix" : "global",
-          "name" : "live-write-6109b598-b",
-          "id" : "40927440"
+          "name" : "live-write-532775f2-b",
+          "id" : "41255156"
         } ],
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki"
