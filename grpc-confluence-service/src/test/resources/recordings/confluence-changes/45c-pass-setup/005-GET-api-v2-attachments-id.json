@@ -1,0 +1,48 @@
+{
+  "scenario" : "45c-pass-setup",
+  "sequence" : 5,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/attachments/att42139704",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "webuiLink" : "/pages/viewpageattachments.action?pageId=42139681&preview=%2F42139681%2F42139704%2Fpipestream-live-change-20261207T132045Z-df23fc8d-removed.txt",
+        "mediaTypeDescription" : "Text File",
+        "createdAt" : "2026-12-07T13:38:09.897Z",
+        "comment" : "live change run",
+        "version" : {
+          "number" : 1,
+          "message" : "live change run",
+          "minorEdit" : true,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T13:38:09.897Z"
+        },
+        "id" : "att42139704",
+        "fileId" : "559def5b-b8cf-4c16-b4cb-410337937f1e",
+        "mediaType" : "text/plain",
+        "downloadLink" : "/rest/api/content/42139681/child/attachment/att42139704/download",
+        "pageId" : "42139681",
+        "status" : "current",
+        "title" : "pipestream-live-change-20261207T132045Z-df23fc8d-removed.txt",
+        "fileSize" : 68,
+        "_links" : {
+          "download" : "/rest/api/content/42139681/child/attachment/att42139704/download",
+          "webui" : "/pages/viewpageattachments.action?pageId=42139681&preview=%2F42139681%2F42139704%2Fpipestream-live-change-20261207T132045Z-df23fc8d-removed.txt",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

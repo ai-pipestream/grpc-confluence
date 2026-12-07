@@ -1,0 +1,31 @@
+{
+  "scenario" : "45f-absence-deletes",
+  "sequence" : 64,
+  "unordered" : 4,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/footer-comments/41418842",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 404,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "errors" : [ {
+          "status" : 404,
+          "code" : "NOT_FOUND",
+          "title" : "footer comment with id: [41418842] not found",
+          "detail" : null
+        } ]
+      }
+    }
+  }
+}

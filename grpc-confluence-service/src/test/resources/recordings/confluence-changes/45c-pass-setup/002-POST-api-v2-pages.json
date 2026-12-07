@@ -1,0 +1,67 @@
+{
+  "scenario" : "45c-pass-setup",
+  "sequence" : 2,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "spaceId" : "42074152",
+        "title" : "pipestream-live-change-20261207T132045Z-df23fc8d purged",
+        "body" : {
+          "representation" : "storage",
+          "value" : "<p>The purged page of pipestream-live-change-20261207T132045Z-df23fc8d.</p>"
+        }
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "authorId" : "account-1",
+        "parentType" : "page",
+        "parentId" : "42074258",
+        "ownerId" : "account-1",
+        "lastOwnerId" : null,
+        "createdAt" : "2026-12-07T13:38:08.491Z",
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T13:38:08.491Z",
+          "ncsStepVersion" : "1"
+        },
+        "position" : 744,
+        "spaceId" : "42074152",
+        "body" : {
+          "storage" : {
+            "representation" : "storage",
+            "value" : "<p>The purged page of pipestream-live-change-20261207T132045Z-df23fc8d.</p>"
+          }
+        },
+        "status" : "current",
+        "title" : "pipestream-live-change-20261207T132045Z-df23fc8d purged",
+        "id" : "41615454",
+        "_links" : {
+          "editui" : "/spaces/LCDF23FC8D/pages/edit-v2/41615454",
+          "webui" : "/spaces/LCDF23FC8D/pages/41615454/pipestream-live-change-20261207T132045Z-df23fc8d+purged",
+          "edituiv2" : "/spaces/LCDF23FC8D/pages/edit-v2/41615454",
+          "tinyui" : "/x/XgB7Ag",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

@@ -1032,8 +1032,8 @@ required by the v1 document: an answer missing one fails the rpc (and the
 CQL step's pass) with `INTERNAL` naming it, as an answer without `results`
 does.
 
-Not proven against a live site: the shapes above come from the v1 document
-and fake-server tests.
+`SearchContent` and `SearchUsers` pass on the test site and are replayed
+from its recording (change suite, run 47829155301).
 
 ### Forge product events (ConfluenceEvent)
 

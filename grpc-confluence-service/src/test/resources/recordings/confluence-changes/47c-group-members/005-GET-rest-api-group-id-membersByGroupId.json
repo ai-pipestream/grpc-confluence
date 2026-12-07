@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/group/db2396c2-b7f4-427a-be34-ab40a7c1c970/membersByGroupId",
+    "path" : "/wiki/rest/api/group/bd38f486-4f5d-4ea4-9db2-a5beefc9a608/membersByGroupId",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
@@ -29,14 +29,15 @@
           "accountId" : "account-1",
           "accountType" : "atlassian",
           "email" : "user-1@example.invalid",
-          "publicName" : "User 2",
+          "publicName" : "User 1",
+          "timeZone" : "America/New_York",
           "profilePicture" : {
             "path" : "/avatars/avatar-1.png",
             "width" : 48,
             "height" : 48,
             "isDefault" : false
           },
-          "displayName" : "User 2",
+          "displayName" : "User 1",
           "isExternalCollaborator" : false,
           "isGuest" : false,
           "locale" : "en_US",
@@ -55,7 +56,7 @@
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki",
-          "self" : "https://site-1.example.invalid/wiki/rest/api/group/db2396c2-b7f4-427a-be34-ab40a7c1c970/membersByGroupId"
+          "self" : "https://site-1.example.invalid/wiki/rest/api/group/bd38f486-4f5d-4ea4-9db2-a5beefc9a608/membersByGroupId"
         }
       }
     }

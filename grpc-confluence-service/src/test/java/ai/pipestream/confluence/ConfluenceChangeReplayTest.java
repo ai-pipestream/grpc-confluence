@@ -48,6 +48,8 @@ class ConfluenceChangeReplayTest {
                 Clock.systemUTC());
         ConfluenceChangeGrpcService second = new ConfluenceChangeGrpcService(read, queue,
                 Clock.systemUTC());
+        ConfluenceChangeGrpcService passes = new ConfluenceChangeGrpcService(read, null,
+                Clock.systemUTC());
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
@@ -64,7 +66,8 @@ class ConfluenceChangeReplayTest {
                 run.path("spaceKey").asString(), run.path("run").asString(),
                 run.path("groupMembers").asBoolean(), new ChangeScenarios.Events() {
                     @Override
-                    public void await(java.util.function.Predicate<ConfluenceEvent> match) {
+                    public void await(java.util.function.Predicate<ConfluenceEvent> match,
+                            Duration wait) {
                         // The recorded take answers already hold the event, unless it was lost.
                         if (lost.contains(current[0])) {
                             throw new AssertionError("recorded as lost");
@@ -80,7 +83,7 @@ class ConfluenceChangeReplayTest {
                     public void pause(java.time.Duration time) {
                         // Replay does not wait.
                     }
-                }, queue, second);
+                }, queue, second, passes, tape);
         try {
             for (ChangeScenarios.Scenario scenario : scenarios.all()) {
                 tape.scenario(scenario.id());

@@ -30,7 +30,7 @@ class ChangeSuiteCoverageTest {
             List<String> labels = new ChangeScenarios(channel, service, "SPACE", "run-00000000", false,
                     new ChangeScenarios.Events() {
                         @Override
-                        public void await(Predicate<ConfluenceEvent> match) {
+                        public void await(Predicate<ConfluenceEvent> match, Duration wait) {
                             // No step is run.
                         }
 
@@ -43,7 +43,7 @@ class ChangeSuiteCoverageTest {
                         public void pause(Duration time) {
                             // No step is run.
                         }
-                    }, null, service).all().stream().map(ChangeScenarios.Scenario::label).toList();
+                    }, null, service, service, null).all().stream().map(ChangeScenarios.Scenario::label).toList();
 
             assertThat(ConfluenceWriteRoutes.rpcs()).containsAll(ConfluenceWriteRoutes.CHANGE_SUITE);
             for (String rpc : ConfluenceWriteRoutes.CHANGE_SUITE) {

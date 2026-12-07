@@ -1,0 +1,311 @@
+{
+  "scenario" : "45h-search",
+  "sequence" : 2,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/search/user",
+    "query" : [ {
+      "name" : "cql",
+      "value" : "type = user"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "user" : {
+            "type" : "known",
+            "accountId" : "account-5",
+            "accountType" : "app",
+            "publicName" : "User 4",
+            "profilePicture" : {
+              "path" : "/avatars/avatar-4.png",
+              "width" : 48,
+              "height" : 48,
+              "isDefault" : false
+            },
+            "displayName" : "User 4",
+            "isExternalCollaborator" : false,
+            "_expandable" : {
+              "operations" : "",
+              "personalSpace" : ""
+            },
+            "_links" : {
+              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+            }
+          },
+          "title" : "User 4",
+          "excerpt" : "",
+          "url" : "/people/account-5",
+          "breadcrumbs" : [ ],
+          "entityType" : "user",
+          "iconCssClass" : "aui-icon content-type-profile",
+          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "score" : 0.0
+        }, {
+          "user" : {
+            "type" : "known",
+            "accountId" : "account-6",
+            "accountType" : "atlassian",
+            "publicName" : "User 3",
+            "profilePicture" : {
+              "path" : "/avatars/avatar-2.png",
+              "width" : 48,
+              "height" : 48,
+              "isDefault" : false
+            },
+            "displayName" : "User 3",
+            "isExternalCollaborator" : false,
+            "_expandable" : {
+              "operations" : "",
+              "personalSpace" : ""
+            },
+            "_links" : {
+              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-6"
+            }
+          },
+          "title" : "User 3",
+          "excerpt" : "",
+          "url" : "/people/account-6",
+          "breadcrumbs" : [ ],
+          "entityType" : "user",
+          "iconCssClass" : "aui-icon content-type-profile",
+          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "score" : 0.0
+        }, {
+          "user" : {
+            "type" : "known",
+            "accountId" : "account-1",
+            "accountType" : "atlassian",
+            "email" : "user-1@example.invalid",
+            "publicName" : "User 1",
+            "timeZone" : "America/New_York",
+            "profilePicture" : {
+              "path" : "/avatars/avatar-1.png",
+              "width" : 48,
+              "height" : 48,
+              "isDefault" : false
+            },
+            "displayName" : "User 1",
+            "isExternalCollaborator" : false,
+            "_expandable" : {
+              "operations" : "",
+              "personalSpace" : ""
+            },
+            "_links" : {
+              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+            }
+          },
+          "title" : "User 1",
+          "excerpt" : "",
+          "url" : "/people/account-1",
+          "breadcrumbs" : [ ],
+          "entityType" : "user",
+          "iconCssClass" : "aui-icon content-type-profile",
+          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "score" : 0.0
+        }, {
+          "user" : {
+            "type" : "known",
+            "accountId" : "account-7",
+            "accountType" : "atlassian",
+            "publicName" : "User 1",
+            "profilePicture" : {
+              "path" : "/avatars/avatar-3.png",
+              "width" : 48,
+              "height" : 48,
+              "isDefault" : false
+            },
+            "displayName" : "User 1",
+            "isExternalCollaborator" : false,
+            "_expandable" : {
+              "operations" : "",
+              "personalSpace" : ""
+            },
+            "_links" : {
+              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-7"
+            }
+          },
+          "title" : "User 1",
+          "excerpt" : "",
+          "url" : "/people/account-7",
+          "breadcrumbs" : [ ],
+          "entityType" : "user",
+          "iconCssClass" : "aui-icon content-type-profile",
+          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "score" : 0.0
+        }, {
+          "user" : {
+            "type" : "known",
+            "accountId" : "account-4",
+            "accountType" : "app",
+            "publicName" : "User 5",
+            "profilePicture" : {
+              "path" : "/avatars/avatar-5.png",
+              "width" : 48,
+              "height" : 48,
+              "isDefault" : false
+            },
+            "displayName" : "User 5",
+            "isExternalCollaborator" : false,
+            "_expandable" : {
+              "operations" : "",
+              "personalSpace" : ""
+            },
+            "_links" : {
+              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+            }
+          },
+          "title" : "User 5",
+          "excerpt" : "",
+          "url" : "/people/account-4",
+          "breadcrumbs" : [ ],
+          "entityType" : "user",
+          "iconCssClass" : "aui-icon content-type-profile",
+          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "score" : 0.0
+        }, {
+          "user" : {
+            "type" : "known",
+            "accountId" : "account-9",
+            "accountType" : "app",
+            "publicName" : "User 6",
+            "profilePicture" : {
+              "path" : "/avatars/avatar-7.png",
+              "width" : 48,
+              "height" : 48,
+              "isDefault" : false
+            },
+            "displayName" : "User 6",
+            "isExternalCollaborator" : false,
+            "_expandable" : {
+              "operations" : "",
+              "personalSpace" : ""
+            },
+            "_links" : {
+              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-9"
+            }
+          },
+          "title" : "User 6",
+          "excerpt" : "",
+          "url" : "/people/account-9",
+          "breadcrumbs" : [ ],
+          "entityType" : "user",
+          "iconCssClass" : "aui-icon content-type-profile",
+          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "score" : 0.0
+        }, {
+          "user" : {
+            "type" : "known",
+            "accountId" : "account-8",
+            "accountType" : "app",
+            "publicName" : "User 6",
+            "profilePicture" : {
+              "path" : "/avatars/avatar-6.png",
+              "width" : 48,
+              "height" : 48,
+              "isDefault" : false
+            },
+            "displayName" : "User 6",
+            "isExternalCollaborator" : false,
+            "_expandable" : {
+              "operations" : "",
+              "personalSpace" : ""
+            },
+            "_links" : {
+              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-8"
+            }
+          },
+          "title" : "User 6",
+          "excerpt" : "",
+          "url" : "/people/account-8",
+          "breadcrumbs" : [ ],
+          "entityType" : "user",
+          "iconCssClass" : "aui-icon content-type-profile",
+          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "score" : 0.0
+        }, {
+          "user" : {
+            "type" : "known",
+            "accountId" : "account-3",
+            "accountType" : "app",
+            "publicName" : "User 7",
+            "profilePicture" : {
+              "path" : "/avatars/avatar-9.png",
+              "width" : 48,
+              "height" : 48,
+              "isDefault" : false
+            },
+            "displayName" : "User 7",
+            "isExternalCollaborator" : false,
+            "_expandable" : {
+              "operations" : "",
+              "personalSpace" : ""
+            },
+            "_links" : {
+              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+            }
+          },
+          "title" : "User 7",
+          "excerpt" : "",
+          "url" : "/people/account-3",
+          "breadcrumbs" : [ ],
+          "entityType" : "user",
+          "iconCssClass" : "aui-icon content-type-profile",
+          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "score" : 0.0
+        }, {
+          "user" : {
+            "type" : "known",
+            "accountId" : "account-2",
+            "accountType" : "app",
+            "publicName" : "User 7",
+            "profilePicture" : {
+              "path" : "/avatars/avatar-8.png",
+              "width" : 48,
+              "height" : 48,
+              "isDefault" : false
+            },
+            "displayName" : "User 7",
+            "isExternalCollaborator" : false,
+            "_expandable" : {
+              "operations" : "",
+              "personalSpace" : ""
+            },
+            "_links" : {
+              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+            }
+          },
+          "title" : "User 7",
+          "excerpt" : "",
+          "url" : "/people/account-2",
+          "breadcrumbs" : [ ],
+          "entityType" : "user",
+          "iconCssClass" : "aui-icon content-type-profile",
+          "lastModified" : "2026-12-07T13:39:26.142Z",
+          "score" : 0.0
+        } ],
+        "start" : 0,
+        "limit" : 25,
+        "size" : 9,
+        "totalSize" : 9,
+        "cqlQuery" : "type = user",
+        "searchDuration" : 88,
+        "archivedResultCount" : 0,
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki"
+        }
+      }
+    }
+  }
+}

@@ -15,7 +15,7 @@ admin, on the Free plan until 2026-11-22 and on a Premium trial after. So:
   credential, a pass on another).
 - **Not run**: never called against a real site.
 
-Last checked against the test site: 2026-11-27.
+Last checked against the test site: 2026-12-07.
 
 ## The service user
 
@@ -67,9 +67,9 @@ lesser account):
 | `RedactPage`, `RedactBlogPost` | Edit on the content. Atlassian Guard Premium | Not run |
 | `ListAppProperties`, `GetAppProperty`, `SetAppProperty`, `DeleteAppProperty` | A Forge app: Confluence serves them to apps only. They go through the `app-api` trigger of `grpc-confluence-forge` (`CONFLUENCE_FORGE_APP_URL`, `CONFLUENCE_FORGE_APP_SECRET`) | Proven: passed through the app, `PERMISSION_DENIED` with the token alone (run 46045053396) |
 | `ListDataPolicySpaces`, `GetDataPolicyMetadata` | An app credential; no route for an API token | Proven: refused with the token (`NOT_FOUND`, run 46045053396). Not served today |
-| `SearchContent` | Product access (OAuth scope `search:confluence`). Confluence answers only the content the account can view | Not run against a real site: fake-server tests only |
-| `SearchUsers` | Product access (OAuth scope `read:content-details:confluence`); some profile fields stay empty under the users' privacy settings | Not run against a real site: fake-server tests only |
-| `WatchChanges` | The Forge app's event queue (`CONFLUENCE_FORGE_QUEUE_URL`, `CONFLUENCE_FORGE_QUEUE_SECRET`), and for the service user what the reads above need plus what `SearchContent` needs: every incremental pass runs the CQL step (`GET /rest/api/search`, `GET /rest/api/user/current`), and lists the comments and attachments of the pages and blog posts in its delete window (`footer-comments`, `inline-comments`, `attachments`, which need view access to the page or blog post). Without the queue the stream still sends deletes, found by absence and confirmed by a direct read of the item (`GET /spaces/{id}`, `/pages/{id}`, `/attachments/{id}`, ...): anything the service user cannot view (403) or that is deleted (404) is sent as a delete after two passes miss it. The CQL step and the deletes by absence are not proven live | Passed as admin, on the app's development and production environments |
+| `SearchContent` | Product access (OAuth scope `search:confluence`). Confluence answers only the content the account can view | Passed as admin (change suite, recorded; run 47829155301) |
+| `SearchUsers` | Product access (OAuth scope `read:content-details:confluence`); some profile fields stay empty under the users' privacy settings | Passed as admin (change suite, recorded; run 47829155301) |
+| `WatchChanges` | The Forge app's event queue (`CONFLUENCE_FORGE_QUEUE_URL`, `CONFLUENCE_FORGE_QUEUE_SECRET`), and for the service user what the reads above need plus what `SearchContent` needs: every incremental pass runs the CQL step (`GET /rest/api/search`, `GET /rest/api/user/current`), and lists the comments and attachments of the pages and blog posts in its delete window (`footer-comments`, `inline-comments`, `attachments`, which need view access to the page or blog post). Without the queue the stream still sends deletes, found by absence and confirmed by a direct read of the item (`GET /spaces/{id}`, `/pages/{id}`, `/attachments/{id}`, ...): anything the service user cannot view (403) or that is deleted (404) is sent as a delete after two passes miss it | Passed as admin, on the app's development and production environments. The CQL step and the deletes by absence passed as admin on a stream without the queue (run 47829155301) |
 
 ## The Forge app
 

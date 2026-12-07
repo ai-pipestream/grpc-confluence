@@ -13,10 +13,10 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "blogPostId" : "36601988",
+        "blogPostId" : "41189662",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>blog comment pipestream-live-change-20261125T093638Z-b48677b9</p>"
+          "value" : "<p>blog comment pipestream-live-change-20261207T132045Z-df23fc8d</p>"
         }
       }
     }
@@ -25,30 +25,30 @@
     "status" : 201,
     "headers" : {
       "content-type" : "application/json",
-      "location" : "/wiki/api/v2/footer-comments/36438163"
+      "location" : "/wiki/api/v2/footer-comments/41943046"
     },
     "body" : {
       "json" : {
-        "id" : "36438163",
+        "id" : "41943046",
         "status" : "current",
-        "title" : "Re: pipestream-live-change-20261125T093638Z-b48677b9",
-        "blogPostId" : "36601988",
+        "title" : "Re: pipestream-live-change-20261207T132045Z-df23fc8d",
+        "blogPostId" : "41189662",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-11-25T09:43:33.027Z",
+          "createdAt" : "2026-12-07T13:31:02.005Z",
           "contributorIds" : [ ]
         },
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>blog comment pipestream-live-change-20261125T093638Z-b48677b9</p>"
+            "value" : "<p>blog comment pipestream-live-change-20261207T132045Z-df23fc8d</p>"
           }
         },
         "_links" : {
-          "webui" : "/spaces/CLAUDEGRPC/blog/2026/11/25/36601988/pipestream-live-change-20261125T093638Z-b48677b9?focusedCommentId=36438163",
+          "webui" : "/spaces/CLAUDEGRPC/blog/2026/12/07/41189662/pipestream-live-change-20261207T132045Z-df23fc8d?focusedCommentId=41943046",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

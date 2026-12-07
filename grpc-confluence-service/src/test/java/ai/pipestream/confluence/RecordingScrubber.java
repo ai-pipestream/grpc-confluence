@@ -42,6 +42,10 @@ final class RecordingScrubber {
             "(?:/ex/confluence/|ari:cloud:[a-z.-]*:|cloudId=|/tenantinfo/)(" + UUID + ")");
     private static final Pattern ACCOUNT_ID = Pattern.compile("\\b[0-9]{4,8}:" + UUID + "\\b"
             + "|(?<![0-9a-fA-F-])[0-9a-f]{24}(?![0-9a-fA-F-])");
+    /** An account id as a URL carries it, its colon percent-encoded. */
+    private static final Pattern ENCODED_ACCOUNT_ID =
+            Pattern.compile("(?:(?<=%[0-9A-Fa-f]{2})|(?<![0-9A-Za-z%]))[0-9]{4,8}%3[Aa]" + UUID
+                    + "\\b");
     private static final Pattern EMAIL =
             Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+");
     private static final Pattern OPAQUE = Pattern.compile("[A-Za-z0-9_]{32,}={0,2}");
@@ -155,6 +159,9 @@ final class RecordingScrubber {
         out = replace(out, JWT, this::token);
         out = replace(out, API_TOKEN, this::token);
         out = replace(out, SITE, match -> site(match, false));
+        out = replace(out, ENCODED_ACCOUNT_ID, match -> literal(match,
+                account(match.substring(0, match.indexOf('%')) + ":"
+                        + match.substring(match.indexOf('%') + 3))));
         out = replace(out, ACCOUNT_ID, match -> literal(match, account(match)));
         out = replace(out, EMAIL, match -> placeholderAddress(match) ? match
                 : literal(match, placeholder("email", match, n -> "user-" + n + "@" + PLACEHOLDER_DOMAIN)));
@@ -187,7 +194,8 @@ final class RecordingScrubber {
                 || matches(text, OPAQUE, RecordingScrubber::opaque)) {
             found.add("token");
         }
-        if (matches(text, ACCOUNT_ID, match -> true)) {
+        if (matches(text, ACCOUNT_ID, match -> true)
+                || matches(text, ENCODED_ACCOUNT_ID, match -> true)) {
             found.add("account id");
         }
         return found;
