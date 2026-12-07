@@ -472,6 +472,42 @@ final class CqlSearch {
                 .build();
     }
 
+    /**
+     * The {@code expand} value of a v1 content list for {@code expansions};
+     * {@code null} when there is none.
+     *
+     * @param expansions the properties to expand
+     * @param pageSize the page size asked for
+     * @return the comma-separated expansions
+     * @throws StatusRuntimeException INVALID_ARGUMENT naming the field at fault
+     */
+    static String contentExpand(List<SearchContentExpansion> expansions, int pageSize) {
+        Set<String> expand = new LinkedHashSet<>();
+        for (SearchContentExpansion expansion : expansions) {
+            expand.add(switch (expansion) {
+                case SEARCH_CONTENT_EXPANSION_SPACE -> "space";
+                case SEARCH_CONTENT_EXPANSION_VERSION -> "version";
+                case SEARCH_CONTENT_EXPANSION_HISTORY -> "history";
+                case SEARCH_CONTENT_EXPANSION_ANCESTORS -> "ancestors";
+                case SEARCH_CONTENT_EXPANSION_CONTAINER -> "container";
+                case SEARCH_CONTENT_EXPANSION_BODY_STORAGE -> "body.storage";
+                case SEARCH_CONTENT_EXPANSION_BODY_ATLAS_DOC_FORMAT -> "body.atlas_doc_format";
+                case SEARCH_CONTENT_EXPANSION_BODY_VIEW -> "body.view";
+                case SEARCH_CONTENT_EXPANSION_BODY_EXPORT_VIEW -> "body.export_view";
+                case SEARCH_CONTENT_EXPANSION_BODY_STYLED_VIEW -> "body.styled_view";
+                case SEARCH_CONTENT_EXPANSION_LABELS -> "metadata.labels";
+                case SEARCH_CONTENT_EXPANSION_UNSPECIFIED, UNRECOGNIZED ->
+                        throw invalid("expand holds " + expansion + ", which is not an expansion");
+            });
+        }
+        boolean rendered = expand.contains("body.export_view") || expand.contains("body.styled_view");
+        if (rendered && pageSize > RENDERED_BODY_PAGE_LIMIT) {
+            throw invalid("page_size must be at most " + RENDERED_BODY_PAGE_LIMIT
+                    + " when expand holds BODY_EXPORT_VIEW or BODY_STYLED_VIEW, got " + pageSize);
+        }
+        return expand.isEmpty() ? null : String.join(",", expand);
+    }
+
     /** A REST v1 content object of a search result. */
     CqlContent toContent(JsonNode node) {
         CqlContent.Builder content = CqlContent.newBuilder()

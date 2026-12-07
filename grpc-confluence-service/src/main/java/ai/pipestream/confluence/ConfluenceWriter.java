@@ -143,6 +143,20 @@ final class ConfluenceWriter {
         register(ops, DeleteGroupRequest.class, ConfluenceWriter::deleteGroup);
         register(ops, AddGroupMemberRequest.class, ConfluenceWriter::addGroupMember);
         register(ops, RemoveGroupMemberRequest.class, ConfluenceWriter::removeGroupMember);
+        register(ops, SetContentStateRequest.class, ConfluenceWriter::setContentState);
+        register(ops, RemoveContentStateRequest.class, ConfluenceWriter::removeContentState);
+        register(ops, MovePageRequest.class, ConfluenceWriter::movePage);
+        register(ops, DeletePageTreeRequest.class, ConfluenceWriter::deletePageTree);
+        register(ops, RestoreContentVersionRequest.class, ConfluenceWriter::restoreContentVersion);
+        register(ops, DeleteContentVersionRequest.class, ConfluenceWriter::deleteContentVersion);
+        register(ops, UpdateAttachmentPropertiesRequest.class, ConfluenceWriter::updateAttachmentProperties);
+        register(ops, UpdateSpaceRequest.class, ConfluenceWriter::updateSpace);
+        register(ops, UpdateSpaceSettingsRequest.class, ConfluenceWriter::updateSpaceSettings);
+        register(ops, AddSpaceLabelsRequest.class, ConfluenceWriter::addSpaceLabels);
+        register(ops, RemoveSpaceLabelRequest.class, ConfluenceWriter::removeSpaceLabel);
+        register(ops, AddSpacePermissionRequest.class, ConfluenceWriter::addSpacePermission);
+        register(ops, SetSpaceCustomContentPermissionsRequest.class, ConfluenceWriter::setSpaceCustomContentPermissions);
+        register(ops, RemoveSpacePermissionRequest.class, ConfluenceWriter::removeSpacePermission);
         return Map.copyOf(ops);
     }
 
@@ -702,9 +716,8 @@ final class ConfluenceWriter {
         }
         ArrayNode body = NODES.arrayNode();
         for (LabelInput label : request.getLabelsList()) {
-            String prefix = label.getPrefix() == LabelPrefix.LABEL_PREFIX_UNSPECIFIED ? "global"
-                    : lower(label.getPrefix(), "LABEL_PREFIX_", "prefix");
-            body.addObject().put("prefix", prefix).put("name", requireId(label.getName(), "name"));
+            body.addObject().put("prefix", labelPrefix(label.getPrefix()))
+                    .put("name", requireId(label.getName(), "name"));
         }
         JsonNode node = session.client().post(labelPath(request.getContentId()), NO_QUERY, body);
         AddLabelsResponse.Builder response = AddLabelsResponse.newBuilder();
@@ -718,6 +731,12 @@ final class ConfluenceWriter {
         session.client().delete(labelPath(request.getContentId()),
                 new Query().put("name", requireId(request.getName(), "name")).map());
         return RemoveLabelResponse.getDefaultInstance();
+    }
+
+    /** The prefix of a label to add as Confluence names it; unset is global. */
+    private static String labelPrefix(LabelPrefix prefix) {
+        return prefix == LabelPrefix.LABEL_PREFIX_UNSPECIFIED ? "global"
+                : lower(prefix, "LABEL_PREFIX_", "prefix");
     }
 
     /** The v1 label route of a piece of content. */
@@ -828,6 +847,282 @@ final class ConfluenceWriter {
                 .put("groupId", requireId(request.getGroupId(), "group_id"))
                 .put("accountId", requireId(request.getAccountId(), "account_id")).map());
         return RemoveGroupMemberResponse.getDefaultInstance();
+    }
+
+    // ======================================================================
+    // CONTENT STATES (REST API v1)
+    // ======================================================================
+
+    static SetContentStateResponse setContentState(Session session, SetContentStateRequest request)
+            throws IOException, InterruptedException {
+        String target = switch (request.getTarget()) {
+            case CONTENT_STATE_TARGET_CURRENT -> "current";
+            case CONTENT_STATE_TARGET_DRAFT -> "draft";
+            default -> throw invalid("target must be CURRENT or DRAFT");
+        };
+        ObjectNode body = NODES.objectNode();
+        switch (request.getStateCase()) {
+            case STATE_ID -> body.put("id", request.getStateId());
+            case NEW_STATE -> {
+                body.put("name", requireId(request.getNewState().getName(), "new_state.name"));
+                body.put("color", requireId(request.getNewState().getColor(), "new_state.color"));
+            }
+            case STATE_NOT_SET -> throw invalid("state_id or new_state is required");
+        }
+        JsonNode node = session.client().put(statePath(request.getContentId()),
+                Map.of("status", target), body);
+        return SetContentStateResponse.newBuilder()
+                .setAssignment(ConfluenceMapper.toContentStateAssignment(node)).build();
+    }
+
+    static RemoveContentStateResponse removeContentState(Session session,
+            RemoveContentStateRequest request) throws IOException, InterruptedException {
+        String target = switch (request.getTarget()) {
+            case CONTENT_STATE_TARGET_UNSPECIFIED -> null;
+            case CONTENT_STATE_TARGET_CURRENT -> "current";
+            case CONTENT_STATE_TARGET_DRAFT -> "draft";
+            default -> throw invalid("target must be CURRENT or DRAFT, or left unset");
+        };
+        JsonNode node = session.client().delete(statePath(request.getContentId()),
+                new Query().put("status", target).map());
+        return RemoveContentStateResponse.newBuilder()
+                .setAssignment(ConfluenceMapper.toContentStateAssignment(node)).build();
+    }
+
+    /** The v1 content state route of a piece of content. */
+    static String statePath(String contentId) {
+        return "/rest/api/content/" + id(contentId, "content_id") + "/state";
+    }
+
+    // ======================================================================
+    // PAGE TREE, VERSIONS AND ATTACHMENT PROPERTIES (REST API v1)
+    // ======================================================================
+
+    static MovePageResponse movePage(Session session, MovePageRequest request)
+            throws IOException, InterruptedException {
+        String pageId = id(request.getPageId(), "page_id");
+        String position = lower(request.getPosition(), "MOVE_PAGE_POSITION_", "position");
+        JsonNode node = session.client().put("/rest/api/content/" + pageId + "/move/" + position
+                + "/" + id(request.getTargetId(), "target_id"), NO_QUERY, null);
+        String moved = ConfluenceMapper.scalar(node.path("pageId"));
+        return MovePageResponse.newBuilder().setPageId(moved.isEmpty() ? pageId : moved).build();
+    }
+
+    static DeletePageTreeResponse deletePageTree(Session session, DeletePageTreeRequest request)
+            throws IOException, InterruptedException {
+        String path = "/rest/api/content/" + id(request.getPageId(), "page_id") + "/pageTree";
+        JsonNode task = session.client().delete(path, NO_QUERY);
+        return DeletePageTreeResponse.newBuilder().setTaskId(taskId(path, task)).build();
+    }
+
+    static RestoreContentVersionResponse restoreContentVersion(Session session,
+            RestoreContentVersionRequest request) throws IOException, InterruptedException {
+        ObjectNode body = NODES.objectNode();
+        body.put("operationKey", "restore");
+        body.putObject("params")
+                .put("versionNumber", versionNumber(request.getVersionNumber()))
+                .put("message", request.getMessage())
+                .put("restoreTitle", request.getRestoreTitle());
+        JsonNode node = session.client().post("/rest/api/content/"
+                + id(request.getContentId(), "content_id") + "/version",
+                new Query().put("expand", request.getIncludeCollaborators() ? "collaborators" : null)
+                        .map(), body);
+        return RestoreContentVersionResponse.newBuilder()
+                .setVersion(ConfluenceMapper.toV1Version(node)).build();
+    }
+
+    static DeleteContentVersionResponse deleteContentVersion(Session session,
+            DeleteContentVersionRequest request) throws IOException, InterruptedException {
+        session.client().delete("/rest/api/content/" + id(request.getContentId(), "content_id")
+                + "/version/" + versionNumber(request.getVersionNumber()), NO_QUERY);
+        return DeleteContentVersionResponse.getDefaultInstance();
+    }
+
+    private static int versionNumber(int number) {
+        if (number < 1) {
+            throw invalid("version_number must be at least 1, got " + number);
+        }
+        return number;
+    }
+
+    static UpdateAttachmentPropertiesResponse updateAttachmentProperties(Session session,
+            UpdateAttachmentPropertiesRequest request) throws IOException, InterruptedException {
+        String attachmentId = id(request.getAttachmentId(), "attachment_id");
+        if (request.getExpectedVersion() < 1) {
+            throw invalid("expected_version must be at least 1, got " + request.getExpectedVersion());
+        }
+        ObjectNode body = NODES.objectNode();
+        body.put("id", attachmentId);
+        body.put("type", "attachment");
+        put(body, "title", request.getTitle());
+        ObjectNode metadata = NODES.objectNode();
+        put(metadata, "mediaType", request.getMediaType());
+        put(metadata, "comment", request.getComment());
+        if (!metadata.isEmpty()) {
+            body.set("metadata", metadata);
+        }
+        ObjectNode version = body.putObject("version");
+        version.put("number", request.getExpectedVersion() + 1);
+        if (request.getMinorEdit()) {
+            version.put("minorEdit", true);
+        }
+        if (request.hasNewContainer()) {
+            ContentRef container = request.getNewContainer();
+            String containerId = id(container.getId(), "new_container.id");
+            String type = switch (container.getType()) {
+                case CONTENT_TYPE_PAGE -> "page";
+                case CONTENT_TYPE_BLOG_POST -> "blogpost";
+                case CONTENT_TYPE_CUSTOM_CONTENT -> requireId(session.client()
+                        .get("/api/v2/custom-content/" + containerId).path("type").asString(""),
+                        "the type of custom content " + containerId);
+                default -> throw invalid("new_container must be a page, blog post or custom content");
+            };
+            body.putObject("container").put("id", containerId).put("type", type);
+        }
+        JsonNode node = session.client().put("/rest/api/content/"
+                + id(request.getContentId(), "content_id") + "/child/attachment/" + attachmentId,
+                NO_QUERY, body);
+        return UpdateAttachmentPropertiesResponse.newBuilder()
+                .setAttachment(valid(ConfluenceGrpcService.storedAttachment(session, node))).build();
+    }
+
+    // ======================================================================
+    // SPACES (REST API v1)
+    // ======================================================================
+
+    static UpdateSpaceResponse updateSpace(Session session, UpdateSpaceRequest request)
+            throws IOException, InterruptedException {
+        ObjectNode body = NODES.objectNode();
+        if (request.hasName()) {
+            body.put("name", requireId(request.getName(), "name"));
+        }
+        if (request.hasDescription()) {
+            body.putObject("description").putObject("plain")
+                    .put("value", request.getDescription()).put("representation", "plain");
+        }
+        if (request.hasHomepageId() && request.getHomepageId().isEmpty()) {
+            body.putNull("homepage");
+        } else if (request.hasHomepageId()) {
+            body.putObject("homepage").put("id", id(request.getHomepageId(), "homepage_id"));
+        }
+        if (request.getType() != SpaceType.SPACE_TYPE_UNSPECIFIED) {
+            body.put("type", lower(request.getType(), "SPACE_TYPE_", "type"));
+        }
+        if (request.getStatus() != SpaceStatus.SPACE_STATUS_UNSPECIFIED) {
+            body.put("status", lower(request.getStatus(), "SPACE_STATUS_", "status"));
+        }
+        if (body.isEmpty()) {
+            throw invalid("UpdateSpace needs name, description, homepage_id, type or status");
+        }
+        JsonNode node = session.client().put(spacePath(request.getSpaceKey()), NO_QUERY, body);
+        return UpdateSpaceResponse.newBuilder().setSpace(valid(session.mapper().toSpaceV1(node)))
+                .build();
+    }
+
+    static UpdateSpaceSettingsResponse updateSpaceSettings(Session session,
+            UpdateSpaceSettingsRequest request) throws IOException, InterruptedException {
+        ObjectNode body = NODES.objectNode();
+        if (request.hasRouteOverrideEnabled()) {
+            body.put("routeOverrideEnabled", request.getRouteOverrideEnabled());
+        }
+        if (request.getContentMode() != SpaceContentMode.SPACE_CONTENT_MODE_UNSPECIFIED) {
+            body.put("contentMode", lower(request.getContentMode(), "SPACE_CONTENT_MODE_",
+                    "content_mode"));
+        }
+        if (body.isEmpty()) {
+            throw invalid("UpdateSpaceSettings needs route_override_enabled or content_mode");
+        }
+        String key = request.getSpaceKey();
+        JsonNode node = session.client().put(spacePath(key) + "/settings", NO_QUERY, body);
+        return UpdateSpaceSettingsResponse.newBuilder()
+                .setSettings(ConfluenceMapper.toSpaceSettings(node, key)).build();
+    }
+
+    static AddSpaceLabelsResponse addSpaceLabels(Session session, AddSpaceLabelsRequest request)
+            throws IOException, InterruptedException {
+        if (request.getLabelsCount() == 0) {
+            throw invalid("labels is required");
+        }
+        ArrayNode body = NODES.arrayNode();
+        for (LabelInput label : request.getLabelsList()) {
+            body.addObject().put("prefix", labelPrefix(label.getPrefix()))
+                    .put("name", requireId(label.getName(), "name"));
+        }
+        JsonNode node = session.client().post(spacePath(request.getSpaceKey()) + "/label",
+                NO_QUERY, body);
+        AddSpaceLabelsResponse.Builder response = AddSpaceLabelsResponse.newBuilder();
+        node.path("results").forEach(label ->
+                response.addLabels(valid(session.mapper().toLabel(label))));
+        return response.build();
+    }
+
+    static RemoveSpaceLabelResponse removeSpaceLabel(Session session,
+            RemoveSpaceLabelRequest request) throws IOException, InterruptedException {
+        session.client().delete(spacePath(request.getSpaceKey()) + "/label", new Query()
+                .put("name", requireId(request.getName(), "name"))
+                .put("prefix", request.getPrefix() == LabelPrefix.LABEL_PREFIX_UNSPECIFIED ? null
+                        : lower(request.getPrefix(), "LABEL_PREFIX_", "prefix")).map());
+        return RemoveSpaceLabelResponse.getDefaultInstance();
+    }
+
+    static AddSpacePermissionResponse addSpacePermission(Session session,
+            AddSpacePermissionRequest request) throws IOException, InterruptedException {
+        ObjectNode body = NODES.objectNode();
+        body.set("subject", subject(request.getPrincipal()));
+        SpacePermissionOperation operation = request.getOperation();
+        body.putObject("operation")
+                .put("key", lower(operation.getKey(), "SPACE_PERMISSION_OPERATION_KEY_",
+                        "operation.key"))
+                .put("target", lower(operation.getTargetType(),
+                        "SPACE_PERMISSION_OPERATION_TARGET_TYPE_", "operation.target_type"));
+        JsonNode node = session.client().post(spacePath(request.getSpaceKey()) + "/permission",
+                NO_QUERY, body);
+        return AddSpacePermissionResponse.newBuilder()
+                .setPermission(ConfluenceMapper.toClassicSpacePermission(node)).build();
+    }
+
+    static SetSpaceCustomContentPermissionsResponse setSpaceCustomContentPermissions(
+            Session session, SetSpaceCustomContentPermissionsRequest request)
+            throws IOException, InterruptedException {
+        if (request.getOperationsCount() == 0) {
+            throw invalid("operations is required");
+        }
+        ObjectNode body = NODES.objectNode();
+        body.set("subject", subject(request.getPrincipal()));
+        ArrayNode operations = body.putArray("operations");
+        for (SpaceCustomContentPermission operation : request.getOperationsList()) {
+            operations.addObject()
+                    .put("key", lower(operation.getKey(), "SPACE_CUSTOM_CONTENT_OPERATION_",
+                            "operations.key"))
+                    .put("target", requireId(operation.getTarget(), "operations.target"))
+                    .put("access", operation.getAccess());
+        }
+        session.client().post(spacePath(request.getSpaceKey()) + "/permission/custom-content",
+                NO_QUERY, body);
+        return SetSpaceCustomContentPermissionsResponse.getDefaultInstance();
+    }
+
+    static RemoveSpacePermissionResponse removeSpacePermission(Session session,
+            RemoveSpacePermissionRequest request) throws IOException, InterruptedException {
+        session.client().delete(spacePath(request.getSpaceKey()) + "/permission/"
+                + id(request.getPermissionId(), "permission_id"), NO_QUERY);
+        return RemoveSpacePermissionResponse.getDefaultInstance();
+    }
+
+    /** The v1 route of a space. */
+    static String spacePath(String spaceKey) {
+        return "/rest/api/space/" + id(spaceKey, "space_key");
+    }
+
+    /** The {@code subject} of a classic space permission: a user or a group. */
+    private static ObjectNode subject(SpacePermissionPrincipal principal) {
+        String type = switch (principal.getType()) {
+            case SPACE_PERMISSION_PRINCIPAL_TYPE_USER -> "user";
+            case SPACE_PERMISSION_PRINCIPAL_TYPE_GROUP -> "group";
+            default -> throw invalid("principal.type must be USER or GROUP");
+        };
+        return NODES.objectNode().put("type", type)
+                .put("identifier", requireId(principal.getId(), "principal.id"));
     }
 
     // ======================================================================
@@ -1011,6 +1306,11 @@ final class ConfluenceWriter {
     // ======================================================================
     // REQUEST JSON
     // ======================================================================
+
+    /** A path id: required, and a single path segment. */
+    static String pathId(String id, String field) {
+        return id(id, field);
+    }
 
     /** A path id: required, and a single path segment. */
     private static String id(String id, String field) {

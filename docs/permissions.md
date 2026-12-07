@@ -69,6 +69,17 @@ lesser account):
 | `ListDataPolicySpaces`, `GetDataPolicyMetadata` | An app credential; no route for an API token | Proven: refused with the token (`NOT_FOUND`, run 46045053396). Not served today |
 | `SearchContent` | Product access (OAuth scope `search:confluence`). Confluence answers only the content the account can view | Passed as admin (change suite, recorded; run 47829155301) |
 | `SearchUsers` | Product access (OAuth scope `read:content-details:confluence`); some profile fields stay empty under the users' privacy settings | Passed as admin (change suite, recorded; run 47829155301) |
+| `GetContentState`, `GetAvailableContentStates`, `ListSpaceContentStates`, `ListContentWithState`, `ListCustomContentStates` | Product access and view on the content or space; edit on the content for `GetAvailableContentStates` (as Confluence documents it) | Not run against a real site: fake-server tests only |
+| `GetContentStateSettings` | Space admin (as Confluence documents it) | Not run against a real site: fake-server tests only |
+| `SetContentState`, `RemoveContentState` | Edit on the content; the space must allow the state | Not run against a real site: fake-server tests only |
+| `GetSpaceSettings` | View on the space | Not run against a real site: fake-server tests only |
+| `UpdateSpace`, `UpdateSpaceSettings`, `AddSpaceLabels`, `RemoveSpaceLabel` | Space admin | Not run against a real site: fake-server tests only |
+| `AddSpacePermission`, `RemoveSpacePermission` | Space admin, as a user: Confluence refuses these routes to apps, also when they act for a user | Not run against a real site: fake-server tests only |
+| `SetSpaceCustomContentPermissions` | An app credential: Confluence serves this route to the app that owns the custom content types only, so the service user is refused | Not run against a real site: fake-server tests only |
+| `MovePage` | Move on the page (edit on the page and its new parent) | Not run against a real site: fake-server tests only |
+| `DeletePageTree` | Delete on the space | Not run against a real site: fake-server tests only |
+| `RestoreContentVersion`, `DeleteContentVersion`, `UpdateAttachmentProperties` | Edit on the content | Not run against a real site: fake-server tests only |
+| `SearchGroups`, `ListLongRunningTasks`, `GetAnonymousUser` | Product access | Not run against a real site: fake-server tests only |
 | `WatchChanges` | The Forge app's event queue (`CONFLUENCE_FORGE_QUEUE_URL`, `CONFLUENCE_FORGE_QUEUE_SECRET`), and for the service user what the reads above need plus what `SearchContent` needs: every incremental pass runs the CQL step (`GET /rest/api/search`, `GET /rest/api/user/current`), and lists the comments and attachments of the pages and blog posts in its delete window (`footer-comments`, `inline-comments`, `attachments`, which need view access to the page or blog post). Without the queue the stream still sends deletes, found by absence and confirmed by a direct read of the item (`GET /spaces/{id}`, `/pages/{id}`, `/attachments/{id}`, ...): anything the service user cannot view (403) or that is deleted (404) is sent as a delete after two passes miss it | Passed as admin, on the app's development and production environments. The CQL step and the deletes by absence passed as admin on a stream without the queue (run 47829155301) |
 
 ## The Forge app

@@ -150,6 +150,25 @@ class ConfluenceAccessRpcTest {
     }
 
     @Test
+    void listGroupMembersGoesOnWhenConfluenceAppliesALowerLimitThanAsked() {
+        String path = "/wiki/rest/api/group/g-1/membersByGroupId";
+        fake.stubOnce(path, FakeConfluenceServer.Stub.json(
+                "{\"results\":[" + user("a") + "],\"start\":0,\"limit\":1,\"size\":1}"));
+        fake.stubOnce(path, FakeConfluenceServer.Stub.json(
+                "{\"results\":[" + user("b") + "],\"start\":1,\"limit\":1,\"size\":1}"));
+        fake.stubOnce(path, FakeConfluenceServer.Stub.json(
+                "{\"results\":[],\"start\":2,\"limit\":1,\"size\":0}"));
+
+        List<User> users = new ArrayList<>();
+        stub.listGroupMembers(ListGroupMembersRequest.newBuilder().setGroupId("g-1").build())
+                .forEachRemaining(r -> users.add(r.getUser()));
+
+        assertThat(users).extracting(User::getAccountId).containsExactly("a", "b");
+        assertThat(fake.requestsTo(path)).extracting(r -> r.params().get("start"))
+                .containsExactly("0", "1", "2");
+    }
+
+    @Test
     void listUserGroupsReadsMemberOfByAccountId() {
         fake.stub("/wiki/rest/api/user/memberof", v1Page(
                 "{\"type\":\"group\",\"name\":\"hr\",\"id\":\"g-hr\"}"));

@@ -51,7 +51,11 @@ build. Do not change how tests are run.
   (`PermissionsDocTest`).
 - v1 routes are used only where v2 has none (groups and their members,
   attachments upload, labels, `permission/check`, space delete, page copy,
-  page archive, CQL search and the current user's time zone for it).
+  page archive, CQL search and the current user's time zone for it, and the
+  routes of section 1d of the gap analysis: content states, page move with
+  a position, page tree delete, version restore and delete, attachment
+  properties, space update, settings, labels and classic permissions, the
+  group picker, the task list and the anonymous user).
 
 ## Tests
 

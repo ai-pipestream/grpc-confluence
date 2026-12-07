@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package ai.pipestream.confluence.v1;
+
+option java_multiple_files = true;
+option java_package = "ai.pipestream.confluence.v1";
+
+// ============================================================================
+// CONTENT STATES - the status label of a page or blog post ("In progress",
+// "Ready for review"), and which labels a space offers.
+// ============================================================================
+
+// A content state: a named, colored status label.
+message ContentState {
+  // ID of the state. 0, 1 and 2 are the default states of a space.
+  int64 id = 1;
+  // Name of the state.
+  string name = 2;
+  // Color of the state as a hex string (#ff7452).
+  string color = 3;
+}
+
+// The version of a piece of content a state is read from or placed on.
+enum ContentStateTarget {
+  // Zero value; the API default (the current version) on a read.
+  CONTENT_STATE_TARGET_UNSPECIFIED = 0;
+  // The published version (`status=current`).
+  CONTENT_STATE_TARGET_CURRENT = 1;
+  // The draft (`status=draft`).
+  CONTENT_STATE_TARGET_DRAFT = 2;
+  // The archived version (`status=archived`). Reads only.
+  CONTENT_STATE_TARGET_ARCHIVED = 3;
+}
+
+// The state of one piece of content.
+message ContentStateAssignment {
+  // The state; unset when the content has none.
+  ContentState state = 1;
+  // When a publish last changed the state, as Confluence answers it; empty
+  // when it answers none.
+  string last_updated = 2;
+}
+
+// Which content states a space allows.
+message ContentStateSettings {
+  // Whether content states are allowed at all.
+  bool content_states_allowed = 1;
+  // Whether users may make their own states.
+  bool custom_content_states_allowed = 2;
+  // Whether the states the space suggests may be used.
+  bool space_content_states_allowed = 3;
+  // The states the space suggests; empty when they are not allowed.
+  repeated ContentState space_content_states = 4;
+}
