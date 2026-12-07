@@ -8,12 +8,14 @@ import ai.pipestream.confluence.v1.ListAttachmentsResponse;
 import ai.pipestream.confluence.v1.ProbeConnectionRequest;
 import ai.pipestream.confluence.v1.SearchContentRequest;
 import ai.pipestream.confluence.v1.SearchContentResponse;
+import ai.pipestream.confluence.v1.SearchPage;
 import ai.pipestream.confluence.v1.SearchResult;
 import ai.pipestream.confluence.v1.SearchUsersRequest;
 import ai.pipestream.confluence.v1.SearchUsersResponse;
 import ai.pipestream.confluence.v1.StreamSpacesRequest;
 import ai.pipestream.confluence.v1.SyncRequest;
 import ai.pipestream.confluence.v1.SyncResponse;
+import io.grpc.Context;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 
@@ -124,37 +126,46 @@ public final class ConfluenceMcpTools {
     private static McpServerFeatures.SyncToolSpecification search(
             ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub) {
         return tool("confluence_search",
-                "Search Confluence content with CQL (ConfluenceService.SearchContent)",
+                "Search Confluence content with CQL (ConfluenceService.SearchContent); "
+                        + "returns one page of results and the cursor of the next page",
                 McpJson.objectSchema(Map.of(
                         "cql", McpJson.stringProp("CQL query, e.g. type = page and text ~ \"release\""),
-                        "limit", McpJson.intProp("Max results; 0 = 25"),
+                        "limit", McpJson.intProp("Results per page; 0 = the API default (25)"),
                         "cursor", McpJson.stringProp("nextCursor of an earlier call; empty = first page"),
                         "connectionId", McpJson.stringProp("Catalog connection; empty = default")),
                         List.of("cql")),
                 (exchange, request) -> {
                     Map<String, Object> args = request.arguments();
-                    int limit = McpJson.argInt(args, "limit", 0);
-                    Iterator<SearchContentResponse> stream = stub.searchContent(
-                            SearchContentRequest.newBuilder()
-                                    .setCql(McpJson.argString(args, "cql", ""))
-                                    .setMaxResults(limit == 0 ? 25 : limit)
-                                    .setCursor(McpJson.argString(args, "cursor", ""))
-                                    .setConnectionId(McpJson.argString(args, "connectionId", ""))
-                                    .build());
                     List<Map<String, Object>> results = new ArrayList<>();
-                    String next = "";
-                    int total = 0;
-                    while (stream.hasNext()) {
-                        SearchContentResponse message = stream.next();
-                        if (message.hasResult()) {
-                            results.add(row(message.getResult()));
-                        } else {
-                            next = message.getPage().getNextCursor();
-                            total = message.getPage().getTotalSize();
-                        }
+                    SearchPage[] page = new SearchPage[1];
+                    // One page per call: the stream is read up to the end of its first
+                    // page and then cancelled, so nextCursor is the cursor right after
+                    // the results returned and no result is skipped or repeated.
+                    Context.CancellableContext call = Context.current().withCancellation();
+                    try {
+                        call.run(() -> {
+                            Iterator<SearchContentResponse> stream = stub.searchContent(
+                                    SearchContentRequest.newBuilder()
+                                            .setCql(McpJson.argString(args, "cql", ""))
+                                            .setPageSize(McpJson.argInt(args, "limit", 0))
+                                            .setCursor(McpJson.argString(args, "cursor", ""))
+                                            .setConnectionId(McpJson.argString(args, "connectionId", ""))
+                                            .build());
+                            while (page[0] == null && stream.hasNext()) {
+                                SearchContentResponse message = stream.next();
+                                if (message.hasResult()) {
+                                    results.add(row(message.getResult()));
+                                } else {
+                                    page[0] = message.getPage();
+                                }
+                            }
+                        });
+                    } finally {
+                        call.cancel(null);
                     }
+                    SearchPage last = page[0] == null ? SearchPage.getDefaultInstance() : page[0];
                     return text(McpJson.write(Map.of("results", results, "count", results.size(),
-                            "totalSize", total, "nextCursor", next)));
+                            "totalSize", last.getTotalSize(), "nextCursor", last.getNextCursor())));
                 });
     }
 

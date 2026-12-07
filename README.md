@@ -190,13 +190,16 @@ see them. With `SyncRequest.cql_change_step` (always on for the passes of
 `type in (comment, attachment) and lastmodified >= "<cursor>"` and emits
 each hit, read again through REST v2, unless its page or blog post was
 crawled in full in the same pass; a hit gone by then is emitted as a delete.
+CQL answers current content only, so other deletions reach the feed through
+the Forge delete and trash events or a full `Sync`.
 CQL takes a date to the minute in the calling user's time zone, so the
 query starts at the cursor's minute in that zone (from
 `GET /rest/api/user/current`; twelve hours earlier, written as UTC, when the
 profile shows none), and every hit whose exact `lastModified` is before the
 cursor is dropped. Such a change carries `modified_at`, and `WatchChanges`
-sends one change per entity and `modified_at`, so a hit inside the overlap of
-two passes is sent once. A label change moves no version and no
+sends one change per entity, operation and `modified_at` within one stream, so
+a hit inside the overlap of two passes is sent once (a delete after an upsert
+is still sent); a new stream, a resume included, starts without that memory. A label change moves no version and no
 `lastmodified`, so CQL cannot see it: `WatchChanges` gets labels from the
 Forge `avi:confluence:added:label` and `removed:label` events, and a removed
 label is sent as a delete of its `page:<id>/label/<label id>` record. Any

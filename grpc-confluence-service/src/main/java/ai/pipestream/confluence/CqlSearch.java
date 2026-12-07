@@ -32,6 +32,7 @@ import io.grpc.StatusRuntimeException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -142,7 +143,7 @@ final class CqlSearch {
                     : completed(answer.nextUrl(), query));
             List<JsonNode> results = new ArrayList<>();
             ConfluenceClient.requireResults(answer.body(), route).forEach(results::add);
-            SearchPage page = toPage(answer.body(), pageCursor,
+            SearchPage page = toPage(answer.body(), route, pageCursor,
                     next == null ? "" : queryParam(next, "cursor"));
             if (!visitor.visit(results, page)) {
                 return;
@@ -180,9 +181,9 @@ final class CqlSearch {
                 continue;
             }
             url.append(hasQuery ? '&' : '?')
-                    .append(java.net.URLEncoder.encode(entry.getKey(), StandardCharsets.UTF_8))
+                    .append(URLEncoder.encode(entry.getKey(), StandardCharsets.UTF_8))
                     .append('=')
-                    .append(java.net.URLEncoder.encode(entry.getValue(), StandardCharsets.UTF_8));
+                    .append(URLEncoder.encode(entry.getValue(), StandardCharsets.UTF_8));
             hasQuery = true;
         }
         return url.toString();
@@ -375,15 +376,30 @@ final class CqlSearch {
     // ANSWERS
     // ======================================================================
 
-    /** The page-level facts of one search answer. */
-    static SearchPage toPage(JsonNode body, String pageCursor, String nextCursor) {
+    /**
+     * The page-level facts of one search answer. Every member the v1
+     * document marks required must be there: a missing one fails as a
+     * malformed answer naming it, not as a 0.
+     *
+     * @throws ConfluenceClient.MalformedResponseException when a required member is missing
+     */
+    static SearchPage toPage(JsonNode body, String route, String pageCursor, String nextCursor)
+            throws ConfluenceClient.MalformedResponseException {
+        for (String number : List.of("start", "limit", "size", "totalSize", "searchDuration")) {
+            if (!body.path(number).isIntegralNumber()) {
+                throw ConfluenceClient.MalformedResponseException.missing(route, number, body);
+            }
+        }
+        if (!body.path("cqlQuery").isTextual()) {
+            throw ConfluenceClient.MalformedResponseException.missing(route, "cqlQuery", body);
+        }
         SearchPage.Builder page = SearchPage.newBuilder()
-                .setStart(body.path("start").asInt(0))
-                .setLimit(body.path("limit").asInt(0))
-                .setSize(body.path("size").asInt(0))
-                .setTotalSize(body.path("totalSize").asInt(0))
-                .setCqlQuery(body.path("cqlQuery").asText(""))
-                .setSearchDurationMs(body.path("searchDuration").asLong(0))
+                .setStart(body.path("start").asInt())
+                .setLimit(body.path("limit").asInt())
+                .setSize(body.path("size").asInt())
+                .setTotalSize(body.path("totalSize").asInt())
+                .setCqlQuery(body.path("cqlQuery").asText())
+                .setSearchDuration(body.path("searchDuration").asLong())
                 .setNextCursor(nextCursor)
                 .setPageCursor(pageCursor);
         if (body.path("archivedResultCount").isNumber()) {

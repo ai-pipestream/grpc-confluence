@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -116,6 +117,40 @@ class ConfluenceChangeCqlStepTest {
     }
 
     @Test
+    void aHitDeletedInsideTheOverlapIsSentAsADeleteAfterItsUpsert() throws Exception {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        String modified = now.minus(Duration.ofMinutes(2)).toString();
+        // The search index still lists the comment in pass 2 with the same lastModified,
+        // but by then it is deleted: its v2 read answers 404 on both comment routes.
+        AtomicInteger reads = new AtomicInteger();
+        fake.intercept(request -> {
+            if (request.path().equals(SEARCH)) {
+                return FakeConfluenceServer.Stub.json(CqlSearchFixtures.page(null,
+                        CqlSearchFixtures.hit("c9", "comment", "200", "page", modified, "footer")));
+            }
+            if (request.path().equals("/wiki/api/v2/footer-comments/c9")) {
+                return reads.incrementAndGet() == 1
+                        ? FakeConfluenceServer.Stub.json(ConfluenceFixtures.footerCommentJson("c9", "200"))
+                        : new FakeConfluenceServer.Stub(404, "{\"message\":\"gone\"}", Map.of());
+            }
+            return null;
+        });
+        ConfluenceChangeGrpcService service = new ConfluenceChangeGrpcService(confluence, null,
+                Clock.systemUTC());
+
+        List<WatchChangesResponse> stream = watchPasses(service, WatchChangesRequest.newBuilder()
+                .setResumeCursor(now.minus(Duration.ofMinutes(10)).toString())
+                .setPollInterval(com.google.protobuf.Duration.newBuilder().setNanos(200_000_000))
+                .build(), 2);
+
+        assertThat(stream).filteredOn(m -> m.hasChange()
+                        && m.getChange().getEntity().getEntityId().equals("c9"))
+                .extracting(m -> m.getChange().getOperation())
+                .containsExactly(ChangeOperation.CHANGE_OPERATION_UPSERT,
+                        ChangeOperation.CHANGE_OPERATION_DELETE);
+    }
+
+    @Test
     void aLabelAddedToAnUnchangedPageReachesTheFeedThroughItsEvent() throws Exception {
         fake.stub(QUEUE, "{\"events\":[" + labelEvent("k1", "added", "55", "design") + "]}");
         fake.stub("/wiki/api/v2/pages/200", ConfluenceFixtures.pageJson("200", "100", "Design",
@@ -183,6 +218,11 @@ class ConfluenceChangeCqlStepTest {
         assertThat(out.firstSend(again)).isTrue();
         out.forgetModifiedBefore("2024-03-10T11:59:00Z");
         assertThat(out.firstSend(again)).isFalse();
+        // A delete of a sent hit is sent although its modified_at is the same; a repeat of it is not.
+        ConfluenceChange delete = again.toBuilder()
+                .setOperation(ChangeOperation.CHANGE_OPERATION_DELETE).build();
+        assertThat(out.firstSend(delete)).isTrue();
+        assertThat(out.firstSend(delete)).isFalse();
     }
 
     // ======================================================================

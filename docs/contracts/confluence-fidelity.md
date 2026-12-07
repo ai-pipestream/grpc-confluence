@@ -980,7 +980,7 @@ Routes: GET /rest/api/search (`SearchContent`), GET /rest/api/search/user
 | Spec property | Proto field | Mapped? |
 |---|---|---|
 | `results[]` | one `SearchResult` message each | yes |
-| `start`, `limit`, `size`, `totalSize`, `cqlQuery`, `searchDuration`, `archivedResultCount` | `SearchPage` fields of the same names (`search_duration_ms`) | yes |
+| `start`, `limit`, `size`, `totalSize`, `cqlQuery`, `searchDuration`, `archivedResultCount` | `SearchPage` fields of the same names (`searchDuration` as `search_duration`, unit not stated by the document) | yes |
 | `_links.next` | followed; its `cursor` is `SearchPage.next_cursor` | yes |
 | `_links.base`, `context`, `self`, `prev` | | dropped: hypermedia |
 | `content` | `SearchResult.content` (`CqlContent`) | yes |
@@ -1012,6 +1012,11 @@ Routes: GET /rest/api/search (`SearchContent`), GET /rest/api/search/user
 | `user.details` | | not mapped: no expansion requests it |
 | `space.id`, `key`, `name`, `alias`, `type`, `status`, `icon.path`, `_links.webui` | `Space.id`, `key`, `name`, `current_active_alias`, `type`, `status`, `icon.path`, `web_url` | yes |
 | `space.icon.width`, `height`, `isDefault` | | not mapped: `SpaceIcon` has no slot (v2 sends none) |
+
+`start`, `limit`, `size`, `totalSize`, `cqlQuery` and `searchDuration` are
+required by the v1 document: an answer missing one fails the rpc (and the
+CQL step's pass) with `INTERNAL` naming it, as an answer without `results`
+does.
 
 Not proven against a live site: the shapes above come from the v1 document
 and fake-server tests.

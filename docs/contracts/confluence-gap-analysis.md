@@ -51,6 +51,12 @@ Bodies are written as a typed `ContentBody` (an `AdfDocument` modelling every
 node and mark of the vendored ADF schema, storage XHTML, wiki markup, or raw
 custom content); property values as the typed `PropertyValue` tree.
 
+## 1. Scope: reads and writes
+
+`ConfluenceService` covers both directions. Every v2 **read** route family gets one rpc, and the **write** routes are typed rpcs too: create, update, delete, move, and restore of content, comments, attachments, labels, and properties, plus classification, redaction, admin key, restriction, permission, and role mutation. Which writes are proven against a live site, and which the test tenant refuses, is listed in the live write report (`liveWriteTest`). Permission **reads** matter for search security trimming: the direct restriction state, the direct user/group grants, the space permission assignments and the space role assignments are what effective visibility is computed from.
+
+The routes an earlier revision kept out now have rpcs as well: Forge `app/properties`, `check-access-by-email`, `invite-by-email`, thumbnail download, like counts, space permission transition tasks, and the admin key.
+
 ## 1b. CQL search
 
 REST v2 has no CQL search, so two more rpcs read REST v1 routes of the
@@ -74,7 +80,7 @@ since the deprecation of 2020 and go through `SearchUsers`.
 
 Request options map one to one: `cql`, `cql_context` (`cqlcontext`:
 `spaceKey`, `contentId`, `contentStatuses`), `page_size` (`limit`),
-`cursor`, `excerpt` (enum of the six documented strategies), `expand`
+`cursor`, `excerpt` (enum of the five documented strategies), `expand`
 (typed `SearchContentExpansion` values, each mapped to typed `CqlContent`
 fields), `include_archived_spaces`, `exclude_current_spaces`; for users
 `expand` (`operations`, `personalSpace`) and `site_permission_type_filter`.
@@ -152,12 +158,6 @@ page events carry `subType: "live"` for a live doc
 (held). `permissions_updated:attachment`, `:comment` and `:embed` are not
 in the reference but are in the event-to-scope map of `@forge/manifest`,
 so they stay subscribed.
-
-## 1. Scope: reads and writes
-
-`ConfluenceService` covers both directions. Every v2 **read** route family gets one rpc, and the **write** routes are typed rpcs too: create, update, delete, move, and restore of content, comments, attachments, labels, and properties, plus classification, redaction, admin key, restriction, permission, and role mutation. Which writes are proven against a live site, and which the test tenant refuses, is listed in the live write report (`liveWriteTest`). Permission **reads** matter for search security trimming: the direct restriction state, the direct user/group grants, the space permission assignments and the space role assignments are what effective visibility is computed from.
-
-The routes an earlier revision kept out now have rpcs as well: Forge `app/properties`, `check-access-by-email`, `invite-by-email`, thumbnail download, like counts, space permission transition tasks, and the admin key.
 
 ## 2. Endpoint-group coverage: before → after
 

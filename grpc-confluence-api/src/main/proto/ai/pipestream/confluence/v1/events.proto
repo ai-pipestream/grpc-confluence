@@ -78,9 +78,10 @@ message ConfluenceChange {
   ConfluenceEvent event = 7;
   // When Confluence last modified the entity, as its CQL search reported
   // it. Set only on the comments and attachments an incremental pass finds
-  // through its CQL step; WatchChanges sends one change per entity and
-  // modified_at, so a CQL hit seen again in the overlap of the next pass is
-  // not sent twice.
+  // through its CQL step. Within one WatchChanges stream, one change per
+  // entity, operation and modified_at is sent, so a CQL hit seen again in
+  // the overlap of the next pass is not sent twice; a new stream starts
+  // without that memory.
   google.protobuf.Timestamp modified_at = 8;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;

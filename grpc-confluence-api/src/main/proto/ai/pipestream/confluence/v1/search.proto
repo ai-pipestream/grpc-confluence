@@ -51,7 +51,9 @@ enum SearchContentExpansion {
   // content.container: fills container_id, container_type and
   // container_title.
   SEARCH_CONTENT_EXPANSION_CONTAINER = 5;
-  // content.body.storage: fills body.storage.
+  // content.body.storage: fills body.storage. Confluence then answers at
+  // most 50 results per call whatever page_size asks, without saying so;
+  // the stream still follows the next links.
   SEARCH_CONTENT_EXPANSION_BODY_STORAGE = 6;
   // content.body.atlas_doc_format: fills body.atlas_doc_format.
   SEARCH_CONTENT_EXPANSION_BODY_ATLAS_DOC_FORMAT = 7;
@@ -170,7 +172,8 @@ message CqlContent {
 
 // One result of a CQL search.
 message SearchResult {
-  // What the result is.
+  // What the result is; unset when Confluence sent none of content, space
+  // and user (the v1 schema makes all three optional).
   oneof entity {
     // A matched piece of content.
     CqlContent content = 1;
@@ -217,8 +220,9 @@ message SearchPage {
   int32 total_size = 4;
   // The CQL Confluence ran.
   string cql_query = 5;
-  // How long the search took, in milliseconds.
-  int64 search_duration_ms = 6;
+  // How long the search took (`searchDuration`), as Confluence reports it;
+  // the v1 document types it as an integer and does not state the unit.
+  int64 search_duration = 6;
   // The number of matches in archived spaces; unset when Confluence sent
   // none.
   optional int32 archived_result_count = 7;

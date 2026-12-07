@@ -19,9 +19,13 @@ option java_package = "ai.pipestream.confluence.v1";
 // server only calls out to the queue; nothing needs to reach the server.
 // Every incremental pass runs with SyncRequest.cql_change_step, so comments
 // and attachments changed on content whose version did not move are found
-// by CQL; a CQL hit already sent with the same ConfluenceChange.modified_at
-// is not sent again. Label changes are not visible to CQL and arrive only
-// through the queue's label events.
+// by CQL. Within one stream, a CQL hit already sent with the same operation
+// and ConfluenceChange.modified_at is not sent again; a new stream (a resume
+// included) starts with no such memory and sends the hits of its first
+// overlap again. CQL answers current content only: deletions reach the
+// stream through the queue's delete and trash events, a CQL hit whose
+// re-read answers 404, or a full Sync. Label changes are not visible to CQL
+// and arrive only through the queue's label events.
 //
 // Deletes are found with or without the queue: the stream remembers what it
 // sent and what its passes listed, and once a pass has listed everything it
