@@ -1,0 +1,35 @@
+{
+  "scenario" : "conversions",
+  "sequence" : 3,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/content/43450381/history/1/macro/id/d7c3c022-4ce4-4880-85f0-9f307c053d22",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "name" : "info",
+        "body" : "<p>macro body of pipestream-live-write-20261207T153607Z-6109b598</p>",
+        "parameters" : {
+          "title" : {
+            "value" : "live"
+          }
+        },
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki"
+        }
+      }
+    }
+  }
+}

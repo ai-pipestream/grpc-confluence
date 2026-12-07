@@ -1,0 +1,36 @@
+{
+  "scenario" : "conversions",
+  "sequence" : 4,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/content/43614281/history/1/macro/id/81b302b0-a1cb-40c1-9d06-8530075e0064/convert/view",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "value" : "<p>macro body of pipestream-live-write-20261207T160056Z-0faccacc</p>",
+        "representation" : "view",
+        "_expandable" : {
+          "webresource" : "",
+          "embeddedContent" : "",
+          "mediaToken" : "",
+          "content" : "/rest/api/content/43614281"
+        },
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki"
+        }
+      }
+    }
+  }
+}

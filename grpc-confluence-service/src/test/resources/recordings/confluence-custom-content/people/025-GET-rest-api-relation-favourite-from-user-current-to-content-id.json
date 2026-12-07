@@ -1,0 +1,32 @@
+{
+  "scenario" : "people",
+  "sequence" : 25,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/relation/favourite/from/user/current/to/content/41320619",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 404,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "statusCode" : 404,
+        "data" : {
+          "authorized" : true,
+          "valid" : true,
+          "errors" : [ ],
+          "successful" : true
+        },
+        "message" : "com.atlassian.confluence.api.service.exceptions.api.NotFoundException: Relationship does not exist"
+      }
+    }
+  }
+}

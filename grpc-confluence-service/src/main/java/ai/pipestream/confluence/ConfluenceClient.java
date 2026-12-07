@@ -20,6 +20,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -571,6 +572,29 @@ public final class ConfluenceClient implements AutoCloseable {
     }
 
     /**
+     * GET with one query parameter sent once for each of its values.
+     *
+     * @param path the route below the base URL
+     * @param name the parameter's name
+     * @param values its values, in the order they are sent
+     * @return the parsed JSON response
+     * @throws IOException on a non-2xx response or a transport failure
+     * @throws InterruptedException if the thread is interrupted while waiting
+     */
+    public JsonNode getRepeated(String path, String name, List<String> values)
+            throws IOException, InterruptedException {
+        StringBuilder url = new StringBuilder(url(path, Map.of()));
+        char separator = '?';
+        for (String value : values) {
+            url.append(separator).append(URLEncoder.encode(name, StandardCharsets.UTF_8))
+                    .append('=').append(URLEncoder.encode(value, StandardCharsets.UTF_8));
+            separator = '&';
+        }
+        return json(send(request(url.toString()).GET().build(),
+                HttpResponse.BodyHandlers.ofString()));
+    }
+
+    /**
      * GET a route that answers a list: a body whose {@code results} member
      * is an array. A walk reads a page without a next link as the last one,
      * so a 2xx answer that is not a list fails here instead of ending the
@@ -720,11 +744,35 @@ public final class ConfluenceClient implements AutoCloseable {
      */
     public JsonResponse exchange(String method, String path, Map<String, String> query,
             JsonNode body) throws IOException, InterruptedException {
+        return exchange(method, path, query, body, false);
+    }
+
+    /**
+     * Send a body-less write that Confluence checks for a cross-site request
+     * token, with the {@code X-Atlassian-Token: no-check} header.
+     *
+     * @param method the HTTP method
+     * @param path a route path
+     * @param query query parameters
+     * @return the parsed JSON response body
+     * @throws IOException if the request fails or the service returns an error status
+     * @throws InterruptedException if the calling thread is interrupted while waiting
+     */
+    public JsonNode sendUnchecked(String method, String path, Map<String, String> query)
+            throws IOException, InterruptedException {
+        return exchange(method, path, query, null, true).body();
+    }
+
+    private JsonResponse exchange(String method, String path, Map<String, String> query,
+            JsonNode body, boolean noTokenCheck) throws IOException, InterruptedException {
         String url = url(path, query);
         if (throughForge(url)) {
             return viaForge(method, url, body);
         }
         HttpRequest.Builder builder = request(url);
+        if (noTokenCheck) {
+            builder.header("X-Atlassian-Token", "no-check");
+        }
         if (body == null) {
             builder.method(method, HttpRequest.BodyPublishers.noBody());
         } else {

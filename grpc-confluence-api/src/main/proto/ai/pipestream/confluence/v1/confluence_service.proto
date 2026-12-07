@@ -5,7 +5,9 @@ package ai.pipestream.confluence.v1;
 import "ai/pipestream/confluence/v1/access.proto";
 import "ai/pipestream/confluence/v1/admin_key.proto";
 import "ai/pipestream/confluence/v1/attachment.proto";
+import "ai/pipestream/confluence/v1/audit.proto";
 import "ai/pipestream/confluence/v1/blogpost.proto";
+import "ai/pipestream/confluence/v1/body_conversion.proto";
 import "ai/pipestream/confluence/v1/classification.proto";
 import "ai/pipestream/confluence/v1/comment.proto";
 import "ai/pipestream/confluence/v1/common.proto";
@@ -19,10 +21,14 @@ import "ai/pipestream/confluence/v1/label.proto";
 import "ai/pipestream/confluence/v1/page.proto";
 import "ai/pipestream/confluence/v1/permission.proto";
 import "ai/pipestream/confluence/v1/property.proto";
+import "ai/pipestream/confluence/v1/relation.proto";
 import "ai/pipestream/confluence/v1/search.proto";
+import "ai/pipestream/confluence/v1/settings.proto";
 import "ai/pipestream/confluence/v1/space.proto";
 import "ai/pipestream/confluence/v1/task.proto";
+import "ai/pipestream/confluence/v1/template.proto";
 import "ai/pipestream/confluence/v1/user.proto";
+import "ai/pipestream/confluence/v1/watch.proto";
 import "ai/pipestream/confluence/v1/write.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -496,6 +502,142 @@ service ConfluenceService {
   // v1: GET /rest/api/user/anonymous.
   rpc GetAnonymousUser(GetAnonymousUserRequest) returns (GetAnonymousUserResponse);
 
+  // Whether a user watches a piece of content, a label or a space.
+  // v1: GET /rest/api/user/watch/content/{contentId}, /label/{labelName},
+  // /space/{spaceKey}.
+  rpc GetWatchStatus(GetWatchStatusRequest) returns (GetWatchStatusResponse);
+
+  // Lists the watches on a page or blog post.
+  // v1: GET /rest/api/content/{id}/notification/child-created.
+  rpc ListContentWatches(ListContentWatchesRequest) returns (stream ListContentWatchesResponse);
+
+  // Lists the watches on a space, named by its key or by a piece of content
+  // in it.
+  // v1: GET /rest/api/space/{spaceKey}/watch,
+  // GET /rest/api/content/{id}/notification/created.
+  rpc ListSpaceWatches(ListSpaceWatchesRequest) returns (stream ListSpaceWatchesResponse);
+
+  // Lists the content templates of a space, or the global ones.
+  // v1: GET /rest/api/template/page.
+  rpc ListContentTemplates(ListContentTemplatesRequest) returns (stream ListContentTemplatesResponse);
+
+  // Lists the blueprint templates of a space, or the global ones.
+  // v1: GET /rest/api/template/blueprint.
+  rpc ListBlueprintTemplates(ListBlueprintTemplatesRequest) returns (stream ListBlueprintTemplatesResponse);
+
+  // Reads one content template. Confluence answers 403 (PERMISSION_DENIED)
+  // for an ID that names no template.
+  // v1: GET /rest/api/template/{contentTemplateId}.
+  rpc GetContentTemplate(GetContentTemplateRequest) returns (GetContentTemplateResponse);
+
+  // Lists the relations of one name that start at a source. UNIMPLEMENTED
+  // for a relation Confluence does not list (`favourite` on Cloud).
+  // v1: GET /rest/api/relation/{relationName}/from/{sourceType}/{sourceKey}/to/{targetType}.
+  rpc ListRelationTargets(ListRelationTargetsRequest) returns (stream ListRelationTargetsResponse);
+
+  // Lists the relations of one name that end at a target. UNIMPLEMENTED
+  // for a relation Confluence does not list.
+  // v1: GET /rest/api/relation/{relationName}/to/{targetType}/{targetKey}/from/{sourceType}.
+  rpc ListRelationSources(ListRelationSourcesRequest) returns (stream ListRelationSourcesResponse);
+
+  // Reads one relation; NOT_FOUND when the two are not related.
+  // v1: GET /rest/api/relation/{relationName}/from/{sourceType}/{sourceKey}/to/{targetType}/{targetKey}.
+  rpc GetRelation(GetRelationRequest) returns (GetRelationResponse);
+
+  // Lists the keys of the properties stored against a user.
+  // v1: GET /rest/api/user/{userId}/property.
+  rpc ListUserPropertyKeys(ListUserPropertyKeysRequest) returns (stream ListUserPropertyKeysResponse);
+
+  // Reads one property stored against a user.
+  // v1: GET /rest/api/user/{userId}/property/{key}.
+  rpc GetUserProperty(GetUserPropertyRequest) returns (GetUserPropertyResponse);
+
+  // ------- audit, settings, body conversion, analytics (REST API v1) --
+
+  // Streams the records of the audit log.
+  // v1: GET /rest/api/audit.
+  rpc ListAuditRecords(ListAuditRecordsRequest) returns (stream ListAuditRecordsResponse);
+
+  // Streams the audit records of the time before now that the request
+  // names.
+  // v1: GET /rest/api/audit/since.
+  rpc ListRecentAuditRecords(ListRecentAuditRecordsRequest) returns (stream ListRecentAuditRecordsResponse);
+
+  // Streams an export file of audit records in chunks.
+  // v1: GET /rest/api/audit/export.
+  rpc ExportAuditRecords(ExportAuditRecordsRequest) returns (stream ExportAuditRecordsResponse);
+
+  // Reads how long audit records are kept.
+  // v1: GET /rest/api/audit/retention.
+  rpc GetAuditRetentionPeriod(GetAuditRetentionPeriodRequest) returns (GetAuditRetentionPeriodResponse);
+
+  // Streams the themes of the site.
+  // v1: GET /rest/api/settings/theme.
+  rpc ListThemes(ListThemesRequest) returns (stream ListThemesResponse);
+
+  // Reads the theme the site uses. Confluence answers 404 (NOT_FOUND) when
+  // the site uses its default look.
+  // v1: GET /rest/api/settings/theme/selected.
+  rpc GetGlobalTheme(GetGlobalThemeRequest) returns (GetGlobalThemeResponse);
+
+  // Reads one theme.
+  // v1: GET /rest/api/settings/theme/{themeKey}.
+  rpc GetTheme(GetThemeRequest) returns (GetThemeResponse);
+
+  // Reads the theme a space uses. Confluence answers 404 (NOT_FOUND) when
+  // the space has none.
+  // v1: GET /rest/api/space/{spaceKey}/theme.
+  rpc GetSpaceTheme(GetSpaceThemeRequest) returns (GetSpaceThemeResponse);
+
+  // Reads the look and feel settings of the site or of a space.
+  // v1: GET /rest/api/settings/lookandfeel.
+  rpc GetLookAndFeelSettings(GetLookAndFeelSettingsRequest) returns (GetLookAndFeelSettingsResponse);
+
+  // Reads information about the site.
+  // v1: GET /rest/api/settings/systemInfo.
+  rpc GetSystemInfo(GetSystemInfoRequest) returns (GetSystemInfoResponse);
+
+  // Starts the conversion of one content body and answers the ID of the
+  // task; GetBodyConversion reads the result for five minutes after the
+  // task is done.
+  // v1: POST /rest/api/contentbody/convert/async/{to}.
+  rpc StartBodyConversion(StartBodyConversionRequest) returns (StartBodyConversionResponse);
+
+  // Reads a conversion task and, once it is done, the converted body.
+  // v1: GET /rest/api/contentbody/convert/async/{id}.
+  rpc GetBodyConversion(GetBodyConversionRequest) returns (GetBodyConversionResponse);
+
+  // Starts the conversion of up to 10 content bodies and answers the task
+  // IDs in the order of the inputs.
+  // v1: POST /rest/api/contentbody/convert/async/bulk/tasks.
+  rpc StartBodyConversions(StartBodyConversionsRequest) returns (StartBodyConversionsResponse);
+
+  // Reads up to 50 conversion tasks.
+  // v1: GET /rest/api/contentbody/convert/async/bulk/tasks.
+  rpc BatchGetBodyConversions(BatchGetBodyConversionsRequest) returns (BatchGetBodyConversionsResponse);
+
+  // Reads one macro of a version of a piece of content, with its body in
+  // storage format.
+  // v1: GET /rest/api/content/{id}/history/{version}/macro/id/{macroId}.
+  rpc GetMacroBody(GetMacroBodyRequest) returns (GetMacroBodyResponse);
+
+  // Converts the body of one macro and answers it.
+  // v1: GET /rest/api/content/{id}/history/{version}/macro/id/{macroId}/convert/{to}.
+  rpc ConvertMacroBody(ConvertMacroBodyRequest) returns (ConvertMacroBodyResponse);
+
+  // Starts the conversion of the body of one macro and answers the ID of
+  // the task; GetBodyConversion reads the result.
+  // v1: GET /rest/api/content/{id}/history/{version}/macro/id/{macroId}/convert/async/{to}.
+  rpc StartMacroBodyConversion(StartMacroBodyConversionRequest) returns (StartMacroBodyConversionResponse);
+
+  // Reads how many times a piece of content was viewed.
+  // v1: GET /rest/api/analytics/content/{contentId}/views.
+  rpc GetContentViews(GetContentViewsRequest) returns (GetContentViewsResponse);
+
+  // Reads how many distinct users viewed a piece of content.
+  // v1: GET /rest/api/analytics/content/{contentId}/viewers.
+  rpc GetContentViewers(GetContentViewersRequest) returns (GetContentViewersResponse);
+
   // ----------------------------------------------------------- admin key --
 
   // The calling user's active admin key, if any (NOT_FOUND when none is
@@ -835,7 +977,8 @@ service ConfluenceService {
   rpc SetContentState(SetContentStateRequest) returns (SetContentStateResponse);
 
   // Takes the content state off a page or blog post. On the current
-  // version this publishes a new version with the same body.
+  // version this publishes a new version with the same body. ABORTED while
+  // Confluence still writes an earlier state change of the content.
   // v1: DELETE /rest/api/content/{id}/state.
   rpc RemoveContentState(RemoveContentStateRequest) returns (RemoveContentStateResponse);
 
@@ -901,6 +1044,89 @@ service ConfluenceService {
   // only; Confluence refuses the call from an app.
   // v1: DELETE /rest/api/space/{spaceKey}/permission/{id}.
   rpc RemoveSpacePermission(RemoveSpacePermissionRequest) returns (RemoveSpacePermissionResponse);
+
+  // ------- watches, templates, relations, user properties, drafts (v1) --
+
+  // Makes a user watch a piece of content, a label or a space.
+  // v1: POST /rest/api/user/watch/content/{contentId}, /label/{labelName},
+  // /space/{spaceKey}.
+  rpc AddWatcher(AddWatcherRequest) returns (AddWatcherResponse);
+
+  // Stops a user watching a piece of content, a label or a space.
+  // v1: DELETE /rest/api/user/watch/content/{contentId}, /label/{labelName},
+  // /space/{spaceKey}.
+  rpc RemoveWatcher(RemoveWatcherRequest) returns (RemoveWatcherResponse);
+
+  // Creates a content template in a space, or a global one.
+  // v1: POST /rest/api/template.
+  rpc CreateContentTemplate(CreateContentTemplateRequest) returns (CreateContentTemplateResponse);
+
+  // Replaces a content template. Confluence does not update blueprint
+  // templates through this route.
+  // v1: PUT /rest/api/template.
+  rpc UpdateContentTemplate(UpdateContentTemplateRequest) returns (UpdateContentTemplateResponse);
+
+  // Deletes a content template. For an edited blueprint template the edits
+  // are removed and the blueprint's own template is back; a blueprint
+  // template that was never edited cannot be deleted. Confluence answers
+  // 403 (PERMISSION_DENIED) for an ID that names no template.
+  // v1: DELETE /rest/api/template/{contentTemplateId}.
+  rpc DeleteContentTemplate(DeleteContentTemplateRequest) returns (DeleteContentTemplateResponse);
+
+  // Relates a source to a target under a relation name.
+  // v1: PUT /rest/api/relation/{relationName}/from/{sourceType}/{sourceKey}/to/{targetType}/{targetKey}.
+  rpc CreateRelation(CreateRelationRequest) returns (CreateRelationResponse);
+
+  // Removes a relation; a relation that does not exist is no error.
+  // v1: DELETE /rest/api/relation/{relationName}/from/{sourceType}/{sourceKey}/to/{targetType}/{targetKey}.
+  rpc DeleteRelation(DeleteRelationRequest) returns (DeleteRelationResponse);
+
+  // Stores a new property against a user.
+  // v1: POST /rest/api/user/{userId}/property/{key}.
+  rpc CreateUserProperty(CreateUserPropertyRequest) returns (CreateUserPropertyResponse);
+
+  // Replaces the value of a property stored against a user.
+  // v1: PUT /rest/api/user/{userId}/property/{key}.
+  rpc UpdateUserProperty(UpdateUserPropertyRequest) returns (UpdateUserPropertyResponse);
+
+  // Deletes a property stored against a user.
+  // v1: DELETE /rest/api/user/{userId}/property/{key}.
+  rpc DeleteUserProperty(DeleteUserPropertyRequest) returns (DeleteUserPropertyResponse);
+
+  // Publishes the draft page a blueprint created.
+  // v1: PUT (shared draft) or POST (legacy draft)
+  // /rest/api/content/blueprint/instance/{draftId}.
+  rpc PublishBlueprintDraft(PublishBlueprintDraftRequest) returns (PublishBlueprintDraftResponse);
+
+  // Sets how long audit records are kept, for the whole site.
+  // v1: PUT /rest/api/audit/retention.
+  rpc SetAuditRetentionPeriod(SetAuditRetentionPeriodRequest) returns (SetAuditRetentionPeriodResponse);
+
+  // Adds a record to the audit log. A record cannot be removed.
+  // v1: POST /rest/api/audit.
+  rpc CreateAuditRecord(CreateAuditRecordRequest) returns (CreateAuditRecordResponse);
+
+  // Chooses which look and feel settings a space uses. Confluence takes
+  // CUSTOM and THEME only for a space that has a theme.
+  // v1: PUT /rest/api/settings/lookandfeel.
+  rpc SelectLookAndFeel(SelectLookAndFeelRequest) returns (SelectLookAndFeelResponse);
+
+  // Writes the custom look and feel settings of a space or of the site,
+  // creating them when there are none.
+  // v1: POST /rest/api/settings/lookandfeel/custom.
+  rpc UpdateCustomLookAndFeel(UpdateCustomLookAndFeelRequest) returns (UpdateCustomLookAndFeelResponse);
+
+  // Removes the custom look and feel settings of a space or of the site.
+  // v1: DELETE /rest/api/settings/lookandfeel/custom.
+  rpc ResetCustomLookAndFeel(ResetCustomLookAndFeelRequest) returns (ResetCustomLookAndFeelResponse);
+
+  // Sets the theme of a space.
+  // v1: PUT /rest/api/space/{spaceKey}/theme.
+  rpc SetSpaceTheme(SetSpaceThemeRequest) returns (SetSpaceThemeResponse);
+
+  // Puts a space back on the site's theme.
+  // v1: DELETE /rest/api/space/{spaceKey}/theme.
+  rpc ResetSpaceTheme(ResetSpaceThemeRequest) returns (ResetSpaceThemeResponse);
 
   // ------------------------------------------------------- bulk writes --
 
@@ -3112,6 +3338,713 @@ message GetAnonymousUserResponse {
   map<string, string> metadata = 99;
 }
 
+// Request for whether a user watches something.
+message GetWatchStatusRequest {
+  // What may be watched.
+  WatchTarget target = 1;
+  // Account ID of the user; empty = the caller. Naming another user needs
+  // the Confluence administrator permission.
+  string account_id = 2;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 3;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of GetWatchStatus.
+message GetWatchStatusResponse {
+  // Whether the user watches it.
+  bool watching = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for the watches on a page or blog post.
+message ListContentWatchesRequest {
+  // ID of the content.
+  string content_id = 1;
+  // Results per request to Confluence (`limit`); 0 = 200.
+  int32 page_size = 2;
+  // The most watches to stream in total; 0 = every one.
+  int32 max_results = 3;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 4;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One watch on a piece of content.
+message ListContentWatchesResponse {
+  // The watch.
+  ContentWatch watch = 1;
+}
+
+// Request for the watches on a space.
+message ListSpaceWatchesRequest {
+  // The space.
+  oneof space {
+    // Key of the space.
+    string space_key = 1;
+    // ID of a piece of content in the space.
+    string content_id = 2;
+  }
+  // Results per request to Confluence (`limit`); 0 = 200.
+  int32 page_size = 3;
+  // The most watches to stream in total; 0 = every one.
+  int32 max_results = 4;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 5;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One watch on a space.
+message ListSpaceWatchesResponse {
+  // The watch.
+  SpaceWatch watch = 1;
+}
+
+// Request for content templates.
+message ListContentTemplatesRequest {
+  // Key of the space; empty = the global templates.
+  string space_key = 1;
+  // Read each template's body in storage format (`expand=body`).
+  bool include_body = 2;
+  // Results per request to Confluence (`limit`); 0 = 25.
+  int32 page_size = 3;
+  // The most templates to stream in total; 0 = every one.
+  int32 max_results = 4;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 5;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One content template.
+message ListContentTemplatesResponse {
+  // The template.
+  ContentTemplate template = 1;
+}
+
+// Request for blueprint templates.
+message ListBlueprintTemplatesRequest {
+  // Key of the space; empty = the global blueprint templates.
+  string space_key = 1;
+  // Read each template's body in storage format (`expand=body`).
+  bool include_body = 2;
+  // Results per request to Confluence (`limit`); 0 = 25.
+  int32 page_size = 3;
+  // The most templates to stream in total; 0 = every one.
+  int32 max_results = 4;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 5;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One blueprint template.
+message ListBlueprintTemplatesResponse {
+  // The template.
+  ContentTemplate template = 1;
+}
+
+// Request for one content template.
+message GetContentTemplateRequest {
+  // ID of the template.
+  string template_id = 1;
+  // Read the template's body in storage format (`expand=body`).
+  bool include_body = 2;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 3;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of GetContentTemplate.
+message GetContentTemplateResponse {
+  // The template.
+  ContentTemplate template = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request of CreateContentTemplate.
+message CreateContentTemplateRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Name of the template.
+  string name = 2;
+  // Body of the template; storage format only.
+  ContentBody body = 3;
+  // Description of the template; Confluence takes at most 255 characters.
+  string description = 4;
+  // Labels of the template.
+  repeated LabelInput labels = 5;
+  // Key of the space the template belongs to; empty = a global template.
+  string space_key = 6;
+}
+
+// Response of CreateContentTemplate.
+message CreateContentTemplateResponse {
+  // The created template.
+  ContentTemplate template = 1;
+}
+
+// Request of UpdateContentTemplate.
+message UpdateContentTemplateRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // ID of the template.
+  string template_id = 2;
+  // Name of the template.
+  string name = 3;
+  // Body of the template; storage format only.
+  ContentBody body = 4;
+  // Description of the template; Confluence takes at most 100 characters.
+  string description = 5;
+  // Labels of the template.
+  repeated LabelInput labels = 6;
+  // Key of the template's space; empty = a global template.
+  string space_key = 7;
+}
+
+// Response of UpdateContentTemplate.
+message UpdateContentTemplateResponse {
+  // The template after the update.
+  ContentTemplate template = 1;
+}
+
+// Request for the relations that start at a source.
+message ListRelationTargetsRequest {
+  // Name of the relation.
+  string relation_name = 1;
+  // The source.
+  RelationEntity source = 2;
+  // The kind of target to list.
+  RelationEntityType target_type = 3;
+  // Status of the target content (`targetStatus`); content only.
+  // UNSPECIFIED sends none.
+  ContentStatus target_status = 4;
+  // Version of the target content (`targetVersion`); content only.
+  optional int32 target_version = 5;
+  // What to expand on each relation.
+  repeated RelationExpansion expand = 6;
+  // Results per request to Confluence (`limit`); 0 = 25.
+  int32 page_size = 7;
+  // The most relations to stream in total; 0 = every one.
+  int32 max_results = 8;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 9;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One relation that starts at the source.
+message ListRelationTargetsResponse {
+  // The relation.
+  Relation relation = 1;
+}
+
+// Request for the relations that end at a target.
+message ListRelationSourcesRequest {
+  // Name of the relation.
+  string relation_name = 1;
+  // The target.
+  RelationEntity target = 2;
+  // The kind of source to list.
+  RelationEntityType source_type = 3;
+  // Status of the source content (`sourceStatus`); content only.
+  // UNSPECIFIED sends none.
+  ContentStatus source_status = 4;
+  // Version of the source content (`sourceVersion`); content only.
+  optional int32 source_version = 5;
+  // What to expand on each relation.
+  repeated RelationExpansion expand = 6;
+  // Results per request to Confluence (`limit`); 0 = 25.
+  int32 page_size = 7;
+  // The most relations to stream in total; 0 = every one.
+  int32 max_results = 8;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 9;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One relation that ends at the target.
+message ListRelationSourcesResponse {
+  // The relation.
+  Relation relation = 1;
+}
+
+// Request for one relation.
+message GetRelationRequest {
+  // Name of the relation.
+  string relation_name = 1;
+  // The source.
+  RelationEntity source = 2;
+  // The target.
+  RelationEntity target = 3;
+  // What to expand on the relation.
+  repeated RelationExpansion expand = 4;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 5;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of GetRelation.
+message GetRelationResponse {
+  // The relation.
+  Relation relation = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for the keys of a user's properties.
+message ListUserPropertyKeysRequest {
+  // Account ID of the user.
+  string user_id = 1;
+  // Results per request to Confluence (`limit`); 0 = 5; Confluence takes at most 25.
+  int32 page_size = 2;
+  // The most keys to stream in total; 0 = every one.
+  int32 max_results = 3;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 4;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One key of a user's properties.
+message ListUserPropertyKeysResponse {
+  // The key.
+  string key = 1;
+}
+
+// Request for one property of a user.
+message GetUserPropertyRequest {
+  // Account ID of the user.
+  string user_id = 1;
+  // Key of the property.
+  string key = 2;
+  // Catalog connection to use. Empty = the process-default (env) connection.
+  string connection_id = 3;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of GetUserProperty.
+message GetUserPropertyResponse {
+  // The property.
+  UserProperty property = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// ============================================================================
+// AUDIT, SETTINGS, BODY CONVERSION AND ANALYTICS (REST API v1)
+// ============================================================================
+
+// Request for the audit records of a time span.
+message ListAuditRecordsRequest {
+  // Only records created at or after this time; unset = no lower bound.
+  google.protobuf.Timestamp start_date = 1;
+  // Only records created at or before this time; unset = no upper bound.
+  google.protobuf.Timestamp end_date = 2;
+  // Only records with a text value that holds this string.
+  string search_string = 3;
+  // Records per request to Confluence (`limit`); 0 = 1000.
+  int32 page_size = 4;
+  // The most records to stream in total; 0 = every one.
+  int32 max_results = 5;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 6;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One audit record of a ListAuditRecords stream.
+message ListAuditRecordsResponse {
+  // The record.
+  AuditRecord record = 1;
+}
+
+// Request for the audit records of the time before now.
+message ListRecentAuditRecordsRequest {
+  // Number of units of the time span; 0 = 3. Must not be negative.
+  int64 number = 1;
+  // The unit of time, NANOS to CENTURIES; UNSPECIFIED = Confluence chooses.
+  AuditTimeUnit units = 2;
+  // Only records with a text value that holds this string.
+  string search_string = 3;
+  // Records per request to Confluence (`limit`); 0 = 1000.
+  int32 page_size = 4;
+  // The most records to stream in total; 0 = every one.
+  int32 max_results = 5;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 6;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One audit record of a ListRecentAuditRecords stream.
+message ListRecentAuditRecordsResponse {
+  // The record.
+  AuditRecord record = 1;
+}
+
+// Request for an export file of audit records.
+message ExportAuditRecordsRequest {
+  // Only records created at or after this time; unset = no lower bound.
+  google.protobuf.Timestamp start_date = 1;
+  // Only records created at or before this time; unset = no upper bound.
+  google.protobuf.Timestamp end_date = 2;
+  // Only records with a text value that holds this string.
+  string search_string = 3;
+  // Format of the file.
+  AuditExportFormat format = 4;
+  // Most bytes per `data` message; 0 = the server's default. The server
+  // lowers a value above its configured maximum to that maximum.
+  int32 chunk_bytes = 5;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 6;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One message of an ExportAuditRecords stream: the file's media type first,
+// then its bytes.
+message ExportAuditRecordsResponse {
+  // What this message carries.
+  oneof part {
+    // Media type of the file, as Confluence answers it; sent once, first.
+    string media_type = 1;
+    // The next bytes of the file.
+    bytes data = 2;
+  }
+}
+
+// Request for how long audit records are kept.
+message GetAuditRetentionPeriodRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of GetAuditRetentionPeriod.
+message GetAuditRetentionPeriodResponse {
+  // The retention period.
+  AuditRetentionPeriod period = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for the themes of the site.
+message ListThemesRequest {
+  // Themes per request to Confluence (`limit`); 0 = 100.
+  int32 page_size = 1;
+  // The most themes to stream in total; 0 = every one.
+  int32 max_results = 2;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 3;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// One theme of a ListThemes stream.
+message ListThemesResponse {
+  // The theme.
+  Theme theme = 1;
+}
+
+// Request for the theme the site uses.
+message GetGlobalThemeRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of GetGlobalTheme.
+message GetGlobalThemeResponse {
+  // The theme.
+  Theme theme = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for one theme.
+message GetThemeRequest {
+  // Key of the theme.
+  string theme_key = 1;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 2;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of GetTheme.
+message GetThemeResponse {
+  // The theme.
+  Theme theme = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for the theme of a space.
+message GetSpaceThemeRequest {
+  // Key of the space.
+  string space_key = 1;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 2;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of GetSpaceTheme.
+message GetSpaceThemeResponse {
+  // The theme.
+  Theme theme = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for look and feel settings.
+message GetLookAndFeelSettingsRequest {
+  // Key of a space; empty = the settings of the site.
+  string space_key = 1;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 2;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of GetLookAndFeelSettings.
+message GetLookAndFeelSettingsResponse {
+  // The settings.
+  LookAndFeelSettings settings = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for information about the site.
+message GetSystemInfoRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of GetSystemInfo.
+message GetSystemInfoResponse {
+  // The information.
+  SystemInfo info = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for the start of one body conversion.
+message StartBodyConversionRequest {
+  // The body and how to convert it.
+  BodyConversionInput input = 1;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 2;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of StartBodyConversion.
+message StartBodyConversionResponse {
+  // ID of the conversion task.
+  string async_id = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for one conversion task.
+message GetBodyConversionRequest {
+  // ID of the task, as a start rpc answered it.
+  string async_id = 1;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 2;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of GetBodyConversion.
+message GetBodyConversionResponse {
+  // The task and, once it is done, its result.
+  BodyConversion conversion = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for the start of several body conversions.
+message StartBodyConversionsRequest {
+  // The bodies and how to convert each: 1 to 10.
+  repeated BodyConversionInput inputs = 1;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 2;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of StartBodyConversions.
+message StartBodyConversionsResponse {
+  // IDs of the conversion tasks, in the order of the inputs.
+  repeated string async_ids = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for several conversion tasks.
+message BatchGetBodyConversionsRequest {
+  // IDs of the tasks: 1 to 50, counted without blanks and repeats.
+  repeated string async_ids = 1;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 2;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of BatchGetBodyConversions.
+message BatchGetBodyConversionsResponse {
+  // The tasks and, for those that are done, their results, in the order
+  // Confluence answers them; `async_id` says which task each one is.
+  repeated BodyConversion conversions = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for one macro of a piece of content.
+message GetMacroBodyRequest {
+  // ID of the content that holds the macro.
+  string content_id = 1;
+  // Version of the content; 0 = the latest. Must not be negative.
+  int32 version = 2;
+  // ID of the macro. For a Forge macro, the local ID of its ADF node.
+  string macro_id = 3;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 4;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of GetMacroBody.
+message GetMacroBodyResponse {
+  // The macro.
+  MacroInstance macro = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for the converted body of one macro.
+message ConvertMacroBodyRequest {
+  // ID of the content that holds the macro.
+  string content_id = 1;
+  // Version of the content; 0 = the latest. Must not be negative.
+  int32 version = 2;
+  // ID of the macro. For a Forge macro, the local ID of its ADF node.
+  string macro_id = 3;
+  // The representation to convert to.
+  BodyFormat to = 4;
+  // What to answer besides the converted body.
+  repeated ConvertedBodyExpansion expand = 5;
+  // Key of the space that embedded content, such as page links, is resolved in.
+  string space_key_context = 6;
+  // Which version of embedded content is rendered.
+  EmbeddedContentRender embedded_content_render = 7;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 8;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of ConvertMacroBody.
+message ConvertMacroBodyResponse {
+  // The converted body of the macro.
+  ConvertedBody body = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for the start of the conversion of one macro body.
+message StartMacroBodyConversionRequest {
+  // ID of the content that holds the macro.
+  string content_id = 1;
+  // Version of the content; 0 = the latest. Must not be negative.
+  int32 version = 2;
+  // ID of the macro. For a Forge macro, the local ID of its ADF node.
+  string macro_id = 3;
+  // The representation to convert to: EXPORT_XHTML, RENDERED_XHTML or
+  // STYLED_XHTML.
+  BodyFormat to = 4;
+  // What to answer besides the converted body.
+  repeated ConvertedBodyExpansion expand = 5;
+  // Key of the space that embedded content, such as page links, is resolved in.
+  string space_key_context = 6;
+  // Which version of embedded content is rendered.
+  EmbeddedContentRender embedded_content_render = 7;
+  // Reuse the result of an identical earlier request of the same user.
+  bool allow_cache = 8;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 9;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of StartMacroBodyConversion.
+message StartMacroBodyConversionResponse {
+  // ID of the conversion task.
+  string async_id = 1;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for the view count of a piece of content.
+message GetContentViewsRequest {
+  // ID of the content.
+  string content_id = 1;
+  // Count only views from this time on; unset = every view.
+  google.protobuf.Timestamp from_date = 2;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 3;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of GetContentViews.
+message GetContentViewsResponse {
+  // ID of the content, as Confluence answers it.
+  string content_id = 1;
+  // Number of views.
+  int64 count = 2;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Request for the viewer count of a piece of content.
+message GetContentViewersRequest {
+  // ID of the content.
+  string content_id = 1;
+  // Count only viewers from this time on; unset = every viewer.
+  google.protobuf.Timestamp from_date = 2;
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 3;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
+// Response of GetContentViewers.
+message GetContentViewersResponse {
+  // ID of the content, as Confluence answers it.
+  string content_id = 1;
+  // Number of distinct users who viewed the content.
+  int64 count = 2;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}
+
 // One write operation of a Mutate stream.
 message MutateRequest {
   // Caller-chosen id echoed on the answer.
@@ -3274,6 +4207,42 @@ message MutateRequest {
     SetSpaceCustomContentPermissionsRequest set_space_custom_content_permissions = 86;
     // A RemoveSpacePermission operation.
     RemoveSpacePermissionRequest remove_space_permission = 87;
+    // A AddWatcher operation.
+    AddWatcherRequest add_watcher = 88;
+    // A RemoveWatcher operation.
+    RemoveWatcherRequest remove_watcher = 89;
+    // A CreateContentTemplate operation.
+    CreateContentTemplateRequest create_content_template = 90;
+    // A UpdateContentTemplate operation.
+    UpdateContentTemplateRequest update_content_template = 91;
+    // A DeleteContentTemplate operation.
+    DeleteContentTemplateRequest delete_content_template = 92;
+    // A CreateRelation operation.
+    CreateRelationRequest create_relation = 93;
+    // A DeleteRelation operation.
+    DeleteRelationRequest delete_relation = 94;
+    // A CreateUserProperty operation.
+    CreateUserPropertyRequest create_user_property = 95;
+    // A UpdateUserProperty operation.
+    UpdateUserPropertyRequest update_user_property = 96;
+    // A DeleteUserProperty operation.
+    DeleteUserPropertyRequest delete_user_property = 97;
+    // A PublishBlueprintDraft operation.
+    PublishBlueprintDraftRequest publish_blueprint_draft = 98;
+    // A SetAuditRetentionPeriod operation.
+    SetAuditRetentionPeriodRequest set_audit_retention_period = 99;
+    // A CreateAuditRecord operation.
+    CreateAuditRecordRequest create_audit_record = 100;
+    // A SelectLookAndFeel operation.
+    SelectLookAndFeelRequest select_look_and_feel = 101;
+    // A UpdateCustomLookAndFeel operation.
+    UpdateCustomLookAndFeelRequest update_custom_look_and_feel = 102;
+    // A ResetCustomLookAndFeel operation.
+    ResetCustomLookAndFeelRequest reset_custom_look_and_feel = 103;
+    // A SetSpaceTheme operation.
+    SetSpaceThemeRequest set_space_theme = 104;
+    // A ResetSpaceTheme operation.
+    ResetSpaceThemeRequest reset_space_theme = 105;
   }
 }
 
@@ -3441,5 +4410,41 @@ message MutateResponse {
     SetSpaceCustomContentPermissionsResponse set_space_custom_content_permissions = 86;
     // The RemoveSpacePermission operation succeeded.
     RemoveSpacePermissionResponse remove_space_permission = 87;
+    // The AddWatcher operation succeeded.
+    AddWatcherResponse add_watcher = 88;
+    // The RemoveWatcher operation succeeded.
+    RemoveWatcherResponse remove_watcher = 89;
+    // The CreateContentTemplate operation succeeded.
+    CreateContentTemplateResponse create_content_template = 90;
+    // The UpdateContentTemplate operation succeeded.
+    UpdateContentTemplateResponse update_content_template = 91;
+    // The DeleteContentTemplate operation succeeded.
+    DeleteContentTemplateResponse delete_content_template = 92;
+    // The CreateRelation operation succeeded.
+    CreateRelationResponse create_relation = 93;
+    // The DeleteRelation operation succeeded.
+    DeleteRelationResponse delete_relation = 94;
+    // The CreateUserProperty operation succeeded.
+    CreateUserPropertyResponse create_user_property = 95;
+    // The UpdateUserProperty operation succeeded.
+    UpdateUserPropertyResponse update_user_property = 96;
+    // The DeleteUserProperty operation succeeded.
+    DeleteUserPropertyResponse delete_user_property = 97;
+    // The PublishBlueprintDraft operation succeeded.
+    PublishBlueprintDraftResponse publish_blueprint_draft = 98;
+    // The SetAuditRetentionPeriod operation succeeded.
+    SetAuditRetentionPeriodResponse set_audit_retention_period = 99;
+    // The CreateAuditRecord operation succeeded.
+    CreateAuditRecordResponse create_audit_record = 100;
+    // The SelectLookAndFeel operation succeeded.
+    SelectLookAndFeelResponse select_look_and_feel = 101;
+    // The UpdateCustomLookAndFeel operation succeeded.
+    UpdateCustomLookAndFeelResponse update_custom_look_and_feel = 102;
+    // The ResetCustomLookAndFeel operation succeeded.
+    ResetCustomLookAndFeelResponse reset_custom_look_and_feel = 103;
+    // The SetSpaceTheme operation succeeded.
+    SetSpaceThemeResponse set_space_theme = 104;
+    // The ResetSpaceTheme operation succeeded.
+    ResetSpaceThemeResponse reset_space_theme = 105;
   }
 }

@@ -1,0 +1,21 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 35,
+  "request" : {
+    "method" : "DELETE",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/settings/lookandfeel/custom",
+    "query" : [ {
+      "name" : "spaceKey",
+      "value" : "LW0FACCACC"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 204,
+    "headers" : { }
+  }
+}

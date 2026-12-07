@@ -1,0 +1,27 @@
+{
+  "scenario" : "people",
+  "sequence" : 29,
+  "request" : {
+    "method" : "PUT",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/user/account-1/property/pipestream-live-6109b598",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "value" : {
+          "run" : "pipestream-live-write-20261207T153607Z-6109b598",
+          "step" : 2
+        }
+      }
+    }
+  },
+  "response" : {
+    "status" : 204,
+    "headers" : { }
+  }
+}

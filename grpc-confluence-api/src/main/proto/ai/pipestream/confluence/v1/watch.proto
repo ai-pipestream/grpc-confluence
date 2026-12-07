@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package ai.pipestream.confluence.v1;
+
+import "ai/pipestream/confluence/v1/user.proto";
+
+option java_multiple_files = true;
+option java_package = "ai.pipestream.confluence.v1";
+
+// ============================================================================
+// WATCHES - who is notified when content, a label or a space changes.
+// ============================================================================
+
+// What a watch is on.
+message WatchTarget {
+  // The watched thing.
+  oneof target {
+    // ID of a page or blog post.
+    string content_id = 1;
+    // Name of a label.
+    string label_name = 2;
+    // Key of a space.
+    string space_key = 3;
+  }
+}
+
+// A user's watch on a piece of content.
+message ContentWatch {
+  // The kind of watch as Confluence names it.
+  string type = 1;
+  // The user who watches.
+  User watcher = 2;
+  // ID of the watched content.
+  string content_id = 3;
+}
+
+// A user's watch on a space.
+message SpaceWatch {
+  // The kind of watch as Confluence names it.
+  string type = 1;
+  // The user who watches.
+  User watcher = 2;
+  // Key of the watched space.
+  string space_key = 3;
+  // Name of the watched label, for a label watch.
+  string label_name = 4;
+  // Prefix of the watched label, for a label watch.
+  string prefix = 5;
+}

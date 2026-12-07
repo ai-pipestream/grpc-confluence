@@ -1,0 +1,41 @@
+{
+  "scenario" : "people",
+  "sequence" : 23,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/relation/favourite/to/content/41320619/from/user",
+    "query" : [ {
+      "name" : "expand",
+      "value" : "source"
+    }, {
+      "name" : "limit",
+      "value" : "25"
+    }, {
+      "name" : "start",
+      "value" : "0"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 501,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "statusCode" : 501,
+        "data" : {
+          "authorized" : true,
+          "valid" : true,
+          "errors" : [ ],
+          "successful" : true
+        },
+        "message" : "com.atlassian.confluence.api.service.exceptions.unchecked.NotImplementedServiceException: find relations not implemented for Favourites"
+      }
+    }
+  }
+}

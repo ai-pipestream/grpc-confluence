@@ -1,0 +1,51 @@
+{
+  "scenario" : "people",
+  "sequence" : 39,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages/43909156",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "parentType" : "page",
+        "authorId" : "account-1",
+        "spaceId" : "7798786",
+        "parentId" : "43155469",
+        "ownerId" : "account-1",
+        "lastOwnerId" : null,
+        "position" : 4702,
+        "id" : "43909156",
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T16:02:25.767Z",
+          "ncsStepVersion" : "1"
+        },
+        "createdAt" : "2026-12-07T16:02:25.097Z",
+        "status" : "current",
+        "body" : { },
+        "title" : "pipestream-live-write-20261207T160056Z-0faccacc legacy draft, published",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43909156",
+          "webui" : "/spaces/CLAUDEGRPC/pages/43909156/pipestream-live-write-20261207T160056Z-0faccacc+legacy+draft+published",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43909156",
+          "tinyui" : "/x/JACeAg",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

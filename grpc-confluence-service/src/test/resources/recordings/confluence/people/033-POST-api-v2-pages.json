@@ -1,0 +1,69 @@
+{
+  "scenario" : "people",
+  "sequence" : 33,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "spaceId" : "7798786",
+        "status" : "draft",
+        "title" : "pipestream-live-write-20261207T160056Z-0faccacc shared draft",
+        "parentId" : "43155469",
+        "body" : {
+          "representation" : "storage",
+          "value" : "<p>a draft to publish</p>"
+        }
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "parentType" : "page",
+        "authorId" : "account-1",
+        "spaceId" : "7798786",
+        "parentId" : "43155469",
+        "ownerId" : "account-1",
+        "lastOwnerId" : null,
+        "position" : 3829,
+        "id" : "43450411",
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T16:02:24.066Z",
+          "ncsStepVersion" : "1"
+        },
+        "createdAt" : "2026-12-07T16:02:24.066Z",
+        "status" : "draft",
+        "body" : {
+          "storage" : {
+            "representation" : "storage",
+            "value" : "<p>a draft to publish</p>"
+          }
+        },
+        "title" : "pipestream-live-write-20261207T160056Z-0faccacc shared draft",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43450411?draftShareId=6d960671-c41a-4ea0-b777-1a3a4599009f",
+          "webui" : "/pages/resumedraft.action?draftId=43450411&draftShareId=6d960671-c41a-4ea0-b777-1a3a4599009f",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43450411?draftShareId=6d960671-c41a-4ea0-b777-1a3a4599009f",
+          "tinyui" : "/x/KwCXAg",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

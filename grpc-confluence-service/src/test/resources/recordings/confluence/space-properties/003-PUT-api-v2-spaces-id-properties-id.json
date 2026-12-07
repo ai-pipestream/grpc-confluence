@@ -4,7 +4,7 @@
   "request" : {
     "method" : "PUT",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/spaces/7798786/properties/42270793",
+    "path" : "/wiki/api/v2/spaces/7798786/properties/43024440",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -13,7 +13,7 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "key" : "pipestream-live-write-20261207T142947Z-532775f2",
+        "key" : "pipestream-live-write-20261207T160056Z-0faccacc",
         "value" : {
           "string" : "two",
           "integer" : 42,
@@ -38,8 +38,8 @@
     },
     "body" : {
       "json" : {
-        "id" : "42270793",
-        "key" : "pipestream-live-write-20261207T142947Z-532775f2",
+        "id" : "43024440",
+        "key" : "pipestream-live-write-20261207T160056Z-0faccacc",
         "value" : {
           "string" : "two",
           "integer" : 42,
@@ -51,10 +51,10 @@
             "nested" : false
           }
         },
-        "createdAt" : "2026-12-07T14:30:34.645Z",
+        "createdAt" : "2026-12-07T16:01:39.879Z",
         "authorId" : "account-1",
         "version" : {
-          "createdAt" : "2026-12-07T14:30:35.002Z",
+          "createdAt" : "2026-12-07T16:01:40.191Z",
           "authorId" : "account-1",
           "number" : 2,
           "message" : ""

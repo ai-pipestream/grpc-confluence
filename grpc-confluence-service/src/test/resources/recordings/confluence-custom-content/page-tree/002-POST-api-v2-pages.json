@@ -14,8 +14,8 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-write-20261207T142017Z-9dbe6e89 tree a",
-        "parentId" : "41124036",
+        "title" : "pipestream-live-write-20261207T153607Z-6109b598 tree a",
+        "parentId" : "43810818",
         "body" : {
           "representation" : "storage",
           "value" : "<p>page tree</p>"
@@ -32,21 +32,20 @@
       "json" : {
         "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "41124036",
+        "spaceId" : "7798786",
+        "parentId" : "43810818",
         "ownerId" : "account-1",
+        "createdAt" : "2026-12-07T15:37:34.592Z",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T14:21:55.455Z",
-        "position" : 903,
+        "position" : 855,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:21:55.455Z",
+          "createdAt" : "2026-12-07T15:37:34.592Z",
           "ncsStepVersion" : "1"
         },
-        "id" : "41877587",
-        "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
@@ -54,12 +53,13 @@
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T142017Z-9dbe6e89 tree a",
+        "title" : "pipestream-live-write-20261207T153607Z-6109b598 tree a",
+        "id" : "43712541",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41877587",
-          "webui" : "/spaces/CLAUDEGRPC/pages/41877587/pipestream-live-write-20261207T142017Z-9dbe6e89+tree+a",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41877587",
-          "tinyui" : "/x/UwB-Ag",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43712541",
+          "webui" : "/spaces/CLAUDEGRPC/pages/43712541/pipestream-live-write-20261207T153607Z-6109b598+tree+a",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43712541",
+          "tinyui" : "/x/HQCbAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

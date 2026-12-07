@@ -1,0 +1,47 @@
+{
+  "scenario" : "conversions",
+  "sequence" : 11,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/contentbody/convert/async/bulk/tasks",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "conversionInputs" : [ {
+          "to" : "export_view",
+          "contentIdContext" : "41156776",
+          "body" : {
+            "representation" : "storage",
+            "value" : "<p>conversion of <strong>pipestream-live-write-20261207T153607Z-6109b598</strong></p>"
+          }
+        }, {
+          "to" : "view",
+          "spaceKeyContext" : "CLAUDEGRPC",
+          "body" : {
+            "representation" : "storage",
+            "value" : "<p>conversion of <strong>pipestream-live-write-20261207T153607Z-6109b598</strong></p>"
+          }
+        } ]
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : [ {
+        "asyncId" : "account-1_-38347555_1796657870413"
+      }, {
+        "asyncId" : "account-1_-38347555_1796657870422"
+      } ]
+    }
+  }
+}

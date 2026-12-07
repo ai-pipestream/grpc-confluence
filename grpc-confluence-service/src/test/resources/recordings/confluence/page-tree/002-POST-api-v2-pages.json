@@ -14,8 +14,8 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-write-20261207T142947Z-532775f2 tree a",
-        "parentId" : "41550113",
+        "title" : "pipestream-live-write-20261207T160056Z-0faccacc tree a",
+        "parentId" : "43253793",
         "body" : {
           "representation" : "storage",
           "value" : "<p>page tree</p>"
@@ -31,21 +31,22 @@
     "body" : {
       "json" : {
         "parentType" : "page",
-        "authorId" : "account-1",
-        "parentId" : "41550113",
+        "spaceId" : "7798786",
+        "parentId" : "43253793",
         "ownerId" : "account-1",
+        "createdAt" : "2026-12-07T16:02:15.496Z",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T14:31:15.196Z",
-        "position" : 286,
+        "authorId" : "account-1",
+        "position" : 830,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:31:15.196Z",
+          "createdAt" : "2026-12-07T16:02:15.496Z",
           "ncsStepVersion" : "1"
         },
-        "spaceId" : "7798786",
+        "id" : "43941951",
         "body" : {
           "storage" : {
             "representation" : "storage",
@@ -53,13 +54,12 @@
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T142947Z-532775f2 tree a",
-        "id" : "42336277",
+        "title" : "pipestream-live-write-20261207T160056Z-0faccacc tree a",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/42336277",
-          "webui" : "/spaces/CLAUDEGRPC/pages/42336277/pipestream-live-write-20261207T142947Z-532775f2+tree+a",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/42336277",
-          "tinyui" : "/x/FQCGAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43941951",
+          "webui" : "/spaces/CLAUDEGRPC/pages/43941951/pipestream-live-write-20261207T160056Z-0faccacc+tree+a",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43941951",
+          "tinyui" : "/x/P4CeAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

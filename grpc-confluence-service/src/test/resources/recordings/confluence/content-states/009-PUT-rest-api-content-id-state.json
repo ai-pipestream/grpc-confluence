@@ -4,7 +4,7 @@
   "request" : {
     "method" : "PUT",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/41418847/state",
+    "path" : "/wiki/rest/api/content/44007453/state",
     "query" : [ {
       "name" : "status",
       "value" : "current"
@@ -27,7 +27,7 @@
     },
     "body" : {
       "json" : {
-        "lastUpdated" : "2026-12-07T14:31:07.110Z",
+        "lastUpdated" : "2026-12-07T16:02:08.999Z",
         "contentState" : {
           "id" : 41517144,
           "name" : "Rough draft",

@@ -1,0 +1,19 @@
+{
+  "scenario" : "people",
+  "sequence" : 11,
+  "request" : {
+    "method" : "DELETE",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/user/watch/label/live-watch-6109b598",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "x-atlassian-token" : "no-check"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 204,
+    "headers" : { }
+  }
+}

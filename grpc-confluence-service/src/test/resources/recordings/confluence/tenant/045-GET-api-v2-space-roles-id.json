@@ -1,0 +1,29 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 45,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/space-roles/98d99add-bf4c-488d-bcda-f8660c02527a",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "id" : "98d99add-bf4c-488d-bcda-f8660c02527a",
+        "type" : "CUSTOM",
+        "name" : "lw-0faccacc",
+        "description" : "live write run",
+        "spacePermissions" : [ "read/space" ]
+      }
+    }
+  }
+}

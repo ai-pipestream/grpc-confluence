@@ -170,3 +170,17 @@ message AppProperty {
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
+
+// A property stored against a user, site-wide.
+message UserProperty {
+  // Key of the property.
+  string key = 1;
+  // Value of the property; an `object_value`.
+  PropertyValue value = 2;
+  // ID of the property.
+  string id = 3;
+  // When the property was last changed.
+  google.protobuf.Timestamp last_modified_at = 4;
+  // When the property was created.
+  google.protobuf.Timestamp created_at = 5;
+}

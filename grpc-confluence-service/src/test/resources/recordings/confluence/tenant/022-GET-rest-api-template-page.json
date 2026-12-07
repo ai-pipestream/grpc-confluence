@@ -1,0 +1,88 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 22,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/template/page",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    }, {
+      "name" : "spaceKey",
+      "value" : "LW0FACCACC"
+    }, {
+      "name" : "start",
+      "value" : "0"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "templateId" : "44073022",
+          "name" : "pipestream-live-write-20261207T160056Z-0faccacc template",
+          "description" : "Created by the live write run",
+          "space" : {
+            "id" : 43876407,
+            "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/43876407",
+            "key" : "LW0FACCACC",
+            "alias" : "LW0FACCACC",
+            "name" : "pipestream-live-write-20261207T160056Z-0faccacc renamed",
+            "type" : "global",
+            "status" : "current",
+            "_expandable" : {
+              "settings" : "/rest/api/space/LW0FACCACC/settings",
+              "metadata" : "",
+              "identifiers" : "",
+              "roles" : "",
+              "icon" : "",
+              "typeSettings" : "",
+              "description" : "",
+              "history" : "",
+              "operations" : "",
+              "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LW0FACCACC",
+              "permissions" : "",
+              "theme" : "/rest/api/space/LW0FACCACC/theme",
+              "homepage" : "/rest/api/content/43876647"
+            },
+            "_links" : {
+              "webui" : "/spaces/LW0FACCACC",
+              "self" : "https://site-1.example.invalid/wiki/rest/api/space/LW0FACCACC"
+            }
+          },
+          "labels" : [ {
+            "prefix" : "global",
+            "name" : "live-template",
+            "id" : "41025719",
+            "label" : "live-template"
+          } ],
+          "templateType" : "page",
+          "editorVersion" : "v2",
+          "_expandable" : {
+            "body" : ""
+          },
+          "_links" : {
+            "self" : "https://site-1.example.invalid/wiki/rest/api/template/44073022"
+          }
+        } ],
+        "start" : 0,
+        "limit" : 25,
+        "size" : 1,
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/template/page?spaceKey=LW0FACCACC"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package ai.pipestream.confluence.v1;
+
+import "ai/pipestream/confluence/v1/common.proto";
+import "ai/pipestream/confluence/v1/label.proto";
+
+option java_multiple_files = true;
+option java_package = "ai.pipestream.confluence.v1";
+
+// ============================================================================
+// TEMPLATES - content templates of a space or of the site, and the
+// templates blueprints bring.
+// ============================================================================
+
+// The app module a template comes from.
+message TemplateOrigin {
+  // Key of the app (`pluginKey`).
+  string plugin_key = 1;
+  // Key of the app's template module (`moduleKey`).
+  string module_key = 2;
+}
+
+// A content template or a blueprint template.
+message ContentTemplate {
+  // ID of the template.
+  string template_id = 1;
+  // The app module the template comes from; unset for a template a user
+  // created.
+  TemplateOrigin original_template = 2;
+  // The blueprint that uses the template.
+  string referencing_blueprint = 3;
+  // Name of the template.
+  string name = 4;
+  // Description of the template.
+  string description = 5;
+  // Key of the template's space; empty for a global template.
+  string space_key = 6;
+  // Labels of the template.
+  repeated Label labels = 7;
+  // Type of the template as Confluence names it ("page").
+  string template_type = 8;
+  // Editor version the template is written for.
+  string editor_version = 9;
+  // Body of the template; read only when asked for.
+  Body body = 10;
+}

@@ -193,7 +193,7 @@ so they stay subscribed.
 The vendored v1 document has 130 operations. 22 were served before this
 section, 22 more are the same thing as a v2 rpc (restrictions, space
 create, label reads) and 5 are served to apps only (dynamic modules, user
-email). The other 81 get typed rpcs in three groups; the first is in.
+email). The other 81 have typed rpcs, listed here.
 
 | Rpc | v1 route | operationId |
 |---|---|---|
@@ -220,10 +220,47 @@ email). The other 81 get typed rpcs in three groups; the first is in.
 | `SearchGroups` (stream) | `GET /rest/api/group/picker` | `searchGroups` |
 | `ListLongRunningTasks` (stream) | `GET /rest/api/longtask` | `getTasks` |
 | `GetAnonymousUser` | `GET /rest/api/user/anonymous` | `getAnonymousUser` |
+| `GetWatchStatus` | `GET /rest/api/user/watch/content/{contentId}`, `/label/{labelName}`, `/space/{spaceKey}` | `getContentWatchStatus`, `isWatchingLabel`, `isWatchingSpace` |
+| `AddWatcher` | `POST` on the same three routes | `addContentWatcher`, `addLabelWatcher`, `addSpaceWatcher` |
+| `RemoveWatcher` | `DELETE` on the same three routes | `removeContentWatcher`, `removeLabelWatcher`, `removeSpaceWatch` |
+| `ListContentWatches` (stream) | `GET /rest/api/content/{id}/notification/child-created` | `getWatchesForPage` |
+| `ListSpaceWatches` (stream) | `GET /rest/api/space/{spaceKey}/watch`, `GET /rest/api/content/{id}/notification/created` | `getWatchersForSpace`, `getWatchesForSpace` |
+| `ListContentTemplates` (stream) | `GET /rest/api/template/page` | `getContentTemplates` |
+| `ListBlueprintTemplates` (stream) | `GET /rest/api/template/blueprint` | `getBlueprintTemplates` |
+| `GetContentTemplate` | `GET /rest/api/template/{contentTemplateId}` | `getContentTemplate` |
+| `CreateContentTemplate`, `UpdateContentTemplate` | `POST`, `PUT /rest/api/template` | `createContentTemplate`, `updateContentTemplate` |
+| `DeleteContentTemplate` | `DELETE /rest/api/template/{contentTemplateId}` | `removeTemplate` |
+| `ListRelationTargets` (stream) | `GET /rest/api/relation/{relationName}/from/{sourceType}/{sourceKey}/to/{targetType}` | `findTargetFromSource` |
+| `ListRelationSources` (stream) | `GET /rest/api/relation/{relationName}/to/{targetType}/{targetKey}/from/{sourceType}` | `findSourcesForTarget` |
+| `GetRelation`, `CreateRelation`, `DeleteRelation` | `GET`, `PUT`, `DELETE /rest/api/relation/{relationName}/from/{sourceType}/{sourceKey}/to/{targetType}/{targetKey}` | `getRelationship`, `createRelationship`, `deleteRelationship` |
+| `ListUserPropertyKeys` (stream) | `GET /rest/api/user/{userId}/property` | `getUserProperties` |
+| `GetUserProperty`, `CreateUserProperty`, `UpdateUserProperty`, `DeleteUserProperty` | `GET`, `POST`, `PUT`, `DELETE /rest/api/user/{userId}/property/{key}` | `getUserProperty`, `createUserProperty`, `updateUserProperty`, `deleteUserProperty` |
+| `PublishBlueprintDraft` | `PUT`, `POST /rest/api/content/blueprint/instance/{draftId}` | `publishSharedDraft`, `publishLegacyDraft` |
+| `ListAuditRecords` (stream) | `GET /rest/api/audit` | `getAuditRecords` |
+| `ListRecentAuditRecords` (stream) | `GET /rest/api/audit/since` | `getAuditRecordsForTimePeriod` |
+| `ExportAuditRecords` (stream of bytes) | `GET /rest/api/audit/export` | `exportAuditRecords` |
+| `CreateAuditRecord` | `POST /rest/api/audit` | `createAuditRecord` |
+| `GetAuditRetentionPeriod`, `SetAuditRetentionPeriod` | `GET`, `PUT /rest/api/audit/retention` | `getRetentionPeriod`, `setRetentionPeriod` |
+| `ListThemes` (stream) | `GET /rest/api/settings/theme` | `getThemes` |
+| `GetGlobalTheme` | `GET /rest/api/settings/theme/selected` | `getGlobalTheme` |
+| `GetTheme` | `GET /rest/api/settings/theme/{themeKey}` | `getTheme` |
+| `GetSpaceTheme`, `SetSpaceTheme`, `ResetSpaceTheme` | `GET`, `PUT`, `DELETE /rest/api/space/{spaceKey}/theme` | `getSpaceTheme`, `setSpaceTheme`, `resetSpaceTheme` |
+| `GetLookAndFeelSettings`, `SelectLookAndFeel` | `GET`, `PUT /rest/api/settings/lookandfeel` | `getLookAndFeelSettings`, `updateLookAndFeel` |
+| `UpdateCustomLookAndFeel`, `ResetCustomLookAndFeel` | `POST`, `DELETE /rest/api/settings/lookandfeel/custom` | `updateLookAndFeelSettings`, `resetLookAndFeelSettings` |
+| `GetSystemInfo` | `GET /rest/api/settings/systemInfo` | `getSystemInfo` |
+| `StartBodyConversion` | `POST /rest/api/contentbody/convert/async/{to}` | `asyncConvertContentBodyRequest` |
+| `GetBodyConversion` | `GET /rest/api/contentbody/convert/async/{id}` | `asyncConvertContentBodyResponse` |
+| `StartBodyConversions`, `BatchGetBodyConversions` | `POST`, `GET /rest/api/contentbody/convert/async/bulk/tasks` | `bulkAsyncConvertContentBodyRequest`, `bulkAsyncConvertContentBodyResponse` |
+| `GetMacroBody` | `GET /rest/api/content/{id}/history/{version}/macro/id/{macroId}` | `getMacroBodyByMacroId` |
+| `ConvertMacroBody` | `GET /rest/api/content/{id}/history/{version}/macro/id/{macroId}/convert/{to}` | `getAndConvertMacroBodyByMacroId` |
+| `StartMacroBodyConversion` | `GET /rest/api/content/{id}/history/{version}/macro/id/{macroId}/convert/async/{to}` | `getAndAsyncConvertMacroBodyByMacroId` |
+| `GetContentViews` | `GET /rest/api/analytics/content/{contentId}/views` | `getViews` |
+| `GetContentViewers` | `GET /rest/api/analytics/content/{contentId}/viewers` | `getViewers` |
 
 `ConfluenceWriteRpcTest` asserts each unary write against the v1 document;
-`ConfluenceV1RoutesRpcTest` calls every rpc of the table against the fake
-server. `SetSpaceCustomContentPermissions` is served by Confluence to the
+`ConfluenceV1RoutesRpcTest`, `ConfluenceV1PeopleRoutesRpcTest` and
+`ConfluenceV1SiteRoutesRpcTest` call every rpc of the table against the
+fake server. `SetSpaceCustomContentPermissions` is served by Confluence to the
 app that owns the custom content types only.
 
 Not exposed: `expand=content` of the version restore, the `status` and
@@ -232,9 +269,20 @@ Not exposed: `expand=content` of the version restore, the `status` and
 `docs/contracts/confluence-fidelity.md` lists every response property with
 its field.
 
-Not built yet: watches (12 operations), templates (6), relations (5), user
-properties (5), blueprint drafts (2), audit (6), themes (6), look and feel
-and system info (5), body conversion (4), macro body (3), analytics (2).
+Not exposed in the second group: the deprecated `key` and `username`
+query parameters of the watch routes (`account_id` names the user), the
+`expand` parameter of the blueprint draft publish (the page is read again
+through v2), and template bodies in the `wiki` and `editor2`
+representations on reads (`Body` has no slot; such an answer fails the
+call instead of losing the body).
+
+Not exposed in the third group: the `macroRenderedOutput` expansion of a
+conversion (the document names it, but the answer has no such property),
+`LookAndFeel.spaceReference` (the space is the one the request names) and
+the deprecated `username`, `userKey` and `operations` of the author of
+`CreateAuditRecord` (the display name is the one author property sent). A
+conversion takes a `ContentBody` in ADF or storage format or an `editor`
+string, the sources the document lists.
 
 ## 2. Endpoint-group coverage: before → after
 

@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/41517220",
+    "path" : "/wiki/api/v2/pages/43909134",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -21,36 +21,36 @@
     },
     "body" : {
       "json" : {
-        "authorId" : "account-1",
         "parentType" : "page",
-        "parentId" : "41189811",
+        "authorId" : "account-1",
+        "parentId" : "43155469",
         "ownerId" : "account-1",
+        "createdAt" : "2026-12-07T16:02:09.826Z",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T14:31:08.135Z",
-        "position" : 1858,
+        "position" : 1868,
         "version" : {
           "number" : 4,
           "message" : "live write restore",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:31:09.563Z",
+          "createdAt" : "2026-12-07T16:02:11.060Z",
           "ncsStepVersion" : "4"
         },
-        "id" : "41517220",
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>first body pipestream-live-write-20261207T142947Z-532775f2</p>"
+            "value" : "<p>first body pipestream-live-write-20261207T160056Z-0faccacc</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T142947Z-532775f2 versions",
+        "title" : "pipestream-live-write-20261207T160056Z-0faccacc versions",
+        "id" : "43909134",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41517220",
-          "webui" : "/spaces/CLAUDEGRPC/pages/41517220/pipestream-live-write-20261207T142947Z-532775f2+versions",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41517220",
-          "tinyui" : "/x/pIB5Ag",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43909134",
+          "webui" : "/spaces/CLAUDEGRPC/pages/43909134/pipestream-live-write-20261207T160056Z-0faccacc+versions",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43909134",
+          "tinyui" : "/x/DgCeAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

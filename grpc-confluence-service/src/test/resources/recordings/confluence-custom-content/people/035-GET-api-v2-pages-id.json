@@ -1,0 +1,51 @@
+{
+  "scenario" : "people",
+  "sequence" : 35,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages/41025743",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "parentType" : "page",
+        "authorId" : "account-1",
+        "parentId" : "41156776",
+        "ownerId" : "account-1",
+        "createdAt" : "2026-12-07T15:37:43.242Z",
+        "lastOwnerId" : null,
+        "position" : 4221,
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-07T15:37:43.758Z",
+          "ncsStepVersion" : "1"
+        },
+        "id" : "41025743",
+        "spaceId" : "7798786",
+        "body" : { },
+        "status" : "current",
+        "title" : "pipestream-live-write-20261207T153607Z-6109b598 shared draft, published",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41025743",
+          "webui" : "/spaces/CLAUDEGRPC/pages/41025743/pipestream-live-write-20261207T153607Z-6109b598+shared+draft+published",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41025743",
+          "tinyui" : "/x/zwByAg",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

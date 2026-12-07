@@ -1,0 +1,95 @@
+{
+  "scenario" : "people",
+  "sequence" : 21,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/relation/favourite/from/user/current/to/content/44007475",
+    "query" : [ {
+      "name" : "expand",
+      "value" : "relationData,source,target"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "target" : {
+          "id" : "44007475",
+          "type" : "page",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/44007475",
+          "base64EncodedAri" : "opaque-7",
+          "status" : "current",
+          "title" : "pipestream-live-write-20261207T160056Z-0faccacc watched",
+          "macroRenderedOutput" : { },
+          "extensions" : {
+            "position" : 3526
+          },
+          "_expandable" : {
+            "container" : "/rest/api/space/CLAUDEGRPC",
+            "metadata" : "",
+            "restrictions" : "/rest/api/content/44007475/restriction/byOperation",
+            "history" : "/rest/api/content/44007475/history",
+            "body" : "",
+            "version" : "",
+            "descendants" : "/rest/api/content/44007475/descendant",
+            "space" : "/rest/api/space/CLAUDEGRPC",
+            "childTypes" : "",
+            "schedulePublishInfo" : "",
+            "operations" : "",
+            "schedulePublishDate" : "",
+            "children" : "/rest/api/content/44007475/child",
+            "ancestors" : "",
+            "draftVersion" : ""
+          },
+          "_links" : {
+            "self" : "https://site-1.example.invalid/wiki/rest/api/content/44007475",
+            "tinyui" : "/x/M4CfAg",
+            "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/44007475",
+            "webui" : "/spaces/CLAUDEGRPC/pages/44007475/pipestream-live-write-20261207T160056Z-0faccacc+watched",
+            "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/44007475"
+          }
+        },
+        "source" : {
+          "type" : "known",
+          "accountId" : "account-1",
+          "accountType" : "atlassian",
+          "email" : "user-1@example.invalid",
+          "publicName" : "User 1",
+          "timeZone" : "America/New_York",
+          "profilePicture" : {
+            "path" : "/avatars/avatar-1.png",
+            "width" : 48,
+            "height" : 48,
+            "isDefault" : false
+          },
+          "displayName" : "User 1",
+          "isExternalCollaborator" : false,
+          "isGuest" : false,
+          "locale" : "en_US",
+          "accountStatus" : "active",
+          "_expandable" : {
+            "operations" : "",
+            "personalSpace" : ""
+          },
+          "_links" : {
+            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+          }
+        },
+        "name" : "favourite",
+        "_links" : {
+          "self" : "https://site-1.example.invalid/wiki/rest/api/relation/favourite/from/user/account-1/to/content/44007475",
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki"
+        }
+      }
+    }
+  }
+}
