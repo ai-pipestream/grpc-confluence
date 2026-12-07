@@ -4,7 +4,7 @@
   "request" : {
     "method" : "PUT",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/42336277/move/append/41189811",
+    "path" : "/wiki/rest/api/content/43712541/move/append/41156776",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,7 +18,7 @@
     },
     "body" : {
       "json" : {
-        "pageId" : "42336277"
+        "pageId" : "43712541"
       }
     }
   }

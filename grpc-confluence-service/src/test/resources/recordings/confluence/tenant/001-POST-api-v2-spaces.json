@@ -13,10 +13,10 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "name" : "pipestream-live-write-20261207T142947Z-532775f2",
-        "key" : "LW532775F2",
+        "name" : "pipestream-live-write-20261207T153607Z-6109b598",
+        "key" : "LW6109B598",
         "description" : {
-          "value" : "Created by the live write run pipestream-live-write-20261207T142947Z-532775f2",
+          "value" : "Created by the live write run pipestream-live-write-20261207T153607Z-6109b598",
           "representation" : "plain"
         }
       }
@@ -26,30 +26,30 @@
     "status" : 201,
     "headers" : {
       "content-type" : "application/json",
-      "location" : "/wiki/api/v2/spaces/42106994"
+      "location" : "/wiki/api/v2/spaces/42991632"
     },
     "body" : {
       "json" : {
         "authorId" : "account-1",
-        "homepageId" : "42107100",
-        "createdAt" : "2026-12-07T14:31:21.430Z",
+        "homepageId" : "42991738",
+        "createdAt" : "2026-12-07T15:37:53.134Z",
         "icon" : null,
-        "name" : "pipestream-live-write-20261207T142947Z-532775f2",
-        "key" : "LW532775F2",
-        "id" : "42106994",
-        "type" : "global",
         "description" : {
           "plain" : {
             "representation" : "plain",
-            "value" : "Created by the live write run pipestream-live-write-20261207T142947Z-532775f2"
+            "value" : "Created by the live write run pipestream-live-write-20261207T153607Z-6109b598"
           }
         },
         "status" : "current",
+        "name" : "pipestream-live-write-20261207T153607Z-6109b598",
+        "key" : "LW6109B598",
+        "id" : "42991632",
+        "type" : "global",
         "_links" : {
-          "webui" : "/spaces/LW532775F2",
+          "webui" : "/spaces/LW6109B598",
           "base" : "https://site-1.example.invalid/wiki"
         },
-        "currentActiveAlias" : "LW532775F2"
+        "currentActiveAlias" : "LW6109B598"
       }
     }
   }

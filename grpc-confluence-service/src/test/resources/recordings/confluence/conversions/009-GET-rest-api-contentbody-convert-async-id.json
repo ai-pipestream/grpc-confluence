@@ -1,0 +1,35 @@
+{
+  "scenario" : "conversions",
+  "sequence" : 9,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/contentbody/convert/async/account-1_-38347555_1796657868243",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "renderTaskId" : "account-1_-38347555_1796657868243",
+        "status" : "WORKING",
+        "representation" : "export_view",
+        "embeddedContent" : [ ],
+        "_expandable" : {
+          "mediaToken" : ""
+        },
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki"
+        }
+      }
+    }
+  }
+}

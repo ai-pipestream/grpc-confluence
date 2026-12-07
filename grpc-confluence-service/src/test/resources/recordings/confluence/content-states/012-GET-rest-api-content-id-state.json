@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/41418847/state",
+    "path" : "/wiki/rest/api/content/41386503/state",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,7 +18,7 @@
     },
     "body" : {
       "json" : {
-        "lastUpdated" : "2026-12-07T14:31:07.687Z"
+        "lastUpdated" : "2026-12-07T15:37:28.613Z"
       }
     }
   }

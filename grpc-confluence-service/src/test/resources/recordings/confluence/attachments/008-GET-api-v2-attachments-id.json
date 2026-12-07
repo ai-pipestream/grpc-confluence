@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/attachments/att42237969",
+    "path" : "/wiki/api/v2/attachments/att43548675",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,28 +18,28 @@
     },
     "body" : {
       "json" : {
-        "webuiLink" : "/pages/viewpageattachments.action?pageId=42500097&preview=%2F42500097%2F42237969%2Fpipestream-live-write-20261207T142947Z-532775f2.bin",
+        "webuiLink" : "/pages/viewpageattachments.action?pageId=43581441&preview=%2F43581441%2F43548675%2Fpipestream-live-write-20261207T153607Z-6109b598.bin",
         "mediaTypeDescription" : null,
-        "createdAt" : "2026-12-07T14:30:26.418Z",
+        "createdAt" : "2026-12-07T15:36:50.373Z",
+        "comment" : "live write run",
         "version" : {
           "number" : 1,
           "message" : "live write run",
           "minorEdit" : true,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:30:26.418Z"
+          "createdAt" : "2026-12-07T15:36:50.373Z"
         },
-        "comment" : "live write run",
-        "id" : "att42237969",
+        "downloadLink" : "/rest/api/content/43581441/child/attachment/att43548675/download",
+        "pageId" : "43581441",
         "mediaType" : "application/octet-stream",
-        "pageId" : "42500097",
-        "fileId" : "efc314c4-4279-487c-a286-cfcc8e57ef75",
-        "downloadLink" : "/rest/api/content/42500097/child/attachment/att42237969/download",
+        "fileId" : "4f207e58-2c84-4dc2-bb15-6ee8d54340e6",
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T142947Z-532775f2.bin",
+        "title" : "pipestream-live-write-20261207T153607Z-6109b598.bin",
         "fileSize" : 5242880,
+        "id" : "att43548675",
         "_links" : {
-          "download" : "/rest/api/content/42500097/child/attachment/att42237969/download",
-          "webui" : "/pages/viewpageattachments.action?pageId=42500097&preview=%2F42500097%2F42237969%2Fpipestream-live-write-20261207T142947Z-532775f2.bin",
+          "download" : "/rest/api/content/43581441/child/attachment/att43548675/download",
+          "webui" : "/pages/viewpageattachments.action?pageId=43581441&preview=%2F43581441%2F43548675%2Fpipestream-live-write-20261207T153607Z-6109b598.bin",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

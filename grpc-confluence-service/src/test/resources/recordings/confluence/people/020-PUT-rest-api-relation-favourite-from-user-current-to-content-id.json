@@ -1,0 +1,92 @@
+{
+  "scenario" : "people",
+  "sequence" : 20,
+  "request" : {
+    "method" : "PUT",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/relation/favourite/from/user/current/to/content/41320619",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "target" : {
+          "id" : "41320619",
+          "type" : "page",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/41320619",
+          "base64EncodedAri" : "opaque-7",
+          "status" : "current",
+          "title" : "pipestream-live-write-20261207T153607Z-6109b598 watched",
+          "macroRenderedOutput" : { },
+          "extensions" : {
+            "position" : 3642
+          },
+          "_expandable" : {
+            "container" : "/rest/api/space/CLAUDEGRPC",
+            "metadata" : "",
+            "restrictions" : "/rest/api/content/41320619/restriction/byOperation",
+            "history" : "/rest/api/content/41320619/history",
+            "body" : "",
+            "version" : "",
+            "descendants" : "/rest/api/content/41320619/descendant",
+            "space" : "/rest/api/space/CLAUDEGRPC",
+            "childTypes" : "",
+            "schedulePublishInfo" : "",
+            "operations" : "",
+            "schedulePublishDate" : "",
+            "children" : "/rest/api/content/41320619/child",
+            "ancestors" : "",
+            "draftVersion" : ""
+          },
+          "_links" : {
+            "self" : "https://site-1.example.invalid/wiki/rest/api/content/41320619",
+            "tinyui" : "/x/q4B2Ag",
+            "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41320619",
+            "webui" : "/spaces/CLAUDEGRPC/pages/41320619/pipestream-live-write-20261207T153607Z-6109b598+watched",
+            "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41320619"
+          }
+        },
+        "source" : {
+          "type" : "known",
+          "accountId" : "account-1",
+          "accountType" : "atlassian",
+          "email" : "user-1@example.invalid",
+          "publicName" : "User 1",
+          "timeZone" : "America/New_York",
+          "profilePicture" : {
+            "path" : "/avatars/avatar-1.png",
+            "width" : 48,
+            "height" : 48,
+            "isDefault" : false
+          },
+          "displayName" : "User 1",
+          "isExternalCollaborator" : false,
+          "isGuest" : false,
+          "locale" : "en_US",
+          "accountStatus" : "active",
+          "_expandable" : {
+            "operations" : "",
+            "personalSpace" : ""
+          },
+          "_links" : {
+            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+          }
+        },
+        "name" : "favourite",
+        "_links" : {
+          "self" : "https://site-1.example.invalid/wiki/rest/api/relation/favourite/from/user/account-1/to/content/41320619",
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki"
+        }
+      }
+    }
+  }
+}

@@ -28,39 +28,39 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "id" : "41418847",
+          "id" : "41386503",
           "type" : "page",
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/41418847",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/41386503",
           "base64EncodedAri" : "opaque-4",
           "status" : "current",
-          "title" : "pipestream-live-write-20261207T142947Z-532775f2 states",
+          "title" : "pipestream-live-write-20261207T153607Z-6109b598 states",
           "macroRenderedOutput" : { },
           "extensions" : {
-            "position" : 1778
+            "position" : 1752
           },
           "_expandable" : {
             "container" : "/rest/api/space/CLAUDEGRPC",
             "metadata" : "",
-            "restrictions" : "/rest/api/content/41418847/restriction/byOperation",
-            "history" : "/rest/api/content/41418847/history",
+            "restrictions" : "/rest/api/content/41386503/restriction/byOperation",
+            "history" : "/rest/api/content/41386503/history",
             "body" : "",
             "version" : "",
-            "descendants" : "/rest/api/content/41418847/descendant",
+            "descendants" : "/rest/api/content/41386503/descendant",
             "space" : "/rest/api/space/CLAUDEGRPC",
             "childTypes" : "",
             "schedulePublishInfo" : "",
             "operations" : "",
             "schedulePublishDate" : "",
-            "children" : "/rest/api/content/41418847/child",
+            "children" : "/rest/api/content/41386503/child",
             "ancestors" : "",
             "draftVersion" : ""
           },
           "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/api/content/41418847",
-            "tinyui" : "/x/XwB4Ag",
-            "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41418847",
-            "webui" : "/spaces/CLAUDEGRPC/pages/41418847/pipestream-live-write-20261207T142947Z-532775f2+states",
-            "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41418847"
+            "self" : "https://site-1.example.invalid/wiki/rest/api/content/41386503",
+            "tinyui" : "/x/B4J3Ag",
+            "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41386503",
+            "webui" : "/spaces/CLAUDEGRPC/pages/41386503/pipestream-live-write-20261207T153607Z-6109b598+states",
+            "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41386503"
           }
         } ],
         "start" : 0,

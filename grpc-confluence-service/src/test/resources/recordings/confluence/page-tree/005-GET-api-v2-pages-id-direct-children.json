@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/41550113/direct-children",
+    "path" : "/wiki/api/v2/pages/43810818/direct-children",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
@@ -22,16 +22,16 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "id" : "41255163",
+          "id" : "43515934",
           "status" : "current",
-          "title" : "pipestream-live-write-20261207T142947Z-532775f2 tree b",
-          "childPosition" : 218,
+          "title" : "pipestream-live-write-20261207T153607Z-6109b598 tree b",
+          "childPosition" : 557,
           "type" : "page"
         }, {
-          "id" : "42336277",
+          "id" : "43712541",
           "status" : "current",
-          "title" : "pipestream-live-write-20261207T142947Z-532775f2 tree a",
-          "childPosition" : 286,
+          "title" : "pipestream-live-write-20261207T153607Z-6109b598 tree a",
+          "childPosition" : 855,
           "type" : "page"
         } ],
         "_links" : {
