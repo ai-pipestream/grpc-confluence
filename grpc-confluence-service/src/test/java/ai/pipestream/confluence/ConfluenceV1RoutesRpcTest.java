@@ -121,10 +121,12 @@ class ConfluenceV1RoutesRpcTest {
                 "{\"lastUpdated\":\"2026-12-01T10:00:00.000Z\"}");
 
         ContentStateAssignment removed = stub.removeContentState(RemoveContentStateRequest
-                .newBuilder().setContentId("501").build()).getAssignment();
+                .newBuilder().setContentId("501")
+                .setTarget(ContentStateTarget.CONTENT_STATE_TARGET_CURRENT).build()).getAssignment();
         assertThat(removed.hasState()).isFalse();
         assertThat(removed.getLastUpdated()).isEqualTo("2026-12-01T10:00:00.000Z");
-        assertThat(fake.lastTo("DELETE", "/wiki/rest/api/content/501/state").params()).isEmpty();
+        assertThat(fake.lastTo("DELETE", "/wiki/rest/api/content/501/state").params())
+                .containsOnly(Map.entry("status", "current"));
 
         stub.removeContentState(RemoveContentStateRequest.newBuilder().setContentId("501")
                 .setTarget(ContentStateTarget.CONTENT_STATE_TARGET_DRAFT).build());
@@ -146,6 +148,8 @@ class ConfluenceV1RoutesRpcTest {
                         .setNewState(ContentStateInput.newBuilder().setName("x")).build()),
                 () -> stub.removeContentState(RemoveContentStateRequest.newBuilder().setContentId("501")
                         .setTarget(ContentStateTarget.CONTENT_STATE_TARGET_ARCHIVED).build()),
+                () -> stub.removeContentState(RemoveContentStateRequest.newBuilder().setContentId("501")
+                        .build()),
                 () -> stub.getContentState(GetContentStateRequest.getDefaultInstance()));
         for (Runnable call : calls) {
             assertInvalid(call);

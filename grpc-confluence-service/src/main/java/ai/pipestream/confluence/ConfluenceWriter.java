@@ -878,13 +878,12 @@ final class ConfluenceWriter {
     static RemoveContentStateResponse removeContentState(Session session,
             RemoveContentStateRequest request) throws IOException, InterruptedException {
         String target = switch (request.getTarget()) {
-            case CONTENT_STATE_TARGET_UNSPECIFIED -> null;
             case CONTENT_STATE_TARGET_CURRENT -> "current";
             case CONTENT_STATE_TARGET_DRAFT -> "draft";
-            default -> throw invalid("target must be CURRENT or DRAFT, or left unset");
+            default -> throw invalid("target must be CURRENT or DRAFT");
         };
         JsonNode node = session.client().delete(statePath(request.getContentId()),
-                new Query().put("status", target).map());
+                Map.of("status", target));
         return RemoveContentStateResponse.newBuilder()
                 .setAssignment(ConfluenceMapper.toContentStateAssignment(node)).build();
     }

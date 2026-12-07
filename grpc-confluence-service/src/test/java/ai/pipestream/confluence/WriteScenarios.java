@@ -1109,7 +1109,8 @@ final class WriteScenarios {
             require(pageId.get(), "no page was created");
             ContentState wanted = require(suggested.get(), "the space suggests no state");
             ContentState state = stub().setContentState(SetContentStateRequest.newBuilder()
-                    .setContentId(pageId.get()).setStateId(wanted.getId()).build())
+                    .setContentId(pageId.get()).setTarget(ContentStateTarget.CONTENT_STATE_TARGET_CURRENT)
+                    .setStateId(wanted.getId()).build())
                     .getAssignment().getState();
             check(state.getId() == wanted.getId(), "the state answered is " + state.getId());
             assigned.set(state);
@@ -1132,7 +1133,8 @@ final class WriteScenarios {
         step("RemoveContentState", "RemoveContentState", () -> {
             require(assigned.get(), "no state was set");
             ContentStateAssignment removed = stub().removeContentState(RemoveContentStateRequest
-                    .newBuilder().setContentId(pageId.get()).build()).getAssignment();
+                    .newBuilder().setContentId(pageId.get())
+                    .setTarget(ContentStateTarget.CONTENT_STATE_TARGET_CURRENT).build()).getAssignment();
             check(!removed.hasState(), "a state was answered: " + removed.getState().getName());
             check(!stub().getContentState(GetContentStateRequest.newBuilder().setContentId(pageId.get())
                     .build()).getAssignment().hasState(), "the page still has a state");

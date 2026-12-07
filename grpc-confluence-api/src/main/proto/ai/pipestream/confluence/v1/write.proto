@@ -1570,8 +1570,8 @@ message RemoveContentStateRequest {
   string connection_id = 1;
   // ID of the page or blog post.
   string content_id = 2;
-  // The version the state is taken from (`status`): CURRENT or DRAFT;
-  // UNSPECIFIED = not sent.
+  // The version the state is taken from (`status`): CURRENT or DRAFT.
+  // Required: Confluence refuses a removal that names none.
   ContentStateTarget target = 3;
 }
 
