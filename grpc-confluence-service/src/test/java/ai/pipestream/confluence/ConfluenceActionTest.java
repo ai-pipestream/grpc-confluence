@@ -3,6 +3,7 @@ package ai.pipestream.confluence;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
 import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
+import ai.pipestream.confluence.v1.CreateInlineCommentRequest;
 import ai.pipestream.confluence.v1.CreatePageRequest;
 import ai.pipestream.confluence.v1.CreatePageResponse;
 import ai.pipestream.confluence.v1.DeleteContentTemplateRequest;
@@ -13,6 +14,7 @@ import ai.pipestream.confluence.v1.GetAppPropertyRequest;
 import ai.pipestream.confluence.v1.GetPageRequest;
 import ai.pipestream.confluence.v1.GetPageResponse;
 import ai.pipestream.confluence.v1.GetSpaceRequest;
+import ai.pipestream.confluence.v1.InlineCommentSelection;
 import ai.pipestream.confluence.v1.ListAppPropertiesRequest;
 import ai.pipestream.confluence.v1.ListAppPropertiesResponse;
 import ai.pipestream.confluence.v1.ListPagesRequest;
@@ -284,6 +286,29 @@ class ConfluenceActionTest {
         assertThat(frames.get(0).hasResult()).isTrue();
         assertThat(frames.get(1).getReceipt().getEntity()).isEqualTo(ref("page", "200"));
         assertThat(frames.get(1).getReceipt().getRevisionId()).isEqualTo(fetch("page", "200").getRevisionId());
+    }
+
+    @Test
+    void anInlineCommentOnASelectionAlsoSendsTheReceiptOfThePageItsMarkerGoesInto() throws Exception {
+        fake.stub("POST", V2 + "inline-comments",
+                FakeConfluenceServer.Stub.json(ConfluenceFixtures.inlineCommentJson("c8", "200")));
+        fake.stub(V2 + "inline-comments/c8", ConfluenceFixtures.inlineCommentJson("c8", "200"));
+
+        List<InvokeActionResponse> frames = invoke("create_inline_comment", CreateInlineCommentRequest.newBuilder()
+                .setPageId("200").setSelection(InlineCommentSelection.newBuilder().setTextSelection("pool")
+                        .setTextSelectionMatchCount(1)).build());
+
+        assertThat(frames).hasSize(3);
+        assertThat(frames.get(0).hasResult()).isTrue();
+        assertThat(frames.get(1).getReceipt().getEntity()).isEqualTo(ref("comment", "c8"));
+        assertThat(frames.get(2).getReceipt().getEntity()).isEqualTo(ref("page", "200"));
+        assertThat(frames.get(2).getReceipt().getRevisionId()).isEqualTo(fetch("page", "200").getRevisionId());
+
+        // A reply marks nothing in the page.
+        List<InvokeActionResponse> reply = invoke("create_inline_comment",
+                CreateInlineCommentRequest.newBuilder().setParentCommentId("c2").build());
+        assertThat(reply).hasSize(2);
+        assertThat(reply.get(1).getReceipt().getEntity()).isEqualTo(ref("comment", "c8"));
     }
 
     @Test

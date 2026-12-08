@@ -6,6 +6,7 @@ import ai.pipestream.confluence.v1.CreateBlogPostResponse;
 import ai.pipestream.confluence.v1.CreateDatabaseResponse;
 import ai.pipestream.confluence.v1.CreateFolderResponse;
 import ai.pipestream.confluence.v1.CreateFooterCommentResponse;
+import ai.pipestream.confluence.v1.CreateInlineCommentRequest;
 import ai.pipestream.confluence.v1.CreateInlineCommentResponse;
 import ai.pipestream.confluence.v1.CreatePageResponse;
 import ai.pipestream.confluence.v1.CreateSmartLinkResponse;
@@ -119,9 +120,10 @@ final class ConfluenceActions {
     }
 
     /**
-     * The changing rpcs that write one entity of a kind Fetch reads by id,
-     * with the entity each wrote. What an rpc copies along with it (the
-     * attachments, labels and properties of a copied page) is not named.
+     * The changing rpcs that write entities of a kind Fetch reads by id,
+     * with the entities each wrote, the one the rpc is named for first.
+     * What an rpc copies along with it (the attachments, labels and
+     * properties of a copied page) is not named.
      */
     private static final Map<String, Writes> WRITES = writes();
 
@@ -178,8 +180,20 @@ final class ConfluenceActions {
         created(writes, "CreateBlogPost", "blog_post", CreateBlogPostResponse.class, r -> r.getBlogPost().getId());
         created(writes, "CreateFooterComment", "comment", CreateFooterCommentResponse.class,
                 r -> r.getComment().getId());
-        created(writes, "CreateInlineComment", "comment", CreateInlineCommentResponse.class,
-                r -> r.getComment().getId());
+        writes.put("CreateInlineComment", (asked, answered) -> {
+            CreateInlineCommentRequest request = (CreateInlineCommentRequest) asked;
+            List<Written> written = new ArrayList<>();
+            written.add(new Written("comment", ((CreateInlineCommentResponse) answered).getComment().getId(), false));
+            // A comment on a selection puts its marker into the body of the page or blog post.
+            if (request.hasSelection() && request.getParentCommentId().isEmpty()) {
+                if (!request.getPageId().isEmpty()) {
+                    written.add(new Written("page", request.getPageId(), false));
+                } else if (!request.getBlogPostId().isEmpty()) {
+                    written.add(new Written("blog_post", request.getBlogPostId(), false));
+                }
+            }
+            return List.copyOf(written);
+        });
         created(writes, "CreateDatabase", "database", CreateDatabaseResponse.class, r -> r.getDatabase().getId());
         created(writes, "CreateFolder", "folder", CreateFolderResponse.class, r -> r.getFolder().getId());
         created(writes, "CreateWhiteboard", "whiteboard", CreateWhiteboardResponse.class,

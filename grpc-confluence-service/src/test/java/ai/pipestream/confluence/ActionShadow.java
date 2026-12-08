@@ -239,8 +239,8 @@ final class ActionShadow implements ClientInterceptor {
         return same ? OK : DIFFERENT_ANSWER;
     }
 
-    // Adds the names of the fields that differ between two messages of one type.
-    private static void differences(String path, Message expected, Message result, Set<String> out) {
+    /** Adds the names of the fields that differ between two messages of one type. */
+    static void differences(String path, Message expected, Message result, Set<String> out) {
         for (Descriptors.FieldDescriptor field : expected.getDescriptorForType().getFields()) {
             String name = path.isEmpty() ? field.getName() : path + "." + field.getName();
             if (!field.isRepeated()) {
