@@ -1308,33 +1308,7 @@ class ConfluenceLiveCoverageIT {
                 return;
             }
             try {
-                Entity fetched = null;
-                Iterator<FetchResponse> frames = connector.fetch(FetchRequest.newBuilder()
-                        .setConnection(platform.context(connectionId)).setRef(sent.getRef())
-                        .setIncludeSecurity(true).build());
-                List<FetchFrame.FrameCase> order = new ArrayList<>();
-                while (frames.hasNext()) {
-                    FetchFrame frame = frames.next().getFrame();
-                    order.add(frame.getFrameCase());
-                    if (frame.hasEntity()) {
-                        fetched = frame.getEntity();
-                    }
-                }
-                List<String> problems = new ArrayList<>();
-                if (fetched == null || !order.equals(List.of(FetchFrame.FrameCase.ENTITY,
-                        FetchFrame.FrameCase.COMPLETED))) {
-                    problems.add("FRAMES");
-                } else {
-                    if (!PassRecorder.fingerprint(fetched).equals(PassRecorder.fingerprint(sent))) {
-                        problems.add("FINGERPRINT" + differing(sent, fetched));
-                    }
-                    if (!fetched.getAccess().equals(sent.getAccess())) {
-                        problems.add("ACCESS");
-                    }
-                    if (recorder.recordOne(fetched).getWritten()) {
-                        problems.add("REWRITE");
-                    }
-                }
+                List<String> problems = FetchCheck.problems(platform, recorder, sent, SYNC_DEADLINE_MINUTES);
                 row("Fetch", label, problems, "a replay in the ledger");
                 fetchLines.add("- " + kind + ": " + (problems.isEmpty() ? "the same envelope, a replay" : problems));
             } catch (Throwable t) {
@@ -1411,50 +1385,6 @@ class ConfluenceLiveCoverageIT {
         } catch (com.google.protobuf.InvalidProtocolBufferException e) {
             return "comment";
         }
-    }
-
-    /**
-     * The envelope fields and top-level payload fields in which two
-     * envelopes of one entity differ, as a suffix of an outcome code. Field
-     * names only: no value of the site is printed.
-     */
-    private static String differing(Entity sent, Entity fetched) {
-        List<String> names = new ArrayList<>();
-        Entity.Builder a = sent.toBuilder().clearObservedAt().clearAccess().clearPayload();
-        Entity.Builder b = fetched.toBuilder().clearObservedAt().clearAccess().clearPayload();
-        for (com.google.protobuf.Descriptors.FieldDescriptor field : Entity.getDescriptor().getFields()) {
-            if (!a.getField(field).equals(b.getField(field))) {
-                names.add(field.getName());
-            }
-        }
-        if (!sent.getPayload().equals(fetched.getPayload())) {
-            try {
-                Class<? extends Message> type = sent.getPayload().is(Comment.class) ? Comment.class
-                        : sent.getPayload().is(Attachment.class) ? Attachment.class
-                        : sent.getPayload().is(Page.class) ? Page.class
-                        : sent.getPayload().is(BlogPost.class) ? BlogPost.class
-                        : sent.getPayload().is(Space.class) ? Space.class
-                        : sent.getPayload().is(Whiteboard.class) ? Whiteboard.class
-                        : sent.getPayload().is(Database.class) ? Database.class
-                        : sent.getPayload().is(Folder.class) ? Folder.class
-                        : sent.getPayload().is(SmartLink.class) ? SmartLink.class : null;
-                if (type == null || !fetched.getPayload().is(type)) {
-                    names.add("payload");
-                } else {
-                    Message one = sent.getPayload().unpack(type);
-                    Message other = fetched.getPayload().unpack(type);
-                    for (com.google.protobuf.Descriptors.FieldDescriptor field
-                            : one.getDescriptorForType().getFields()) {
-                        if (!one.getField(field).equals(other.getField(field))) {
-                            names.add("payload." + field.getName());
-                        }
-                    }
-                }
-            } catch (com.google.protobuf.InvalidProtocolBufferException e) {
-                names.add("payload");
-            }
-        }
-        return names.isEmpty() ? "" : " " + names;
     }
 
     /** A step that must not fail failed: its status code, or the exception's class, as a failure row. */

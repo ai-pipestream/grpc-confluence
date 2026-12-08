@@ -68,6 +68,7 @@ build. Do not change how tests are run.
 | Suite | Live task (opt-in) | Replay in `test` | Recordings |
 |---|---|---|---|
 | `WriteScenarios` | `liveWriteTest` (`CONFLUENCE_LIVE_WRITE=1`) | `ConfluenceWriteReplayTest` | `recordings/confluence/` |
+| `ConnectorService` `Extract` and `Fetch` of a blog post, an inline comment, a folder, a whiteboard and a Smart Link the run makes and deletes | `liveWriteTest` (the second test of `ConfluenceLiveWriteIT`) | none | none; one row for each kind on stdout |
 | app properties | `liveAppPropertiesTest` | `ConfluenceWriteReplayTest` | `recordings/confluence-app-properties/` |
 | custom content | `liveWriteTest` with `CONFLUENCE_LIVE_WRITE_CUSTOM_CONTENT_TYPE` (a Forge custom content type) | `ConfluenceWriteReplayTest` | `recordings/confluence-custom-content/` |
 | `AclScenarios` | `liveAclTest` | `ConfluenceAclReplayTest` | `recordings/confluence-acl/` |
