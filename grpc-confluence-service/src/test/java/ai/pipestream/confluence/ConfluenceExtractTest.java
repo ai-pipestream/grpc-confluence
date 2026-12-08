@@ -1,0 +1,873 @@
+package ai.pipestream.confluence;
+
+import ai.pipestream.confluence.v1.Attachment;
+import ai.pipestream.confluence.v1.BodyFormat;
+import ai.pipestream.confluence.v1.Comment;
+import ai.pipestream.confluence.v1.ConnectorSettings;
+import ai.pipestream.confluence.v1.DiscoverOptions;
+import ai.pipestream.confluence.v1.ExtractOptions;
+import ai.pipestream.confluence.v1.Page;
+import ai.pipestream.integration.v1.AclCompleteness;
+import ai.pipestream.integration.v1.AssetStatus;
+import ai.pipestream.integration.v1.ChangeOperation;
+import ai.pipestream.integration.v1.ChangeSource;
+import ai.pipestream.integration.v1.ConnectionContext;
+import ai.pipestream.integration.v1.DescribeRequest;
+import ai.pipestream.integration.v1.Entity;
+import ai.pipestream.integration.v1.EntityKind;
+import ai.pipestream.integration.v1.EntityRef;
+import ai.pipestream.integration.v1.ExtractEvent;
+import ai.pipestream.integration.v1.ExtractRequest;
+import ai.pipestream.integration.v1.GetAssetRequest;
+import ai.pipestream.integration.v1.GetCheckpointRequest;
+import ai.pipestream.integration.v1.KindRole;
+import ai.pipestream.integration.v1.ListAssetsRequest;
+import ai.pipestream.integration.v1.ScopeCompleted;
+import ai.pipestream.integration.v1.ScopeCursor;
+import com.google.protobuf.Any;
+import com.google.protobuf.Timestamp;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Extract of the connector platform's {@code ConnectorService} against the
+ * fake site, called with the context the platform's catalog resolves: what
+ * a pass sends for each record the crawler reads, what its markers let the
+ * platform reconcile, how cursors choose between a full sweep and a pass
+ * from a cursor, and what the platform's ledger holds after the passes are
+ * recorded into it.
+ */
+class ConfluenceExtractTest {
+
+    private static final String SPACES = "/wiki/api/v2/spaces";
+    private static final String PAGES = "/wiki/api/v2/pages";
+    private static final String BLOG_POSTS = "/wiki/api/v2/blogposts";
+    private static final Instant T1 = Instant.parse("2024-03-01T00:00:00Z");
+    private static final Instant T2 = Instant.parse("2024-03-02T00:00:00Z");
+    /** When the first pass of a test begins. */
+    private static final Instant PASS_START = Instant.parse("2024-03-10T12:00:00Z");
+    /** The resume cursor of a pass that began at {@link #PASS_START}. */
+    private static final String PASS_CURSOR = PASS_START.minus(ConfluenceCrawler.CURSOR_OVERLAP).toString();
+
+    private static final List<String> SWEPT_CONTENT = List.of("page", "blog_post", "attachment", "label",
+            "content_property", "space_property");
+    private static final List<String> SWEPT_TREE = List.of("whiteboard", "database", "folder", "smart_link");
+    private static final List<String> SWEPT_DATABASE_DATA = List.of("database_entry", "database_field_definition");
+    private static final List<String> SWEPT_SECURITY = List.of("access_chain", "restriction_state",
+            "content_permission", "space_access", "space_permission_assignment", "space_role_assignment");
+
+    private final AtomicReference<Instant> now = new AtomicReference<>(PASS_START);
+    /** The spaces the fake lists, as id, key and name. */
+    private final List<String[]> spaces = new CopyOnWriteArrayList<>();
+    private FakeConfluenceServer fake;
+    private ConfluenceConnectorGrpcService service;
+    private PlatformStack platform;
+    private PassRecorder recorder;
+    private String connectionId;
+
+    @BeforeEach
+    void startStack() throws Exception {
+        fake = FakeConfluenceServer.start();
+        service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS.withRequestGap(Duration.ZERO),
+                now::get);
+        platform = PlatformStack.start(service);
+        recorder = new PassRecorder(platform.ledgerWrite());
+        stubSite();
+        connectionId = platform.connect(settings().build(), "token-123").getConnectionId();
+    }
+
+    @AfterEach
+    void stopStack() {
+        platform.close();
+        service.close();
+        fake.close();
+    }
+
+    // ======================================================================
+    // WHAT A FULL PASS SENDS
+    // ======================================================================
+
+    @Test
+    void aFullPassSendsEveryRecordAsAnEntityOfTheKindDescribeDeclares() throws Exception {
+        Map<String, EntityKind> kinds = platform.connector().describe(DescribeRequest.getDefaultInstance())
+                .getConnector().getKindsList().stream()
+                .collect(Collectors.toMap(EntityKind::getKind, Function.identity()));
+
+        PassRecorder.Pass pass = pass(request().setIncludeSecurity(true));
+
+        EntityRef space = ref("space", "100");
+        assertThat(pass.changes()).allSatisfy(change -> {
+            assertThat(change.getOperation()).isEqualTo(ChangeOperation.CHANGE_OPERATION_UPSERT);
+            assertThat(change.getSource()).isEqualTo(ChangeSource.CHANGE_SOURCE_CRAWL);
+            assertThat(change.getChangeId()).isNotBlank();
+            assertThat(change.getCursor()).isNotBlank();
+            assertThat(change.getOccurredAt().getSeconds()).isPositive();
+            Entity entity = change.getEntity();
+            EntityKind kind = kinds.get(entity.getRef().getKind());
+            assertThat(kind).as(entity.getRef().getKind()).isNotNull();
+            assertThat(kind.getActionsList()).as(kind.getKind() + " declares Extract")
+                    .anySatisfy(action -> assertThat(action.getAction())
+                            .isEqualTo(ai.pipestream.integration.v1.Action.ACTION_EXTRACT));
+            assertThat(entity.getRef().getConnectorId()).isEqualTo("confluence");
+            assertThat(entity.getRef().getConnectionId()).isEqualTo(connectionId);
+            assertThat(entity.getPayload().getTypeUrl()).isEqualTo("type.googleapis.com/" + kind.getPayloadType());
+            assertThat(entity.getRevisionId()).as("the platform sets the revision").isEmpty();
+            assertThat(entity.getObservedAt().getSeconds()).as("when the record was read").isPositive();
+            assertThat(entity.getPartial()).isFalse();
+            if (kind.getScoped()) {
+                assertThat(entity.getScope()).as(label(entity)).isEqualTo(space);
+            } else {
+                assertThat(entity.hasScope()).as(label(entity)).isFalse();
+            }
+            assertThat(entity.getParentsList()).as(label(entity)).allSatisfy(parent ->
+                    assertThat(kind.getParentKindsList()).contains(parent.getKind()));
+        });
+        assertThat(pass.entities()).extracting(ConfluenceExtractTest::withParents).containsExactlyInAnyOrder(
+                "space 100 <- []",
+                "space_property sp1 <- [space 100]",
+                "space_permission_assignment space:100/permission/sp-1 <- [space 100]",
+                "space_access space:100/access <- [space 100]",
+                "page 200 <- [space 100]",
+                "page 201 <- [page 200]",
+                "blog_post 300 <- [space 100]",
+                "comment c1 <- [page 200]",
+                "comment c2 <- [page 200]",
+                "attachment a1 <- [page 200]",
+                "label page:200/label/l1 <- [page 200]",
+                "content_property p1 <- [page 200]",
+                "folder f1 <- [page 200]",
+                "whiteboard w1 <- [folder f1]",
+                "smart_link e1 <- [folder f1]",
+                "database d1 <- [page 200]",
+                "database_field_definition database:d1/field/fld1 <- [database d1]",
+                "database_entry database:d1/entry/row1 <- [database d1]",
+                "content_permission page:200/permission/read/user/abc <- [page 200]",
+                "restriction_state page:200/restriction-state <- [page 200]",
+                "restriction_state page:201/restriction-state <- [page 201]",
+                "restriction_state blogpost:300/restriction-state <- [blog_post 300]",
+                "restriction_state folder:f1/restriction-state <- [folder f1]",
+                "restriction_state whiteboard:w1/restriction-state <- [whiteboard w1]",
+                "restriction_state database:d1/restriction-state <- [database d1]",
+                "access_chain page:200/access <- [page 200]",
+                "access_chain page:201/access <- [page 201]",
+                "access_chain blogpost:300/access <- [blog_post 300]",
+                "access_chain folder:f1/access <- [folder f1]",
+                "access_chain whiteboard:w1/access <- [whiteboard w1]",
+                "access_chain database:d1/access <- [database d1]",
+                "group g1 <- []",
+                "group_member group:g1/member/m1 <- [group g1]",
+                "user abc <- []",
+                "user m1 <- []");
+
+        Map<String, Entity> sent = byLabel(pass);
+        Entity page = sent.get("page 200");
+        assertThat(page.getTitle()).isEqualTo("Design Doc");
+        assertThat(page.getSourceUri()).isEqualTo(fake.baseUrl() + "/spaces/ENG/pages/200/Design+Doc");
+        assertThat(page.getModifiedAt()).isEqualTo(timestamp(T2));
+        assertThat(page.hasContent()).isFalse();
+        assertThat(page.getPayload().unpack(Page.class).getBody().getStorage().getValue())
+                .isEqualTo("<p>Hello Design Doc</p>");
+        Entity attachment = sent.get("attachment a1");
+        assertThat(attachment.getTitle()).isEqualTo("diagram.png");
+        assertThat(attachment.getContent().getMediaType()).isEqualTo("image/png");
+        assertThat(attachment.getContent().getSizeBytes()).isEqualTo(12345);
+        assertThat(attachment.getContent().getReference())
+                .isEqualTo(attachment.getPayload().unpack(Attachment.class).getDownloadUrl())
+                .endsWith("/download/attachments/a1/diagram.png");
+        assertThat(sent.get("space 100").getTitle()).isEqualTo("Engineering");
+        assertThat(sent.get("group g1").getTitle()).isEqualTo("staff");
+        assertThat(sent.get("label page:200/label/l1").getTitle()).isEqualTo("design");
+    }
+
+    @Test
+    void aPassWithSecurityNamesWhatGuardsEachEntity() {
+        PassRecorder.Pass pass = pass(request().setIncludeSecurity(true));
+
+        Map<String, Entity> sent = byLabel(pass);
+        String spaceAccess = "space_access space:100/access";
+        for (String onThePage : List.of("page 200", "comment c1", "comment c2", "attachment a1",
+                "label page:200/label/l1", "content_property p1")) {
+            assertThat(access(sent.get(onThePage))).as(onThePage)
+                    .isEqualTo("COMPLETE [access_chain page:200/access, " + spaceAccess + "]");
+        }
+        assertThat(access(sent.get("page 201"))).isEqualTo("COMPLETE [access_chain page:201/access, " + spaceAccess + "]");
+        assertThat(access(sent.get("blog_post 300")))
+                .isEqualTo("COMPLETE [access_chain blogpost:300/access, " + spaceAccess + "]");
+        assertThat(access(sent.get("folder f1"))).isEqualTo("COMPLETE [access_chain folder:f1/access, " + spaceAccess + "]");
+        assertThat(access(sent.get("whiteboard w1")))
+                .isEqualTo("COMPLETE [access_chain whiteboard:w1/access, " + spaceAccess + "]");
+        for (String inTheDatabase : List.of("database d1", "database_field_definition database:d1/field/fld1",
+                "database_entry database:d1/entry/row1")) {
+            assertThat(access(sent.get(inTheDatabase))).as(inTheDatabase)
+                    .isEqualTo("COMPLETE [access_chain database:d1/access, " + spaceAccess + "]");
+        }
+        assertThat(access(sent.get("space 100"))).isEqualTo("COMPLETE [" + spaceAccess + "]");
+        assertThat(access(sent.get("space_property sp1"))).isEqualTo("COMPLETE [" + spaceAccess + "]");
+        // A Smart Link has no restriction routes: what guards it beside the space is not known.
+        assertThat(access(sent.get("smart_link e1"))).isEqualTo("UNAVAILABLE [" + spaceAccess + "]");
+
+        Map<String, EntityKind> kinds = platform.connector().describe(DescribeRequest.getDefaultInstance())
+                .getConnector().getKindsList().stream()
+                .collect(Collectors.toMap(EntityKind::getKind, Function.identity()));
+        assertThat(pass.entities()).allSatisfy(entity -> {
+            EntityKind kind = kinds.get(entity.getRef().getKind());
+            assertThat(entity.hasAccess()).as(label(entity)).isEqualTo(kind.getCapabilities().getReportsAccess());
+            if (kind.getRole() == KindRole.KIND_ROLE_ACCESS_CONTROL) {
+                assertThat(access(entity)).as(label(entity)).isEqualTo("COMPLETE []");
+            }
+            // Every control an entity names is an entity of the same pass.
+            assertThat(entity.getAccess().getControlsList()).as(label(entity)).allSatisfy(control -> {
+                assertThat(sent).containsKey(control.getKind() + " " + control.getNativeId());
+                assertThat(kinds.get(control.getKind()).getRole()).isEqualTo(KindRole.KIND_ROLE_ACCESS_CONTROL);
+            });
+        });
+        for (String principal : List.of("group g1", "group_member group:g1/member/m1", "user abc", "user m1")) {
+            assertThat(sent.get(principal).hasAccess()).as(principal).isFalse();
+        }
+    }
+
+    @Test
+    void aRefusedSecurityRouteMarksItsOwnerUnavailableAndTheSecurityKindsNotListed() {
+        fake.stub("/wiki/api/v2/spaces/100/role-assignments", new FakeConfluenceServer.Stub(403,
+                "{\"message\":\"not allowed\"}", Map.of()));
+        fake.stub("/wiki/api/v2/pages/201/permissions", new FakeConfluenceServer.Stub(403,
+                "{\"message\":\"not allowed\"}", Map.of()));
+
+        PassRecorder.Pass pass = pass(request().setIncludeSecurity(true));
+
+        Map<String, Entity> sent = byLabel(pass);
+        assertThat(access(sent.get("space_access space:100/access"))).isEqualTo("UNAVAILABLE []");
+        assertThat(access(sent.get("space 100"))).isEqualTo("UNAVAILABLE [space_access space:100/access]");
+        assertThat(access(sent.get("restriction_state page:201/restriction-state"))).isEqualTo("UNAVAILABLE []");
+        assertThat(access(sent.get("page 201")))
+                .isEqualTo("UNAVAILABLE [access_chain page:201/access, space_access space:100/access]");
+        assertThat(access(sent.get("page 200")))
+                .isEqualTo("COMPLETE [access_chain page:200/access, space_access space:100/access]");
+        assertThat(spaceMarker(pass, "100").getEnumeratedKindsList())
+                .containsExactlyInAnyOrderElementsOf(join(SWEPT_CONTENT, SWEPT_TREE, SWEPT_DATABASE_DATA));
+        assertThat(pass.completed()).isNotNull();
+    }
+
+    @Test
+    void aPassWithoutSecurityReadsNoSecurityRouteAndSendsNoAccess() {
+        PassRecorder.Pass pass = pass(request());
+
+        assertThat(fake.requests()).extracting(FakeConfluenceServer.RecordedRequest::path)
+                .noneMatch(path -> path.endsWith("/permissions") || path.endsWith("/restriction-state")
+                        || path.endsWith("/ancestors") || path.endsWith("/role-assignments"));
+        assertThat(pass.entities()).allSatisfy(entity -> assertThat(entity.hasAccess()).as(label(entity)).isFalse());
+        assertThat(pass.entities()).extracting(entity -> entity.getRef().getKind())
+                .doesNotContainAnyElementsOf(SWEPT_SECURITY)
+                .contains("space", "page", "comment", "attachment", "whiteboard", "database_entry");
+        // The directory's groups, their members and those users are content of the connection.
+        assertThat(pass.entities()).extracting(ConfluenceExtractTest::label)
+                .contains("group g1", "group_member group:g1/member/m1", "user m1")
+                .doesNotContain("user abc");
+        assertThat(spaceMarker(pass, "100").getEnumeratedKindsList())
+                .containsExactlyInAnyOrderElementsOf(join(SWEPT_CONTENT, SWEPT_TREE, SWEPT_DATABASE_DATA));
+        assertThat(pass.completed().getEntityCountsMap()).doesNotContainKeys(SWEPT_SECURITY.toArray(String[]::new));
+    }
+
+    // ======================================================================
+    // MARKERS
+    // ======================================================================
+
+    @Test
+    void theMarkersNameTheKindsListedInFullAndThePassMarkerComesLast() {
+        List<ExtractEvent> events = new ArrayList<>();
+        platform.connector().extract(request().setIncludeSecurity(true).build())
+                .forEachRemaining(response -> events.add(response.getEvent()));
+
+        List<ExtractEvent.EventCase> order = events.stream().map(ExtractEvent::getEventCase).toList();
+        assertThat(order.getLast()).isEqualTo(ExtractEvent.EventCase.PASS_COMPLETED);
+        assertThat(order.stream().filter(one -> one == ExtractEvent.EventCase.PASS_COMPLETED)).hasSize(1);
+        List<ScopeCompleted> markers = events.stream().filter(ExtractEvent::hasScopeCompleted)
+                .map(ExtractEvent::getScopeCompleted).toList();
+        assertThat(markers).hasSize(2);
+
+        ScopeCompleted space = markers.get(0);
+        assertThat(space.getScope()).isEqualTo(ref("space", "100"));
+        assertThat(space.getSnapshotId()).isNotBlank();
+        assertThat(space.getEnumeratedKindsList()).containsExactlyInAnyOrderElementsOf(
+                join(SWEPT_CONTENT, SWEPT_TREE, SWEPT_DATABASE_DATA, SWEPT_SECURITY));
+        assertThat(space.getEnumeratedKindsList()).as("a sweep lists root comments only").doesNotContain("comment");
+        assertThat(space.getEntityCountsMap()).containsOnly(
+                Map.entry("page", 2L), Map.entry("blog_post", 1L), Map.entry("comment", 2L),
+                Map.entry("attachment", 1L), Map.entry("label", 1L), Map.entry("content_property", 1L),
+                Map.entry("space_property", 1L), Map.entry("folder", 1L), Map.entry("whiteboard", 1L),
+                Map.entry("smart_link", 1L), Map.entry("database", 1L), Map.entry("database_entry", 1L),
+                Map.entry("database_field_definition", 1L), Map.entry("content_permission", 1L),
+                Map.entry("restriction_state", 6L), Map.entry("access_chain", 6L), Map.entry("space_access", 1L),
+                Map.entry("space_permission_assignment", 1L));
+        assertThat(space.getStartedAt()).isEqualTo(timestamp(PASS_START));
+        assertThat(space.getCompletedAt()).isEqualTo(timestamp(PASS_START));
+
+        ScopeCompleted connection = markers.get(1);
+        assertThat(connection.hasScope()).isFalse();
+        assertThat(connection.getEnumeratedKindsList()).containsExactly("space");
+        assertThat(connection.getEntityCountsMap()).containsOnly(Map.entry("space", 1L), Map.entry("group", 1L),
+                Map.entry("group_member", 1L), Map.entry("user", 2L));
+        // Everything of a scope is sent before its marker.
+        int spaceMarkerAt = order.indexOf(ExtractEvent.EventCase.SCOPE_COMPLETED);
+        assertThat(events.subList(spaceMarkerAt, events.size()).stream().filter(ExtractEvent::hasChange)
+                .map(event -> event.getChange().getEntity())).noneMatch(Entity::hasScope);
+
+        var completed = events.getLast().getPassCompleted();
+        assertThat(completed.getFull()).isTrue();
+        assertThat(completed.getCursorsList()).containsExactly(cursor("100", PASS_CURSOR));
+        assertThat(completed.getStartedAt()).isEqualTo(timestamp(PASS_START));
+        assertThat(completed.getCompletedAt()).isEqualTo(timestamp(PASS_START));
+        Map<String, Long> totals = new LinkedHashMap<>(space.getEntityCountsMap());
+        totals.putAll(connection.getEntityCountsMap());
+        assertThat(completed.getEntityCountsMap()).isEqualTo(totals);
+        assertThat(completed.getErrors()).isZero();
+    }
+
+    @Test
+    void aTreeRouteThatIsNotServedLeavesTheTreeAndTheSecurityKindsNotListed() {
+        fake.stub("/wiki/api/v2/whiteboards/w1/direct-children", new FakeConfluenceServer.Stub(404, "{}", Map.of()));
+
+        PassRecorder.Pass pass = pass(request().setIncludeSecurity(true));
+
+        assertThat(spaceMarker(pass, "100").getEnumeratedKindsList())
+                .containsExactlyInAnyOrderElementsOf(SWEPT_CONTENT);
+        assertThat(byLabel(pass)).containsKeys("whiteboard w1", "database d1", "access_chain page:200/access");
+    }
+
+    @Test
+    void aDatabaseRouteThatIsNotServedLeavesOnlyTheDatabaseRecordsNotListed() {
+        fake.stub("/wiki/api/v2/databases/d1/entries", new FakeConfluenceServer.Stub(404, "{}", Map.of()));
+
+        PassRecorder.Pass pass = pass(request().setIncludeSecurity(true));
+
+        assertThat(spaceMarker(pass, "100").getEnumeratedKindsList())
+                .containsExactlyInAnyOrderElementsOf(join(SWEPT_CONTENT, SWEPT_TREE, SWEPT_SECURITY));
+        assertThat(byLabel(pass)).containsKey("database_field_definition database:d1/field/fld1")
+                .doesNotContainKey("database_entry database:d1/entry/row1");
+    }
+
+    @Test
+    void aPassOfSomeKindsSendsCountsAndListsOnlyThose() {
+        PassRecorder.Pass pass = pass(request().setIncludeSecurity(true)
+                .addKinds("page").addKinds("comment").addKinds("user"));
+
+        assertThat(pass.entities()).extracting(ConfluenceExtractTest::label).containsExactlyInAnyOrder(
+                "page 200", "page 201", "comment c1", "comment c2", "user abc", "user m1");
+        ScopeCompleted space = spaceMarker(pass, "100");
+        assertThat(space.getEnumeratedKindsList()).containsExactly("page");
+        assertThat(space.getEntityCountsMap()).containsOnly(Map.entry("page", 2L), Map.entry("comment", 2L));
+        ScopeCompleted connection = connectionMarker(pass);
+        assertThat(connection.getEnumeratedKindsList()).as("the spaces were not sent").isEmpty();
+        assertThat(connection.getEntityCountsMap()).containsOnly(Map.entry("user", 2L));
+        assertThat(pass.completed().getEntityCountsMap()).containsOnly(Map.entry("page", 2L),
+                Map.entry("comment", 2L), Map.entry("user", 2L));
+        assertThat(pass.completed().getCursorsList()).containsExactly(cursor("100", PASS_CURSOR));
+    }
+
+    // ======================================================================
+    // WHICH SPACES
+    // ======================================================================
+
+    @Test
+    void aPassCoversTheSpacesTheRequestNamesAndListsTheSpacesOnlyWhenItNamesNone() {
+        spaces.add(new String[] {"101", "OPS", "Operations"});
+
+        PassRecorder.Pass all = pass(request());
+        assertThat(all.scopes()).extracting(marker -> marker.getScope().getNativeId())
+                .containsExactly("100", "101", "");
+        assertThat(connectionMarker(all).getEnumeratedKindsList()).containsExactly("space");
+        assertThat(all.completed().getCursorsList())
+                .containsExactly(cursor("100", PASS_CURSOR), cursor("101", PASS_CURSOR));
+
+        PassRecorder.Pass byRef = pass(request().addScope(ref("space", "101")));
+        assertThat(byRef.scopes()).extracting(marker -> marker.getScope().getNativeId()).containsExactly("101", "");
+        assertThat(connectionMarker(byRef).getEnumeratedKindsList()).isEmpty();
+        assertThat(byRef.entities()).filteredOn(entity -> entity.getRef().getKind().equals("space"))
+                .extracting(entity -> entity.getRef().getNativeId()).containsExactly("101");
+        assertThat(byRef.completed().getCursorsList()).containsExactly(cursor("101", PASS_CURSOR));
+
+        PassRecorder.Pass byKey = pass(request()
+                .setOptions(Any.pack(ExtractOptions.newBuilder().addSpaceKeys("ENG").build())));
+        assertThat(byKey.scopes()).extracting(marker -> marker.getScope().getNativeId()).containsExactly("100", "");
+        assertThat(connectionMarker(byKey).getEnumeratedKindsList()).isEmpty();
+
+        PassRecorder.Pass both = pass(request().addScope(ref("space", "101"))
+                .setOptions(Any.pack(ExtractOptions.newBuilder().addSpaceKeys("ENG").build())));
+        assertThat(both.scopes()).extracting(marker -> marker.getScope().getNativeId())
+                .containsExactlyInAnyOrder("100", "101", "");
+    }
+
+    @Test
+    void aConnectionOfSomeSpacesCoversThoseAndListsThemInFull() {
+        spaces.add(new String[] {"101", "OPS", "Operations"});
+        String narrow = platform.connect(settings().addSpaceKeys("OPS").build(), "token-123").getConnectionId();
+
+        PassRecorder.Pass pass = recorder.record(narrow, platform.connector().extract(
+                ExtractRequest.newBuilder().setConnection(platform.context(narrow)).build()));
+
+        assertThat(pass.scopes()).extracting(marker -> marker.getScope().getNativeId()).containsExactly("101", "");
+        assertThat(connectionMarker(pass).getEnumeratedKindsList()).containsExactly("space");
+        assertThat(pass.entities()).allSatisfy(entity ->
+                assertThat(entity.getRef().getConnectionId()).isEqualTo(narrow));
+    }
+
+    @Test
+    void aSpaceThatConfluenceDoesNotReturnFailsThePassBeforeAnythingIsSent() {
+        assertThat(code(request().addScope(ref("space", "999")))).isEqualTo(Status.Code.NOT_FOUND);
+        assertThat(code(request().setOptions(Any.pack(ExtractOptions.newBuilder().addSpaceKeys("NOPE").build()))))
+                .isEqualTo(Status.Code.NOT_FOUND);
+        assertThat(fake.requests()).extracting(FakeConfluenceServer.RecordedRequest::path).containsOnly(SPACES);
+    }
+
+    // ======================================================================
+    // CURSORS
+    // ======================================================================
+
+    @Test
+    void aPassFromItsCursorsSendsWhatChangedAndListsNoContentKindInFull() {
+        spaces.add(new String[] {"101", "OPS", "Operations"});
+        PassRecorder.Pass first = pass(request());
+        assertThat(first.completed().getFull()).isTrue();
+
+        Instant later = PASS_START.plus(Duration.ofHours(1));
+        now.set(later);
+        addPage("202", "New", PASS_START.plus(Duration.ofMinutes(30)));
+        PassRecorder.Pass second = pass(request().addAllSince(first.completed().getCursorsList()));
+
+        assertThat(second.completed().getFull()).isFalse();
+        assertThat(second.changes()).isNotEmpty().allSatisfy(change -> {
+            assertThat(change.getSource()).isEqualTo(ChangeSource.CHANGE_SOURCE_INCREMENTAL);
+            assertThat(change.getCursor()).isEqualTo(PASS_CURSOR);
+        });
+        assertThat(second.entities()).extracting(ConfluenceExtractTest::label)
+                .contains("page 202", "space 100", "space 101").doesNotContain("page 200", "page 201", "comment c1");
+        assertThat(fake.requestsTo(PAGES)).anySatisfy(request ->
+                assertThat(request.query()).contains("sort=-modified-date"));
+        assertThat(spaceMarker(second, "100").getEnumeratedKindsList()).isEmpty();
+        assertThat(spaceMarker(second, "101").getEnumeratedKindsList()).isEmpty();
+        assertThat(spaceMarker(second, "100").getEntityCountsMap()).containsEntry("page", 1L);
+        assertThat(connectionMarker(second).getEnumeratedKindsList()).containsExactly("space");
+        String resumed = later.minus(ConfluenceCrawler.CURSOR_OVERLAP).toString();
+        assertThat(second.completed().getCursorsList())
+                .containsExactly(cursor("100", resumed), cursor("101", resumed));
+        assertThat(second.written()).as("the new page is the one new row").isEqualTo(1);
+        assertThat(second.deleted()).isEmpty();
+        assertThat(checkpoint()).containsExactlyInAnyOrder(cursor("100", resumed), cursor("101", resumed));
+    }
+
+    @Test
+    void aSpaceWithNoCursorIsSweptInFullBesideTheSpacesReadFromTheirs() {
+        PassRecorder.Pass first = pass(request());
+        spaces.add(new String[] {"101", "OPS", "Operations"});
+        Instant later = PASS_START.plus(Duration.ofHours(1));
+        now.set(later);
+
+        PassRecorder.Pass second = pass(request().addAllSince(first.completed().getCursorsList()));
+
+        assertThat(second.completed().getFull()).isFalse();
+        assertThat(spaceMarker(second, "100").getEnumeratedKindsList()).isEmpty();
+        assertThat(spaceMarker(second, "101").getEnumeratedKindsList())
+                .containsExactlyInAnyOrderElementsOf(join(SWEPT_CONTENT, SWEPT_TREE, SWEPT_DATABASE_DATA));
+        assertThat(connectionMarker(second).getEnumeratedKindsList()).containsExactly("space");
+        String resumed = later.minus(ConfluenceCrawler.CURSOR_OVERLAP).toString();
+        assertThat(second.completed().getCursorsList())
+                .containsExactlyInAnyOrder(cursor("100", resumed), cursor("101", resumed));
+        assertThat(second.changes()).filteredOn(change -> change.getEntity().getRef().getNativeId().equals("101"))
+                .singleElement().satisfies(change ->
+                        assertThat(change.getSource()).isEqualTo(ChangeSource.CHANGE_SOURCE_CRAWL));
+        assertThat(second.changes()).filteredOn(change -> change.getEntity().getRef().getNativeId().equals("100"))
+                .singleElement().satisfies(change ->
+                        assertThat(change.getSource()).isEqualTo(ChangeSource.CHANGE_SOURCE_INCREMENTAL));
+    }
+
+    @Test
+    void oneCursorWithNoScopeIsTheCursorOfEverySpace() {
+        spaces.add(new String[] {"101", "OPS", "Operations"});
+
+        PassRecorder.Pass pass = pass(request().addSince(ScopeCursor.newBuilder().setCursor(PASS_CURSOR)));
+
+        assertThat(pass.completed().getFull()).isFalse();
+        assertThat(pass.changes()).allSatisfy(change ->
+                assertThat(change.getSource()).isEqualTo(ChangeSource.CHANGE_SOURCE_INCREMENTAL));
+        assertThat(pass.scopes()).filteredOn(ScopeCompleted::hasScope)
+                .allSatisfy(marker -> assertThat(marker.getEnumeratedKindsList()).isEmpty());
+        assertThat(pass.completed().getCursorsList()).extracting(one -> one.getScope().getNativeId())
+                .containsExactly("100", "101");
+    }
+
+    // ======================================================================
+    // PARTIAL ENVELOPES
+    // ======================================================================
+
+    @Test
+    void aMetadataOnlyPassSendsEveryEntityPartialAndNoBody() throws Exception {
+        PassRecorder.Pass pass = pass(request().setMetadataOnly(true));
+
+        assertThat(pass.entities()).isNotEmpty().allSatisfy(entity ->
+                assertThat(entity.getPartial()).as(label(entity)).isTrue());
+        Map<String, Entity> sent = byLabel(pass);
+        Page page = sent.get("page 200").getPayload().unpack(Page.class);
+        assertThat(page.hasBody()).isFalse();
+        assertThat(page.getTitle()).isEqualTo("Design Doc");
+        assertThat(sent.get("comment c1").getPayload().unpack(Comment.class).hasBody()).isFalse();
+        assertThat(sent.get("attachment a1").getContent().getSizeBytes()).isEqualTo(12345);
+    }
+
+    @Test
+    void aPassInAnotherBodyFormatThanTheConnectionsMarksTheEntitiesWithABodyPartial() {
+        PassRecorder.Pass pass = pass(request().setOptions(Any.pack(ExtractOptions.newBuilder()
+                .setBodyFormat(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT).build())));
+
+        assertThat(fake.requestsTo(PAGES).getFirst().params()).containsEntry("body-format", "atlas_doc_format");
+        Map<String, Entity> sent = byLabel(pass);
+        assertThat(sent.get("page 200").getPartial()).isTrue();
+        assertThat(sent.get("comment c1").getPartial()).isTrue();
+        assertThat(sent.get("attachment a1").getPartial()).isFalse();
+        assertThat(sent.get("space 100").getPartial()).isFalse();
+
+        PassRecorder.Pass own = pass(request().setOptions(Any.pack(ExtractOptions.newBuilder()
+                .setBodyFormat(BodyFormat.BODY_FORMAT_STORAGE_XHTML).build())));
+        assertThat(own.entities()).allSatisfy(entity -> assertThat(entity.getPartial()).isFalse());
+    }
+
+    // ======================================================================
+    // REFUSALS
+    // ======================================================================
+
+    @Test
+    void aRequestTheConnectorCannotRunIsRefusedBeforeAnyRequest() {
+        EntityRef space = ref("space", "100");
+        List<ExtractRequest.Builder> invalid = List.of(
+                request().addKinds("task"),
+                request().addKinds("no_such_kind"),
+                request().addSince(ScopeCursor.newBuilder().setScope(space).setCursor("not-a-time")),
+                request().addSince(ScopeCursor.newBuilder().setScope(ref("page", "200")).setCursor(PASS_CURSOR)),
+                request().addScope(ref("page", "200")),
+                request().addScope(space.toBuilder().setConnectionId("another-connection")),
+                request().addScope(space.toBuilder().setConnectorId("microsoft")),
+                request().addScope(space.toBuilder().clearNativeId()),
+                request().setOptions(Any.pack(DiscoverOptions.getDefaultInstance())),
+                request().setOptions(Any.pack(ExtractOptions.newBuilder()
+                        .setBodyFormat(BodyFormat.BODY_FORMAT_RENDERED_XHTML).build())),
+                request().setOnExpiredCursorValue(99),
+                request().setConnection(ConnectionContext.getDefaultInstance()));
+        for (ExtractRequest.Builder request : invalid) {
+            assertThat(code(request)).as(request.toString()).isEqualTo(Status.Code.INVALID_ARGUMENT);
+        }
+        assertThat(fake.requests()).isEmpty();
+    }
+
+    @Test
+    void aContentRouteConfluenceRefusesFailsThePassWithNoPassMarker() {
+        fake.stub(BLOG_POSTS, new FakeConfluenceServer.Stub(403, "{\"message\":\"not allowed\"}", Map.of()));
+        List<ExtractEvent> events = new ArrayList<>();
+        Iterator<ai.pipestream.integration.v1.ExtractResponse> stream = platform.connector().extract(request().build());
+
+        assertThatThrownBy(() -> stream.forEachRemaining(response -> events.add(response.getEvent())))
+                .isInstanceOfSatisfying(StatusRuntimeException.class, e -> {
+                    assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.PERMISSION_DENIED);
+                    assertThat(e.getStatus().getDescription()).contains("403").doesNotContain("token-123");
+                });
+        assertThat(events).noneMatch(ExtractEvent::hasPassCompleted);
+        assertThat(events).noneMatch(ExtractEvent::hasScopeCompleted);
+    }
+
+    // ======================================================================
+    // THROUGH THE LEDGER
+    // ======================================================================
+
+    @Test
+    void theLedgerHoldsTheSiteAfterOnePassAndASecondPassWritesNothing() {
+        PassRecorder.Pass first = pass(request().setIncludeSecurity(true));
+
+        assertThat(first.written()).isEqualTo(35);
+        assertThat(first.replayed()).isZero();
+        assertThat(first.deleted()).isEmpty();
+        assertThat(live("page")).containsExactlyInAnyOrder("200", "201");
+        assertThat(live("space")).containsExactly("100");
+        assertThat(platform.ledger().listAssets(ListAssetsRequest.newBuilder().setConnectionId(connectionId)
+                .setScope(ref("space", "100")).setPageSize(100).build()).getAssetsCount())
+                .as("every row of the space carries it as its scope").isEqualTo(30);
+        assertThat(platform.ledger().listAssets(ListAssetsRequest.newBuilder().setConnectionId(connectionId)
+                .setAccessControl(ref("access_chain", "page:200/access")).setPageSize(100).build())
+                .getAssetsList()).extracting(asset -> asset.getRef().getKind() + " " + asset.getRef().getNativeId())
+                .containsExactlyInAnyOrder("page 200", "comment c1", "comment c2", "attachment a1",
+                        "label page:200/label/l1", "content_property p1");
+        assertThat(checkpoint()).containsExactly(cursor("100", PASS_CURSOR));
+
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        PassRecorder.Pass second = pass(request().setIncludeSecurity(true));
+
+        assertThat(second.changes()).hasSize(35);
+        assertThat(second.written()).isZero();
+        assertThat(second.replayed()).isEqualTo(35);
+        assertThat(second.accessWritten()).isZero();
+        assertThat(second.deleted()).isEmpty();
+    }
+
+    @Test
+    void aFullPassDeletesWhatASpaceNoLongerListsAndWritesOnlyWhatChanged() {
+        pass(request().setIncludeSecurity(true));
+
+        // The child page is gone; the first page has a new title and is no longer restricted.
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        fake.stub(PAGES, ConfluenceFixtures.pageListJson(null,
+                ConfluenceFixtures.pageJson("200", "100", "Design Doc v2", T2.plus(Duration.ofDays(20)).toString())));
+        fake.stub("/wiki/api/v2/pages/200/restriction-state", "{\"state\":\"OPEN\"}");
+        PassRecorder.Pass second = pass(request().setIncludeSecurity(true));
+
+        assertThat(second.deleted()).extracting(gone -> gone.getKind() + " " + gone.getNativeId())
+                .containsExactlyInAnyOrder("page 201", "restriction_state page:201/restriction-state",
+                        "access_chain page:201/access");
+        assertThat(status("page", "201")).isEqualTo(AssetStatus.ASSET_STATUS_DELETED);
+        assertThat(live("page")).containsExactly("200");
+        assertThat(second.written()).as("the page, its restriction state and its access chain").isEqualTo(3);
+        assertThat(platform.ledger().getAsset(GetAssetRequest.newBuilder().setRef(ref("page", "200")).build())
+                .getAsset().getTitle()).isEqualTo("Design Doc v2");
+        assertThat(status("comment", "c1")).isNotEqualTo(AssetStatus.ASSET_STATUS_DELETED);
+
+        // A pass of the pages alone reconciles the pages alone.
+        now.set(PASS_START.plus(Duration.ofHours(2)));
+        fake.stub(PAGES, ConfluenceFixtures.pageListJson(null));
+        PassRecorder.Pass third = pass(request().addKinds("page"));
+        assertThat(third.deleted()).extracting(EntityRef::getKind).contains("page");
+        assertThat(live("page")).isEmpty();
+        assertThat(live("blog_post")).containsExactly("300");
+        assertThat(live("space")).containsExactly("100");
+    }
+
+    // ======================================================================
+    // HELPERS
+    // ======================================================================
+
+    /** One ENG space with two pages, a blog post, a tree under the first page, permissions and principals. */
+    private void stubSite() {
+        spaces.add(new String[] {"100", "ENG", "Engineering"});
+        fake.intercept(request -> {
+            if (request.path().equals(SPACES)) {
+                List<String> ids = named(request.params().get("ids"));
+                List<String> keys = named(request.params().get("keys"));
+                return FakeConfluenceServer.Stub.json(ConfluenceFixtures.spaceListJson(null, spaces.stream()
+                        .filter(space -> ids.isEmpty() && keys.isEmpty() || ids.contains(space[0])
+                                || keys.contains(space[1]))
+                        .map(space -> ConfluenceFixtures.spaceJson(space[0], space[1], space[2]))
+                        .toArray(String[]::new)));
+            }
+            boolean list = request.path().equals(PAGES) || request.path().equals(BLOG_POSTS);
+            boolean properties = request.path().startsWith(SPACES + "/") && request.path().endsWith("/properties");
+            if (list && !"100".equals(request.params().get("space-id"))
+                    || properties && !request.path().equals(SPACES + "/100/properties")) {
+                return FakeConfluenceServer.Stub.json(ConfluenceFixtures.emptyListJson());
+            }
+            return null;
+        });
+        fake.stub(SPACES + "/100/properties", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.spacePropertyJson("sp1", "custom-theme", "\"blue\"")));
+        fake.stub(SPACES + "/100/permissions", ConfluenceFixtures.listJson(null, "",
+                "{\"id\":\"sp-1\",\"principal\":{\"type\":\"group\",\"id\":\"g1\"},"
+                        + "\"operation\":{\"key\":\"read\",\"targetType\":\"space\"}}"));
+        fake.stub(PAGES, ConfluenceFixtures.pageListJson(null,
+                ConfluenceFixtures.pageJson("200", "100", "Design Doc", T2.toString()), childPage()));
+        fake.stub(PAGES + "/200/footer-comments", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.footerCommentJson("c1", "200")));
+        fake.stub(PAGES + "/200/inline-comments", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.inlineCommentJson("c2", "200")));
+        fake.stub(PAGES + "/200/attachments", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.attachmentJson("a1", "200")));
+        fake.stub(PAGES + "/200/labels", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.labelJson("l1", "design")));
+        fake.stub(PAGES + "/200/properties", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.propertyJson("p1", "editor", "\"v2\"")));
+        fake.stub(PAGES + "/200/restriction-state", "{\"state\":\"VIEW_RESTRICTED\"}");
+        fake.stub(PAGES + "/200/permissions", ConfluenceFixtures.listJson(null, "",
+                "{\"operation\":\"read\",\"principal\":{\"principalType\":\"user\",\"principalId\":\"abc\"}}"));
+        fake.stub(BLOG_POSTS, ConfluenceFixtures.blogPostListJson(null,
+                ConfluenceFixtures.blogPostJson("300", "100", "Release notes", T1.toString())));
+        stubEmptyChildren("pages/201");
+        stubEmptyChildren("blogposts/300");
+        // Under the first page: a folder holding a whiteboard and a Smart Link, and a database.
+        fake.stub(PAGES + "/200/direct-children", ConfluenceFixtures.listJson(null, "",
+                "{\"id\":\"f1\",\"type\":\"folder\",\"title\":\"Folder\",\"status\":\"current\"}",
+                "{\"id\":\"d1\",\"type\":\"database\",\"title\":\"Tracker\",\"status\":\"current\"}"));
+        fake.stub("/wiki/api/v2/folders/f1", "{\"id\":\"f1\",\"type\":\"folder\",\"title\":\"Folder\","
+                + "\"spaceId\":\"100\",\"status\":\"current\",\"parentId\":\"200\",\"parentType\":\"page\"}");
+        fake.stub("/wiki/api/v2/folders/f1/direct-children", ConfluenceFixtures.listJson(null, "",
+                "{\"id\":\"w1\",\"type\":\"whiteboard\",\"title\":\"Board\",\"status\":\"current\"}",
+                "{\"id\":\"e1\",\"type\":\"embed\",\"title\":\"Link\",\"status\":\"current\"}"));
+        fake.stub("/wiki/api/v2/whiteboards/w1", "{\"id\":\"w1\",\"type\":\"whiteboard\",\"title\":\"Board\","
+                + "\"spaceId\":\"100\",\"status\":\"current\",\"parentId\":\"f1\",\"parentType\":\"folder\"}");
+        fake.stub("/wiki/api/v2/embeds/e1", "{\"id\":\"e1\",\"type\":\"embed\",\"title\":\"Link\","
+                + "\"spaceId\":\"100\",\"status\":\"current\",\"embedUrl\":\"https://x\","
+                + "\"parentId\":\"f1\",\"parentType\":\"folder\"}");
+        fake.stub("/wiki/api/v2/databases/d1", "{\"id\":\"d1\",\"type\":\"database\",\"title\":\"Tracker\","
+                + "\"spaceId\":\"100\",\"status\":\"current\",\"parentId\":\"200\",\"parentType\":\"page\"}");
+        fake.stub("/wiki/api/v2/databases/d1/fields", ConfluenceFixtures.listJson(null, "",
+                "{\"id\":\"fld1\",\"name\":\"Done\",\"type\":\"checkbox\"}"));
+        fake.stub("/wiki/api/v2/databases/d1/entries", ConfluenceFixtures.listJson(null, "",
+                "{\"id\":\"row1\",\"databaseId\":\"d1\",\"values\":{\"fld1\":{\"type\":\"checkbox\","
+                        + "\"value\":true}}}"));
+        for (String leaf : List.of("whiteboards/w1", "embeds/e1", "databases/d1")) {
+            fake.stub("/wiki/api/v2/" + leaf + "/direct-children", ConfluenceFixtures.emptyListJson());
+        }
+        // The directory lists one group; the page's permission names a user outside it.
+        fake.stub("/wiki/rest/api/group", "{\"results\":[{\"type\":\"group\",\"name\":\"staff\",\"id\":\"g1\"}],"
+                + "\"start\":0,\"limit\":25,\"size\":1}");
+        fake.stub("/wiki/rest/api/group/g1/membersByGroupId", "{\"results\":[{\"accountId\":\"m1\","
+                + "\"accountType\":\"atlassian\",\"email\":\"m1@example.com\",\"displayName\":\"M\"}]}");
+        fake.stub("/wiki/rest/api/user?accountId=abc&expand=operations", "{\"accountId\":\"abc\","
+                + "\"accountType\":\"atlassian\",\"email\":\"abc@example.com\",\"displayName\":\"A\"}");
+        fake.stub("/wiki/rest/api/user?accountId=m1&expand=operations", "{\"accountId\":\"m1\","
+                + "\"accountType\":\"atlassian\",\"email\":\"m1@example.com\",\"displayName\":\"M\"}");
+    }
+
+    private static String childPage() {
+        return ConfluenceFixtures.pageJson("201", "100", "Child", T1.toString())
+                .replace("\"parentId\": null", "\"parentId\": \"200\"");
+    }
+
+    /** Puts one more page first in the ENG page list, with nothing under it. */
+    private void addPage(String id, String title, Instant modified) {
+        fake.stub(PAGES, ConfluenceFixtures.pageListJson(null,
+                ConfluenceFixtures.pageJson(id, "100", title, modified.toString()),
+                ConfluenceFixtures.pageJson("200", "100", "Design Doc", T2.toString()), childPage()));
+        stubEmptyChildren("pages/" + id);
+    }
+
+    private void stubEmptyChildren(String owner) {
+        for (String sub : List.of("footer-comments", "inline-comments", "attachments", "labels", "properties",
+                "direct-children")) {
+            fake.stub("/wiki/api/v2/" + owner + "/" + sub, ConfluenceFixtures.emptyListJson());
+        }
+    }
+
+    private static List<String> named(String commaSeparated) {
+        return commaSeparated == null || commaSeparated.isEmpty() ? List.of()
+                : Arrays.asList(commaSeparated.split(","));
+    }
+
+    private ConnectorSettings.Builder settings() {
+        return ConnectorSettings.newBuilder().setBaseUrl(fake.baseUrl()).setEmail("bot@pipestream.ai");
+    }
+
+    /** An Extract request of the test's connection, with the context the catalog resolves. */
+    private ExtractRequest.Builder request() {
+        return ExtractRequest.newBuilder().setConnection(platform.context(connectionId));
+    }
+
+    /** Runs one pass and records it in the ledger. */
+    private PassRecorder.Pass pass(ExtractRequest.Builder request) {
+        return recorder.record(connectionId, platform.connector().extract(request.build()));
+    }
+
+    private Status.Code code(ExtractRequest.Builder request) {
+        try {
+            platform.connector().extract(request.build()).forEachRemaining(event -> {
+            });
+        } catch (StatusRuntimeException e) {
+            return e.getStatus().getCode();
+        }
+        return Status.Code.OK;
+    }
+
+    private EntityRef ref(String kind, String nativeId) {
+        return EntityRef.newBuilder().setConnectorId("confluence").setConnectionId(connectionId)
+                .setKind(kind).setNativeId(nativeId).build();
+    }
+
+    private ScopeCursor cursor(String spaceId, String cursor) {
+        return ScopeCursor.newBuilder().setScope(ref("space", spaceId)).setCursor(cursor).build();
+    }
+
+    /** The cursors of the checkpoint the ledger holds for the connection. */
+    private List<ScopeCursor> checkpoint() {
+        return platform.ledger().getCheckpoint(GetCheckpointRequest.newBuilder()
+                .setConnectionId(connectionId).build()).getCheckpoint().getCursorsList();
+    }
+
+    /** The native ids of the rows of a kind the ledger holds that are not deleted. */
+    private List<String> live(String kind) {
+        return platform.ledger().listAssets(ListAssetsRequest.newBuilder().setConnectionId(connectionId)
+                .addKinds(kind).setPageSize(100).build()).getAssetsList().stream()
+                .filter(asset -> asset.getStatus() != AssetStatus.ASSET_STATUS_DELETED)
+                .map(asset -> asset.getRef().getNativeId()).toList();
+    }
+
+    private AssetStatus status(String kind, String nativeId) {
+        return platform.ledger().getAsset(GetAssetRequest.newBuilder().setRef(ref(kind, nativeId)).build())
+                .getAsset().getStatus();
+    }
+
+    private static ScopeCompleted spaceMarker(PassRecorder.Pass pass, String spaceId) {
+        return pass.scopes().stream().filter(marker -> marker.getScope().getNativeId().equals(spaceId))
+                .findFirst().orElseThrow(() -> new AssertionError("no marker of space " + spaceId));
+    }
+
+    private static ScopeCompleted connectionMarker(PassRecorder.Pass pass) {
+        List<ScopeCompleted> markers = pass.scopes().stream().filter(marker -> !marker.hasScope()).toList();
+        assertThat(markers).as("one connection-level marker").hasSize(1);
+        assertThat(pass.scopes().getLast()).isEqualTo(markers.getFirst());
+        return markers.getFirst();
+    }
+
+    /** The upserts of a pass by kind and native id; each is sent once. */
+    private static Map<String, Entity> byLabel(PassRecorder.Pass pass) {
+        Map<String, Entity> sent = new LinkedHashMap<>();
+        for (Entity entity : pass.entities()) {
+            assertThat(sent.put(label(entity), entity)).as(label(entity) + " is sent once").isNull();
+        }
+        return sent;
+    }
+
+    private static String label(Entity entity) {
+        return entity.getRef().getKind() + " " + entity.getRef().getNativeId();
+    }
+
+    private static String withParents(Entity entity) {
+        return label(entity) + " <- " + entity.getParentsList().stream()
+                .map(parent -> parent.getKind() + " " + parent.getNativeId()).toList();
+    }
+
+    /** An entity's access as its completeness and the controls it names. */
+    private static String access(Entity entity) {
+        assertThat(entity.hasAccess()).as(label(entity) + " has access").isTrue();
+        assertThat(entity.getAccess().getAllOfCount()).isZero();
+        String completeness = entity.getAccess().getCompleteness() == AclCompleteness.ACL_COMPLETENESS_COMPLETE
+                ? "COMPLETE" : entity.getAccess().getCompleteness() == AclCompleteness.ACL_COMPLETENESS_UNAVAILABLE
+                        ? "UNAVAILABLE" : "UNSPECIFIED";
+        return completeness + " " + entity.getAccess().getControlsList().stream()
+                .map(control -> control.getKind() + " " + control.getNativeId()).toList();
+    }
+
+    @SafeVarargs
+    private static List<String> join(List<String>... lists) {
+        List<String> all = new ArrayList<>();
+        for (List<String> one : lists) {
+            all.addAll(one);
+        }
+        return all;
+    }
+
+    private static Timestamp timestamp(Instant instant) {
+        return Timestamp.newBuilder().setSeconds(instant.getEpochSecond()).setNanos(instant.getNano()).build();
+    }
+
+}

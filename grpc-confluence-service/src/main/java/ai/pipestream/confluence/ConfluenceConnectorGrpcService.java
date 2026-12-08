@@ -4,6 +4,7 @@ import ai.pipestream.confluence.v1.BodyFormat;
 import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.confluence.v1.DiscoverOptions;
+import ai.pipestream.confluence.v1.ExtractOptions;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.SpaceStatus;
 import ai.pipestream.confluence.v1.SpaceType;
@@ -16,6 +17,9 @@ import ai.pipestream.integration.v1.DiscoverRequest;
 import ai.pipestream.integration.v1.DiscoverResponse;
 import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityRef;
+import ai.pipestream.integration.v1.ExpiredCursorPolicy;
+import ai.pipestream.integration.v1.ExtractRequest;
+import ai.pipestream.integration.v1.ExtractResponse;
 import ai.pipestream.integration.v1.ProbeRequest;
 import ai.pipestream.integration.v1.ProbeResponse;
 import com.google.protobuf.Any;
@@ -23,6 +27,7 @@ import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
 import io.grpc.Status;
+import io.grpc.stub.ServerCallStreamObserver;
 import io.grpc.stub.StreamObserver;
 import java.io.IOException;
 import java.net.URI;
@@ -45,8 +50,8 @@ import tools.jackson.databind.JsonNode;
 /**
  * The connector platform's {@code ConnectorService} for Confluence Cloud.
  * Every call reads the site a {@code ConnectionContext} names with the
- * settings and secrets it carries. Describe, Probe and Discover are served;
- * the other calls answer UNIMPLEMENTED.
+ * settings and secrets it carries. Describe, Probe, Discover and Extract are
+ * served; the other calls answer UNIMPLEMENTED.
  */
 public final class ConfluenceConnectorGrpcService extends ConnectorServiceGrpc.ConnectorServiceImplBase
         implements AutoCloseable {
@@ -121,7 +126,7 @@ public final class ConfluenceConnectorGrpcService extends ConnectorServiceGrpc.C
             observer.onNext(response.build());
             observer.onCompleted();
         } catch (Throwable t) {
-            observer.onError(ConfluenceGrpcService.Failure.of(t).toException());
+            observer.onError(ConnectorErrors.of(t));
         }
     }
 
@@ -158,7 +163,27 @@ public final class ConfluenceConnectorGrpcService extends ConnectorServiceGrpc.C
             }, () -> cap > 0 && sent[0] >= cap);
             observer.onCompleted();
         } catch (Throwable t) {
-            observer.onError(ConfluenceGrpcService.Failure.of(t).toException());
+            observer.onError(ConnectorErrors.of(t));
+        }
+    }
+
+    @Override
+    public void extract(ExtractRequest request, StreamObserver<ExtractResponse> observer) {
+        try {
+            ExtractOptions options = request.hasOptions()
+                    ? unpack(request.getOptions(), ExtractOptions.class, "options")
+                    : ExtractOptions.getDefaultInstance();
+            if (request.getOnExpiredCursor() == ExpiredCursorPolicy.UNRECOGNIZED) {
+                throw invalid("on_expired_cursor is a value this connector does not know");
+            }
+            Site site = site(request.getConnection());
+            BooleanSupplier cancelled = observer instanceof ServerCallStreamObserver<ExtractResponse> call
+                    ? call::isCancelled : () -> false;
+            new ConfluenceExtract(site.config, site.client, clock, limits.crawlWorkers()).run(request, options,
+                    event -> observer.onNext(ExtractResponse.newBuilder().setEvent(event).build()), cancelled);
+            observer.onCompleted();
+        } catch (Throwable t) {
+            observer.onError(ConnectorErrors.of(t));
         }
     }
 

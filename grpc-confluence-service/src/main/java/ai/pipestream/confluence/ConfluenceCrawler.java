@@ -146,6 +146,9 @@ public final class ConfluenceCrawler {
     /** The most ancestors one {@code ancestors} read returns. */
     private static final int ANCESTORS_LIMIT = 250;
 
+    /** Where the records the running step emits sit; unbound outside a space. */
+    private static final ScopedValue<ChangeSink.Origin> ORIGIN = ScopedValue.newInstance();
+
     private final ConfluenceConnectorConfig config;
     private final ConfluenceClient client;
     private final ConfluenceMapper mapper;
@@ -165,6 +168,8 @@ public final class ConfluenceCrawler {
     private volatile ContentInventory inventory;
     /** The listings of the running pass for {@link #inventory}; {@code null} without one. */
     private volatile ContentInventory.Pass pass;
+    /** Whether passes read permissions and restrictions. */
+    private volatile boolean security = true;
 
     /** The restriction state and direct permissions of one owner, and whether both were read in full. */
     private record OwnerRead(RestrictionState state, List<ContentPermission> permissions, boolean complete) {
@@ -246,6 +251,15 @@ public final class ConfluenceCrawler {
      */
     void reconcileWith(ContentInventory inventory) {
         this.inventory = Objects.requireNonNull(inventory, "inventory");
+    }
+
+    /**
+     * Makes every later pass read no permission, restriction or ancestor
+     * route and emit no security record; content records then carry no
+     * security completeness. Groups, members and users are still read.
+     */
+    void withoutSecurity() {
+        this.security = false;
     }
 
     /**
@@ -487,13 +501,15 @@ public final class ConfluenceCrawler {
             // Space properties ride along; they are one cheap call per space.
             executor.submit(() -> {
                 try {
-                    for (JsonNode node : listAll("/api/v2/spaces/" + space.getId() + "/properties",
-                            Map.of("limit", String.valueOf(config.pageSize())))) {
-                        SpaceProperty property = mapper.toSpaceProperty(node);
-                        emit(entity(property.getId()).setSpaceProperty(property).build(), source,
-                                changeCursor);
-                        count(counts, "space_property");
-                    }
+                    within(ChangeSink.Origin.ofSpace(space.getId()), () -> {
+                        for (JsonNode node : listAll("/api/v2/spaces/" + space.getId() + "/properties",
+                                Map.of("limit", String.valueOf(config.pageSize())))) {
+                            SpaceProperty property = mapper.toSpaceProperty(node);
+                            emit(entity(property.getId()).setSpaceProperty(property).build(), source,
+                                    changeCursor);
+                            count(counts, "space_property");
+                        }
+                    });
                 } catch (Throwable t) {
                     failure.compareAndSet(null, t);
                 }
@@ -605,8 +621,8 @@ public final class ConfluenceCrawler {
         if (spaces.isEmpty()) {
             return;
         }
-        Set<String> keys = new HashSet<>();
-        spaces.forEach(space -> keys.add(space.getKey()));
+        Map<String, String> keys = new java.util.HashMap<>();
+        spaces.forEach(space -> keys.put(space.getKey(), space.getId()));
         Instant sinceAt = Instant.ofEpochSecond(since.getSeconds(), since.getNanos());
         String cql = CqlChanges.query(sinceAt, searchZone(),
                 config.hasSpaceAllowlist() ? spaces.stream().map(Space::getKey).toList() : List.of());
@@ -626,14 +642,17 @@ public final class ConfluenceCrawler {
                         hits[0]++;
                         CqlHit hit = cqlHit(node);
                         if (compare(hit.modified(), since) < 0 || !seen.add(hit.id())
-                                || !keys.contains(hit.spaceKey())
+                                || !keys.containsKey(hit.spaceKey())
                                 || !("page".equals(hit.containerType())
                                         || "blogpost".equals(hit.containerType()))
                                 || fullyCrawled.contains(hit.containerId())) {
                             continue;
                         }
                         hits[1]++;
-                        submitWorker(executor, failure, () -> emitCqlHit(hit, changeCursor));
+                        ChangeSink.Origin container = ChangeSink.Origin.ofSpace(keys.get(hit.spaceKey()))
+                                .on(hit.containerType(), hit.containerId());
+                        submitWorker(executor, failure,
+                                () -> within(container, () -> emitCqlHit(hit, changeCursor)));
                     }
                     return failure.get() == null;
                 });
@@ -1201,16 +1220,18 @@ public final class ConfluenceCrawler {
             crawlBlogPost(node, source, cursor, counts);
         } else {
             Page page = mapper.toPage(node);
-            AclCompleteness security = crawlSecurity("pages", "page", page.getId(),
-                    page.getSpaceId(), source, cursor, counts);
-            emit(entity(page.getId()).setPage(page).setSecurityCompleteness(security).build(),
-                    source, cursor);
-            CommentIds comments = crawlComments("/api/v2/pages/" + page.getId(), source, cursor,
-                    counts);
-            List<String> attachments = crawlSubEntities("/api/v2/pages/" + page.getId(),
-                    "page:" + page.getId(), source, cursor, counts);
-            observe(p -> p.children(page.getId(), comments.footer(), comments.inline(),
-                    attachments, true, false));
+            within(ChangeSink.Origin.ofSpace(page.getSpaceId()), () -> {
+                AclCompleteness security = crawlSecurity("pages", "page", page.getId(),
+                        page.getSpaceId(), source, cursor, counts);
+                emit(entity(page.getId()).setPage(page).setSecurityCompleteness(security).build(),
+                        source, cursor);
+                CommentIds comments = crawlComments("/api/v2/pages/" + page.getId(), source, cursor,
+                        counts);
+                List<String> attachments = crawlSubEntities("/api/v2/pages/" + page.getId(),
+                        "page:" + page.getId(), source, cursor, counts);
+                observe(p -> p.children(page.getId(), comments.footer(), comments.inline(),
+                        attachments, true, false));
+            });
         }
     }
 
@@ -1264,7 +1285,8 @@ public final class ConfluenceCrawler {
             case "folder" -> entity.setFolder(mapper.toFolder(node));
             default -> entity.setSmartLink(mapper.toSmartLink(node));
         }
-        emit(entity.build(), source, cursor);
+        within(ChangeSink.Origin.ofSpace(node.path("spaceId").asString("")),
+                () -> emit(entity.build(), source, cursor));
     }
 
     /**
@@ -1314,35 +1336,39 @@ public final class ConfluenceCrawler {
             Map<String, Long> counts, Set<String> seenTree, Timestamp stopAt)
             throws IOException, InterruptedException {
         Page page = mapper.toPage(node);
-        AclCompleteness security = crawlSecurity("pages", "page", page.getId(),
-                page.getSpaceId(), source, changeCursor, counts);
-        emit(entity(page.getId()).setPage(page).setSecurityCompleteness(security).build(), source,
-                changeCursor);
-        count(counts, "page");
-        CommentIds comments = crawlComments("/api/v2/pages/" + page.getId(), source,
-                changeCursor, counts);
-        List<String> attachments = crawlSubEntities("/api/v2/pages/" + page.getId(),
-                "page:" + page.getId(), source, changeCursor, counts);
-        observe(p -> p.children(page.getId(), comments.footer(), comments.inline(), attachments,
-                true, false));
-        crawlTreeChildren("pages", page.getId(), page.getSpaceId(), source, changeCursor, counts,
-                seenTree, stopAt);
+        within(ChangeSink.Origin.ofSpace(page.getSpaceId()), () -> {
+            AclCompleteness security = crawlSecurity("pages", "page", page.getId(),
+                    page.getSpaceId(), source, changeCursor, counts);
+            emit(entity(page.getId()).setPage(page).setSecurityCompleteness(security).build(), source,
+                    changeCursor);
+            count(counts, "page");
+            CommentIds comments = crawlComments("/api/v2/pages/" + page.getId(), source,
+                    changeCursor, counts);
+            List<String> attachments = crawlSubEntities("/api/v2/pages/" + page.getId(),
+                    "page:" + page.getId(), source, changeCursor, counts);
+            observe(p -> p.children(page.getId(), comments.footer(), comments.inline(), attachments,
+                    true, false));
+            crawlTreeChildren("pages", page.getId(), page.getSpaceId(), source, changeCursor, counts,
+                    seenTree, stopAt);
+        });
     }
 
     private void crawlBlogPost(JsonNode node, ChangeSource source, String changeCursor,
             Map<String, Long> counts) throws IOException, InterruptedException {
         BlogPost blogPost = mapper.toBlogPost(node);
-        AclCompleteness security = crawlSecurity("blogposts", "blogpost", blogPost.getId(),
-                blogPost.getSpaceId(), source, changeCursor, counts);
-        emit(entity(blogPost.getId()).setBlogPost(blogPost).setSecurityCompleteness(security)
-                .build(), source, changeCursor);
-        count(counts, "blogpost");
-        CommentIds comments = crawlComments("/api/v2/blogposts/" + blogPost.getId(), source,
-                changeCursor, counts);
-        List<String> attachments = crawlSubEntities("/api/v2/blogposts/" + blogPost.getId(),
-                "blogpost:" + blogPost.getId(), source, changeCursor, counts);
-        observe(p -> p.children(blogPost.getId(), comments.footer(), comments.inline(),
-                attachments, true, false));
+        within(ChangeSink.Origin.ofSpace(blogPost.getSpaceId()), () -> {
+            AclCompleteness security = crawlSecurity("blogposts", "blogpost", blogPost.getId(),
+                    blogPost.getSpaceId(), source, changeCursor, counts);
+            emit(entity(blogPost.getId()).setBlogPost(blogPost).setSecurityCompleteness(security)
+                    .build(), source, changeCursor);
+            count(counts, "blogpost");
+            CommentIds comments = crawlComments("/api/v2/blogposts/" + blogPost.getId(), source,
+                    changeCursor, counts);
+            List<String> attachments = crawlSubEntities("/api/v2/blogposts/" + blogPost.getId(),
+                    "blogpost:" + blogPost.getId(), source, changeCursor, counts);
+            observe(p -> p.children(blogPost.getId(), comments.footer(), comments.inline(),
+                    attachments, true, false));
+        });
     }
 
     /**
@@ -1385,6 +1411,15 @@ public final class ConfluenceCrawler {
     private List<String> crawlSubEntities(String contentPath, String owner, ChangeSource source,
             String changeCursor,
             Map<String, Long> counts) throws IOException, InterruptedException {
+        int colon = owner.indexOf(':');
+        return readWithin(origin().on(owner.substring(0, colon), owner.substring(colon + 1)),
+                () -> readSubEntities(contentPath, owner, source, changeCursor, counts));
+    }
+
+    /** The reads and records of {@link #crawlSubEntities}. */
+    private List<String> readSubEntities(String contentPath, String owner, ChangeSource source,
+            String changeCursor,
+            Map<String, Long> counts) throws IOException, InterruptedException {
         List<String> attachments = new ArrayList<>();
         for (JsonNode node : listAll(contentPath + "/attachments",
                 Map.of("limit", String.valueOf(config.pageSize())))) {
@@ -1421,6 +1456,16 @@ public final class ConfluenceCrawler {
      * @return whether both lists were read in full
      */
     private AclCompleteness crawlSpaceSecurity(Space space, ChangeSource source,
+            String changeCursor, Map<String, Long> counts) throws IOException, InterruptedException {
+        if (!security) {
+            return AclCompleteness.ACL_COMPLETENESS_UNSPECIFIED;
+        }
+        return readWithin(ChangeSink.Origin.ofSpace(space.getId()),
+                () -> readSpaceSecurity(space, source, changeCursor, counts));
+    }
+
+    /** The reads and records of {@link #crawlSpaceSecurity}. */
+    private AclCompleteness readSpaceSecurity(Space space, ChangeSource source,
             String changeCursor, Map<String, Long> counts) throws IOException, InterruptedException {
         String owner = "space:" + space.getId();
         SpaceAccess.Builder access = SpaceAccess.newBuilder().setSpaceId(space.getId());
@@ -1483,6 +1528,17 @@ public final class ConfluenceCrawler {
      * @return whether every security read of the owner was complete
      */
     private AclCompleteness crawlSecurity(String segment, String kind, String id,
+            String spaceId, ChangeSource source, String changeCursor, Map<String, Long> counts)
+            throws IOException, InterruptedException {
+        if (!security) {
+            return AclCompleteness.ACL_COMPLETENESS_UNSPECIFIED;
+        }
+        return readWithin(ChangeSink.Origin.ofSpace(spaceId).on(kind, id),
+                () -> readSecurity(segment, kind, id, spaceId, source, changeCursor, counts));
+    }
+
+    /** The reads and records of {@link #crawlSecurity}. */
+    private AclCompleteness readSecurity(String segment, String kind, String id,
             String spaceId, ChangeSource source, String changeCursor, Map<String, Long> counts)
             throws IOException, InterruptedException {
         String owner = kind + ":" + id;
@@ -1727,9 +1783,17 @@ public final class ConfluenceCrawler {
     private void crawlTreeChildren(String segment, String id, String spaceId, ChangeSource source,
             String changeCursor, Map<String, Long> counts, Set<String> seenTree, Timestamp stopAt)
             throws IOException, InterruptedException {
+        within(ChangeSink.Origin.ofSpace(spaceId), () -> readTreeChildren(segment, id, spaceId, source,
+                changeCursor, counts, seenTree, stopAt));
+    }
+
+    /** The reads and records of {@link #crawlTreeChildren}. */
+    private void readTreeChildren(String segment, String id, String spaceId, ChangeSource source,
+            String changeCursor, Map<String, Long> counts, Set<String> seenTree, Timestamp stopAt)
+            throws IOException, InterruptedException {
         for (JsonNode child : listAllOptional("/api/v2/" + segment + "/" + id + "/direct-children",
                 Map.of("limit", String.valueOf(config.pageSize())), "direct children",
-                () -> observe(ContentInventory.Pass::treeIncomplete))) {
+                this::treeIncomplete)) {
             String type = child.path("type").asString("");
             String childId = child.path("id").asString("");
             String childSegment = switch (type) {
@@ -1745,7 +1809,7 @@ public final class ConfluenceCrawler {
             JsonNode node = getOptional("/api/v2/" + childSegment + "/" + childId, type);
             if (node == null) {
                 // What hangs below the node was not walked.
-                observe(ContentInventory.Pass::treeIncomplete);
+                treeIncomplete();
                 continue;
             }
             observe(p -> p.treeItem(childId, ContentInventory.Kind.ofTreeType(type), spaceId));
@@ -1775,20 +1839,26 @@ public final class ConfluenceCrawler {
         }
     }
 
+    /** A listing or read of the tree below a content item was not served. */
+    private void treeIncomplete() {
+        observe(ContentInventory.Pass::treeIncomplete);
+        sink.skipped(origin(), ChangeSink.Gap.TREE);
+    }
+
     /** The field definitions and entries of one database (experimental upstream). */
     private void crawlDatabaseData(String databaseId, ChangeSource source, String changeCursor,
             Map<String, Long> counts) throws IOException, InterruptedException {
         String path = "/api/v2/databases/" + databaseId;
         String owner = "database:" + databaseId;
         Map<String, String> limit = Map.of("limit", String.valueOf(config.pageSize()));
-        for (JsonNode node : listAllOptional(path + "/fields", limit, "database fields", () -> { })) {
+        Runnable skipped = () -> sink.skipped(origin(), ChangeSink.Gap.DATABASE_DATA);
+        for (JsonNode node : listAllOptional(path + "/fields", limit, "database fields", skipped)) {
             DatabaseField field = mapper.toDatabaseField(node);
             emit(entity(owner + "/field/" + field.getId()).setDatabaseFieldDefinition(field).build(),
                     source, changeCursor);
             count(counts, "database_field");
         }
-        for (JsonNode node : listAllOptional(path + "/entries", limit, "database entries",
-                () -> { })) {
+        for (JsonNode node : listAllOptional(path + "/entries", limit, "database entries", skipped)) {
             DatabaseEntry entry = mapper.toDatabaseEntry(node);
             emit(entity(owner + "/entry/" + entry.getId()).setDatabaseEntry(entry).build(),
                     source, changeCursor);
@@ -1971,6 +2041,40 @@ public final class ConfluenceCrawler {
         return results;
     }
 
+    /** A step of a pass. */
+    private interface Step {
+        void run() throws IOException, InterruptedException;
+    }
+
+    /** A step of a pass that answers with a value. */
+    private interface Read<T> {
+        T run() throws IOException, InterruptedException;
+    }
+
+    /** Runs {@code step} with {@code origin} as where its records sit. */
+    private static void within(ChangeSink.Origin origin, Step step) throws IOException, InterruptedException {
+        readWithin(origin, () -> {
+            step.run();
+            return null;
+        });
+    }
+
+    /** Runs {@code read} with {@code origin} as where its records sit and returns its answer. */
+    private static <T> T readWithin(ChangeSink.Origin origin, Read<T> read)
+            throws IOException, InterruptedException {
+        try {
+            return ScopedValue.where(ORIGIN, origin).call(read::run);
+        } catch (IOException | InterruptedException | RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static ChangeSink.Origin origin() {
+        return ORIGIN.isBound() ? ORIGIN.get() : ChangeSink.Origin.NONE;
+    }
+
     private void emit(ConfluenceEntity entity, ChangeSource source, String cursor) {
         emit(entity, source, cursor, null);
     }
@@ -1990,7 +2094,7 @@ public final class ConfluenceCrawler {
         }
         ConfluenceChange built = change.build();
         ConfluenceValidator.create().requireValid(built);
-        sink.emit(built);
+        sink.emit(built, origin());
     }
 
     /** Emits a delete of the entity {@code identity} names, with its {@code modified_at}. */

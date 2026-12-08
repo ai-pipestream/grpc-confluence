@@ -33,8 +33,9 @@ import ai.pipestream.integration.v1.DiscoverResponse;
 import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityKind;
 import ai.pipestream.integration.v1.EntityRef;
-import ai.pipestream.integration.v1.ExtractRequest;
+import ai.pipestream.integration.v1.FetchRequest;
 import ai.pipestream.integration.v1.GetSchemaRequest;
+import ai.pipestream.integration.v1.InvokeActionRequest;
 import ai.pipestream.integration.v1.KindRole;
 import ai.pipestream.integration.v1.ProbeRequest;
 import ai.pipestream.integration.v1.ProbeResponse;
@@ -167,15 +168,20 @@ class ConfluenceConnectorServiceTest {
         assertThat(space.getTopLevel()).isTrue();
         assertThat(space.getScoped()).isFalse();
         assertThat(space.getRole()).isEqualTo(KindRole.KIND_ROLE_CONTENT);
-        assertThat(space.getActionsList()).singleElement().satisfies(action -> {
-            assertThat(action.getAction()).isEqualTo(Action.ACTION_DISCOVER);
-            assertThat(action.getOptionsType()).isEqualTo("ai.pipestream.confluence.v1.DiscoverOptions");
-        });
+        assertThat(space.getActionsList()).extracting(action -> action.getAction() + " " + action.getOptionsType())
+                .containsExactly("ACTION_DISCOVER ai.pipestream.confluence.v1.DiscoverOptions",
+                        "ACTION_EXTRACT ai.pipestream.confluence.v1.ExtractOptions");
         assertThat(descriptor.getKindsList().stream().filter(EntityKind::getTopLevel)).containsExactly(space);
         assertThat(descriptor.getKindsList().stream().filter(EntityKind::getBinary))
                 .extracting(EntityKind::getKind).containsExactly("attachment");
         assertThat(kinds.get("page").getScoped()).isTrue();
-        assertThat(kinds.get("page").getActionsList()).isEmpty();
+        assertThat(kinds.get("page").getActionsList()).extracting(action -> action.getAction())
+                .containsExactly(Action.ACTION_EXTRACT);
+        assertThat(kinds.get("page").getParentKindsList()).contains("space", "page", "folder");
+        assertThat(kinds.get("page").getCapabilities().getReportsAccess()).isTrue();
+        assertThat(kinds.get("user").getCapabilities().getReportsAccess()).isFalse();
+        // A kind no pass emits declares no Extract.
+        assertThat(kinds.get("task").getActionsList()).isEmpty();
         assertThat(kinds.get("user").getRole()).isEqualTo(KindRole.KIND_ROLE_PRINCIPAL);
         assertThat(kinds.get("user").getScoped()).isFalse();
         assertThat(kinds.get("group").getRole()).isEqualTo(KindRole.KIND_ROLE_PRINCIPAL);
@@ -203,7 +209,7 @@ class ConfluenceConnectorServiceTest {
         built.values().forEach(file -> file.getMessageTypes()
                 .forEach(message -> messages.put(message.getFullName(), message)));
         assertThat(messages).containsKeys(descriptor.getSettingsType(), descriptor.getSecretsType(),
-                "ai.pipestream.confluence.v1.DiscoverOptions");
+                "ai.pipestream.confluence.v1.DiscoverOptions", "ai.pipestream.confluence.v1.ExtractOptions");
         for (EntityKind kind : descriptor.getKindsList()) {
             assertThat(messages).as(kind.getKind()).containsKey(kind.getPayloadType());
         }
@@ -477,6 +483,21 @@ class ConfluenceConnectorServiceTest {
                 .isEqualTo(Status.Code.PERMISSION_DENIED);
     }
 
+    @Test
+    void discoverWithCredentialsConfluenceRejectsIsUnauthenticatedWithTheContractsReason() throws Exception {
+        fake.stub(SPACES, new FakeConfluenceServer.Stub(401, "{\"message\": \"bad credentials\"}", Map.of()));
+        ConnectionContext context = catalog.context(connect(settings().build(), "token-123").getConnectionId());
+
+        try {
+            discover(DiscoverRequest.newBuilder().setConnection(context).build());
+            throw new AssertionError("the call did not fail");
+        } catch (StatusRuntimeException e) {
+            assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.UNAUTHENTICATED);
+            assertThat(e.getStatus().getDescription()).doesNotContain("token-123");
+            assertThat(ConnectorErrorsTest.reasons(e)).containsExactly("UPSTREAM_UNAUTHENTICATED");
+        }
+    }
+
     // ======================================================================
     // THE CONNECTION CONTEXT AND THE CALLS NOT SERVED YET
     // ======================================================================
@@ -513,8 +534,11 @@ class ConfluenceConnectorServiceTest {
 
     @Test
     void theCallsNotServedYetAnswerUnimplemented() {
-        assertThat(code(() -> connector.extract(ExtractRequest.getDefaultInstance()).forEachRemaining(event -> {
+        assertThat(code(() -> connector.fetch(FetchRequest.getDefaultInstance()).forEachRemaining(event -> {
         }))).isEqualTo(Status.Code.UNIMPLEMENTED);
+        assertThat(code(() -> connector.invokeAction(InvokeActionRequest.getDefaultInstance())
+                .forEachRemaining(event -> {
+                }))).isEqualTo(Status.Code.UNIMPLEMENTED);
     }
 
     // ======================================================================

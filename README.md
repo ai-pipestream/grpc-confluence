@@ -415,7 +415,60 @@ a `ConnectionContext` with the site's `ConnectorSettings` and
 | `Describe` | One kind for each variant of `ConfluenceEntity`, with its role, its payload type and the proto files of every type. The platform's catalog registers it (`RegisterConnector` with this process as the endpoint). |
 | `Probe` | Reads the caller and the first spaces. A site that refuses the credentials or cannot be reached is `ok = false`, not a failed call. |
 | `Discover` | Streams spaces as entities; `DiscoverOptions` has every filter of `ListSpaces`. |
-| `Extract`, `Fetch`, `Write`, `WatchChanges`, `InvokeAction` | `UNIMPLEMENTED`. `ConfluenceService` and `ConfluenceChangeService` serve this work until they are. |
+| `Extract` | One pass of the crawler behind `Sync`, sent as the platform's entities, scope markers and pass marker. See below. |
+| `Fetch`, `Write`, `WatchChanges`, `InvokeAction` | `UNIMPLEMENTED`. `ConfluenceService` and `ConfluenceChangeService` serve this work until they are. |
+
+A failed call ends with the status the connector's own service would answer,
+with the contract's `google.rpc.ErrorInfo` reason where it names one:
+credentials Confluence rejects (401) are `UNAUTHENTICATED` with
+`UPSTREAM_UNAUTHENTICATED`, a throttled request (429) is `RESOURCE_EXHAUSTED`
+with `RATE_LIMITED` and the wait Confluence named as `RetryInfo`.
+
+### Extract
+
+- Spaces: the space refs in `ExtractRequest.scope` and the keys in
+  `ExtractOptions.space_keys`; with neither, the connection's `space_keys`,
+  or every space the credentials see. A space Confluence does not return is
+  `NOT_FOUND` before anything is sent.
+- Cursors: a space with a cursor in `since` (its own, or the one with no
+  scope) is read from it like `Sync` with `since`; a space with none is
+  swept in full. The pass marker carries one cursor for each space.
+  Cursors are times and do not expire, so `on_expired_cursor` changes
+  nothing.
+- Kinds: `space`, `page`, `blog_post`, `comment`, `attachment`, `label`,
+  `whiteboard`, `database`, `folder`, `smart_link`, `content_property`,
+  `space_property`, `database_entry`, `database_field_definition`, the
+  access controls (`content_permission`, `restriction_state`,
+  `access_chain`, `space_access`, `space_permission_assignment`,
+  `space_role_assignment`) and `user`, `group`, `group_member`. These
+  declare `ACTION_EXTRACT` in `Describe`; any other kind in `kinds` is
+  `INVALID_ARGUMENT`.
+- Entity: the native id is the record's `entity_id` in `Sync`, the payload
+  is the record's own message, the scope is the space, `parents` names what
+  the record hangs on (parent content, the page of a comment, the database
+  of an entry, the space otherwise). `revision_id` is left empty for the
+  platform to set. An attachment carries `Content` with its download URL as
+  the reference; bytes are never sent.
+- `include_security`: the access controls are sent and every content entity
+  gets `Entity.access`: the `access_chain` of the page, blog post,
+  whiteboard, database or folder it is or hangs on, and the `space_access`
+  of its space. A Smart Link and what hangs on custom content are
+  `UNAVAILABLE`. Without it no permission, restriction or ancestor route is
+  read.
+- Scope markers: a full sweep of a space lists in full `page`, `blog_post`,
+  `attachment`, `label`, `content_property` and `space_property`; the tree
+  kinds when every tree route answered; the database records when every
+  database route answered too; the access controls when security was read,
+  nothing was refused and the tree is whole. A pass from a cursor lists no
+  content kind in full. The connection-level marker lists `space` unless
+  the request named spaces.
+- `metadata_only` leaves page, blog post and comment bodies out and marks
+  every entity partial. `ExtractOptions.body_format` other than the
+  connection's marks the entities with a body partial.
+- Not there yet: `comment` is never listed in full (a sweep reads root
+  comments; replies come with `cql_change_step`), nor are `user`, `group`
+  and `group_member`, so the platform does not delete those by absence. A
+  read that fails fails the pass; no `EntityError` is sent.
 
 ## Multiple connections
 

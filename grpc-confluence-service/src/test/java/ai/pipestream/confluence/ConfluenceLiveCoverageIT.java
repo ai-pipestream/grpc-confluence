@@ -2,6 +2,12 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.sync.v1.AclCompleteness;
 import ai.pipestream.confluence.v1.*;
+import ai.pipestream.integration.v1.DescribeRequest;
+import ai.pipestream.integration.v1.Entity;
+import ai.pipestream.integration.v1.EntityKind;
+import ai.pipestream.integration.v1.EntityRef;
+import ai.pipestream.integration.v1.ExtractRequest;
+import ai.pipestream.integration.v1.ScopeCompleted;
 import com.google.protobuf.Message;
 import io.grpc.Context;
 import io.grpc.ManagedChannel;
@@ -22,6 +28,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -209,6 +216,7 @@ class ConfluenceLiveCoverageIT {
             Map.entry("GetAdminKey", "GET /admin-key"),
             Map.entry("ResolveContentTypes", "POST /content/convert-ids-to-types"),
             Map.entry("Sync", "crawl of one space"),
+            Map.entry("Extract", "crawl of one space"),
             Map.entry("ProbeConnection", "GET /spaces"));
 
     private record Row(String rpc, String label, String outcome, String detail, boolean failure) {
@@ -217,6 +225,8 @@ class ConfluenceLiveCoverageIT {
     private final List<Row> rows = new ArrayList<>();
     private final Map<String, String> discovered = new LinkedHashMap<>();
     private final List<String> syncLines = new ArrayList<>();
+    private final List<String> extractLines = new ArrayList<>();
+    private String baseUrl;
     private ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub;
     private ConfluenceServiceGrpc.ConfluenceServiceBlockingStub syncStub;
     private String email;
@@ -262,6 +272,7 @@ class ConfluenceLiveCoverageIT {
      */
     List<String> run(String baseUrl, String email, String token, List<String> spaceKeys, Path out)
             throws Exception {
+        this.baseUrl = baseUrl;
         this.email = email;
         this.token = token;
         // Small REST pages for the per-rpc probes; the crawl gets the default.
@@ -762,6 +773,9 @@ class ConfluenceLiveCoverageIT {
 
         // --------------------------------------------------------- sync --
         sync(syncSpace);
+
+        // ------------------------------------------------------ extract --
+        extract(syncSpace);
     }
 
     /** Pages + blog posts of a space, each counted up to 25 (one REST page). */
@@ -1130,6 +1144,135 @@ class ConfluenceLiveCoverageIT {
         duplicates.stream().limit(50).forEach(line -> syncLines.add("- " + line));
         if (duplicates.size() > 50) {
             syncLines.add("- ... " + (duplicates.size() - 50) + " more");
+        }
+    }
+
+    /**
+     * Three Extract passes over one space through the connector platform:
+     * its catalog registers the connector and resolves the connection, and
+     * its ledger records each pass. The first pass is full, with security:
+     * every entity must be of the kind and payload type Describe declares,
+     * carry its scope, and name only controls the pass sent. The second,
+     * full again, must write no row and delete none. The third starts from
+     * the first pass's cursors and must list no kind in full.
+     */
+    private void extract(Space space) {
+        String full = "ConnectorService.Extract [full pass of one space with security, into the ledger]";
+        String again = "ConnectorService.Extract [second full pass writes and deletes no row]";
+        String since = "ConnectorService.Extract [pass from the first pass's cursors]";
+        String running = full;
+        try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
+                PlatformStack platform = PlatformStack.start(service)) {
+            String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setEmail(email).addSpaceKeys(space.getKey()).build(), token).getConnectionId();
+            PassRecorder recorder = new PassRecorder(platform.ledgerWrite());
+            ExtractRequest request = ExtractRequest.newBuilder()
+                    .setConnection(platform.context(connectionId)).setIncludeSecurity(true).build();
+            Map<String, EntityKind> kinds = new TreeMap<>();
+            platform.connector().describe(DescribeRequest.getDefaultInstance()).getConnector().getKindsList()
+                    .forEach(kind -> kinds.put(kind.getKind(), kind));
+
+            PassRecorder.Pass first = recorder.record(connectionId, platform.connector()
+                    .withDeadlineAfter(SYNC_DEADLINE_MINUTES, TimeUnit.MINUTES).extract(request));
+            List<String> problems = new ArrayList<>();
+            Set<EntityRef> sent = new HashSet<>();
+            Map<String, Long> counts = new TreeMap<>();
+            Map<String, Long> access = new TreeMap<>();
+            for (Entity entity : first.entities()) {
+                EntityKind kind = kinds.get(entity.getRef().getKind());
+                counts.merge(entity.getRef().getKind(), 1L, Long::sum);
+                if (!sent.add(entity.getRef())) {
+                    problems.add("DUPLICATE_REFS");
+                }
+                if (kind == null || !entity.getPayload().getTypeUrl().endsWith("/" + kind.getPayloadType())) {
+                    problems.add("UNDECLARED_PAYLOAD");
+                } else if (kind.getScoped() != entity.hasScope()) {
+                    problems.add("SCOPE");
+                }
+                if (!entity.hasObservedAt() || !entity.getRevisionId().isEmpty()) {
+                    problems.add("ENVELOPE");
+                }
+                if (entity.hasAccess()) {
+                    access.merge(entity.getRef().getKind() + " " + entity.getAccess().getCompleteness().name()
+                            .replace("ACL_COMPLETENESS_", ""), 1L, Long::sum);
+                }
+            }
+            for (Entity entity : first.entities()) {
+                if (!sent.containsAll(entity.getAccess().getControlsList())) {
+                    problems.add("UNRESOLVED_CONTROLS");
+                }
+            }
+            List<ScopeCompleted> spaceMarkers = first.scopes().stream().filter(ScopeCompleted::hasScope).toList();
+            if (first.completed() == null || !first.completed().getFull()
+                    || first.completed().getCursorsCount() != 1) {
+                problems.add("PASS_MARKER");
+            }
+            if (spaceMarkers.size() != 1 || !spaceMarkers.getFirst().getEnumeratedKindsList().contains("page")
+                    || first.scopes().size() != 2 || first.scopes().getLast().hasScope()) {
+                problems.add("SCOPE_MARKERS");
+            }
+            if (first.written() != first.entities().size() || !first.deleted().isEmpty()) {
+                problems.add("LEDGER");
+            }
+            row("Extract", full, problems, first.entities().size() + " entities, all written");
+            extractLines.add("Space: " + space.getKey() + ". First pass, entities by kind:");
+            counts.forEach((kind, n) -> extractLines.add("- " + kind + ": " + n));
+            extractLines.add("");
+            extractLines.add("Kinds listed in full: " + spaceMarkers.stream()
+                    .flatMap(marker -> marker.getEnumeratedKindsList().stream()).sorted().toList());
+            extractLines.add("");
+            extractLines.add("Entity.access by kind and completeness:");
+            access.forEach((key, n) -> extractLines.add("- " + key + ": " + n));
+
+            running = again;
+            PassRecorder.Pass second = recorder.record(connectionId, platform.connector()
+                    .withDeadlineAfter(SYNC_DEADLINE_MINUTES, TimeUnit.MINUTES).extract(request));
+            row("Extract", again, ledgerProblems(second), second.replayed() + " replays, "
+                    + second.written() + " written, " + second.deleted().size() + " deleted");
+
+            running = since;
+            PassRecorder.Pass third = recorder.record(connectionId, platform.connector()
+                    .withDeadlineAfter(SYNC_DEADLINE_MINUTES, TimeUnit.MINUTES)
+                    .extract(request.toBuilder().addAllSince(first.completed().getCursorsList()).build()));
+            List<String> thirdProblems = ledgerProblems(third);
+            if (third.completed() == null || third.completed().getFull()
+                    || third.completed().getCursorsCount() != 1) {
+                thirdProblems.add("PASS_MARKER");
+            }
+            if (third.scopes().stream().filter(ScopeCompleted::hasScope)
+                    .anyMatch(marker -> marker.getEnumeratedKindsCount() > 0)) {
+                thirdProblems.add("SCOPE_MARKERS");
+            }
+            row("Extract", since, thirdProblems, third.entities().size() + " entities, " + third.replayed()
+                    + " replays, " + third.written() + " written");
+            extractLines.add("");
+            extractLines.add("Second full pass: " + second.replayed() + " replays, " + second.written()
+                    + " written, " + second.deleted().size() + " deleted.");
+            extractLines.add("Pass from the cursors: " + third.entities().size() + " entities, "
+                    + third.replayed() + " replays, " + third.written() + " written.");
+        } catch (Throwable t) {
+            error("Extract", running, t);
+        }
+    }
+
+    /** The kinds a pass that should have changed nothing wrote or deleted rows of. */
+    private static List<String> ledgerProblems(PassRecorder.Pass pass) {
+        List<String> problems = new ArrayList<>();
+        if (!pass.wrote().isEmpty()) {
+            problems.add("REWRITES " + pass.wrote().stream().map(EntityRef::getKind).distinct().sorted().toList());
+        }
+        if (!pass.deleted().isEmpty()) {
+            problems.add("DELETES " + pass.deleted().stream().map(EntityRef::getKind).distinct().sorted().toList());
+        }
+        return problems;
+    }
+
+    /** One report row: OK, or the distinct problems as a failure. */
+    private void row(String rpc, String label, List<String> problems, String detail) {
+        if (problems.isEmpty()) {
+            rows.add(new Row(rpc, label, "OK", detail, false));
+        } else {
+            rows.add(new Row(rpc, label, String.join(" ", new java.util.TreeSet<>(problems)), detail, true));
         }
     }
 
@@ -1654,6 +1797,9 @@ class ConfluenceLiveCoverageIT {
 
         md.append("\n## Sync\n\n");
         syncLines.forEach(line -> md.append(cell(line)).append('\n'));
+
+        md.append("\n## Extract\n\n");
+        extractLines.forEach(line -> md.append(cell(line)).append('\n'));
 
         md.append("\n## Needs other credentials\n\n");
         md.append("- App (Connect/Forge) credentials only: ").append(String.join(", ", new java.util.TreeSet<>(
