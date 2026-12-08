@@ -1,0 +1,127 @@
+package ai.pipestream.confluence;
+
+import ai.pipestream.confluence.v1.ConfluenceChange;
+import ai.pipestream.confluence.v1.ConfluenceEntity;
+import ai.pipestream.confluence.v1.ConfluenceSnapshot;
+import ai.pipestream.confluence.v1.FetchOptions;
+import ai.pipestream.integration.v1.Entity;
+import ai.pipestream.integration.v1.EntityRef;
+import ai.pipestream.integration.v1.FetchRequest;
+import io.grpc.Status;
+import java.io.IOException;
+import java.time.InstantSource;
+import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * One Fetch of the connector platform: reads one entity through the
+ * crawler, the way a pass reads it, so that its envelope is the one Extract
+ * sends for the same state of the site.
+ */
+final class ConfluenceFetch {
+
+    private final ConfluenceConnectorConfig config;
+    private final ConfluenceClient client;
+    private final InstantSource clock;
+
+    /**
+     * Creates the reader of one connection.
+     *
+     * @param config the connection's site, credentials and defaults
+     * @param client the connection's REST client
+     * @param clock the time source the crawler takes
+     */
+    ConfluenceFetch(ConfluenceConnectorConfig config, ConfluenceClient client, InstantSource clock) {
+        this.config = config;
+        this.client = client;
+        this.clock = clock;
+    }
+
+    /**
+     * Reads the entity a request names.
+     *
+     * @param request the fetch
+     * @param options the request's options, or the default instance
+     * @return the envelope; an attachment's carries its download URL as the content reference
+     * @throws IOException when Confluence cannot be read (404 when the entity is gone)
+     * @throws InterruptedException when the calling thread is interrupted
+     * @throws io.grpc.StatusRuntimeException INVALID_ARGUMENT for a request
+     *         the connector cannot run, FAILED_PRECONDITION for a past
+     *         revision or an entity whose space cannot be found
+     */
+    Entity read(FetchRequest request, FetchOptions options) throws IOException, InterruptedException {
+        String connectionId = request.getConnection().getConnectionId();
+        EntityRef ref = request.getRef();
+        if (!ref.getConnectorId().equals(ConfluenceKinds.CONNECTOR_ID) || !ref.getConnectionId().equals(connectionId)
+                || ref.getNativeId().isEmpty()) {
+            throw invalid("ref must name an entity of this connection (connector " + ConfluenceKinds.CONNECTOR_ID
+                    + ") by its native id");
+        }
+        if (!ConfluenceKinds.FETCHED.contains(ref.getKind())) {
+            throw invalid("kind " + ref.getKind() + " is not a kind Fetch reads");
+        }
+        if (!request.getRevisionId().isEmpty()) {
+            throw Status.FAILED_PRECONDITION.withDescription("kind " + ref.getKind()
+                    + " does not support a fetch of a past revision; leave revision_id empty").asRuntimeException();
+        }
+        String bodyFormat = ConfluenceExtract.bodyFormat(options.getBodyFormat(), config.bodyFormat());
+        ConfluenceConnectorConfig scope = new ConfluenceConnectorConfig(config.baseUrl(), config.email(),
+                config.apiToken(), config.spaces(), config.pageSize(), bodyFormat, config.maxAttachmentBytes());
+        Capture capture = new Capture(ref);
+        ConfluenceCrawler crawler = new ConfluenceCrawler(scope, client, capture, clock);
+        if (!request.getIncludeSecurity()) {
+            crawler.withoutSecurity();
+        }
+        crawler.readOne(ref.getKind(), ref.getNativeId());
+        Captured read = capture.read.get();
+        if (read == null) {
+            throw Status.NOT_FOUND.withDescription(ref.getKind() + " " + ref.getNativeId()
+                    + " was not read: Confluence answered with another item").asRuntimeException();
+        }
+        boolean partial = !bodyFormat.equals(config.bodyFormat()) && ConfluenceEntities.hasBody(read.record());
+        try {
+            return ConfluenceEntities.toEntity(connectionId, read.record(), read.origin(),
+                    request.getIncludeSecurity(), partial);
+        } catch (IllegalStateException e) {
+            throw Status.FAILED_PRECONDITION.withDescription(ref.getKind() + " " + ref.getNativeId()
+                    + " names no page, blog post or custom content, so its space is not known").asRuntimeException();
+        }
+    }
+
+    private static io.grpc.StatusRuntimeException invalid(String message) {
+        return Status.INVALID_ARGUMENT.withDescription(message).asRuntimeException();
+    }
+
+    /** A record the crawler emitted and where it read it. */
+    private record Captured(ConfluenceEntity record, ChangeSink.Origin origin) {
+    }
+
+    /** Keeps the record of the entity a fetch names and drops the security records read with it. */
+    private static final class Capture implements ChangeSink {
+
+        private final EntityRef ref;
+        private final AtomicReference<Captured> read = new AtomicReference<>();
+
+        Capture(EntityRef ref) {
+            this.ref = ref;
+        }
+
+        @Override
+        public void emit(ConfluenceChange change) {
+            emit(change, Origin.NONE);
+        }
+
+        @Override
+        public void emit(ConfluenceChange change, Origin origin) {
+            ConfluenceEntity record = change.getEntity();
+            if (ConfluenceEntities.kind(record).equals(ref.getKind())
+                    && record.getEntityId().equals(ref.getNativeId())) {
+                read.set(new Captured(record, origin));
+            }
+        }
+
+        @Override
+        public void snapshot(ConfluenceSnapshot snapshot) {
+            throw new IllegalStateException("a fetch sweeps no space");
+        }
+    }
+}

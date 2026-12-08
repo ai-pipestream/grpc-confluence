@@ -1,11 +1,14 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.BodyFormat;
+import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.confluence.v1.DiscoverOptions;
 import ai.pipestream.confluence.v1.ExtractOptions;
+import ai.pipestream.confluence.v1.FetchOptions;
 import ai.pipestream.confluence.v1.Space;
+import ai.pipestream.confluence.v1.SpaceDescriptionFormat;
 import ai.pipestream.confluence.v1.SpaceStatus;
 import ai.pipestream.confluence.v1.SpaceType;
 import ai.pipestream.integration.v1.ConnectionContext;
@@ -20,9 +23,14 @@ import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.ExpiredCursorPolicy;
 import ai.pipestream.integration.v1.ExtractRequest;
 import ai.pipestream.integration.v1.ExtractResponse;
+import ai.pipestream.integration.v1.FetchCompleted;
+import ai.pipestream.integration.v1.FetchFrame;
+import ai.pipestream.integration.v1.FetchRequest;
+import ai.pipestream.integration.v1.FetchResponse;
 import ai.pipestream.integration.v1.ProbeRequest;
 import ai.pipestream.integration.v1.ProbeResponse;
 import com.google.protobuf.Any;
+import com.google.protobuf.ByteString;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
@@ -30,6 +38,7 @@ import io.grpc.Status;
 import io.grpc.stub.ServerCallStreamObserver;
 import io.grpc.stub.StreamObserver;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.http.HttpClient;
@@ -40,6 +49,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -50,11 +60,11 @@ import tools.jackson.databind.JsonNode;
 /**
  * The connector platform's {@code ConnectorService} for Confluence Cloud.
  * Every call reads the site a {@code ConnectionContext} names with the
- * settings and secrets it carries. Describe, Probe, Discover and Extract are
- * served; the other calls answer UNIMPLEMENTED.
+ * settings and secrets it carries. Describe, Probe, Discover, Extract and Fetch
+ * are served; the other calls answer UNIMPLEMENTED.
  */
-public final class ConfluenceConnectorGrpcService extends ConnectorServiceGrpc.ConnectorServiceImplBase
-        implements AutoCloseable {
+public final class ConfluenceConnectorGrpcService
+        implements ConnectorServiceGrpc.AsyncService, io.grpc.BindableService, AutoCloseable {
 
     private static final int DEFAULT_EVIDENCE = 5;
     private static final ConfluenceValidator VALIDATOR = ConfluenceValidator.create();
@@ -85,6 +95,18 @@ public final class ConfluenceConnectorGrpcService extends ConnectorServiceGrpc.C
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
         String version = ConfluenceConnectorGrpcService.class.getPackage().getImplementationVersion();
         this.descriptor = ConfluenceKinds.descriptor(version == null ? "" : version);
+    }
+
+    /**
+     * The service definition, with every server-streaming rpc behind
+     * {@link FlowControlInterceptor}.
+     *
+     * @return the bound service
+     */
+    @Override
+    public io.grpc.ServerServiceDefinition bindService() {
+        return io.grpc.ServerInterceptors.intercept(ConnectorServiceGrpc.bindService(this),
+                new FlowControlInterceptor());
     }
 
     /** Ends the requests in flight and releases the HTTP client. */
@@ -151,6 +173,9 @@ public final class ConfluenceConnectorGrpcService extends ConnectorServiceGrpc.C
             Site site = site(request.getConnection());
             int cap = request.getLimit();
             int[] sent = {0};
+            // A pass reads the view description and no icon; anything else is not the canonical space.
+            boolean partial = options.getIncludeIcon()
+                    || options.getDescriptionFormat() == SpaceDescriptionFormat.SPACE_DESCRIPTION_FORMAT_PLAIN;
             walk(site, spacesQuery(site, options), node -> {
                 if (cap > 0 && sent[0] >= cap) {
                     return;
@@ -158,7 +183,7 @@ public final class ConfluenceConnectorGrpcService extends ConnectorServiceGrpc.C
                 Space space = site.mapper.toSpace(node);
                 VALIDATOR.requireValid(space);
                 observer.onNext(DiscoverResponse.newBuilder()
-                        .setEntity(entity(request.getConnection(), site, space)).build());
+                        .setEntity(entity(request.getConnection(), space, partial)).build());
                 sent[0]++;
             }, () -> cap > 0 && sent[0] >= cap);
             observer.onCompleted();
@@ -187,17 +212,14 @@ public final class ConfluenceConnectorGrpcService extends ConnectorServiceGrpc.C
         }
     }
 
-    private Entity entity(ConnectionContext connection, Site site, Space space) {
+    /** A space as the envelope a pass sends for it. */
+    private Entity entity(ConnectionContext connection, Space space, boolean partial) {
         Instant now = clock.instant();
-        Entity.Builder entity = Entity.newBuilder()
-                .setRef(ref(connection, space.getId()))
-                .setTitle(space.getName())
-                .setPayload(Any.pack(space))
-                .setObservedAt(Timestamp.newBuilder().setSeconds(now.getEpochSecond()).setNanos(now.getNano()));
-        if (!space.getWebUrl().isEmpty()) {
-            entity.setSourceUri(space.getWebUrl());
-        }
-        return entity.build();
+        return ConfluenceEntities.toEntity(connection.getConnectionId(), ConfluenceEntity.newBuilder()
+                .setEntityId(space.getId())
+                .setSpace(space)
+                .setIngestedAt(Timestamp.newBuilder().setSeconds(now.getEpochSecond()).setNanos(now.getNano()))
+                .build(), ChangeSink.Origin.NONE, false, partial);
     }
 
     private static EntityRef ref(ConnectionContext connection, String spaceId) {
@@ -209,6 +231,62 @@ public final class ConfluenceConnectorGrpcService extends ConnectorServiceGrpc.C
                 .build();
     }
 
+    @Override
+    public void fetch(FetchRequest request, StreamObserver<FetchResponse> observer) {
+        try {
+            FetchOptions options = request.hasOptions()
+                    ? unpack(request.getOptions(), FetchOptions.class, "options")
+                    : FetchOptions.getDefaultInstance();
+            long max = request.getMaxBytes();
+            if (max < 0) {
+                throw invalid("max_bytes must not be negative");
+            }
+            Site site = site(request.getConnection());
+            Entity entity = new ConfluenceFetch(site.config, site.client, clock).read(request, options);
+            boolean content = request.getIncludeContent() && entity.getContent().hasReference();
+            String what = entity.getRef().getKind() + " " + entity.getRef().getNativeId();
+            if (content && max > 0 && entity.getContent().getSizeBytes() > max) {
+                throw ConnectorErrors.contentTooLarge(what + " is " + entity.getContent().getSizeBytes()
+                        + " bytes, above the requested max_bytes " + max);
+            }
+            observer.onNext(frame(FetchFrame.newBuilder().setEntity(entity)));
+            FetchCompleted.Builder completed = FetchCompleted.newBuilder();
+            if (content) {
+                MessageDigest digest = sha256();
+                long sent = 0;
+                ConfluenceClient.StreamedBinary binary = site.client.openAttachmentStream(
+                        entity.getContent().getReference());
+                try (InputStream in = binary.body()) {
+                    if (max > 0 && binary.contentLength() > max) {
+                        throw ConnectorErrors.contentTooLarge("the download of " + what + " is "
+                                + binary.contentLength() + " bytes, above the requested max_bytes " + max);
+                    }
+                    byte[] buffer = new byte[ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES];
+                    for (int read = in.readNBytes(buffer, 0, buffer.length); read > 0;
+                            read = in.readNBytes(buffer, 0, buffer.length)) {
+                        sent += read;
+                        // The running total is checked too: both declared sizes may be absent or wrong.
+                        if (max > 0 && sent > max) {
+                            throw ConnectorErrors.contentTooLarge(what + " exceeded the requested max_bytes " + max);
+                        }
+                        digest.update(buffer, 0, read);
+                        observer.onNext(frame(FetchFrame.newBuilder()
+                                .setContentChunk(ByteString.copyFrom(buffer, 0, read))));
+                    }
+                }
+                completed.setContentBytes(sent).setSha256(HexFormat.of().formatHex(digest.digest()));
+            }
+            observer.onNext(frame(FetchFrame.newBuilder().setCompleted(completed)));
+            observer.onCompleted();
+        } catch (Throwable t) {
+            observer.onError(ConnectorErrors.of(t));
+        }
+    }
+
+    private static FetchResponse frame(FetchFrame.Builder frame) {
+        return FetchResponse.newBuilder().setFrame(frame).build();
+    }
+
     private static Map<String, String> spacesQuery(Site site, DiscoverOptions options) {
         if (options.getType() == SpaceType.UNRECOGNIZED || options.getStatus() == SpaceStatus.UNRECOGNIZED) {
             throw invalid("options name a space type or status this connector does not know");
@@ -216,7 +294,9 @@ public final class ConfluenceConnectorGrpcService extends ConnectorServiceGrpc.C
         List<String> keys = options.getSpaceKeysList().isEmpty() ? site.config.spaces() : options.getSpaceKeysList();
         return ConfluenceGrpcService.spacesQuery(site.config.pageSize(), keys, options.getSpaceIdsList(),
                 options.getType(), options.getStatus(), options.getLabelsList(), options.getFavoritedBy(),
-                options.getNotFavoritedBy(), options.getSort(), options.getDescriptionFormat(),
+                options.getNotFavoritedBy(), options.getSort(),
+                options.getDescriptionFormat() == SpaceDescriptionFormat.SPACE_DESCRIPTION_FORMAT_UNSPECIFIED
+                        ? SpaceDescriptionFormat.SPACE_DESCRIPTION_FORMAT_VIEW : options.getDescriptionFormat(),
                 options.getIncludeIcon()).map();
     }
 
@@ -312,18 +392,21 @@ public final class ConfluenceConnectorGrpcService extends ConnectorServiceGrpc.C
     }
 
     private static byte[] fingerprint(ConfluenceConnectorConfig config) {
-        MessageDigest digest;
-        try {
-            digest = MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        MessageDigest digest = sha256();
         for (String part : List.of(config.baseUrl(), config.email(), config.apiToken())) {
             byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
             digest.update(java.nio.ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
             digest.update(bytes);
         }
         return digest.digest();
+    }
+
+    private static MessageDigest sha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static <T extends Message> T unpack(Any any, Class<T> type, String field) {

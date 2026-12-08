@@ -414,15 +414,18 @@ a `ConnectionContext` with the site's `ConnectorSettings` and
 |---|---|
 | `Describe` | One kind for each variant of `ConfluenceEntity`, with its role, its payload type and the proto files of every type. The platform's catalog registers it (`RegisterConnector` with this process as the endpoint). |
 | `Probe` | Reads the caller and the first spaces. A site that refuses the credentials or cannot be reached is `ok = false`, not a failed call. |
-| `Discover` | Streams spaces as entities; `DiscoverOptions` has every filter of `ListSpaces`. |
+| `Discover` | Streams spaces as entities; `DiscoverOptions` has every filter of `ListSpaces`. Without options a space is the envelope a pass sends for it; the plain description format or `include_icon` marks it partial. |
 | `Extract` | One pass of the crawler behind `Sync`, sent as the platform's entities, scope markers and pass marker. See below. |
-| `Fetch`, `Write`, `WatchChanges`, `InvokeAction` | `UNIMPLEMENTED`. `ConfluenceService` and `ConfluenceChangeService` serve this work until they are. |
+| `Fetch` | One entity by id, read the way a pass reads it, then the bytes of an attachment when asked for. See below. |
+| `Write`, `WatchChanges`, `InvokeAction` | `UNIMPLEMENTED`. `ConfluenceService` and `ConfluenceChangeService` serve this work until they are. |
 
 A failed call ends with the status the connector's own service would answer,
 with the contract's `google.rpc.ErrorInfo` reason where it names one:
 credentials Confluence rejects (401) are `UNAUTHENTICATED` with
 `UPSTREAM_UNAUTHENTICATED`, a throttled request (429) is `RESOURCE_EXHAUSTED`
-with `RATE_LIMITED` and the wait Confluence named as `RetryInfo`.
+with `RATE_LIMITED` and the wait Confluence named as `RetryInfo`, content
+above a caller's `max_bytes` is `FAILED_PRECONDITION` with
+`CONTENT_TOO_LARGE`.
 
 ### Extract
 
@@ -469,6 +472,33 @@ with `RATE_LIMITED` and the wait Confluence named as `RetryInfo`.
   comments; replies come with `cql_change_step`), nor are `user`, `group`
   and `group_member`, so the platform does not delete those by absence. A
   read that fails fails the pass; no `EntityError` is sent.
+
+### Fetch
+
+- Kinds: `space`, `page`, `blog_post`, `comment`, `attachment`,
+  `whiteboard`, `database`, `folder` and `smart_link`, which declare
+  `ACTION_FETCH` in `Describe`. Any other kind is `INVALID_ARGUMENT`: what
+  hangs on a content item (labels, properties, database records), the
+  access controls and the principals are read by a pass.
+- Entity: the envelope a pass sends for the same state of the site, so the
+  platform's fingerprint of it is the same and its ledger takes it as a
+  replay. A comment is read as a footer comment and, when Confluence does
+  not know it as one, as an inline comment. An entity Confluence does not
+  serve is `NOT_FOUND`.
+- `include_security`: `Entity.access` as in a pass; the permission,
+  restriction and ancestor routes of the entity itself are read to tell
+  whether its access is complete. Without it none of them is read.
+- `include_content`: the bytes of an attachment follow its envelope in
+  chunks, and the last frame carries their count and SHA-256. Other kinds
+  have no bytes. `max_bytes` is checked against the attachment's declared
+  size before the envelope is sent, against the download's declared length
+  and against the bytes read.
+- `FetchOptions.body_format` other than the connection's marks a page, blog
+  post or comment partial.
+- `revision_id`: `FAILED_PRECONDITION`. The platform sets the revision ids
+  of this connector, so none names an upstream version; no kind declares
+  `supports_revision_fetch`. A past version is read with `GetVersion`
+  of `ConfluenceService`.
 
 ## Multiple connections
 

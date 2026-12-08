@@ -33,7 +33,6 @@ import ai.pipestream.integration.v1.DiscoverResponse;
 import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityKind;
 import ai.pipestream.integration.v1.EntityRef;
-import ai.pipestream.integration.v1.FetchRequest;
 import ai.pipestream.integration.v1.GetSchemaRequest;
 import ai.pipestream.integration.v1.InvokeActionRequest;
 import ai.pipestream.integration.v1.KindRole;
@@ -170,13 +169,19 @@ class ConfluenceConnectorServiceTest {
         assertThat(space.getRole()).isEqualTo(KindRole.KIND_ROLE_CONTENT);
         assertThat(space.getActionsList()).extracting(action -> action.getAction() + " " + action.getOptionsType())
                 .containsExactly("ACTION_DISCOVER ai.pipestream.confluence.v1.DiscoverOptions",
-                        "ACTION_EXTRACT ai.pipestream.confluence.v1.ExtractOptions");
+                        "ACTION_EXTRACT ai.pipestream.confluence.v1.ExtractOptions",
+                        "ACTION_FETCH ai.pipestream.confluence.v1.FetchOptions");
         assertThat(descriptor.getKindsList().stream().filter(EntityKind::getTopLevel)).containsExactly(space);
         assertThat(descriptor.getKindsList().stream().filter(EntityKind::getBinary))
                 .extracting(EntityKind::getKind).containsExactly("attachment");
         assertThat(kinds.get("page").getScoped()).isTrue();
         assertThat(kinds.get("page").getActionsList()).extracting(action -> action.getAction())
+                .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_FETCH);
+        // What hangs on a content item is read with a pass, not by id.
+        assertThat(kinds.get("label").getActionsList()).extracting(action -> action.getAction())
                 .containsExactly(Action.ACTION_EXTRACT);
+        assertThat(descriptor.getKindsList()).allSatisfy(kind ->
+                assertThat(kind.getCapabilities().getSupportsRevisionFetch()).as(kind.getKind()).isFalse());
         assertThat(kinds.get("page").getParentKindsList()).contains("space", "page", "folder");
         assertThat(kinds.get("page").getCapabilities().getReportsAccess()).isTrue();
         assertThat(kinds.get("user").getCapabilities().getReportsAccess()).isFalse();
@@ -209,7 +214,8 @@ class ConfluenceConnectorServiceTest {
         built.values().forEach(file -> file.getMessageTypes()
                 .forEach(message -> messages.put(message.getFullName(), message)));
         assertThat(messages).containsKeys(descriptor.getSettingsType(), descriptor.getSecretsType(),
-                "ai.pipestream.confluence.v1.DiscoverOptions", "ai.pipestream.confluence.v1.ExtractOptions");
+                "ai.pipestream.confluence.v1.DiscoverOptions", "ai.pipestream.confluence.v1.ExtractOptions",
+                "ai.pipestream.confluence.v1.FetchOptions");
         for (EntityKind kind : descriptor.getKindsList()) {
             assertThat(messages).as(kind.getKind()).containsKey(kind.getPayloadType());
         }
@@ -385,6 +391,7 @@ class ConfluenceConnectorServiceTest {
         assertThat(first.getObservedAt()).isEqualTo(Timestamp.newBuilder().setSeconds(NOW.getEpochSecond()).build());
         assertThat(first.getSourceUri()).isEqualTo(fake.baseUrl() + "/spaces/ENG");
         assertThat(first.getRevisionId()).isEmpty();
+        assertThat(first.getPartial()).isFalse();
         assertThat(first.getPayload().getTypeUrl()).isEqualTo("type.googleapis.com/ai.pipestream.confluence.v1.Space");
         Space space = unpack(first);
         assertThat(space.getId()).isEqualTo("100");
@@ -393,7 +400,27 @@ class ConfluenceConnectorServiceTest {
         assertThat(space.getType()).isEqualTo(SpaceType.SPACE_TYPE_GLOBAL);
         assertThat(space.getStatus()).isEqualTo(SpaceStatus.SPACE_STATUS_CURRENT);
         assertThat(fake.requestsTo(SPACES).getFirst().params()).containsExactlyInAnyOrderEntriesOf(
-                Map.of("limit", "50"));
+                Map.of("limit", "50", "description-format", "view"));
+    }
+
+    @Test
+    void discoverMarksASpaceReadOtherwiseThanAPassReadsItPartial() {
+        fake.stub(SPACES, ConfluenceFixtures.spaceListJson(null,
+                ConfluenceFixtures.spaceJson("100", "ENG", "Engineering")));
+        ConnectionContext context = catalog.context(connect(settings().build(), "token-123").getConnectionId());
+
+        assertThat(discover(DiscoverRequest.newBuilder().setConnection(context)
+                .setOptions(Any.pack(DiscoverOptions.newBuilder()
+                        .setDescriptionFormat(SpaceDescriptionFormat.SPACE_DESCRIPTION_FORMAT_VIEW).build()))
+                .build()).getFirst().getPartial()).isFalse();
+        assertThat(discover(DiscoverRequest.newBuilder().setConnection(context)
+                .setOptions(Any.pack(DiscoverOptions.newBuilder()
+                        .setDescriptionFormat(SpaceDescriptionFormat.SPACE_DESCRIPTION_FORMAT_PLAIN).build()))
+                .build()).getFirst().getPartial()).isTrue();
+        assertThat(fake.lastTo(SPACES).params()).containsEntry("description-format", "plain");
+        assertThat(discover(DiscoverRequest.newBuilder().setConnection(context)
+                .setOptions(Any.pack(DiscoverOptions.newBuilder().setIncludeIcon(true).build()))
+                .build()).getFirst().getPartial()).isTrue();
     }
 
     @Test
@@ -534,8 +561,6 @@ class ConfluenceConnectorServiceTest {
 
     @Test
     void theCallsNotServedYetAnswerUnimplemented() {
-        assertThat(code(() -> connector.fetch(FetchRequest.getDefaultInstance()).forEachRemaining(event -> {
-        }))).isEqualTo(Status.Code.UNIMPLEMENTED);
         assertThat(code(() -> connector.invokeAction(InvokeActionRequest.getDefaultInstance())
                 .forEachRemaining(event -> {
                 }))).isEqualTo(Status.Code.UNIMPLEMENTED);

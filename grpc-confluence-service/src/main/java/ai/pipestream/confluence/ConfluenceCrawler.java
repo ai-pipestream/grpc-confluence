@@ -1254,6 +1254,106 @@ public final class ConfluenceCrawler {
     }
 
     /**
+     * Reads one space, page, blog post, comment, attachment, whiteboard,
+     * database, folder or Smart Link the way a pass reads it and emits its
+     * record, after the security records of an item that has its own, and
+     * nothing of what hangs on it.
+     *
+     * @param kind the kind, as the connector platform names it
+     * @param id the item's id
+     * @throws IOException if a REST call fails (404 when the item is gone)
+     * @throws InterruptedException if the calling thread is interrupted while waiting
+     * @throws IllegalArgumentException for a kind that is not read by id
+     */
+    void readOne(String kind, String id) throws IOException, InterruptedException {
+        ChangeSource source = ChangeSource.CHANGE_SOURCE_CRAWL;
+        String cursor = UUID.randomUUID().toString();
+        Map<String, Long> counts = new java.util.HashMap<>();
+        switch (kind) {
+            case "space" -> {
+                Space space = mapper.toSpace(client.get("/api/v2/spaces/" + id,
+                        Map.of("description-format", "view")));
+                AclCompleteness security = crawlSpaceSecurity(space, source, cursor, counts);
+                emit(entity(space.getId()).setSpace(space).setSecurityCompleteness(security).build(),
+                        source, cursor);
+            }
+            case "page" -> {
+                Page page = mapper.toPage(client.get("/api/v2/pages/" + id,
+                        Map.of("body-format", config.bodyFormat())));
+                within(ChangeSink.Origin.ofSpace(page.getSpaceId()), () -> {
+                    AclCompleteness security = crawlSecurity("pages", "page", page.getId(),
+                            page.getSpaceId(), source, cursor, counts);
+                    emit(entity(page.getId()).setPage(page).setSecurityCompleteness(security).build(),
+                            source, cursor);
+                });
+            }
+            case "blog_post" -> {
+                BlogPost blogPost = mapper.toBlogPost(client.get("/api/v2/blogposts/" + id,
+                        Map.of("body-format", config.bodyFormat())));
+                within(ChangeSink.Origin.ofSpace(blogPost.getSpaceId()), () -> {
+                    AclCompleteness security = crawlSecurity("blogposts", "blogpost", blogPost.getId(),
+                            blogPost.getSpaceId(), source, cursor, counts);
+                    emit(entity(blogPost.getId()).setBlogPost(blogPost).setSecurityCompleteness(security)
+                            .build(), source, cursor);
+                });
+            }
+            case "comment" -> {
+                Comment comment = readComment(id);
+                within(ChangeSink.Origin.ofSpace(spaceOf(comment.getPageId(), comment.getBlogPostId(),
+                        comment.getAttachmentId(), comment.getCustomContentId())),
+                        () -> emit(entity(comment.getId()).setComment(comment).build(), source, cursor));
+            }
+            case "attachment" -> {
+                Attachment attachment = mapper.toAttachment(client.get("/api/v2/attachments/" + id, Map.of()));
+                within(ChangeSink.Origin.ofSpace(spaceOf(attachment.getPageId(), attachment.getBlogPostId(), "",
+                        attachment.getCustomContentId())),
+                        () -> emit(entity(attachment.getId()).setAttachment(attachment).build(), source, cursor));
+            }
+            case "whiteboard", "database", "folder" -> rereadTreeItem(kind, id, source, cursor);
+            case "smart_link" -> rereadTreeItem("embed", id, source, cursor);
+            default -> throw new IllegalArgumentException("not a kind read by id: " + kind);
+        }
+    }
+
+    /** One comment by id: a footer comment, or an inline one when the footer route does not know it. */
+    private Comment readComment(String id) throws IOException, InterruptedException {
+        Map<String, String> query = Map.of("body-format", config.bodyFormat());
+        try {
+            return mapper.toComment(client.get("/api/v2/footer-comments/" + id, query),
+                    CommentKind.COMMENT_KIND_FOOTER);
+        } catch (ConfluenceClient.ConfluenceApiException e) {
+            if (e.status() != 404) {
+                throw e;
+            }
+        }
+        return mapper.toComment(client.get("/api/v2/inline-comments/" + id, query),
+                CommentKind.COMMENT_KIND_INLINE);
+    }
+
+    /**
+     * The space of what a comment or an attachment is on; an attachment's
+     * is that of the item it is on. Empty when no id is given.
+     */
+    private String spaceOf(String pageId, String blogPostId, String attachmentId, String customContentId)
+            throws IOException, InterruptedException {
+        if (!pageId.isEmpty()) {
+            return client.get("/api/v2/pages/" + pageId, Map.of()).path("spaceId").asString("");
+        }
+        if (!blogPostId.isEmpty()) {
+            return client.get("/api/v2/blogposts/" + blogPostId, Map.of()).path("spaceId").asString("");
+        }
+        if (!customContentId.isEmpty()) {
+            return client.get("/api/v2/custom-content/" + customContentId, Map.of()).path("spaceId").asString("");
+        }
+        if (!attachmentId.isEmpty()) {
+            JsonNode attachment = client.get("/api/v2/attachments/" + attachmentId, Map.of());
+            return spaceOf(attachment.path("pageId").asString(""), attachment.path("blogPostId").asString(""), "",
+                    attachment.path("customContentId").asString(""));
+        }
+        return "";
+    }
+
+    /**
      * Re-reads one whiteboard, database, folder or Smart Link and its security data.
      *
      * @param type the item type ({@code whiteboard}, {@code database}, {@code folder} or {@code embed})

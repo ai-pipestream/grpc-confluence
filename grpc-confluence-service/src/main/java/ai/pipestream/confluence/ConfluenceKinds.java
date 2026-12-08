@@ -5,6 +5,7 @@ import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.confluence.v1.DiscoverOptions;
 import ai.pipestream.confluence.v1.ExtractOptions;
+import ai.pipestream.confluence.v1.FetchOptions;
 import ai.pipestream.integration.v1.Action;
 import ai.pipestream.integration.v1.ActionSupport;
 import ai.pipestream.integration.v1.ConnectorDescriptor;
@@ -48,6 +49,10 @@ final class ConfluenceKinds {
             "database_entry", "database_field_definition", "content_permission", "restriction_state",
             "access_chain", "space_access", "space_permission_assignment", "space_role_assignment", "user",
             "group", "group_member");
+
+    /** The kinds Fetch reads by id. */
+    static final Set<String> FETCHED = Set.of(SPACE, "page", "blog_post", "comment", "attachment", "whiteboard",
+            "database", "folder", "smart_link");
 
     /** The kinds a pass with security sets {@code Entity.access} on, beside the access controls. */
     private static final Set<String> GUARDED_CONTENT = Set.of(SPACE, "page", "blog_post", "comment", "attachment",
@@ -138,6 +143,10 @@ final class ConfluenceKinds {
         if (EXTRACTED.contains(id)) {
             kind.addActions(ActionSupport.newBuilder().setAction(Action.ACTION_EXTRACT)
                     .setOptionsType(ExtractOptions.getDescriptor().getFullName()));
+        }
+        if (FETCHED.contains(id)) {
+            kind.addActions(ActionSupport.newBuilder().setAction(Action.ACTION_FETCH)
+                    .setOptionsType(FetchOptions.getDescriptor().getFullName()));
         }
         return kind.build();
     }

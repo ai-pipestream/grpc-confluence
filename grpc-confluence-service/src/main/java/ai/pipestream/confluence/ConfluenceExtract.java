@@ -99,7 +99,7 @@ final class ConfluenceExtract {
                 throw invalid("kind " + kind + " is not a kind Extract emits");
             }
         }
-        String bodyFormat = bodyFormat(options.getBodyFormat());
+        String bodyFormat = bodyFormat(options.getBodyFormat(), config.bodyFormat());
         boolean narrowed = request.getScopeCount() > 0 || options.getSpaceKeysCount() > 0;
         Map<String, String> cursors = new HashMap<>();
         String everywhere = "";
@@ -217,9 +217,17 @@ final class ConfluenceExtract {
         }
     }
 
-    private String bodyFormat(BodyFormat format) {
+    /**
+     * The body representation a call reads.
+     *
+     * @param format the format the call's options name
+     * @param ofConnection the connection's representation
+     * @return the API's name of the representation
+     * @throws io.grpc.StatusRuntimeException INVALID_ARGUMENT for a format a pass cannot read
+     */
+    static String bodyFormat(BodyFormat format, String ofConnection) {
         return switch (format) {
-            case BODY_FORMAT_UNSPECIFIED -> config.bodyFormat();
+            case BODY_FORMAT_UNSPECIFIED -> ofConnection;
             case BODY_FORMAT_STORAGE_XHTML, BODY_FORMAT_ATLAS_DOC_FORMAT -> ConfluenceRoutes.representation(format);
             default -> throw invalid("options.body_format must be STORAGE_XHTML or ATLAS_DOC_FORMAT");
         };
