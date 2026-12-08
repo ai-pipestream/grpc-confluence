@@ -94,21 +94,14 @@ final class ConfluenceExtract {
             throws IOException, InterruptedException {
         String connectionId = request.getConnection().getConnectionId();
         Set<String> kinds = new LinkedHashSet<>(request.getKindsList());
-        for (String kind : kinds) {
-            if (!ConfluenceKinds.EXTRACTED.contains(kind)) {
-                throw invalid("kind " + kind + " is not a kind Extract emits");
-            }
-        }
+        check(request, options);
         String bodyFormat = bodyFormat(options.getBodyFormat(), config.bodyFormat());
         boolean narrowed = request.getScopeCount() > 0 || options.getSpaceKeysCount() > 0;
         Map<String, String> cursors = new HashMap<>();
         String everywhere = "";
         for (ScopeCursor cursor : request.getSinceList()) {
-            if (!cursor.getCursor().isEmpty() && ConfluenceMapper.timestamp(cursor.getCursor()) == null) {
-                throw invalid("since holds a cursor this connector did not return");
-            }
             if (cursor.hasScope()) {
-                cursors.put(spaceId(cursor.getScope(), connectionId, "since.scope"), cursor.getCursor());
+                cursors.put(cursor.getScope().getNativeId(), cursor.getCursor());
             } else {
                 everywhere = cursor.getCursor();
             }
@@ -160,6 +153,88 @@ final class ConfluenceExtract {
         out.accept(ExtractEvent.newBuilder().setPassCompleted(pass
                 .putAllEntityCounts(sink.totals())
                 .setCompletedAt(timestamp(clock.instant()))).build());
+    }
+
+    /**
+     * Checks what a pass can be refused for before it reads the site: its
+     * kinds, its scopes, its cursors and its body format.
+     *
+     * @param request the pass
+     * @param options the request's options, or the default instance
+     * @throws io.grpc.StatusRuntimeException INVALID_ARGUMENT for a request the connector cannot run
+     */
+    void check(ExtractRequest request, ExtractOptions options) {
+        String connectionId = request.getConnection().getConnectionId();
+        for (String kind : request.getKindsList()) {
+            if (!ConfluenceKinds.EXTRACTED.contains(kind)) {
+                throw invalid("kind " + kind + " is not a kind Extract emits");
+            }
+        }
+        bodyFormat(options.getBodyFormat(), config.bodyFormat());
+        for (EntityRef scope : request.getScopeList()) {
+            spaceId(scope, connectionId, "scope");
+        }
+        for (ScopeCursor cursor : request.getSinceList()) {
+            if (!cursor.getCursor().isEmpty() && ConfluenceMapper.timestamp(cursor.getCursor()) == null) {
+                throw invalid("since holds a cursor this connector did not return");
+            }
+            if (cursor.hasScope()) {
+                spaceId(cursor.getScope(), connectionId, "since.scope");
+            }
+        }
+    }
+
+    /**
+     * The keys of the spaces a pass of a request covers.
+     *
+     * @param request the pass
+     * @param options the request's options, or the default instance
+     * @return the keys; empty when the pass covers every space the credentials see
+     * @throws IOException when Confluence cannot be read
+     * @throws InterruptedException when the calling thread is interrupted
+     */
+    Set<String> coveredKeys(ExtractRequest request, ExtractOptions options) throws IOException, InterruptedException {
+        if (request.getScopeCount() == 0 && options.getSpaceKeysCount() == 0 && !config.hasSpaceAllowlist()) {
+            return Set.of();
+        }
+        Set<String> keys = new LinkedHashSet<>();
+        spaces(request, options, request.getConnection().getConnectionId()).forEach(space -> keys.add(space.getKey()));
+        return keys;
+    }
+
+    /**
+     * A crawled change as the platform's change.
+     *
+     * @param connectionId the connection the change belongs to
+     * @param change the crawled change
+     * @param origin where the crawler read the record
+     * @param kinds the kinds to send; empty = every kind
+     * @param security whether security was read
+     * @param metadataOnly whether bodies are left out
+     * @param otherFormat whether bodies were read in another format than the connection's
+     * @return the change; null when its kind is not sent
+     */
+    static Change.Builder change(String connectionId, ConfluenceChange change, ChangeSink.Origin origin,
+            Set<String> kinds, boolean security, boolean metadataOnly, boolean otherFormat) {
+        ConfluenceEntity record = change.getEntity();
+        String kind = ConfluenceEntities.kind(record);
+        if (!kinds.isEmpty() && !kinds.contains(kind)
+                || !security && ConfluenceKinds.role(kind) == KindRole.KIND_ROLE_ACCESS_CONTROL) {
+            return null;
+        }
+        Change.Builder sent = Change.newBuilder()
+                .setChangeId(change.getChangeId())
+                .setCursor(change.getCursor())
+                .setSource(PassSink.source(change.getSource()))
+                .setOccurredAt(change.getOccurredAt());
+        if (change.getOperation() == ChangeOperation.CHANGE_OPERATION_DELETE) {
+            return sent.setOperation(ai.pipestream.integration.v1.ChangeOperation.CHANGE_OPERATION_DELETE)
+                    .setEntity(Entity.newBuilder().setRef(ConfluenceEntities.ref(connectionId, record)));
+        }
+        boolean partial = metadataOnly || otherFormat && ConfluenceEntities.hasBody(record);
+        return sent.setOperation(ai.pipestream.integration.v1.ChangeOperation.CHANGE_OPERATION_UPSERT)
+                .setEntity(ConfluenceEntities.toEntity(connectionId,
+                        metadataOnly ? ConfluenceEntities.withoutBody(record) : record, origin, security, partial));
     }
 
     /** The spaces the pass covers; every space the request or the connection names must exist. */
@@ -333,24 +408,9 @@ final class ConfluenceExtract {
                     securityGaps.add(spaceId);
                 }
             }
-            if (!kinds.isEmpty() && !kinds.contains(kind)
-                    || !security && ConfluenceKinds.role(kind) == KindRole.KIND_ROLE_ACCESS_CONTROL) {
+            Change.Builder sent = change(connectionId, change, origin, kinds, security, metadataOnly, otherFormat);
+            if (sent == null) {
                 return;
-            }
-            Change.Builder sent = Change.newBuilder()
-                    .setChangeId(change.getChangeId())
-                    .setCursor(change.getCursor())
-                    .setSource(source(change.getSource()))
-                    .setOccurredAt(change.getOccurredAt());
-            if (delete) {
-                sent.setOperation(ai.pipestream.integration.v1.ChangeOperation.CHANGE_OPERATION_DELETE)
-                        .setEntity(Entity.newBuilder().setRef(ConfluenceEntities.ref(connectionId, record)));
-            } else {
-                boolean partial = metadataOnly || otherFormat && ConfluenceEntities.hasBody(record);
-                sent.setOperation(ai.pipestream.integration.v1.ChangeOperation.CHANGE_OPERATION_UPSERT)
-                        .setEntity(ConfluenceEntities.toEntity(connectionId,
-                                metadataOnly ? ConfluenceEntities.withoutBody(record) : record, origin, security,
-                                partial));
             }
             ExtractEvent event = ExtractEvent.newBuilder().setChange(sent).build();
             synchronized (lock) {

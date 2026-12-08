@@ -105,12 +105,23 @@ final class PlatformStack implements AutoCloseable {
      * @return the stored connection
      */
     Connection connect(ConnectorSettings settings, String token) {
+        return connect(settings, ConnectorSecrets.newBuilder().setApiToken(token).build());
+    }
+
+    /**
+     * Creates a connection of the connector in the catalog.
+     *
+     * @param settings the connection's settings
+     * @param secrets the secrets the catalog keeps sealed
+     * @return the stored connection
+     */
+    Connection connect(ConnectorSettings settings, ConnectorSecrets secrets) {
         return catalog.createConnection(CreateConnectionRequest.newBuilder()
                 .setConnection(Connection.newBuilder()
                         .setConnectorId(ConfluenceKinds.CONNECTOR_ID)
                         .setDisplayName("test site")
                         .setSettings(Any.pack(settings))
-                        .setSecrets(Any.pack(ConnectorSecrets.newBuilder().setApiToken(token).build())))
+                        .setSecrets(Any.pack(secrets)))
                 .build()).getConnection();
     }
 

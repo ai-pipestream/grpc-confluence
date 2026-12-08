@@ -29,6 +29,8 @@ import ai.pipestream.integration.v1.FetchRequest;
 import ai.pipestream.integration.v1.FetchResponse;
 import ai.pipestream.integration.v1.ProbeRequest;
 import ai.pipestream.integration.v1.ProbeResponse;
+import ai.pipestream.integration.v1.WatchChangesRequest;
+import ai.pipestream.integration.v1.WatchChangesResponse;
 import ai.pipestream.integration.v1.WriteRequest;
 import ai.pipestream.integration.v1.WriteResponse;
 import com.google.protobuf.Any;
@@ -62,8 +64,8 @@ import tools.jackson.databind.JsonNode;
 /**
  * The connector platform's {@code ConnectorService} for Confluence Cloud.
  * Every call reads the site a {@code ConnectionContext} names with the
- * settings and secrets it carries. Describe, Probe, Discover, Extract, Fetch
- * and Write are served; the other calls answer UNIMPLEMENTED.
+ * settings and secrets it carries. Describe, Probe, Discover, Extract, Fetch,
+ * Write and WatchChanges are served; InvokeAction answers UNIMPLEMENTED.
  */
 public final class ConfluenceConnectorGrpcService
         implements ConnectorServiceGrpc.AsyncService, io.grpc.BindableService, AutoCloseable {
@@ -77,10 +79,11 @@ public final class ConfluenceConnectorGrpcService
     private final InstantSource clock;
     private final Map<String, Site> sites = new ConcurrentHashMap<>();
     private final WriteDedupe dedupe = new WriteDedupe(WriteDedupe.DEFAULT_CAPACITY);
+    private final RereadRetry retry;
 
     /** One site as a connection reads it, kept while its address and credentials stay the same. */
     private record Site(byte[] fingerprint, ConfluenceConnectorConfig config, ConfluenceClient client,
-            ConfluenceMapper mapper) {
+            ConfluenceMapper mapper, ForgeEventQueue queue) {
     }
 
     /**
@@ -89,12 +92,27 @@ public final class ConfluenceConnectorGrpcService
      * @param limits the request budget of each connection
      */
     public ConfluenceConnectorGrpcService(ConfluenceLimits limits) {
-        this(limits, InstantSource.system());
+        this(limits, RereadRetry.DEFAULTS);
+    }
+
+    /**
+     * Creates the service with a retry policy for the queued events of a watch.
+     *
+     * @param limits the request budget of each connection
+     * @param retry when a failed read of a queued event is tried again, and how often
+     */
+    public ConfluenceConnectorGrpcService(ConfluenceLimits limits, RereadRetry retry) {
+        this(limits, InstantSource.system(), retry);
     }
 
     ConfluenceConnectorGrpcService(ConfluenceLimits limits, InstantSource clock) {
+        this(limits, clock, RereadRetry.DEFAULTS);
+    }
+
+    ConfluenceConnectorGrpcService(ConfluenceLimits limits, InstantSource clock, RereadRetry retry) {
         this.limits = limits;
         this.clock = clock;
+        this.retry = java.util.Objects.requireNonNull(retry, "retry");
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
         String version = ConfluenceConnectorGrpcService.class.getPackage().getImplementationVersion();
         this.descriptor = ConfluenceKinds.descriptor(version == null ? "" : version);
@@ -294,6 +312,14 @@ public final class ConfluenceConnectorGrpcService
         }, dedupe, ConfluenceGrpcService.MUTATE_CONCURRENCY);
     }
 
+    @Override
+    public StreamObserver<WatchChangesRequest> watchChanges(StreamObserver<WatchChangesResponse> observer) {
+        return new ConfluenceWatch(observer, connection -> {
+            Site site = site(connection);
+            return new ConfluenceWatch.Site(site.config, site.client, site.queue);
+        }, clock, retry, limits.crawlWorkers());
+    }
+
     private static FetchResponse frame(FetchFrame.Builder frame) {
         return FetchResponse.newBuilder().setFrame(frame).build();
     }
@@ -373,20 +399,41 @@ public final class ConfluenceConnectorGrpcService
         } catch (IllegalArgumentException | IllegalStateException e) {
             throw invalid("connection.settings: " + e.getMessage());
         }
-        byte[] fingerprint = fingerprint(built);
+        String queueUrl = settings.getForgeQueueUrl().strip();
+        String queueSecret = secrets.getForgeQueueSecret();
+        if (!queueUrl.isEmpty() && queueSecret.isBlank()) {
+            throw invalid("connection.secrets needs forge_queue_secret with connection.settings forge_queue_url");
+        }
+        if (!queueUrl.isEmpty() && !isQueueUrl(queueUrl)) {
+            throw invalid("connection.settings forge_queue_url must be an https URL");
+        }
+        byte[] fingerprint = fingerprint(built, queueUrl, queueUrl.isEmpty() ? "" : queueSecret);
         if (connection.getConnectionId().isEmpty()) {
-            return newSite(fingerprint, built);
+            return newSite(fingerprint, built, queueUrl, queueSecret);
         }
         return sites.compute(connection.getConnectionId(), (id, cached) ->
                 cached != null && MessageDigest.isEqual(cached.fingerprint, fingerprint)
                         && cached.config.equals(built)
-                        ? cached : newSite(fingerprint, built));
+                        ? cached : newSite(fingerprint, built, queueUrl, queueSecret));
     }
 
-    private Site newSite(byte[] fingerprint, ConfluenceConnectorConfig config) {
+    private Site newSite(byte[] fingerprint, ConfluenceConnectorConfig config, String queueUrl, String queueSecret) {
         return new Site(fingerprint, config,
                 new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(), limits, http),
-                new ConfluenceMapper(config.baseUrl()));
+                new ConfluenceMapper(config.baseUrl()),
+                queueUrl.isEmpty() ? null : new ForgeEventQueue(queueUrl, queueSecret, http));
+    }
+
+    /** Whether a URL is one the event queue client takes: https, or http to this host. */
+    private static boolean isQueueUrl(String value) {
+        try {
+            URI uri = new URI(value);
+            return uri.getHost() != null && ("https".equalsIgnoreCase(uri.getScheme())
+                    || "http".equalsIgnoreCase(uri.getScheme())
+                            && ("localhost".equalsIgnoreCase(uri.getHost()) || "127.0.0.1".equals(uri.getHost())));
+        } catch (URISyntaxException e) {
+            return false;
+        }
     }
 
     private static boolean isHttpUrl(String value) {
@@ -402,9 +449,9 @@ public final class ConfluenceConnectorGrpcService
         return format == BodyFormat.UNRECOGNIZED ? "an unknown value" : format.name();
     }
 
-    private static byte[] fingerprint(ConfluenceConnectorConfig config) {
+    private static byte[] fingerprint(ConfluenceConnectorConfig config, String queueUrl, String queueSecret) {
         MessageDigest digest = sha256();
-        for (String part : List.of(config.baseUrl(), config.email(), config.apiToken())) {
+        for (String part : List.of(config.baseUrl(), config.email(), config.apiToken(), queueUrl, queueSecret)) {
             byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
             digest.update(java.nio.ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
             digest.update(bytes);

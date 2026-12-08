@@ -1,12 +1,21 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ConfluenceEvent;
+import ai.pipestream.confluence.v1.ConnectorSecrets;
+import ai.pipestream.confluence.v1.ConnectorSettings;
+import ai.pipestream.integration.v1.DiscoverRequest;
+import ai.pipestream.integration.v1.DiscoverResponse;
+import ai.pipestream.integration.v1.Entity;
+import ai.pipestream.integration.v1.EntityRef;
 import tools.jackson.databind.node.ObjectNode;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
 import io.grpc.inprocess.InProcessChannelBuilder;
 import io.grpc.inprocess.InProcessServerBuilder;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -19,7 +28,10 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -33,7 +45,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * deployed Forge app's event queue, writes {@code build/live-changes.md},
  * and records every REST and queue exchange, scrubbed, under
  * {@code src/test/resources/recordings/confluence-changes} for
- * {@link ConfluenceChangeReplayTest}.
+ * {@link ConfluenceChangeReplayTest}. A second test then runs
+ * {@link LiveWatchProof}: the connector platform's WatchChanges over the
+ * same site and queue.
  *
  * <p>Gated on the live credentials, {@code CONFLUENCE_LIVE_CHANGES=1} and
  * {@link ForgeEventQueue#ENV_URL} / {@link ForgeEventQueue#ENV_SECRET}. The
@@ -42,6 +56,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * the run's throwaway group and removes it. Run with
  * {@code ./gradlew :grpc-confluence-service:liveChangesTest}.</p>
  */
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ConfluenceLiveChangeIT {
 
     /** Where the recording lives, relative to the module directory. */
@@ -60,6 +75,7 @@ class ConfluenceLiveChangeIT {
     }
 
     @Test
+    @Order(1)
     void everyChangeStepAgainstTheLiveSite() throws Exception {
         String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
                 ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
@@ -180,6 +196,71 @@ class ConfluenceLiveChangeIT {
         assertThat(failures).as("failed change steps (see %s)", out).isEmpty();
         assertThat(overdue).as("events still queued more than %s after they were stored",
                 ChangeScenarios.EVENT_TTL.plus(ChangeScenarios.EXPIRY_LAG)).isEmpty();
+    }
+
+    /**
+     * Watches the space through the connector platform's WatchChanges while
+     * a page is made, changed and deleted through Write, with the Forge
+     * queue named by the connection. Prints one row for each step: its
+     * label and an outcome code.
+     */
+    @Test
+    @Order(2)
+    void watchesThroughTheConnectorPlatform() throws Exception {
+        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
+                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
+        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
+                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String queueUrl = env(ForgeEventQueue.ENV_URL);
+        String queueSecret = env(ForgeEventQueue.ENV_SECRET);
+        assumeTrue(email != null && token != null, "no live Confluence credentials; skipping");
+        assumeTrue("1".equals(env("CONFLUENCE_LIVE_CHANGES")),
+                "CONFLUENCE_LIVE_CHANGES=1 is not set; skipping the live change run");
+        assumeTrue(queueUrl != null && queueSecret != null, "no Forge event queue configured; skipping");
+        String baseUrl = env(ConfluenceConnectorConfig.ENV_BASE_URL) == null ? DEFAULT_BASE_URL
+                : env(ConfluenceConnectorConfig.ENV_BASE_URL);
+        String spaceKey = env("CONFLUENCE_SPACE_KEY") == null ? "CLAUDEGRPC" : env("CONFLUENCE_SPACE_KEY");
+        String run = "pipestream-watch-"
+                + DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
+                        .format(Instant.now())
+                + "-" + UUID.randomUUID().toString().substring(0, 6);
+
+        HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
+        ForgeEventQueue peek = new ForgeEventQueue(queueUrl, queueSecret, http);
+        // What the change steps above left queued is not this run's.
+        purge(peek);
+        Map<String, String> outcomes;
+        RereadRetry retry = new RereadRetry(Duration.ofSeconds(2), Duration.ofSeconds(10), 4);
+        try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS,
+                retry); PlatformStack platform = PlatformStack.start(service)) {
+            String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setEmail(email).addSpaceKeys(spaceKey).setForgeQueueUrl(queueUrl).build(),
+                    ConnectorSecrets.newBuilder().setApiToken(token).setForgeQueueSecret(queueSecret).build())
+                    .getConnectionId();
+            EntityRef space = null;
+            Iterator<DiscoverResponse> discovered = platform.connector().withDeadlineAfter(2, TimeUnit.MINUTES)
+                    .discover(DiscoverRequest.newBuilder().setConnection(platform.context(connectionId)).build());
+            while (discovered.hasNext()) {
+                Entity entity = discovered.next().getEntity();
+                if (entity.getRef().getKind().equals("space")) {
+                    space = entity.getRef();
+                }
+            }
+            assertThat(space).as("the space of the connection, from Discover").isNotNull();
+            outcomes = new LiveWatchProof(platform, connectionId, space, run, peek,
+                    LiveWatchProof.EVENT_INTERVAL, LiveWatchProof.QUIET).run();
+        }
+        String tag = "[ConfluenceLiveChangeIT watch] ";
+        outcomes.forEach((step, outcome) -> System.out.println(tag + "| ConnectorService.WatchChanges [" + step
+                + "] | " + outcome));
+        Map<String, String> failed = new LinkedHashMap<>();
+        outcomes.forEach((step, outcome) -> {
+            if (!outcome.equals("OK")) {
+                failed.put(step, outcome);
+            }
+        });
+        assertThat(failed).as("steps of the live WatchChanges proof that did not pass").isEmpty();
+        assertThat(outcomes).as("the steps of the proof").hasSize(16);
     }
 
     /**

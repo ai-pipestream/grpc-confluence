@@ -418,7 +418,8 @@ a `ConnectionContext` with the site's `ConnectorSettings` and
 | `Extract` | One pass of the crawler behind `Sync`, sent as the platform's entities, scope markers and pass marker. See below. |
 | `Fetch` | One entity by id, read the way a pass reads it, then the bytes of an attachment when asked for. See below. |
 | `Write` | Creates, changes and deletes pages, blog posts, comments and attachments, and creates and deletes whiteboards, databases, folders and Smart Links, through the calls `ConfluenceService` makes. See below. |
-| `WatchChanges`, `InvokeAction` | `UNIMPLEMENTED`. `ConfluenceChangeService` and `ConfluenceService` serve this work until they are. |
+| `WatchChanges` | Passes of `Extract` on a timer and, when the connection names the Forge app's event queue, the changes its events stand for, removed from the queue once the caller acknowledges their frames. See below. |
+| `InvokeAction` | `UNIMPLEMENTED`. `ConfluenceService` serves this work until it is. |
 
 A failed call ends with the status the connector's own service would answer,
 with the contract's `google.rpc.ErrorInfo` reason where it names one:
@@ -584,6 +585,61 @@ revision than the full envelope of the same state.
   format are not compared for write notes; spaces, custom content,
   properties, labels, app properties, tasks, access controls, groups, roles
   and memberships are written through `ConfluenceService` only.
+
+### WatchChanges
+
+- Connection: `ConnectorSettings.forge_queue_url` and
+  `ConnectorSecrets.forge_queue_secret` name the `event-queue` web trigger
+  of the Forge app (`grpc-confluence-forge`) installed on the site. The URL
+  is `https` (plain `http` to the local host only), and a URL without a
+  secret is `INVALID_ARGUMENT`. A connection with no queue is watched by
+  passes alone. One queue feeds one stream at a time.
+- `WatchOptions`: `space_keys` and `body_format` as in `ExtractOptions`,
+  and `event_interval`, how often the queue is read (15 s when unset).
+  `scope`, `kinds`, `metadata_only` and `include_security` of the open
+  frame mean what they mean for `Extract`. A frame the connector cannot run
+  is refused when the stream opens, also with `skip_initial_pass`.
+- Passes: each pass is an `Extract` pass, with the CQL step. The first pass
+  sweeps in full when `since` has no cursor, and reads from the cursors
+  otherwise; the next pass starts `poll_interval` after the last one ended
+  (15 minutes when unset) from the cursors of the last. A pass sweeps in
+  full when `full_pass_interval` has passed since the last full pass
+  (`last_full_pass_at` counts for the first). `PassCompleted.pass` numbers
+  the passes of the stream, and `detail` is a `WatchPassDetail`: what
+  started the pass and how many queued events waited for it.
+- Events: between passes the queue is read every `event_interval`. An event
+  is read again from Confluence and sent as the entities a pass sends for
+  that object, with the same revisions, as changes with
+  `CHANGE_SOURCE_EVENT`, the queue key as `cursor` and the
+  `ConfluenceEvent` as `cause`. A delete, and an object that is gone when
+  it is read, is a delete change. An event followed in the same batch by
+  one of the same type about the same object is not read on its own. An
+  event that names nothing to read again is passed on as a `SourceEvent`
+  with no status. An event of a space the watch does not cover sends
+  nothing and is removed from the queue.
+- Acknowledgements: the caller sends `WatchAck.through_sequence`. An event
+  is removed from the Forge queue once the last frame it produced is
+  covered by an ack, and not before; while it waits it is not sent again
+  on the same stream. An event whose stream ended first comes again on the
+  next stream, numbered from 1.
+- Failed reads: a read Confluence refuses for good (a 4xx other than 401,
+  408 and 429, or an answer that cannot be mapped) sends the event as a
+  `SourceEvent` with the status in `unresolved`. A read that may pass (401,
+  408, 429, 5xx, a network failure) keeps the event and every later one in
+  the queue and is tried again with the waits of
+  `CONFLUENCE_CHANGE_RETRY_*`; after the last attempt the event is sent as
+  a `SourceEvent` with its status, so one event cannot hold the queue for
+  ever.
+- A caller that half-closes the stream ends it with `OK`. An ack before
+  open or of a sequence not sent, and a second open, fail the call with
+  `INVALID_ARGUMENT`.
+- Not there yet: a pass from cursors sends no delete, so a delete Forge
+  sent no event for reaches the platform with the next full pass
+  (`full_pass_interval`), where `ConfluenceChangeService` finds it by
+  absence between passes; the failed reads of an event are counted for one
+  stream, and a new stream starts the count again; at most 100 events wait
+  for their ack at a time, and the queue is not read further until an ack
+  arrives; no `EntityError` is sent, so a pass that fails ends the stream.
 
 ## Multiple connections
 
