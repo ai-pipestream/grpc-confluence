@@ -203,6 +203,8 @@ public final class ConfluenceClient implements AutoCloseable {
     private final CopyOnWriteArrayList<Usage> measurements = new CopyOnWriteArrayList<>();
 
     private volatile ForgeApp forgeApp = ForgeApp.fromEnvironment(System.getenv());
+    /** Whether an app property call with no Forge app is refused, not sent to Confluence. */
+    private volatile boolean forgeAppOnly;
 
     /**
      * A Forge app's web trigger that makes Confluence calls as the app.
@@ -252,10 +254,35 @@ public final class ConfluenceClient implements AutoCloseable {
         this.forgeApp = forgeApp;
     }
 
+    /**
+     * Sets the Forge app that app property calls go through, and refuses
+     * those calls when there is none.
+     *
+     * @param forgeApp the app's trigger; {@code null} refuses app property calls
+     */
+    public void forgeAppOnly(ForgeApp forgeApp) {
+        this.forgeApp = forgeApp;
+        this.forgeAppOnly = true;
+    }
+
+    /** An app property call of a client that sends them through a Forge app only and has none. */
+    public static final class ForgeAppRequiredException extends IllegalStateException {
+        private static final long serialVersionUID = 1L;
+
+        ForgeAppRequiredException() {
+            super("Confluence serves app properties to an app only, and no Forge app is set");
+        }
+    }
+
     /** Whether a URL is an app property route, which only a Forge app may call. */
     private boolean throughForge(String url) {
-        return forgeApp != null && onOrigin(url)
-                && URI.create(url).getRawPath().startsWith(basePath + "/api/v2/app/properties");
+        if (!onOrigin(url) || !URI.create(url).getRawPath().startsWith(basePath + "/api/v2/app/properties")) {
+            return false;
+        }
+        if (forgeApp == null && forgeAppOnly) {
+            throw new ForgeAppRequiredException();
+        }
+        return forgeApp != null;
     }
 
     /** Makes one call through the Forge app's trigger and answers as Confluence did. */

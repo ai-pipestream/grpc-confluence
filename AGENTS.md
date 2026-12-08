@@ -73,6 +73,7 @@ build. Do not change how tests are run.
 | `ConnectorService` `Write`: `LiveWriteProof` makes, changes and deletes one entity of each written kind through the Write stream alone | `liveWriteTest` (the third test of `ConfluenceLiveWriteIT`) | `ConfluenceWriteTest` (fake server, not a replay) | none; one row for each step on stdout |
 | `ConnectorService` `WatchChanges`: `LiveWatchProof` watches the test space over two streams while it makes, changes and deletes one page through `Write` | `liveChangesTest` (the second test of `ConfluenceLiveChangeIT`, after the change steps) | `ConfluenceWatchTest`, and `LiveWatchProofTest` for the proof itself (fake server and fake queue, not a replay) | none; one row for each step on stdout |
 | app properties | `liveAppPropertiesTest` | `ConfluenceWriteReplayTest` | `recordings/confluence-app-properties/` |
+| `ConnectorService` `InvokeAction` of the app property actions, for a connection that names the Forge app and for one that does not | `liveAppPropertiesTest` (the second test of `ConfluenceLiveAppPropertyIT`) | `ConfluenceActionTest` (fake server, not a replay) | none; one row for each step on stdout |
 | custom content | `liveWriteTest` with `CONFLUENCE_LIVE_WRITE_CUSTOM_CONTENT_TYPE` (a Forge custom content type) | `ConfluenceWriteReplayTest` | `recordings/confluence-custom-content/` |
 | `AclScenarios` | `liveAclTest` | `ConfluenceAclReplayTest` | `recordings/confluence-acl/` |
 | `ChangeScenarios` | `liveChangesTest` | `ConfluenceChangeReplayTest` | `recordings/confluence-changes/` |
@@ -191,6 +192,10 @@ on the test site and both receive its events, so run one change run at a time.
   which is how 401 and 429 get the contract's reasons. A rpc that changes
   Confluence must be in `MUTATING` (a test pins the set to
   `ConfluenceWriteRoutes`), or it is declared as an action that reads.
+  The client of a connection is set with `forgeAppOnly`: it sends app
+  property calls through the Forge app the connection names and refuses
+  them without one, and never takes the app of the process environment,
+  which may be installed on another site.
 
 - `ConfluenceCrawler`: cursor choice, subtree errors, ACL chain reads,
   `Reconcile` after a full sweep (issues #35, #38, #39, #40).

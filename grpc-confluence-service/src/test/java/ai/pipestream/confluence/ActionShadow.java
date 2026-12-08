@@ -48,9 +48,25 @@ final class ActionShadow implements ClientInterceptor {
      * @param method the rpc
      * @param request its request
      * @param responses the responses the caller received
-     * @param code how the call ended; CANCELLED when the caller stopped reading
+     * @param status how the call ended; CANCELLED when the caller stopped reading
      */
-    record Direct(MethodDescriptor<?, ?> method, Message request, List<Message> responses, Status.Code code) {
+    record Direct(MethodDescriptor<?, ?> method, Message request, List<Message> responses, Status status) {
+
+        /** The code the call ended with. */
+        Status.Code code() {
+            return status.getCode();
+        }
+
+        /**
+         * The code the action of this call ends with: the rpc's, and
+         * UNAUTHENTICATED where the rpc answers PERMISSION_DENIED to a 401
+         * of Confluence.
+         */
+        Status.Code actionCode() {
+            String description = status.getDescription() == null ? "" : status.getDescription();
+            return code() == Status.Code.PERMISSION_DENIED && description.contains("Confluence 401")
+                    ? Status.Code.UNAUTHENTICATED : code();
+        }
     }
 
     private final List<Direct> calls = new CopyOnWriteArrayList<>();
@@ -72,7 +88,7 @@ final class ActionShadow implements ClientInterceptor {
                     @Override
                     public void onClose(Status status, Metadata trailers) {
                         if (request[0] != null) {
-                            calls.add(new Direct(method, request[0], List.copyOf(responses), status.getCode()));
+                            calls.add(new Direct(method, request[0], List.copyOf(responses), status));
                         }
                         super.onClose(status, trailers);
                     }
@@ -97,12 +113,14 @@ final class ActionShadow implements ClientInterceptor {
      *
      * @param connector the connector
      * @param connection the connection the actions run under
+     * @param refused the actions the connection cannot run, by action id, with the code each must end with
      * @return the outcome of each action that had a call, by action id: {@link #OK},
      *         {@link #DIFFERENT_ANSWER} with the names of the fields that differed in
-     *         brackets, or the codes of what else differed
+     *         brackets, {@code REFUSED_} with the code of an action of {@code refused},
+     *         or the codes of what else differed
      */
     Map<String, String> replay(ConnectorServiceGrpc.ConnectorServiceBlockingStub connector,
-            ConnectionContext connection) {
+            ConnectionContext connection, Map<String, Status.Code> refused) {
         Map<String, Set<String>> found = new TreeMap<>();
         Map<String, Set<String>> fields = new TreeMap<>();
         for (Direct direct : calls()) {
@@ -111,7 +129,8 @@ final class ActionShadow implements ClientInterceptor {
                 continue;
             }
             Set<String> differing = fields.computeIfAbsent(id, key -> new TreeSet<>());
-            found.computeIfAbsent(id, key -> new TreeSet<>()).add(again(connector, connection, id, direct, differing));
+            found.computeIfAbsent(id, key -> new TreeSet<>())
+                    .add(again(connector, connection, id, direct, refused.get(id), differing));
         }
         Map<String, String> outcomes = new TreeMap<>();
         found.forEach((id, codes) -> {
@@ -128,12 +147,13 @@ final class ActionShadow implements ClientInterceptor {
 
     /**
      * Whether an outcome of {@link #replay} holds no code of a status, frame count or type that differed.
+     * An action refused with the code it must end with has passed.
      *
      * @param outcome the outcome of one action
      */
     static boolean passed(String outcome) {
         for (String code : outcome.split(" ")) {
-            if (!code.equals(OK) && !code.startsWith(DIFFERENT_ANSWER + "[")) {
+            if (!code.equals(OK) && !code.startsWith(DIFFERENT_ANSWER + "[") && !code.startsWith("REFUSED_")) {
                 return false;
             }
         }
@@ -155,7 +175,7 @@ final class ActionShadow implements ClientInterceptor {
     }
 
     private static String again(ConnectorServiceGrpc.ConnectorServiceBlockingStub connector,
-            ConnectionContext connection, String id, Direct direct, Set<String> differing) {
+            ConnectionContext connection, String id, Direct direct, Status.Code refusal, Set<String> differing) {
         // A caller that stopped reading a stream stopped it; the action is read as far.
         boolean stopped = direct.code() == Status.Code.CANCELLED;
         List<Any> results = new ArrayList<>();
@@ -179,8 +199,11 @@ final class ActionShadow implements ClientInterceptor {
             context.detach(before);
             context.cancel(null);
         }
-        if (!stopped && code != direct.code()) {
-            return "STATUS_" + code + "_NOT_" + direct.code();
+        if (refusal != null) {
+            return code == refusal ? "REFUSED_" + code : "STATUS_" + code + "_NOT_" + refusal;
+        }
+        if (!stopped && code != direct.actionCode()) {
+            return "STATUS_" + code + "_NOT_" + direct.actionCode();
         }
         if (stopped && code != Status.Code.OK) {
             return "STATUS_" + code;

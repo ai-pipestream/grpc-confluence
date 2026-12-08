@@ -661,8 +661,18 @@ revision than the full envelope of the same state.
   names what it reads), and a `connection_id` inside the packed request
   (the call's connection names the site). An id that is not declared is
   `UNIMPLEMENTED` with `ACTION_UNSUPPORTED`. A call Confluence refuses ends
-  with the status the rpc ends with, and with the contract's reasons for
-  401 and 429.
+  with the status the rpc ends with, except that a 401 is `UNAUTHENTICATED`
+  with `UPSTREAM_UNAUTHENTICATED` where the rpc answers
+  `PERMISSION_DENIED`, and a 429 carries `RATE_LIMITED`.
+- App properties: Confluence serves them to an app only.
+  `list_app_properties` and `get_app_property` go through the `app-api` web
+  trigger of the Forge app the connection names in
+  `ConnectorSettings.forge_app_url` and `ConnectorSecrets.forge_app_secret`
+  (`https`, plain `http` to the local host only; a URL without a secret is
+  `INVALID_ARGUMENT`). For a connection that names no app they are
+  `FAILED_PRECONDITION` and Confluence is not called. The app of
+  `CONFLUENCE_FORGE_APP_URL` is `ConfluenceService`'s alone: a connection
+  never uses it.
 - Not there yet: the 96 rpcs that change Confluence are not declared, so
   they run through `ConfluenceService` and, for the kinds it writes,
   through `Write`; an action that writes has to send a `WriteReceipt` for

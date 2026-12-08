@@ -1,13 +1,18 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
+import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.confluence.v1.CreatePageRequest;
+import ai.pipestream.confluence.v1.GetAppPropertyRequest;
 import ai.pipestream.confluence.v1.GetPageRequest;
 import ai.pipestream.confluence.v1.GetPageResponse;
 import ai.pipestream.confluence.v1.GetSpaceRequest;
+import ai.pipestream.confluence.v1.ListAppPropertiesRequest;
+import ai.pipestream.confluence.v1.ListAppPropertiesResponse;
 import ai.pipestream.confluence.v1.ListPagesRequest;
 import ai.pipestream.confluence.v1.ListPagesResponse;
+import ai.pipestream.integration.v1.ConnectionContext;
 import ai.pipestream.integration.v1.ConnectorDescriptor;
 import ai.pipestream.integration.v1.CustomAction;
 import ai.pipestream.integration.v1.DescribeRequest;
@@ -174,20 +179,33 @@ class ConfluenceActionTest {
             context.cancel(null);
             assertThat(code(() -> stub.getPage(GetPageRequest.newBuilder().setId("999").build())))
                     .isEqualTo(Status.Code.NOT_FOUND);
+            // A 401 is the rpc's PERMISSION_DENIED and the action's UNAUTHENTICATED.
+            fake.stub(V2 + "pages/401", new FakeConfluenceServer.Stub(401, "{\"message\":\"no\"}", Map.of()));
+            assertThat(code(() -> stub.getPage(GetPageRequest.newBuilder().setId("401").build())))
+                    .isEqualTo(Status.Code.PERMISSION_DENIED);
+            // The connection names no Forge app: the action is refused, the rpc asks Confluence.
+            fake.stub(V2 + "app/properties", new FakeConfluenceServer.Stub(401, "{\"message\":\"no\"}", Map.of()));
+            assertThat(code(() -> stub.listAppProperties(ListAppPropertiesRequest.getDefaultInstance())
+                    .forEachRemaining(property -> { }))).isEqualTo(Status.Code.PERMISSION_DENIED);
             // Not an action: a write is not made again.
             fake.stub("POST", V2 + "pages", FakeConfluenceServer.Stub.json(
                     ConfluenceFixtures.pageJson("900", "100", "New", EngSite.T2.toString())));
             stub.createPage(CreatePageRequest.newBuilder().setSpaceId("100").setTitle("New").build());
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-            while (shadow.calls().size() < 6 && System.nanoTime() < deadline) {
+            while (shadow.calls().size() < 8 && System.nanoTime() < deadline) {
                 Thread.sleep(10);
             }
             fake.clearRequests();
 
-            Map<String, String> outcomes = shadow.replay(platform.connector(), platform.context(connectionId));
+            Map<String, String> outcomes = shadow.replay(platform.connector(), platform.context(connectionId),
+                    Map.of("list_app_properties", Status.Code.FAILED_PRECONDITION));
 
-            assertThat(outcomes).containsOnlyKeys("get_page", "get_space", "list_pages");
+            assertThat(outcomes).containsOnlyKeys("get_page", "get_space", "list_pages", "list_app_properties");
+            assertThat(outcomes).containsEntry("list_app_properties", "REFUSED_FAILED_PRECONDITION");
+            assertThat(outcomes.values()).allMatch(ActionShadow::passed);
+            outcomes.remove("list_app_properties");
             assertThat(outcomes.values()).containsOnly(ActionShadow.OK);
+            assertThat(ActionShadow.passed("STATUS_UNAUTHENTICATED_NOT_PERMISSION_DENIED")).isFalse();
             assertThat(fake.requests()).extracting(FakeConfluenceServer.RecordedRequest::method)
                     .containsOnly("GET");
         } finally {
@@ -206,6 +224,59 @@ class ConfluenceActionTest {
             assertThat(code).as("%s with an empty request", action.getCustomActionId())
                     .isNotIn(Status.Code.UNIMPLEMENTED, Status.Code.UNKNOWN);
         }
+    }
+
+    // ======================================================================
+    // APP PROPERTIES
+    // ======================================================================
+
+    @Test
+    void anAppPropertyActionGoesThroughTheForgeAppTheConnectionNames() throws Exception {
+        String trigger = fake.baseUrl().replace("/wiki", "") + "/trigger";
+        fake.stub("POST", "/trigger", 200,
+                "{\"status\":200,\"body\":{\"results\":[{\"key\":\"k\",\"value\":\"x\"}],\"_links\":{}}}");
+        String withApp = platform.connect(settings().setForgeAppUrl(trigger).build(), ConnectorSecrets.newBuilder()
+                .setApiToken("token-123").setForgeAppSecret("trigger-secret").build()).getConnectionId();
+
+        List<InvokeActionResponse> frames = new ArrayList<>();
+        platform.connector().invokeAction(InvokeActionRequest.newBuilder()
+                .setConnection(platform.context(withApp)).setCustomActionId("list_app_properties")
+                .setRequest(Any.pack(ListAppPropertiesRequest.getDefaultInstance())).build())
+                .forEachRemaining(frames::add);
+
+        assertThat(frames).hasSize(1);
+        assertThat(frames.getFirst().getResult().unpack(ListAppPropertiesResponse.class).getProperty().getCustomKey())
+                .isEqualTo("k");
+        FakeConfluenceServer.RecordedRequest sent = fake.lastTo("POST", "/trigger");
+        assertThat(sent.authorization()).isNull();
+        assertThat(sent.headers().get("x-pipestream-queue-secret")).isEqualTo("trigger-secret");
+        assertThat(fake.requestsTo("/wiki/api/v2/app/properties")).isEmpty();
+    }
+
+    @Test
+    void anAppPropertyActionOfAConnectionWithNoForgeAppIsRefusedBeforeConfluenceIsCalled() {
+        assertThat(code(() -> invoke("list_app_properties", ListAppPropertiesRequest.getDefaultInstance())))
+                .isEqualTo(Status.Code.FAILED_PRECONDITION);
+        assertThat(code(() -> invoke("get_app_property", GetAppPropertyRequest.newBuilder().setKey("k").build())))
+                .isEqualTo(Status.Code.FAILED_PRECONDITION);
+        assertThat(fake.requests()).isEmpty();
+    }
+
+    @Test
+    void aForgeAppWithoutItsSecretOrOverPlainHttpIsRefused() {
+        ConnectorSecrets token = ConnectorSecrets.newBuilder().setApiToken("token-123").build();
+        List<ConnectionContext> refused = List.of(
+                platform.context(platform.connect(settings().setForgeAppUrl("https://app.example/trigger").build(),
+                        token).getConnectionId()),
+                platform.context(platform.connect(settings().setForgeAppUrl("http://app.example/trigger").build(),
+                        token.toBuilder().setForgeAppSecret("s").build()).getConnectionId()));
+
+        assertThat(refused).allSatisfy(connection -> assertThat(code(() -> platform.connector()
+                .invokeAction(InvokeActionRequest.newBuilder().setConnection(connection)
+                        .setCustomActionId("get_page")
+                        .setRequest(Any.pack(GetPageRequest.newBuilder().setId("200").build())).build())
+                .forEachRemaining(frame -> { }))).isEqualTo(Status.Code.INVALID_ARGUMENT));
+        assertThat(fake.requests()).isEmpty();
     }
 
     // ======================================================================

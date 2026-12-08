@@ -1415,8 +1415,9 @@ class ConfluenceLiveCoverageIT {
      * Every call the run made of a rpc that is a custom action, made again
      * through InvokeAction of a connector on the same site: each must end
      * with the status the rpc ended with and answer as many frames of the
-     * rpc's response type. An answer with another content passes and names
-     * the fields that differed.
+     * rpc's response type; a 401 of Confluence is the action's
+     * UNAUTHENTICATED. An answer with another content passes and names the
+     * fields that differed.
      */
     private void actions(ActionShadow shadow) {
         try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
@@ -1424,7 +1425,10 @@ class ConfluenceLiveCoverageIT {
             String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
                     .setEmail(email).setPageSize(PROBE_PAGE_SIZE).build(), token).getConnectionId();
             Map<String, Integer> counts = shadow.counts();
-            Map<String, String> outcomes = shadow.replay(platform.connector(), platform.context(connectionId));
+            // The connection names no Forge app, so the actions Confluence serves to an app only are refused.
+            Map<String, String> outcomes = shadow.replay(platform.connector(), platform.context(connectionId),
+                    Map.of("list_app_properties", Status.Code.FAILED_PRECONDITION,
+                            "get_app_property", Status.Code.FAILED_PRECONDITION));
             for (CustomAction action : ConfluenceActions.declared()) {
                 String id = action.getCustomActionId();
                 String label = "ConnectorService.InvokeAction [" + id + "]";
