@@ -12,7 +12,7 @@ specific to the Confluence connector.
 change stream (`ConfluenceChangeService` and the `grpc-confluence-forge`
 app). It also serves the first calls of the connector platform's
 `ai.pipestream.integration.v1.ConnectorService` (`Describe`, `Probe`,
-`Discover`, `Extract`); the others answer `UNIMPLEMENTED` until they are
+`Discover`, `Extract`, `Fetch`); the others answer `UNIMPLEMENTED` until they are
 built (issue #20).
 
 ## Build
@@ -33,7 +33,7 @@ build. Do not change how tests are run.
 | Module | What |
 |---|---|
 | `grpc-confluence-api` | `ai.pipestream.confluence.v1`. `confluence_service.proto` is the service; `write.proto` the write messages; `adf.proto` the typed ADF document model; `property.proto` typed property values (no `Struct`); `permission.proto`, `access.proto` (ACL records); `change_feed.proto` and `events.proto` (the change stream); `connector.proto` (the settings, secrets and action options the connector platform carries for this connector). |
-| `grpc-confluence-service` | The process (port 9095). `ConfluenceGrpcService` (rpc handlers), `ConfluenceClient` (REST, retries), `ConfluenceRoutes`, `ConfluenceMapper` (JSON to proto), `ConfluenceWriter` and `AdfCodec` (proto to JSON), `ConfluenceValidator`, `ConfluenceCrawler` (`Sync`), the change sinks (`SyncTableChangeSink`, `KafkaChangeSink`, `OutputChangeSink`, `OkfChangeSink`), `ConfluenceChangeGrpcService`, `ForgeEventQueue`, `ContentInventory` (deletes by absence), `ConfluenceConnectorGrpcService` (the platform's `ConnectorService`), `ConfluenceKinds` (what `Describe` answers: a new `ConfluenceEntity` variant needs a role there), `ConfluenceExtract` (one `Extract` pass over the crawler) and `ConfluenceEntities` (a crawled record as the platform's `Entity`; `ChangeSink.Origin` tells it the space and owner the crawler read the record under). |
+| `grpc-confluence-service` | The process (port 9095). `ConfluenceGrpcService` (rpc handlers), `ConfluenceClient` (REST, retries), `ConfluenceRoutes`, `ConfluenceMapper` (JSON to proto), `ConfluenceWriter` and `AdfCodec` (proto to JSON), `ConfluenceValidator`, `ConfluenceCrawler` (`Sync`), the change sinks (`SyncTableChangeSink`, `KafkaChangeSink`, `OutputChangeSink`, `OkfChangeSink`), `ConfluenceChangeGrpcService`, `ForgeEventQueue`, `ContentInventory` (deletes by absence), `ConfluenceConnectorGrpcService` (the platform's `ConnectorService`), `ConfluenceKinds` (what `Describe` answers: a new `ConfluenceEntity` variant needs a role there), `ConfluenceExtract` (one `Extract` pass over the crawler), `ConfluenceFetch` (one entity by id through the crawler's `readOne`), `ConnectorErrors` (the contract's error reasons) and `ConfluenceEntities` (a crawled record as the platform's `Entity`; `ChangeSink.Origin` tells it the space and owner the crawler read the record under). |
 | `grpc-confluence-forge` | Forge app with no UI: product events into Forge KVS, `event-queue` and `app-api` web triggers behind a shared-secret header. `npm test`. |
 | `grpc-confluence-output` | Store keys and OKF catalog mapping (`OkfCatalogSource`). |
 | `grpc-confluence-mcp` | `confluence_*` tools for the combined MCP server. |
@@ -72,7 +72,7 @@ build. Do not change how tests are run.
 | custom content | `liveWriteTest` with `CONFLUENCE_LIVE_WRITE_CUSTOM_CONTENT_TYPE` (a Forge custom content type) | `ConfluenceWriteReplayTest` | `recordings/confluence-custom-content/` |
 | `AclScenarios` | `liveAclTest` | `ConfluenceAclReplayTest` | `recordings/confluence-acl/` |
 | `ChangeScenarios` | `liveChangesTest` | `ConfluenceChangeReplayTest` | `recordings/confluence-changes/` |
-| read coverage, and three `Extract` passes of one space recorded into the platform's ledger | `liveCoverageTest` | `ConfluenceExtractTest` for `Extract` (fake server, not a replay) | report only |
+| read coverage, three `Extract` passes of one space recorded into the platform's ledger, and a `Fetch` of one entity of each kind against what the passes sent | `liveCoverageTest` | `ConfluenceExtractTest` for `Extract` and `ConfluenceFetchTest` for `Fetch` (fake server, not a replay) | report only |
 | smoke, and `ConnectorService` through the platform's catalog | `liveSmokeTest` (read-only; runs in each CI run that has the credentials) | `ConfluenceConnectorServiceTest` (fake server, not a replay) | none |
 
 Recording and scrubbing rules:
@@ -158,6 +158,10 @@ on the test site and both receive its events, so run one change run at a time.
   the scope and parents of each kind, what `Entity.access` names. `PassRecorder`
   in the tests stands in for the platform core (the entity facade is not
   built): it fingerprints each envelope and records it into the real ledger.
+- `ConfluenceCrawler.readOne` and `ConfluenceFetch`: a fetched entity must
+  be the envelope a pass sends (same payload, scope and parents), or the
+  platform sees a new revision each time the two paths alternate. Discover's
+  space envelope has the same rule.
 
 - `ConfluenceCrawler`: cursor choice, subtree errors, ACL chain reads,
   `Reconcile` after a full sweep (issues #35, #38, #39, #40).

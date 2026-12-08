@@ -157,6 +157,19 @@ final class PassRecorder {
                 accessWritten, List.copyOf(deleted), checkpoint);
     }
 
+    /**
+     * Records one entity read outside a pass, as the platform records what
+     * its own Fetch or Discover read.
+     *
+     * @param entity the envelope
+     * @return the ledger's answer: whether it wrote a new revision
+     */
+    RecordAssetResponse recordOne(Entity entity) {
+        return ledger.recordAsset(RecordAssetRequest.newBuilder()
+                .setAsset(asset(Change.newBuilder().setEntity(entity).build(), UUID.randomUUID().toString()))
+                .build());
+    }
+
     /** The ledger row of an upsert; an entity with no revision takes its fingerprint as one. */
     private static Asset asset(Change change, String runId) {
         Entity entity = change.getEntity();

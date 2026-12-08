@@ -58,9 +58,11 @@ message DiscoverOptions {
   string not_favorited_by = 7;
   // Sort order; unset = the API default (id ascending).
   SortOrder sort = 8;
-  // The description representation to fetch; UNSPECIFIED = none.
+  // The description representation to read; UNSPECIFIED = VIEW, which a
+  // pass reads. PLAIN marks the entities partial.
   SpaceDescriptionFormat description_format = 9;
-  // Include each space's icon.
+  // Include each space's icon, which a pass does not read; the entities
+  // are then partial.
   bool include_icon = 10;
 }
 
@@ -77,4 +79,13 @@ message ExtractOptions {
   // On a pass from a cursor, also search with CQL for the comments and
   // attachments changed since the cursor (Sync's cql_change_step).
   bool cql_change_step = 3;
+}
+
+// Options of ACTION_FETCH, for every kind Fetch reads.
+message FetchOptions {
+  // Body representation read for a page, blog post or comment:
+  // STORAGE_XHTML or ATLAS_DOC_FORMAT. UNSPECIFIED = the connection's
+  // body_format. Another format than the connection's marks the entity
+  // partial.
+  BodyFormat body_format = 1;
 }

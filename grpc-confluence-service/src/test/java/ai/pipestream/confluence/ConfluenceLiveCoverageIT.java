@@ -7,6 +7,10 @@ import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityKind;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.ExtractRequest;
+import ai.pipestream.integration.v1.FetchCompleted;
+import ai.pipestream.integration.v1.FetchFrame;
+import ai.pipestream.integration.v1.FetchRequest;
+import ai.pipestream.integration.v1.FetchResponse;
 import ai.pipestream.integration.v1.ScopeCompleted;
 import com.google.protobuf.Message;
 import io.grpc.Context;
@@ -217,6 +221,7 @@ class ConfluenceLiveCoverageIT {
             Map.entry("ResolveContentTypes", "POST /content/convert-ids-to-types"),
             Map.entry("Sync", "crawl of one space"),
             Map.entry("Extract", "crawl of one space"),
+            Map.entry("Fetch", "one entity by id"),
             Map.entry("ProbeConnection", "GET /spaces"));
 
     private record Row(String rpc, String label, String outcome, String detail, boolean failure) {
@@ -226,6 +231,7 @@ class ConfluenceLiveCoverageIT {
     private final Map<String, String> discovered = new LinkedHashMap<>();
     private final List<String> syncLines = new ArrayList<>();
     private final List<String> extractLines = new ArrayList<>();
+    private final List<String> fetchLines = new ArrayList<>();
     private String baseUrl;
     private ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub;
     private ConfluenceServiceGrpc.ConfluenceServiceBlockingStub syncStub;
@@ -1250,9 +1256,211 @@ class ConfluenceLiveCoverageIT {
                     + " written, " + second.deleted().size() + " deleted.");
             extractLines.add("Pass from the cursors: " + third.entities().size() + " entities, "
                     + third.replayed() + " replays, " + third.written() + " written.");
+            // What the ledger holds of each entity is what the last pass to send it sent.
+            Map<EntityRef, Entity> latest = new LinkedHashMap<>();
+            for (PassRecorder.Pass pass : List.of(first, second, third)) {
+                pass.entities().forEach(entity -> latest.put(entity.getRef(), entity));
+            }
+            fetch(platform, recorder, connectionId, latest.values());
         } catch (Throwable t) {
             error("Extract", running, t);
         }
+    }
+
+    /**
+     * Fetch of one entity of each kind the passes sent and Fetch reads by
+     * id, with security: the envelope must be the one a pass last sent (the
+     * same fingerprint and access), so the ledger takes it as a replay. Then the
+     * bytes of the smallest attachment: as many as its envelope declares,
+     * with the digest of the chunks, and refused under a lower ceiling.
+     */
+    private void fetch(PlatformStack platform, PassRecorder recorder, String connectionId,
+            java.util.Collection<Entity> passed) {
+        Map<String, Entity> picked = new LinkedHashMap<>();
+        for (String kind : List.of("space", "page", "blog_post", "footer comment", "inline comment",
+                "attachment", "whiteboard", "database", "folder", "smart_link")) {
+            picked.put(kind, null);
+        }
+        for (Entity entity : passed) {
+            String kind = entity.getRef().getKind();
+            if (kind.equals("comment")) {
+                kind = commentLabel(entity);
+            }
+            if (!picked.containsKey(kind)) {
+                continue;
+            }
+            Entity held = picked.get(kind);
+            // The smallest attachment that has bytes: the content step downloads it.
+            boolean smaller = kind.equals("attachment") && held != null && entity.getContent().getSizeBytes() > 0
+                    && (held.getContent().getSizeBytes() == 0
+                            || entity.getContent().getSizeBytes() < held.getContent().getSizeBytes());
+            if (held == null || smaller) {
+                picked.put(kind, entity);
+            }
+        }
+        var connector = platform.connector().withDeadlineAfter(SYNC_DEADLINE_MINUTES, TimeUnit.MINUTES);
+        fetchLines.add("One entity of each kind, by id, against what the passes sent:");
+        picked.forEach((kind, sent) -> {
+            String label = "ConnectorService.Fetch [" + kind + " by id is the envelope the pass sent]";
+            if (sent == null) {
+                skip("Fetch", label, "the pass sent no " + kind);
+                fetchLines.add("- " + kind + ": none in the space");
+                return;
+            }
+            try {
+                Entity fetched = null;
+                Iterator<FetchResponse> frames = connector.fetch(FetchRequest.newBuilder()
+                        .setConnection(platform.context(connectionId)).setRef(sent.getRef())
+                        .setIncludeSecurity(true).build());
+                List<FetchFrame.FrameCase> order = new ArrayList<>();
+                while (frames.hasNext()) {
+                    FetchFrame frame = frames.next().getFrame();
+                    order.add(frame.getFrameCase());
+                    if (frame.hasEntity()) {
+                        fetched = frame.getEntity();
+                    }
+                }
+                List<String> problems = new ArrayList<>();
+                if (fetched == null || !order.equals(List.of(FetchFrame.FrameCase.ENTITY,
+                        FetchFrame.FrameCase.COMPLETED))) {
+                    problems.add("FRAMES");
+                } else {
+                    if (!PassRecorder.fingerprint(fetched).equals(PassRecorder.fingerprint(sent))) {
+                        problems.add("FINGERPRINT" + differing(sent, fetched));
+                    }
+                    if (!fetched.getAccess().equals(sent.getAccess())) {
+                        problems.add("ACCESS");
+                    }
+                    if (recorder.recordOne(fetched).getWritten()) {
+                        problems.add("REWRITE");
+                    }
+                }
+                row("Fetch", label, problems, "a replay in the ledger");
+                fetchLines.add("- " + kind + ": " + (problems.isEmpty() ? "the same envelope, a replay" : problems));
+            } catch (Throwable t) {
+                failed("Fetch", label, t);
+            }
+        });
+
+        String bytes = "ConnectorService.Fetch [attachment bytes with their size and digest]";
+        String ceiling = "ConnectorService.Fetch [attachment above max_bytes is refused as CONTENT_TOO_LARGE]";
+        Entity attachment = picked.get("attachment");
+        if (attachment == null || attachment.getContent().getSizeBytes() == 0) {
+            skip("Fetch", bytes, "the pass sent no attachment with bytes");
+            skip("Fetch", ceiling, "the pass sent no attachment with bytes");
+            return;
+        }
+        FetchRequest content = FetchRequest.newBuilder().setConnection(platform.context(connectionId))
+                .setRef(attachment.getRef()).setIncludeContent(true).build();
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            long read = 0;
+            FetchCompleted completed = null;
+            Iterator<FetchResponse> frames = connector.fetch(content);
+            while (frames.hasNext()) {
+                FetchFrame frame = frames.next().getFrame();
+                if (frame.hasContentChunk()) {
+                    read += frame.getContentChunk().size();
+                    digest.update(frame.getContentChunk().asReadOnlyByteBuffer());
+                } else if (frame.hasCompleted()) {
+                    completed = frame.getCompleted();
+                }
+            }
+            List<String> problems = new ArrayList<>();
+            if (completed == null || completed.getContentBytes() != read) {
+                problems.add("COUNT");
+            } else if (!completed.getSha256().equals(java.util.HexFormat.of().formatHex(digest.digest()))) {
+                problems.add("DIGEST");
+            }
+            if (read != attachment.getContent().getSizeBytes()) {
+                problems.add("SIZE");
+            }
+            row("Fetch", bytes, problems, read + " bytes");
+            fetchLines.add("");
+            fetchLines.add("Attachment bytes: " + read + " streamed, " + attachment.getContent().getSizeBytes()
+                    + " declared.");
+        } catch (Throwable t) {
+            failed("Fetch", bytes, t);
+        }
+        try {
+            connector.fetch(content.toBuilder().setMaxBytes(attachment.getContent().getSizeBytes() - 1).build())
+                    .forEachRemaining(frame -> {
+                    });
+            row("Fetch", ceiling, List.of("NOT_REFUSED"), "");
+        } catch (StatusRuntimeException e) {
+            List<String> problems = new ArrayList<>();
+            if (e.getStatus().getCode() != Status.Code.FAILED_PRECONDITION) {
+                problems.add(e.getStatus().getCode().name());
+            }
+            try {
+                if (!ConnectorErrorsTest.reasons(e).equals(List.of("CONTENT_TOO_LARGE"))) {
+                    problems.add("REASON");
+                }
+            } catch (Exception unreadable) {
+                problems.add("REASON");
+            }
+            row("Fetch", ceiling, problems, "FAILED_PRECONDITION");
+        }
+    }
+
+    /** Whether a comment entity is a footer or an inline comment, as a label. */
+    private static String commentLabel(Entity entity) {
+        try {
+            return entity.getPayload().unpack(Comment.class).getKind() == CommentKind.COMMENT_KIND_INLINE
+                    ? "inline comment" : "footer comment";
+        } catch (com.google.protobuf.InvalidProtocolBufferException e) {
+            return "comment";
+        }
+    }
+
+    /**
+     * The envelope fields and top-level payload fields in which two
+     * envelopes of one entity differ, as a suffix of an outcome code. Field
+     * names only: no value of the site is printed.
+     */
+    private static String differing(Entity sent, Entity fetched) {
+        List<String> names = new ArrayList<>();
+        Entity.Builder a = sent.toBuilder().clearObservedAt().clearAccess().clearPayload();
+        Entity.Builder b = fetched.toBuilder().clearObservedAt().clearAccess().clearPayload();
+        for (com.google.protobuf.Descriptors.FieldDescriptor field : Entity.getDescriptor().getFields()) {
+            if (!a.getField(field).equals(b.getField(field))) {
+                names.add(field.getName());
+            }
+        }
+        if (!sent.getPayload().equals(fetched.getPayload())) {
+            try {
+                Class<? extends Message> type = sent.getPayload().is(Comment.class) ? Comment.class
+                        : sent.getPayload().is(Attachment.class) ? Attachment.class
+                        : sent.getPayload().is(Page.class) ? Page.class
+                        : sent.getPayload().is(BlogPost.class) ? BlogPost.class
+                        : sent.getPayload().is(Space.class) ? Space.class
+                        : sent.getPayload().is(Whiteboard.class) ? Whiteboard.class
+                        : sent.getPayload().is(Database.class) ? Database.class
+                        : sent.getPayload().is(Folder.class) ? Folder.class
+                        : sent.getPayload().is(SmartLink.class) ? SmartLink.class : null;
+                if (type == null || !fetched.getPayload().is(type)) {
+                    names.add("payload");
+                } else {
+                    Message one = sent.getPayload().unpack(type);
+                    Message other = fetched.getPayload().unpack(type);
+                    for (com.google.protobuf.Descriptors.FieldDescriptor field
+                            : one.getDescriptorForType().getFields()) {
+                        if (!one.getField(field).equals(other.getField(field))) {
+                            names.add("payload." + field.getName());
+                        }
+                    }
+                }
+            } catch (com.google.protobuf.InvalidProtocolBufferException e) {
+                names.add("payload");
+            }
+        }
+        return names.isEmpty() ? "" : " " + names;
+    }
+
+    /** A step that must not fail failed: its status code, or the exception's class, as a failure row. */
+    private void failed(String rpc, String label, Throwable t) {
+        String outcome = t instanceof StatusRuntimeException e ? e.getStatus().getCode().name() : "EXCEPTION";
+        rows.add(new Row(rpc, label, outcome, clip(t.getClass().getName() + ": " + t.getMessage()), true));
     }
 
     /** The kinds a pass that should have changed nothing wrote or deleted rows of. */
@@ -1800,6 +2008,9 @@ class ConfluenceLiveCoverageIT {
 
         md.append("\n## Extract\n\n");
         extractLines.forEach(line -> md.append(cell(line)).append('\n'));
+
+        md.append("\n## Fetch\n\n");
+        fetchLines.forEach(line -> md.append(cell(line)).append('\n'));
 
         md.append("\n## Needs other credentials\n\n");
         md.append("- App (Connect/Forge) credentials only: ").append(String.join(", ", new java.util.TreeSet<>(
