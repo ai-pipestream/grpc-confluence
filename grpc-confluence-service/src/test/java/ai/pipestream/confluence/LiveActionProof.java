@@ -1,6 +1,19 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.AddWatcherRequest;
+import ai.pipestream.confluence.v1.ContentStatus;
+import ai.pipestream.confluence.v1.CreateInlineCommentResponse;
+import ai.pipestream.confluence.v1.CreateUserPropertyRequest;
+import ai.pipestream.confluence.v1.DeleteUserPropertyRequest;
+import ai.pipestream.confluence.v1.GetUserPropertyRequest;
+import ai.pipestream.confluence.v1.GetUserPropertyResponse;
+import ai.pipestream.confluence.v1.PropertyEntry;
+import ai.pipestream.confluence.v1.PropertyObject;
+import ai.pipestream.confluence.v1.PropertyValue;
+import ai.pipestream.confluence.v1.PublishBlueprintDraftRequest;
+import ai.pipestream.confluence.v1.Space;
+import ai.pipestream.confluence.v1.UpdateInlineCommentRequest;
+import ai.pipestream.confluence.v1.UpdateUserPropertyRequest;
 import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ContentBody;
@@ -73,6 +86,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 
@@ -106,6 +120,10 @@ final class LiveActionProof {
     private final List<String> drifted = new ArrayList<>();
     /** The action or write that ran last and has not been checked for such changes. */
     private String last;
+    /** What was seen that no step judges. */
+    private final List<String> notes = new ArrayList<>();
+    /** The delete of the user property the run set and has not deleted. */
+    private Delete property;
     private int actions;
 
     /** The frames of one action, or the code it failed with. */
@@ -172,6 +190,15 @@ final class LiveActionProof {
      */
     int actions() {
         return actions;
+    }
+
+    /**
+     * What the run saw that no step judges.
+     *
+     * @return the notes, in the order they were made
+     */
+    List<String> notes() {
+        return notes;
     }
 
     private void steps() throws Exception {
@@ -251,15 +278,25 @@ final class LiveActionProof {
         // The comment's marker goes into the body of the page: a second receipt, of the page.
         String marked = "create_inline_comment makes an inline comment and sends the page's receipt too";
         String unmarked = revisions.get(page);
-        EntityRef inline = written(marked, act("create_inline_comment",
+        Acted inlineMade = act("create_inline_comment",
                 CreateInlineCommentRequest.newBuilder().setPageId(pageId)
                         .setBody(storage("<p>inline " + run + "</p>"))
                         .setSelection(InlineCommentSelection.newBuilder().setTextSelection("inlinetarget")
-                                .setTextSelectionMatchCount(1).setTextSelectionMatchIndex(0)).build(), ""), null);
+                                .setTextSelectionMatchCount(1).setTextSelectionMatchIndex(0)).build(), "");
+        EntityRef inline = written(marked, inlineMade, null);
         another(marked, unmarked, page);
         if (inline != null) {
             remember(inline, del("delete_inline_comment",
                     DeleteInlineCommentRequest.newBuilder().setId(inline.getNativeId()).build()));
+            CreateInlineCommentResponse made = inlineMade.result(CreateInlineCommentResponse.class);
+            String before = revisions.get(inline);
+            String resolved = "update_inline_comment changes its body and resolves it";
+            written(resolved, act("update_inline_comment",
+                    UpdateInlineCommentRequest.newBuilder().setId(inline.getNativeId())
+                            .setBody(storage("<p>inline v2 " + run + "</p>"))
+                            .setExpectedVersion(made == null ? 0 : made.getComment().getVersion().getNumber())
+                            .setResolved(true).build(), ""), inline);
+            another(resolved, before, inline);
         }
 
         // A blog post.
@@ -354,6 +391,65 @@ final class LiveActionProof {
                 RemoveWatcherRequest.newBuilder().setTarget(WatchTarget.newBuilder().setContentId(pageId)).build(),
                 "")));
 
+        // The caller's own user properties: results and no receipts; the value is read back through its action.
+        CreatePageResponse firstPage = created.result(CreatePageResponse.class);
+        String me = firstPage == null ? "" : firstPage.getPage().getAuthorId();
+        String key = "pipestream-act-" + run.substring(run.length() - 6);
+        Delete unset = del("delete_user_property",
+                DeleteUserPropertyRequest.newBuilder().setUserId(me).setKey(key).build());
+        String set = resultOnly(act("create_user_property", CreateUserPropertyRequest.newBuilder().setUserId(me)
+                .setKey(key).setValue(value(1)).build(), ""));
+        outcomes.put("create_user_property answers its result and no receipt", set);
+        if (set.equals(OK)) {
+            property = unset;
+            String changed = resultOnly(act("update_user_property", UpdateUserPropertyRequest.newBuilder()
+                    .setUserId(me).setKey(key).setValue(value(2)).build(), ""));
+            if (changed.equals(OK)) {
+                GetUserPropertyResponse stored = act("get_user_property", GetUserPropertyRequest.newBuilder()
+                        .setUserId(me).setKey(key).build(), "").result(GetUserPropertyResponse.class);
+                changed = stored != null && entries(stored.getProperty().getValue()).equals(entries(value(2)))
+                        ? OK : "NOT_STORED";
+            }
+            outcomes.put("update_user_property answers its result and no receipt, and the new value is read",
+                    changed);
+            String removed = resultOnly(act(unset.actionId(), unset.request(), ""));
+            outcomes.put("delete_user_property answers its result and no receipt", removed);
+            if (removed.equals(OK)) {
+                property = null;
+            }
+        }
+
+        // A draft, published through the blueprint route: the page it becomes has the receipt.
+        String draftMade = "create_page makes a draft";
+        Acted drafted = act("create_page", CreatePageRequest.newBuilder().setSpaceId(spaceId).setParentId(pageId)
+                .setStatus(ContentStatus.CONTENT_STATUS_DRAFT).setTitle(run + " draft")
+                .setBody(storage("<p>a draft to publish</p>")).build(), "");
+        WriteReceipt draftReceipt = drafted.receipt();
+        if (drafted.failure() != null || draftReceipt == null || draftReceipt.getEntity().getNativeId().isEmpty()) {
+            outcomes.put(draftMade, drafted.failure() != null ? "FAILED_" + drafted.failure()
+                    : "FRAMES_" + drafted.frames().size());
+        } else {
+            outcomes.put(draftMade, OK);
+            EntityRef draft = draftReceipt.getEntity();
+            String draftId = draft.getNativeId();
+            notes.add(draftReceipt.getRevisionId().isEmpty()
+                    ? "the receipt of a draft has no revision and " + draftReceipt.getWarningsCount() + " warning(s)"
+                    : "the receipt of a draft has a revision");
+            remember(draft, del("delete_page", DeletePageRequest.newBuilder().setId(draftId).setDraft(true).build()));
+            String spaceKey = read(space).getPayload().unpack(Space.class).getKey();
+            EntityRef published = written("publish_blueprint_draft publishes the draft as a page",
+                    act("publish_blueprint_draft", PublishBlueprintDraftRequest.newBuilder().setDraftId(draftId)
+                            .setTitle(run + " published").setSpaceKey(spaceKey).setParentId(pageId).build(), ""),
+                    null);
+            if (published != null) {
+                // The draft is the page now.
+                made.pop();
+                String publishedId = published.getNativeId();
+                remember(published, del("delete_page", DeletePageRequest.newBuilder().setId(publishedId).build()),
+                        del("delete_page", DeletePageRequest.newBuilder().setId(publishedId).setPurge(true).build()));
+            }
+        }
+
         // An action Confluence refuses: no frame, the rpc's status.
         Acted refused = act("update_page_title", UpdatePageTitleRequest.newBuilder().setId("999999999999")
                 .setTitle(run + " nothing").build(), "");
@@ -397,6 +493,9 @@ final class LiveActionProof {
     private void cleanUp() {
         List<String> left = new ArrayList<>();
         revisions.clear();
+        if (property != null && act(property.actionId(), property.request(), "").failure() != null) {
+            left.add("user property");
+        }
         while (!made.isEmpty()) {
             Map.Entry<EntityRef, List<Delete>> item = made.pop();
             for (Delete delete : item.getValue()) {
@@ -660,6 +759,20 @@ final class LiveActionProof {
     /** The kind of an entity in words, for a step's label. */
     private static String what(EntityRef ref) {
         return ref.getKind().replace('_', ' ');
+    }
+
+    private PropertyValue value(int step) {
+        return PropertyValue.newBuilder().setObjectValue(PropertyObject.newBuilder()
+                .addEntries(PropertyEntry.newBuilder().setKey("run")
+                        .setValue(PropertyValue.newBuilder().setStringValue(run)))
+                .addEntries(PropertyEntry.newBuilder().setKey("step")
+                        .setValue(PropertyValue.newBuilder().setIntegerValue(step)))).build();
+    }
+
+    private static Map<String, PropertyValue> entries(PropertyValue object) {
+        Map<String, PropertyValue> entries = new TreeMap<>();
+        object.getObjectValue().getEntriesList().forEach(entry -> entries.put(entry.getKey(), entry.getValue()));
+        return entries;
     }
 
     private static ContentBody storage(String xhtml) {

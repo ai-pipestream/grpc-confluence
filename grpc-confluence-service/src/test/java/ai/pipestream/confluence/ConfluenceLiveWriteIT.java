@@ -433,6 +433,7 @@ class ConfluenceLiveWriteIT {
 
         Map<String, String> outcomes;
         int actions;
+        List<String> notes;
         try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
                 PlatformStack platform = PlatformStack.start(service)) {
             String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
@@ -450,10 +451,12 @@ class ConfluenceLiveWriteIT {
             LiveActionProof proof = new LiveActionProof(platform, connectionId, space, run);
             outcomes = proof.run();
             actions = proof.actions();
+            notes = proof.notes();
         }
         String tag = "[ConfluenceLiveWriteIT action] ";
         outcomes.forEach((step, outcome) -> System.out.println(tag + "| ConnectorService.InvokeAction [" + step
                 + "] | " + outcome));
+        notes.forEach(note -> System.out.println(tag + "seen: " + note));
         System.out.println(tag + actions + " actions invoked, " + outcomes.size() + " steps");
         assumeTrue(!outcomes.getOrDefault("create_page makes a page", "").equals("FAILED_PERMISSION_DENIED"),
                 "the account may not create a page in the space; skipping");
