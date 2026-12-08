@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package ai.pipestream.confluence.v1;
+
+import "ai/pipestream/confluence/v1/common.proto";
+import "ai/pipestream/confluence/v1/confluence_service.proto";
+import "ai/pipestream/confluence/v1/space.proto";
+
+option java_multiple_files = true;
+option java_package = "ai.pipestream.confluence.v1";
+
+// ============================================================================
+// CONNECTOR - the types this connector gives the connector platform
+// (ai.pipestream.integration.v1.ConnectorService): the settings and secrets
+// of a catalog connection and the options of its actions. The platform
+// carries them as registered types; nothing here is free-form.
+// ============================================================================
+
+// Settings of one Confluence site (ConnectorDescriptor.settings_type).
+message ConnectorSettings {
+  // Base URL of the site including "/wiki"
+  // ("https://example.atlassian.net/wiki"). Required.
+  string base_url = 1;
+  // Email of the Atlassian account the API token belongs to. Required.
+  string email = 2;
+  // Space keys the connection covers; empty = every space the account sees.
+  repeated string space_keys = 3;
+  // Page size of list calls; 0 = 100. Confluence caps it at 250.
+  int32 page_size = 4;
+  // Body representation read for pages and blog posts: STORAGE_XHTML or
+  // ATLAS_DOC_FORMAT. UNSPECIFIED = STORAGE_XHTML.
+  BodyFormat body_format = 5;
+  // The site's attachment size limit in bytes; 0 = not known.
+  int64 max_attachment_bytes = 6;
+}
+
+// Secrets of one Confluence site (ConnectorDescriptor.secrets_type).
+message ConnectorSecrets {
+  // API token of the Atlassian account. Required.
+  string api_token = 1;
+}
+
+// Options of ACTION_DISCOVER for kind "space": the filters of ListSpaces.
+message DiscoverOptions {
+  // Space keys to return; empty = the connection's space_keys.
+  repeated string space_keys = 1;
+  // Space ids to return; combined with `space_keys` as the API combines them.
+  repeated string space_ids = 2;
+  // Only spaces of this type; UNSPECIFIED = any type.
+  SpaceType type = 3;
+  // Only spaces in this status; UNSPECIFIED = the API default (current).
+  SpaceStatus status = 4;
+  // Only spaces carrying all of these labels.
+  repeated string labels = 5;
+  // Only spaces favorited by this account id.
+  string favorited_by = 6;
+  // Only spaces NOT favorited by this account id.
+  string not_favorited_by = 7;
+  // Sort order; unset = the API default (id ascending).
+  SortOrder sort = 8;
+  // The description representation to fetch; UNSPECIFIED = none.
+  SpaceDescriptionFormat description_format = 9;
+  // Include each space's icon.
+  bool include_icon = 10;
+}
