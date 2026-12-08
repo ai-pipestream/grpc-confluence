@@ -4794,8 +4794,15 @@ public final class ConfluenceGrpcService
         return message;
     }
 
+    /** Takes the failure of an rpc body on the thread that ends the call with it, when bound. */
+    static final ScopedValue<java.util.function.Consumer<Failure>> FAILURE_TAP = ScopedValue.newInstance();
+
     private static void fail(StreamObserver<?> observer, Throwable t) {
-        observer.onError(Failure.of(t).toException());
+        Failure failure = Failure.of(t);
+        if (FAILURE_TAP.isBound()) {
+            FAILURE_TAP.get().accept(failure);
+        }
+        observer.onError(failure.toException());
     }
 
     /**
@@ -4840,6 +4847,8 @@ public final class ConfluenceGrpcService
                 }).withDescription(e.getMessage());
             } else if (t instanceof ConfluenceCrawler.SpacesNotFoundException e) {
                 status = Status.NOT_FOUND.withDescription(e.getMessage());
+            } else if (t instanceof ConfluenceClient.ForgeAppRequiredException e) {
+                status = Status.FAILED_PRECONDITION.withDescription(e.getMessage());
             } else if (t instanceof KafkaChangeSink.DeliveryFailedException e) {
                 // Kafka's refusal is not this call's: a missing grant there
                 // would read as Confluence's. Retriable (broker unreachable,

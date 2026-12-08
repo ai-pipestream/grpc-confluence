@@ -159,6 +159,7 @@ final class ConfluenceKinds {
                 .setSecretsType(ConnectorSecrets.getDescriptor().getFullName())
                 .addEventTypes(ConfluenceEvent.getDescriptor().getFullName())
                 .addEventTypes(WatchPassDetail.getDescriptor().getFullName())
+                .addAllCustomActions(ConfluenceActions.declared())
                 .setTypes(types());
         for (FieldDescriptor variant : ConfluenceEntity.getDescriptor().getOneofs().get(0).getFields()) {
             descriptor.addKinds(kind(variant));
@@ -244,6 +245,7 @@ final class ConfluenceKinds {
         Map<String, FileDescriptor> files = new LinkedHashMap<>();
         collect(ConfluenceEntity.getDescriptor().getFile(), files);
         collect(ConnectorSettings.getDescriptor().getFile(), files);
+        ConfluenceActions.types().forEach(type -> collect(type.getFile(), files));
         FileDescriptorSet.Builder set = FileDescriptorSet.newBuilder();
         files.values().forEach(file -> set.addFile(file.toProto()));
         return set.build();

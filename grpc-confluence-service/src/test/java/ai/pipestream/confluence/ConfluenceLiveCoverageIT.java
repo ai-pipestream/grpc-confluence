@@ -2,6 +2,7 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.sync.v1.AclCompleteness;
 import ai.pipestream.confluence.v1.*;
+import ai.pipestream.integration.v1.CustomAction;
 import ai.pipestream.integration.v1.DescribeRequest;
 import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityKind;
@@ -13,6 +14,7 @@ import ai.pipestream.integration.v1.FetchRequest;
 import ai.pipestream.integration.v1.FetchResponse;
 import ai.pipestream.integration.v1.ScopeCompleted;
 import com.google.protobuf.Message;
+import io.grpc.ClientInterceptors;
 import io.grpc.Context;
 import io.grpc.ManagedChannel;
 import io.grpc.MethodDescriptor;
@@ -85,6 +87,8 @@ class ConfluenceLiveCoverageIT {
     private static final int SYNC_MESSAGE_CAP = 5000;
     private static final long SYNC_DEADLINE_MINUTES = 10;
     private static final long CALL_DEADLINE_SECONDS = 90;
+    /** REST page size of the per-rpc calls and of the connection that makes them again as actions. */
+    private static final int PROBE_PAGE_SIZE = 25;
 
     /** Served upstream to app (Connect/Forge) credentials only. */
     private static final Set<String> APP_CREDENTIAL_RPCS = Set.of(
@@ -283,7 +287,7 @@ class ConfluenceLiveCoverageIT {
         this.token = token;
         // Small REST pages for the per-rpc probes; the crawl gets the default.
         ConfluenceConnectorConfig probeConfig = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
+                .baseUrl(baseUrl).email(email).apiToken(token).pageSize(PROBE_PAGE_SIZE).build();
         ConfluenceConnectorConfig syncConfig = ConfluenceConnectorConfig.builder()
                 .baseUrl(baseUrl).email(email).apiToken(token).build();
         ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
@@ -301,9 +305,11 @@ class ConfluenceLiveCoverageIT {
         ManagedChannel syncChannel = InProcessChannelBuilder.forName(syncName).build();
         Instant started = Instant.now();
         try {
-            stub = ConfluenceServiceGrpc.newBlockingStub(probeChannel);
+            ActionShadow shadow = new ActionShadow();
+            stub = ConfluenceServiceGrpc.newBlockingStub(ClientInterceptors.intercept(probeChannel, shadow));
             syncStub = ConfluenceServiceGrpc.newBlockingStub(syncChannel);
             exercise(spaceKeys);
+            actions(shadow);
         } finally {
             probeChannel.shutdownNow();
             syncChannel.shutdownNow();
@@ -1403,6 +1409,40 @@ class ConfluenceLiveCoverageIT {
             problems.add("DELETES " + pass.deleted().stream().map(EntityRef::getKind).distinct().sorted().toList());
         }
         return problems;
+    }
+
+    /**
+     * Every call the run made of a rpc that is a custom action, made again
+     * through InvokeAction of a connector on the same site: each must end
+     * with the status the rpc ended with and answer as many frames of the
+     * rpc's response type; a 401 of Confluence is the action's
+     * UNAUTHENTICATED. An answer with another content passes and names the
+     * fields that differed.
+     */
+    private void actions(ActionShadow shadow) {
+        try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
+                PlatformStack platform = PlatformStack.start(service)) {
+            String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setEmail(email).setPageSize(PROBE_PAGE_SIZE).build(), token).getConnectionId();
+            Map<String, Integer> counts = shadow.counts();
+            // The connection names no Forge app, so the actions Confluence serves to an app only are refused.
+            Map<String, String> outcomes = shadow.replay(platform.connector(), platform.context(connectionId),
+                    Map.of("list_app_properties", Status.Code.FAILED_PRECONDITION,
+                            "get_app_property", Status.Code.FAILED_PRECONDITION));
+            for (CustomAction action : ConfluenceActions.declared()) {
+                String id = action.getCustomActionId();
+                String label = "ConnectorService.InvokeAction [" + id + "]";
+                String outcome = outcomes.get(id);
+                if (outcome == null) {
+                    skip("InvokeAction", label, "the run made no call of the rpc");
+                } else {
+                    rows.add(new Row("InvokeAction", label, outcome, counts.get(id) + " calls made again",
+                            !ActionShadow.passed(outcome)));
+                }
+            }
+        } catch (Throwable t) {
+            error("InvokeAction", "ConnectorService.InvokeAction [every read of the run again]", t);
+        }
     }
 
     /** One report row: OK, or the distinct problems as a failure. */

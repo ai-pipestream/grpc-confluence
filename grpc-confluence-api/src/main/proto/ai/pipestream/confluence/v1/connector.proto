@@ -46,6 +46,12 @@ message ConnectorSettings {
   // installed on the site (https). Empty = no queue: WatchChanges runs
   // passes only. With it, ConnectorSecrets.forge_queue_secret is required.
   string forge_queue_url = 7;
+  // URL of the app-api web trigger of the companion Forge app installed on
+  // the site (https). Confluence serves app properties to an app only, so
+  // the app property actions go through it. Empty = no app: those actions
+  // are FAILED_PRECONDITION. With it, ConnectorSecrets.forge_app_secret is
+  // required.
+  string forge_app_url = 8;
 }
 
 // Secrets of one Confluence site (ConnectorDescriptor.secrets_type).
@@ -55,6 +61,9 @@ message ConnectorSecrets {
   // Shared secret the Forge app's event queue web trigger checks. Required
   // with ConnectorSettings.forge_queue_url.
   string forge_queue_secret = 2;
+  // Shared secret the Forge app's app-api web trigger checks. Required
+  // with ConnectorSettings.forge_app_url.
+  string forge_app_secret = 3;
 }
 
 // Options of ACTION_DISCOVER for kind "space": the filters of ListSpaces.
