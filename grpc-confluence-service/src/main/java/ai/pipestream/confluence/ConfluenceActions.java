@@ -25,6 +25,9 @@ import ai.pipestream.confluence.v1.MovePageRequest;
 import ai.pipestream.confluence.v1.PublishBlueprintDraftResponse;
 import ai.pipestream.confluence.v1.RedactBlogPostRequest;
 import ai.pipestream.confluence.v1.RedactPageRequest;
+import ai.pipestream.confluence.v1.RemoveContentStateRequest;
+import ai.pipestream.confluence.v1.RestoreContentVersionRequest;
+import ai.pipestream.confluence.v1.SetContentStateRequest;
 import ai.pipestream.confluence.v1.UpdateAttachmentPropertiesRequest;
 import ai.pipestream.confluence.v1.UpdateBlogPostRequest;
 import ai.pipestream.confluence.v1.UpdateFooterCommentRequest;
@@ -128,6 +131,16 @@ final class ConfluenceActions {
     private static final Map<String, Writes> WRITES = writes();
 
     /**
+     * The kind of a write table entry whose rpc names a content item by id
+     * alone; {@link #change} puts the item's kind in its place.
+     */
+    private static final String CONTENT = "content";
+
+    /** The rpcs of the write table that name the content item they change by id alone, of whatever kind. */
+    private static final Set<String> BY_CONTENT_ID = Set.of("SetContentState", "RemoveContentState",
+            "RestoreContentVersion");
+
+    /**
      * The changing rpcs that write nothing the connector has a kind for and
      * nothing an entity's envelope carries: their actions send no receipt.
      */
@@ -135,7 +148,8 @@ final class ConfluenceActions {
             "AddWatcher", "RemoveWatcher", "CreateContentTemplate", "UpdateContentTemplate",
             "DeleteContentTemplate", "CreateUserProperty", "UpdateUserProperty", "DeleteUserProperty",
             "SetAuditRetentionPeriod", "CreateAuditRecord", "SelectLookAndFeel", "UpdateCustomLookAndFeel",
-            "ResetCustomLookAndFeel", "SetSpaceTheme", "ResetSpaceTheme", "UpdateSpaceSettings");
+            "ResetCustomLookAndFeel", "SetSpaceTheme", "ResetSpaceTheme", "UpdateSpaceSettings",
+            "DeleteContentVersion", "CreateRelation", "DeleteRelation");
 
     private static final Map<String, MethodDescriptor<?, ?>> METHODS = methods();
 
@@ -216,6 +230,12 @@ final class ConfluenceActions {
                 UpdateInlineCommentRequest::getId, false);
         named(writes, "UpdateAttachmentProperties", "attachment", UpdateAttachmentPropertiesRequest.class,
                 UpdateAttachmentPropertiesRequest::getAttachmentId, false);
+        named(writes, "SetContentState", CONTENT, SetContentStateRequest.class,
+                SetContentStateRequest::getContentId, false);
+        named(writes, "RemoveContentState", CONTENT, RemoveContentStateRequest.class,
+                RemoveContentStateRequest::getContentId, false);
+        named(writes, "RestoreContentVersion", CONTENT, RestoreContentVersionRequest.class,
+                RestoreContentVersionRequest::getContentId, false);
         named(writes, "DeletePage", "page", DeletePageRequest.class, DeletePageRequest::getId, true);
         named(writes, "DeleteBlogPost", "blog_post", DeleteBlogPostRequest.class, DeleteBlogPostRequest::getId,
                 true);
@@ -397,10 +417,12 @@ final class ConfluenceActions {
      * @param vendor the {@code ConfluenceService} of the connection's site
      * @param method the rpc of the action
      * @param request the rpc's request, from {@link #request}
+     * @param contentKind the kind of the item {@link #contentId} names; null when it names none
      * @return the rpc's response as the action's result frame, and the entities the rpc wrote
      * @throws io.grpc.StatusRuntimeException when the rpc fails, with the status of {@link ConnectorErrors}
      */
-    static Outcome change(ServerServiceDefinition vendor, MethodDescriptor<?, ?> method, Message request) {
+    static Outcome change(ServerServiceDefinition vendor, MethodDescriptor<?, ?> method, Message request,
+            String contentKind) {
         List<InvokeActionResponse> frames = new ArrayList<>();
         AtomicReference<Throwable> failed = new AtomicReference<>();
         invoke(vendor, method, request, new StreamObserver<>() {
@@ -437,7 +459,25 @@ final class ConfluenceActions {
         } catch (InvalidProtocolBufferException e) {
             throw new IllegalStateException(e);
         }
-        return new Outcome(frames.getFirst(), writes.of(request, response));
+        List<Written> written = new ArrayList<>();
+        for (Written entity : writes.of(request, response)) {
+            written.add(entity.kind().equals(CONTENT) ? new Written(contentKind, entity.id(), entity.deleted())
+                    : entity);
+        }
+        return new Outcome(frames.getFirst(), List.copyOf(written));
+    }
+
+    /**
+     * The content item an rpc changes when its request names the item by id
+     * alone, of whatever kind.
+     *
+     * @param method the rpc of the action
+     * @param request the rpc's request, from {@link #request}
+     * @return the item's id; null for an rpc whose entities' kinds the write table names
+     */
+    static String contentId(MethodDescriptor<?, ?> method, Message request) {
+        String rpc = method.getBareMethodName();
+        return BY_CONTENT_ID.contains(rpc) ? WRITES.get(rpc).of(request, null).getFirst().id() : null;
     }
 
     /**

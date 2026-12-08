@@ -3,6 +3,8 @@ package ai.pipestream.confluence;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
 import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
+import ai.pipestream.confluence.v1.ContentStateInput;
+import ai.pipestream.confluence.v1.ContentStateTarget;
 import ai.pipestream.confluence.v1.CreateInlineCommentRequest;
 import ai.pipestream.confluence.v1.CreatePageRequest;
 import ai.pipestream.confluence.v1.CreatePageResponse;
@@ -19,6 +21,9 @@ import ai.pipestream.confluence.v1.ListAppPropertiesRequest;
 import ai.pipestream.confluence.v1.ListAppPropertiesResponse;
 import ai.pipestream.confluence.v1.ListPagesRequest;
 import ai.pipestream.confluence.v1.ListPagesResponse;
+import ai.pipestream.confluence.v1.RemoveContentStateRequest;
+import ai.pipestream.confluence.v1.SetContentStateRequest;
+import ai.pipestream.confluence.v1.SetContentStateResponse;
 import ai.pipestream.confluence.v1.UpdatePageTitleRequest;
 import ai.pipestream.integration.v1.ConnectionContext;
 import ai.pipestream.integration.v1.ConnectorDescriptor;
@@ -115,12 +120,12 @@ class ConfluenceActionTest {
         }
         assertThat(reading).hasSize(107);
         // A changing rpc is an action once what it writes is known: one entity Fetch reads, or none.
-        assertThat(ConfluenceActions.receipted()).hasSize(30).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
-        assertThat(ConfluenceActions.NO_ENTITY).hasSize(16);
+        assertThat(ConfluenceActions.receipted()).hasSize(33).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
+        assertThat(ConfluenceActions.NO_ENTITY).hasSize(19);
         Set<String> known = new TreeSet<>(ConfluenceActions.receipted());
         known.addAll(ConfluenceActions.NO_ENTITY);
         assertThat(changing).isEqualTo(known);
-        assertThat(declared).hasSize(153);
+        assertThat(declared).hasSize(159);
         Set<String> writes = new TreeSet<>(ConfluenceWriteRoutes.rpcs());
         writes.removeAll(ConfluenceWriteRoutes.STREAMING);
         assertThat(ConfluenceActions.MUTATING).as("the rpcs that change Confluence are the write rpcs")
@@ -147,7 +152,7 @@ class ConfluenceActionTest {
         CustomAction getPage = descriptor.getCustomActionsList().stream()
                 .filter(action -> action.getCustomActionId().equals("get_page")).findFirst().orElseThrow();
         assertThat(getPage.getMutating()).isFalse();
-        assertThat(descriptor.getCustomActionsList().stream().filter(CustomAction::getMutating)).hasSize(46)
+        assertThat(descriptor.getCustomActionsList().stream().filter(CustomAction::getMutating)).hasSize(52)
                 .anyMatch(action -> action.getCustomActionId().equals("create_page"));
         assertThat(getPage.getDisplayName()).isEqualTo("Get page");
         assertThat(getPage.getRequestType()).isEqualTo("ai.pipestream.confluence.v1.GetPageRequest");
@@ -309,6 +314,31 @@ class ConfluenceActionTest {
                 CreateInlineCommentRequest.newBuilder().setParentCommentId("c2").build());
         assertThat(reply).hasSize(2);
         assertThat(reply.get(1).getReceipt().getEntity()).isEqualTo(ref("comment", "c8"));
+    }
+
+    @Test
+    void anActionThatNamesAContentItemByIdAloneSendsTheReceiptOfTheKindConfluenceAnswers() throws Exception {
+        fake.stub("POST", V2 + "content/convert-ids-to-types",
+                FakeConfluenceServer.Stub.json("{\"results\":{\"200\":\"page\",\"77\":\"forge:app:note\"}}"));
+        fake.stub("PUT", "/wiki/rest/api/content/200/state", FakeConfluenceServer.Stub.json(
+                "{\"contentState\":{\"id\":5,\"name\":\"In review\",\"color\":\"#ffc400\"}}"));
+
+        List<InvokeActionResponse> frames = invoke("set_content_state", SetContentStateRequest.newBuilder()
+                .setContentId("200").setTarget(ContentStateTarget.CONTENT_STATE_TARGET_CURRENT).setNewState(ContentStateInput.newBuilder().setName("In review")
+                        .setColor("#ffc400")).build());
+
+        assertThat(frames).hasSize(2);
+        assertThat(frames.get(0).getResult().is(SetContentStateResponse.class)).isTrue();
+        assertThat(frames.get(1).getReceipt().getEntity()).isEqualTo(ref("page", "200"));
+        assertThat(frames.get(1).getReceipt().getRevisionId()).isEqualTo(fetch("page", "200").getRevisionId());
+
+        // A kind that is not read by id, and an id Confluence does not know: refused before anything is written.
+        assertThat(code(() -> invoke("set_content_state", SetContentStateRequest.newBuilder().setContentId("77")
+                .setStateId(5).build()))).isEqualTo(Status.Code.FAILED_PRECONDITION);
+        assertThat(code(() -> invoke("remove_content_state", RemoveContentStateRequest.newBuilder()
+                .setContentId("78").build()))).isEqualTo(Status.Code.NOT_FOUND);
+        assertThat(fake.requestsTo("/wiki/rest/api/content/77/state")).isEmpty();
+        assertThat(fake.requestsTo("/wiki/rest/api/content/78/state")).isEmpty();
     }
 
     @Test

@@ -13,8 +13,8 @@ change stream (`ConfluenceChangeService` and the `grpc-confluence-forge`
 app). It also serves the first calls of the connector platform's
 `ai.pipestream.integration.v1.ConnectorService` (`Describe`, `Probe`,
 `Discover`, `Extract`, `Fetch`, `Write`, `WatchChanges`, and `InvokeAction`
-for the rpcs of `ConfluenceService` that read and for 46 of the 96 that
-change Confluence); the other 50 are not custom actions yet (issue #20;
+for the rpcs of `ConfluenceService` that read and for 52 of the 96 that
+change Confluence); the other 44 are not custom actions yet (issue #20;
 the README's InvokeAction section lists them).
 
 ## Build
