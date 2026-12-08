@@ -131,11 +131,13 @@ on the test site and both receive its events, so run one change run at a time.
   `AddSpacePermission` and `RemoveSpacePermission` are not proven live;
   `SetSpaceCustomContentPermissions` is refused to an API token (400, apps
   only); a content state removal sent right after a state change of the
-  same page can answer 409 (`ABORTED`) and passes on a retry, and so did a
+  same page can answer 409 (`ABORTED`) and passes on a retry, and so did, in one run each, a
   title update sent right after an update of the page that was refused for
-  its stale version (one run); an inline comment on a selection changes the
+  its stale version and a second state change of a page (`WriteScenarios.settled`
+  sends such a write again); an inline comment on a selection changes the
   page it marks (the page has another revision after it), and the comment's
-  delete left the page as it was; Confluence
+  delete left the page as it was; `Fetch` serves a draft page by id;
+  Confluence
   Cloud answers 501 (`UNIMPLEMENTED`) for the lists of favourite relations
   and serves a single one; a draft page made through v2 publishes through
   both blueprint routes; the bulk conversion read takes `ids` once for each
