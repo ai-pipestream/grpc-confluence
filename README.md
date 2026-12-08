@@ -437,7 +437,9 @@ lowercase hex, of the envelope's deterministic bytes without the revision
 fields, `fingerprint`, `observed_at`, `access`, `attributes`, `partial` and
 the content reference. The same state of an entity has the same revision
 on every path, so the revision of a `WriteReceipt` is the one the next pass
-sends, and `expected_revision_id` is the revision a caller last saw.
+sends, and `expected_revision_id` is the revision a caller last saw. A
+partial envelope (`metadata_only`, another body format) has another
+revision than the full envelope of the same state.
 
 ### Extract
 
