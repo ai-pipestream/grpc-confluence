@@ -417,7 +417,8 @@ a `ConnectionContext` with the site's `ConnectorSettings` and
 | `Discover` | Streams spaces as entities; `DiscoverOptions` has every filter of `ListSpaces`. Without options a space is the envelope a pass sends for it; the plain description format or `include_icon` marks it partial. |
 | `Extract` | One pass of the crawler behind `Sync`, sent as the platform's entities, scope markers and pass marker. See below. |
 | `Fetch` | One entity by id, read the way a pass reads it, then the bytes of an attachment when asked for. See below. |
-| `Write`, `WatchChanges`, `InvokeAction` | `UNIMPLEMENTED`. `ConfluenceService` and `ConfluenceChangeService` serve this work until they are. |
+| `Write` | Creates, changes and deletes pages, blog posts, comments and attachments, and creates and deletes whiteboards, databases, folders and Smart Links, through the calls `ConfluenceService` makes. See below. |
+| `WatchChanges`, `InvokeAction` | `UNIMPLEMENTED`. `ConfluenceChangeService` and `ConfluenceService` serve this work until they are. |
 
 A failed call ends with the status the connector's own service would answer,
 with the contract's `google.rpc.ErrorInfo` reason where it names one:
@@ -425,7 +426,18 @@ credentials Confluence rejects (401) are `UNAUTHENTICATED` with
 `UPSTREAM_UNAUTHENTICATED`, a throttled request (429) is `RESOURCE_EXHAUSTED`
 with `RATE_LIMITED` and the wait Confluence named as `RetryInfo`, content
 above a caller's `max_bytes` is `FAILED_PRECONDITION` with
-`CONTENT_TOO_LARGE`.
+`CONTENT_TOO_LARGE`, a revision other than the current one is
+`FAILED_PRECONDITION` with `CONTENT_UNAVAILABLE`.
+
+### Revisions
+
+The connector sets `Entity.revision_id` on every envelope it sends, from
+`Extract`, `Fetch`, `Discover` and in a write receipt: the SHA-256, in
+lowercase hex, of the envelope's deterministic bytes without the revision
+fields, `fingerprint`, `observed_at`, `access`, `attributes`, `partial` and
+the content reference. The same state of an entity has the same revision
+on every path, so the revision of a `WriteReceipt` is the one the next pass
+sends, and `expected_revision_id` is the revision a caller last saw.
 
 ### Extract
 
@@ -449,8 +461,7 @@ above a caller's `max_bytes` is `FAILED_PRECONDITION` with
 - Entity: the native id is the record's `entity_id` in `Sync`, the payload
   is the record's own message, the scope is the space, `parents` names what
   the record hangs on (parent content, the page of a comment, the database
-  of an entry, the space otherwise). `revision_id` is left empty for the
-  platform to set. An attachment carries `Content` with its download URL as
+  of an entry, the space otherwise). An attachment carries `Content` with its download URL as
   the reference; bytes are never sent.
 - `include_security`: the access controls are sent and every content entity
   gets `Entity.access`: the `access_chain` of the page, blog post,
@@ -495,10 +506,82 @@ above a caller's `max_bytes` is `FAILED_PRECONDITION` with
   and against the bytes read.
 - `FetchOptions.body_format` other than the connection's marks a page, blog
   post or comment partial.
-- `revision_id`: `FAILED_PRECONDITION`. The platform sets the revision ids
-  of this connector, so none names an upstream version; no kind declares
-  `supports_revision_fetch`. A past version is read with `GetVersion`
-  of `ConfluenceService`.
+- `revision_id`: the entity's current revision is served; any other is
+  `FAILED_PRECONDITION` with `CONTENT_UNAVAILABLE`. No kind declares
+  `supports_revision_fetch`: a revision names no upstream version. A past
+  version is read with `GetVersion` of `ConfluenceService`.
+
+### Write
+
+- Kinds: `page`, `blog_post`, `comment` and `attachment` are created,
+  changed and deleted; `whiteboard`, `database`, `folder` and `smart_link`
+  are created and deleted, and an UPDATE of one is `WRITE_UNSUPPORTED`.
+  These declare `ACTION_WRITE` in `Describe`. Any other kind is
+  `FAILED_PRECONDITION` with `WRITE_UNSUPPORTED`; `ConfluenceService` writes
+  those.
+- Patches: the request messages of `ConfluenceService`, named by
+  `KindCapabilities.create_type` and `write_type`.
+
+  | Kind | CREATE | UPDATE |
+  |---|---|---|
+  | `page` | `CreatePageRequest` | `UpdatePageRequest` |
+  | `blog_post` | `CreateBlogPostRequest` | `UpdateBlogPostRequest` |
+  | `comment` | `CommentCreate` (footer or inline) | `CommentUpdate` |
+  | `attachment` | `UploadAttachmentHeader`, with content | `AttachmentUpdate`: `upload` with content for new bytes, `properties` for the title, media type and comment |
+  | `whiteboard`, `database`, `folder`, `smart_link` | `Create…Request` of the kind | none |
+
+  In a patch `connection_id` stays empty, and a field that names the target
+  or the parent is empty or the same id. A CREATE names its kind by its
+  patch type alone.
+- CREATE: `parent` is the space or the content item the entity goes under:
+  a space or a page, whiteboard, database, folder or Smart Link for a page
+  and the tree kinds, the space for a blog post, a page or blog post for an
+  attachment, a page, blog post, comment (a reply), attachment or custom
+  content item for a comment. `parent_write_id` names an earlier CREATE of
+  the same stream instead.
+- UPDATE: the entity is read first. A title, status or body the patch
+  leaves unset keeps its stored value, and the version number is the next
+  one. A patch that asks for what is stored makes no call and is
+  acknowledged with `unchanged`.
+- DELETE: `DELETE_MODE_RECYCLE` (and no mode) moves a page, blog post or
+  attachment to the trash, and `DELETE_MODE_PERMANENT` moves it there and
+  purges it; a draft takes `PERMANENT` only. A comment takes `PERMANENT`
+  only. A whiteboard, database, folder or Smart Link takes `RECYCLE` only.
+  A mode the kind does not have is `WRITE_UNSUPPORTED`.
+- `expected_revision_id` other than the entity's revision is
+  `FAILED_PRECONDITION` with `WRITE_CONFLICT`, before any call that writes.
+  Confluence's own version conflict (409) is `WRITE_CONFLICT` too.
+- Receipt: the entity is read again after the write, and the receipt
+  carries the revision of that read, the entity's ref and its web URL. When
+  Confluence does not serve it after three further tries, the write is
+  acknowledged with a warning and no revision. A title or storage body
+  Confluence stored differently from the patch, and every wiki body, is a
+  `WriteNote` of kind `NORMALIZED`.
+- Content: the chunks of an attachment are sent on to Confluence as they
+  arrive. `total_bytes` and `sha256` of the end frame, and the declared
+  size, are checked before Confluence stores the upload; a mismatch is
+  `INVALID_ARGUMENT` and nothing is stored. An attachment above the site's
+  limit is `FAILED_PRECONDITION` with `CONTENT_TOO_LARGE`.
+- `dry_run` reads and checks what the write would, and writes nothing.
+- `idempotency_key`: a second write with the key of a write that was
+  acknowledged on the same connection is answered with the first receipt
+  and `replayed`; the same key with another write is `INVALID_ARGUMENT`.
+  The process keeps the last 10,000 keys in memory; a restart forgets them.
+- `depends_on` and `parent_write_id` name writes sent earlier on the same
+  stream; a write whose dependency failed is `WRITE_DEPENDENCY_FAILED`.
+  Up to 8 writes of a stream run at a time; a header that would open a
+  ninth upload while 8 are open is `RESOURCE_EXHAUSTED`.
+- Errors: what Confluence rejects as invalid (400) is `INVALID_ARGUMENT`
+  with `WRITE_INVALID_PATCH`, a target or parent it does not serve is
+  `NOT_FOUND` with `WRITE_TARGET_MISSING`. A frame that breaks the stream's
+  rules (no or a repeated `write_id`, a chunk for a write that takes none)
+  fails the call with `INVALID_ARGUMENT`.
+- Not there yet: `source_of_record` is `WRITE_UNSUPPORTED`; a fit policy
+  other than the strict default is not applied, which the receipt says in a
+  warning; no `WriteProgress` is sent; bodies in the Atlassian document
+  format are not compared for write notes; spaces, custom content,
+  properties, labels, app properties, tasks, access controls, groups, roles
+  and memberships are written through `ConfluenceService` only.
 
 ## Multiple connections
 

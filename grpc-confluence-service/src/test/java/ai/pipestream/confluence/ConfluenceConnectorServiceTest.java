@@ -176,7 +176,7 @@ class ConfluenceConnectorServiceTest {
                 .extracting(EntityKind::getKind).containsExactly("attachment");
         assertThat(kinds.get("page").getScoped()).isTrue();
         assertThat(kinds.get("page").getActionsList()).extracting(action -> action.getAction())
-                .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_FETCH);
+                .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_FETCH, Action.ACTION_WRITE);
         // What hangs on a content item is read with a pass, not by id.
         assertThat(kinds.get("label").getActionsList()).extracting(action -> action.getAction())
                 .containsExactly(Action.ACTION_EXTRACT);
@@ -390,7 +390,7 @@ class ConfluenceConnectorServiceTest {
         assertThat(first.getTitle()).isEqualTo("Engineering");
         assertThat(first.getObservedAt()).isEqualTo(Timestamp.newBuilder().setSeconds(NOW.getEpochSecond()).build());
         assertThat(first.getSourceUri()).isEqualTo(fake.baseUrl() + "/spaces/ENG");
-        assertThat(first.getRevisionId()).isEmpty();
+        assertThat(first.getRevisionId()).isEqualTo(ConfluenceEntities.revision(first));
         assertThat(first.getPartial()).isFalse();
         assertThat(first.getPayload().getTypeUrl()).isEqualTo("type.googleapis.com/ai.pipestream.confluence.v1.Space");
         Space space = unpack(first);

@@ -129,7 +129,8 @@ class ConfluenceExtractTest {
             assertThat(entity.getRef().getConnectorId()).isEqualTo("confluence");
             assertThat(entity.getRef().getConnectionId()).isEqualTo(connectionId);
             assertThat(entity.getPayload().getTypeUrl()).isEqualTo("type.googleapis.com/" + kind.getPayloadType());
-            assertThat(entity.getRevisionId()).as("the platform sets the revision").isEmpty();
+            assertThat(entity.getRevisionId()).as("the revision is the connector's digest of the envelope")
+                    .hasSize(64).isEqualTo(ConfluenceEntities.revision(entity));
             assertThat(entity.getObservedAt().getSeconds()).as("when the record was read").isPositive();
             assertThat(entity.getPartial()).isFalse();
             if (kind.getScoped()) {

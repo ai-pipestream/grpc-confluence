@@ -19,6 +19,8 @@ import ai.pipestream.confluence.v1.InlineCommentSelection;
 import ai.pipestream.confluence.v1.Page;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.StorageBody;
+import ai.pipestream.integration.v1.DiscoverRequest;
+import ai.pipestream.integration.v1.DiscoverResponse;
 import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.ExtractRequest;
@@ -44,6 +46,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -341,6 +344,66 @@ class ConfluenceLiveWriteIT {
         assertThat(outcomes).as("one outcome for each kind made").hasSize(5);
         assertThat(outcomes.values()).as("outcomes by kind: %s", outcomes).containsOnly("OK");
         assertThat(leftBehind).as("cleanups that were refused").isEmpty();
+    }
+
+    /**
+     * Makes, changes and deletes one entity of each written kind through
+     * the connector platform's Write stream alone, as {@link LiveWriteProof}
+     * lists, and prints one row for each step, with outcome codes only.
+     */
+    @Test
+    void writesThroughTheConnectorPlatform() throws Exception {
+        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
+                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
+        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
+                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        assumeTrue(email != null && token != null,
+                "no live Confluence credentials in the environment; skipping");
+        assumeTrue("1".equals(env("CONFLUENCE_LIVE_WRITE")),
+                "CONFLUENCE_LIVE_WRITE=1 is not set; skipping the live write run");
+        String baseUrl = env(ConfluenceConnectorConfig.ENV_BASE_URL) == null ? DEFAULT_BASE_URL
+                : env(ConfluenceConnectorConfig.ENV_BASE_URL);
+        String spaceKey = env("CONFLUENCE_SPACE_KEY") == null ? DEFAULT_SPACE_KEY : env("CONFLUENCE_SPACE_KEY");
+        // Confluence caps the title of a whiteboard and of a Smart Link at 60 characters.
+        String run = "pipestream-write-"
+                + DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
+                        .format(Instant.now())
+                + "-" + UUID.randomUUID().toString().substring(0, 6);
+
+        Map<String, String> outcomes;
+        int writes;
+        try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
+                PlatformStack platform = PlatformStack.start(service)) {
+            String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setEmail(email).addSpaceKeys(spaceKey).build(), token).getConnectionId();
+            EntityRef space = null;
+            Iterator<DiscoverResponse> discovered = platform.connector().withDeadlineAfter(2, TimeUnit.MINUTES)
+                    .discover(DiscoverRequest.newBuilder().setConnection(platform.context(connectionId)).build());
+            while (discovered.hasNext()) {
+                Entity entity = discovered.next().getEntity();
+                if (entity.getRef().getKind().equals("space")) {
+                    space = entity.getRef();
+                }
+            }
+            assertThat(space).as("the space of the connection, from Discover").isNotNull();
+            LiveWriteProof proof = new LiveWriteProof(platform, connectionId, space, run);
+            outcomes = proof.run();
+            writes = proof.writes();
+        }
+        String tag = "[ConfluenceLiveWriteIT write] ";
+        outcomes.forEach((step, outcome) -> System.out.println(tag + "| ConnectorService.Write [" + step + "] | "
+                + outcome));
+        System.out.println(tag + writes + " writes sent, " + outcomes.size() + " steps");
+        assumeTrue(!outcomes.getOrDefault("create a page under the space", "").startsWith("PERMISSION_DENIED"),
+                "the account may not create a page in the space; skipping");
+        Map<String, String> failed = new LinkedHashMap<>();
+        outcomes.forEach((step, outcome) -> {
+            if (!outcome.equals("OK") && !outcome.startsWith("OK NOTES")) {
+                failed.put(step, outcome);
+            }
+        });
+        assertThat(failed).as("steps of the live Write proof that did not pass").isEmpty();
+        assertThat(outcomes).as("the steps of the proof").hasSizeGreaterThan(30);
     }
 
     /**

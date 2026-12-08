@@ -1195,7 +1195,7 @@ class ConfluenceLiveCoverageIT {
                 } else if (kind.getScoped() != entity.hasScope()) {
                     problems.add("SCOPE");
                 }
-                if (!entity.hasObservedAt() || !entity.getRevisionId().isEmpty()) {
+                if (!entity.hasObservedAt() || entity.getRevisionId().isEmpty()) {
                     problems.add("ENVELOPE");
                 }
                 if (entity.hasAccess()) {

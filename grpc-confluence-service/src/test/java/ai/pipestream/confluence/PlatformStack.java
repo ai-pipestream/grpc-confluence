@@ -82,6 +82,11 @@ final class PlatformStack implements AutoCloseable {
         return connector;
     }
 
+    /** The connector's streaming calls, called as the platform core calls them. */
+    ConnectorServiceGrpc.ConnectorServiceStub connectorAsync() {
+        return ConnectorServiceGrpc.newStub(connector.getChannel());
+    }
+
     /** The ledger's read service. */
     LedgerServiceGrpc.LedgerServiceBlockingStub ledger() {
         return ledger;
