@@ -45,8 +45,9 @@ final class ConfluenceFetch {
      * @throws IOException when Confluence cannot be read (404 when the entity is gone)
      * @throws InterruptedException when the calling thread is interrupted
      * @throws io.grpc.StatusRuntimeException INVALID_ARGUMENT for a request
-     *         the connector cannot run, FAILED_PRECONDITION for a past
-     *         revision or an entity whose space cannot be found
+     *         the connector cannot run, FAILED_PRECONDITION for a revision
+     *         that is not the current one or an entity whose space cannot be
+     *         found
      */
     Entity read(FetchRequest request, FetchOptions options) throws IOException, InterruptedException {
         String connectionId = request.getConnection().getConnectionId();
@@ -58,10 +59,6 @@ final class ConfluenceFetch {
         }
         if (!ConfluenceKinds.FETCHED.contains(ref.getKind())) {
             throw invalid("kind " + ref.getKind() + " is not a kind Fetch reads");
-        }
-        if (!request.getRevisionId().isEmpty()) {
-            throw Status.FAILED_PRECONDITION.withDescription("kind " + ref.getKind()
-                    + " does not support a fetch of a past revision; leave revision_id empty").asRuntimeException();
         }
         String bodyFormat = ConfluenceExtract.bodyFormat(options.getBodyFormat(), config.bodyFormat());
         ConfluenceConnectorConfig scope = new ConfluenceConnectorConfig(config.baseUrl(), config.email(),
@@ -78,13 +75,20 @@ final class ConfluenceFetch {
                     + " was not read: Confluence answered with another item").asRuntimeException();
         }
         boolean partial = !bodyFormat.equals(config.bodyFormat()) && ConfluenceEntities.hasBody(read.record());
+        Entity entity;
         try {
-            return ConfluenceEntities.toEntity(connectionId, read.record(), read.origin(),
+            entity = ConfluenceEntities.toEntity(connectionId, read.record(), read.origin(),
                     request.getIncludeSecurity(), partial);
         } catch (IllegalStateException e) {
             throw Status.FAILED_PRECONDITION.withDescription(ref.getKind() + " " + ref.getNativeId()
                     + " names no page, blog post or custom content, so its space is not known").asRuntimeException();
         }
+        if (!request.getRevisionId().isEmpty() && !request.getRevisionId().equals(entity.getRevisionId())) {
+            throw ConnectorErrors.contentUnavailable(ref.getKind() + " " + ref.getNativeId()
+                    + " is no longer at revision " + request.getRevisionId()
+                    + "; this connector reads the current revision only");
+        }
+        return entity;
     }
 
     private static io.grpc.StatusRuntimeException invalid(String message) {

@@ -10,10 +10,17 @@ import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityAccess;
 import ai.pipestream.integration.v1.EntityRef;
 import com.google.protobuf.Any;
+import com.google.protobuf.ByteString;
+import com.google.protobuf.CodedOutputStream;
 import com.google.protobuf.Descriptors.EnumValueDescriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 
@@ -72,7 +79,7 @@ final class ConfluenceEntities {
      * @param security whether the pass read access control; without it the
      *        envelope carries no access
      * @param partial whether the pass read less than the canonical payload
-     * @return the entity
+     * @return the entity, with {@link #revision(Entity)} as its revision
      * @throws IllegalStateException when a record of a kind that lives in a
      *         space names no space
      */
@@ -86,7 +93,7 @@ final class ConfluenceEntities {
                 .setRef(ref(connectionId, kind, record.getEntityId()))
                 .setTitle(title(payload))
                 .setSourceUri(text(payload, "web_url"))
-                .setPayload(Any.pack(payload))
+                .setPayload(pack(payload))
                 .setPartial(partial);
         if (record.hasIngestedAt()) {
             entity.setObservedAt(record.getIngestedAt());
@@ -119,6 +126,7 @@ final class ConfluenceEntities {
             }
             entity.setContent(content);
         }
+        entity.setRevisionId(revision(entity.build()));
         if (security) {
             EntityAccess access = access(connectionId, kind, record, container, spaceId);
             if (access != null) {
@@ -126,6 +134,50 @@ final class ConfluenceEntities {
             }
         }
         return entity.build();
+    }
+
+    /**
+     * The revision of an envelope: the SHA-256 of everything in it that a
+     * second read of the same state of the site repeats. When it was
+     * observed, its access, where its bytes are and whether it is partial
+     * are left out.
+     *
+     * @param entity the envelope
+     * @return the revision, in lowercase hex
+     */
+    static String revision(Entity entity) {
+        Entity.Builder stable = entity.toBuilder().clearRevisionId().clearPreviousRevisionId()
+                .clearFingerprint().clearObservedAt().clearAccess().clearAttributes().clearPartial();
+        if (stable.getContent().hasReference()) {
+            stable.setContent(stable.getContent().toBuilder().clearReference());
+        }
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(deterministic(stable.build()).toByteArray()));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** A payload as an {@code Any} whose bytes are the same for equal messages. */
+    private static Any pack(Message payload) {
+        return Any.newBuilder()
+                .setTypeUrl("type.googleapis.com/" + payload.getDescriptorForType().getFullName())
+                .setValue(deterministic(payload))
+                .build();
+    }
+
+    private static ByteString deterministic(Message message) {
+        ByteString.Output bytes = ByteString.newOutput(message.getSerializedSize());
+        CodedOutputStream out = CodedOutputStream.newInstance(bytes);
+        out.useDeterministicSerialization();
+        try {
+            message.writeTo(out);
+            out.flush();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return bytes.toByteString();
     }
 
     /**

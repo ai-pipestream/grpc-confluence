@@ -29,6 +29,8 @@ import ai.pipestream.integration.v1.FetchRequest;
 import ai.pipestream.integration.v1.FetchResponse;
 import ai.pipestream.integration.v1.ProbeRequest;
 import ai.pipestream.integration.v1.ProbeResponse;
+import ai.pipestream.integration.v1.WriteRequest;
+import ai.pipestream.integration.v1.WriteResponse;
 import com.google.protobuf.Any;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.InvalidProtocolBufferException;
@@ -60,8 +62,8 @@ import tools.jackson.databind.JsonNode;
 /**
  * The connector platform's {@code ConnectorService} for Confluence Cloud.
  * Every call reads the site a {@code ConnectionContext} names with the
- * settings and secrets it carries. Describe, Probe, Discover, Extract and Fetch
- * are served; the other calls answer UNIMPLEMENTED.
+ * settings and secrets it carries. Describe, Probe, Discover, Extract, Fetch
+ * and Write are served; the other calls answer UNIMPLEMENTED.
  */
 public final class ConfluenceConnectorGrpcService
         implements ConnectorServiceGrpc.AsyncService, io.grpc.BindableService, AutoCloseable {
@@ -74,6 +76,7 @@ public final class ConfluenceConnectorGrpcService
     private final HttpClient http;
     private final InstantSource clock;
     private final Map<String, Site> sites = new ConcurrentHashMap<>();
+    private final WriteDedupe dedupe = new WriteDedupe(WriteDedupe.DEFAULT_CAPACITY);
 
     /** One site as a connection reads it, kept while its address and credentials stay the same. */
     private record Site(byte[] fingerprint, ConfluenceConnectorConfig config, ConfluenceClient client,
@@ -281,6 +284,14 @@ public final class ConfluenceConnectorGrpcService
         } catch (Throwable t) {
             observer.onError(ConnectorErrors.of(t));
         }
+    }
+
+    @Override
+    public StreamObserver<WriteRequest> write(StreamObserver<WriteResponse> observer) {
+        return new ConfluenceWriteStream(observer, connection -> {
+            Site site = site(connection);
+            return new ConfluenceWrite(connection.getConnectionId(), site.config, site.client, site.mapper, clock);
+        }, dedupe, ConfluenceGrpcService.MUTATE_CONCURRENCY);
     }
 
     private static FetchResponse frame(FetchFrame.Builder frame) {

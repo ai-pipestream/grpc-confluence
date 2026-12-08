@@ -5,6 +5,7 @@ package ai.pipestream.confluence.v1;
 import "ai/pipestream/confluence/v1/common.proto";
 import "ai/pipestream/confluence/v1/confluence_service.proto";
 import "ai/pipestream/confluence/v1/space.proto";
+import "ai/pipestream/confluence/v1/write.proto";
 
 option java_multiple_files = true;
 option java_package = "ai.pipestream.confluence.v1";
@@ -12,8 +13,15 @@ option java_package = "ai.pipestream.confluence.v1";
 // ============================================================================
 // CONNECTOR - the types this connector gives the connector platform
 // (ai.pipestream.integration.v1.ConnectorService): the settings and secrets
-// of a catalog connection and the options of its actions. The platform
-// carries them as registered types; nothing here is free-form.
+// of a catalog connection, the options of its actions and the patches of
+// its writes. The platform carries them as registered types; nothing here
+// is free-form.
+//
+// The patch of a Write is the request of the rpc that makes the same change
+// on ConfluenceService (CreatePageRequest, UpdatePageRequest and so on), or
+// one of the messages below for a kind with more than one such rpc. In a
+// patch `connection_id` stays empty, and a field that names the target of
+// the write or its parent is left empty or holds the same id.
 // ============================================================================
 
 // Settings of one Confluence site (ConnectorDescriptor.settings_type).
@@ -88,4 +96,43 @@ message FetchOptions {
   // body_format. Another format than the connection's marks the entity
   // partial.
   BodyFormat body_format = 1;
+}
+
+// Patch of a Write that creates a comment (KindCapabilities.create_type of
+// kind "comment").
+message CommentCreate {
+  // Which comment to create.
+  oneof placement {
+    // A footer comment under the write's parent.
+    CreateFooterCommentRequest footer = 1;
+    // An inline comment on the write's parent page or blog post, or a reply
+    // to its parent inline comment.
+    CreateInlineCommentRequest inline = 2;
+  }
+}
+
+// Patch of a Write that changes a comment (KindCapabilities.write_type of
+// kind "comment"). The arm must be the one of the comment the write names.
+message CommentUpdate {
+  // Which comment to change.
+  oneof placement {
+    // A footer comment.
+    UpdateFooterCommentRequest footer = 1;
+    // An inline comment.
+    UpdateInlineCommentRequest inline = 2;
+  }
+}
+
+// Patch of a Write that changes an attachment (KindCapabilities.write_type
+// of kind "attachment").
+message AttachmentUpdate {
+  // What to change.
+  oneof change {
+    // The file the write's content bytes are stored as, as a new version of
+    // the attachment. Only on a write that carries content.
+    UploadAttachmentHeader upload = 1;
+    // The file name, media type, comment or container. Only on a write
+    // that carries no content.
+    UpdateAttachmentPropertiesRequest properties = 2;
+  }
 }

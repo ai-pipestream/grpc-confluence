@@ -314,10 +314,20 @@ class ConfluenceFetchTest {
             assertThat(failure(invalid).getStatus().getCode()).as(invalid.toString())
                     .isEqualTo(Status.Code.INVALID_ARGUMENT);
         }
-        // Revision ids are the platform's own: no upstream revision is read by one.
-        assertThat(failure(request().setRef(page).setRevisionId("7")).getStatus().getCode())
-                .isEqualTo(Status.Code.FAILED_PRECONDITION);
         assertThat(fake.requests()).isEmpty();
+    }
+
+    @Test
+    void aFetchByRevisionServesTheCurrentRevisionOnly() throws Exception {
+        Entity current = fetch(request("page 200")).entity();
+        assertThat(current.getRevisionId()).hasSize(64);
+
+        assertThat(fetch(request("page 200").setRevisionId(current.getRevisionId())).entity().getRevisionId())
+                .isEqualTo(current.getRevisionId());
+
+        StatusRuntimeException past = failure(request("page 200").setRevisionId("7"));
+        assertThat(past.getStatus().getCode()).isEqualTo(Status.Code.FAILED_PRECONDITION);
+        assertThat(ConnectorErrorsTest.reasons(past)).containsExactly("CONTENT_UNAVAILABLE");
     }
 
     @Test

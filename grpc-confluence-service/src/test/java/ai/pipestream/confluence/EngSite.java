@@ -26,6 +26,9 @@ final class EngSite {
     static void stub(FakeConfluenceServer fake, List<String[]> spaces) {
         spaces.add(new String[] {"100", "ENG", "Engineering"});
         fake.intercept(request -> {
+            if (!request.method().equals("GET")) {
+                return null;
+            }
             if (request.path().equals(SPACES)) {
                 List<String> ids = named(request.params().get("ids"));
                 List<String> keys = named(request.params().get("keys"));

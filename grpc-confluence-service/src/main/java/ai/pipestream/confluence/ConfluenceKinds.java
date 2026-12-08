@@ -1,11 +1,23 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.AttachmentUpdate;
+import ai.pipestream.confluence.v1.CommentCreate;
+import ai.pipestream.confluence.v1.CommentUpdate;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
+import ai.pipestream.confluence.v1.CreateBlogPostRequest;
+import ai.pipestream.confluence.v1.CreateDatabaseRequest;
+import ai.pipestream.confluence.v1.CreateFolderRequest;
+import ai.pipestream.confluence.v1.CreatePageRequest;
+import ai.pipestream.confluence.v1.CreateSmartLinkRequest;
+import ai.pipestream.confluence.v1.CreateWhiteboardRequest;
 import ai.pipestream.confluence.v1.DiscoverOptions;
 import ai.pipestream.confluence.v1.ExtractOptions;
 import ai.pipestream.confluence.v1.FetchOptions;
+import ai.pipestream.confluence.v1.UpdateBlogPostRequest;
+import ai.pipestream.confluence.v1.UpdatePageRequest;
+import ai.pipestream.confluence.v1.UploadAttachmentHeader;
 import ai.pipestream.integration.v1.Action;
 import ai.pipestream.integration.v1.ActionSupport;
 import ai.pipestream.integration.v1.ConnectorDescriptor;
@@ -15,6 +27,7 @@ import ai.pipestream.integration.v1.KindRole;
 import com.google.protobuf.DescriptorProtos.FileDescriptorSet;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.Descriptors.FileDescriptor;
+import com.google.protobuf.Message;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +66,30 @@ final class ConfluenceKinds {
     /** The kinds Fetch reads by id. */
     static final Set<String> FETCHED = Set.of(SPACE, "page", "blog_post", "comment", "attachment", "whiteboard",
             "database", "folder", "smart_link");
+
+    /**
+     * What Write does for a kind.
+     *
+     * @param create the patch of a CREATE; null when the kind is not created
+     * @param update the patch of an UPDATE; null when the kind is not changed
+     * @param content whether a write carries the bytes of the entity
+     */
+    record Written(Message create, Message update, boolean content) {
+    }
+
+    /** The kinds Write creates, changes or deletes; every one of them can be deleted. */
+    static final Map<String, Written> WRITTEN = Map.of(
+            "page", new Written(CreatePageRequest.getDefaultInstance(), UpdatePageRequest.getDefaultInstance(), false),
+            "blog_post", new Written(CreateBlogPostRequest.getDefaultInstance(),
+                    UpdateBlogPostRequest.getDefaultInstance(),
+                    false),
+            "comment", new Written(CommentCreate.getDefaultInstance(), CommentUpdate.getDefaultInstance(), false),
+            "attachment", new Written(UploadAttachmentHeader.getDefaultInstance(),
+                    AttachmentUpdate.getDefaultInstance(), true),
+            "whiteboard", new Written(CreateWhiteboardRequest.getDefaultInstance(), null, false),
+            "database", new Written(CreateDatabaseRequest.getDefaultInstance(), null, false),
+            "folder", new Written(CreateFolderRequest.getDefaultInstance(), null, false),
+            "smart_link", new Written(CreateSmartLinkRequest.getDefaultInstance(), null, false));
 
     /** The kinds a pass with security sets {@code Entity.access} on, beside the access controls. */
     private static final Set<String> GUARDED_CONTENT = Set.of(SPACE, "page", "blog_post", "comment", "attachment",
@@ -133,7 +170,7 @@ final class ConfluenceKinds {
                 .setRole(role(id))
                 .setScoped(scoped(id))
                 .addAllParentKinds(PARENT_KINDS.getOrDefault(id, List.of()))
-                .setCapabilities(KindCapabilities.newBuilder().setReportsAccess(reportsAccess(id)))
+                .setCapabilities(capabilities(id))
                 .setTopLevel(id.equals(SPACE))
                 .setBinary(id.equals("attachment"));
         if (id.equals(SPACE)) {
@@ -148,7 +185,27 @@ final class ConfluenceKinds {
             kind.addActions(ActionSupport.newBuilder().setAction(Action.ACTION_FETCH)
                     .setOptionsType(FetchOptions.getDescriptor().getFullName()));
         }
+        if (WRITTEN.containsKey(id)) {
+            kind.addActions(ActionSupport.newBuilder().setAction(Action.ACTION_WRITE));
+        }
         return kind.build();
+    }
+
+    private static KindCapabilities capabilities(String kind) {
+        KindCapabilities.Builder capabilities = KindCapabilities.newBuilder().setReportsAccess(reportsAccess(kind));
+        Written written = WRITTEN.get(kind);
+        if (written != null) {
+            capabilities.setSupportsCreate(written.create() != null)
+                    .setSupportsDelete(true)
+                    .setSupportsContentWrite(written.content());
+            if (written.create() != null) {
+                capabilities.setCreateType(written.create().getDescriptorForType().getFullName());
+            }
+            if (written.update() != null) {
+                capabilities.setWriteType(written.update().getDescriptorForType().getFullName());
+            }
+        }
+        return capabilities.build();
     }
 
     /**

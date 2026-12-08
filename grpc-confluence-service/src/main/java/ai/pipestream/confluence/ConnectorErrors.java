@@ -23,6 +23,18 @@ final class ConnectorErrors {
     static final String RATE_LIMITED = "RATE_LIMITED";
     /** Reason of content above the caller's {@code max_bytes}. */
     static final String CONTENT_TOO_LARGE = "CONTENT_TOO_LARGE";
+    /** Reason of a revision that cannot be read any more. */
+    static final String CONTENT_UNAVAILABLE = "CONTENT_UNAVAILABLE";
+    /** Reason of a write whose expected revision is not the current one. */
+    static final String WRITE_CONFLICT = "WRITE_CONFLICT";
+    /** Reason of a write the kind does not support. */
+    static final String WRITE_UNSUPPORTED = "WRITE_UNSUPPORTED";
+    /** Reason of a patch of the wrong type or with a value Confluence rejects. */
+    static final String WRITE_INVALID_PATCH = "WRITE_INVALID_PATCH";
+    /** Reason of a write whose target or parent does not exist. */
+    static final String WRITE_TARGET_MISSING = "WRITE_TARGET_MISSING";
+    /** Reason of a write that was not attempted because one it depends on failed. */
+    static final String WRITE_DEPENDENCY_FAILED = "WRITE_DEPENDENCY_FAILED";
 
     private ConnectorErrors() {
     }
@@ -72,10 +84,36 @@ final class ConnectorErrors {
      * @return FAILED_PRECONDITION with CONTENT_TOO_LARGE
      */
     static StatusRuntimeException contentTooLarge(String message) {
-        return StatusProto.toStatusRuntimeException(com.google.rpc.Status.newBuilder()
-                .setCode(Status.Code.FAILED_PRECONDITION.value())
-                .setMessage(message)
-                .addDetails(Any.pack(ErrorInfo.newBuilder().setReason(CONTENT_TOO_LARGE).setDomain(DOMAIN).build()))
-                .build());
+        return StatusProto.toStatusRuntimeException(
+                status(Status.Code.FAILED_PRECONDITION, CONTENT_TOO_LARGE, message));
+    }
+
+    /**
+     * A revision that is not the entity's current one.
+     *
+     * @param message which entity and revision
+     * @return FAILED_PRECONDITION with CONTENT_UNAVAILABLE
+     */
+    static StatusRuntimeException contentUnavailable(String message) {
+        return StatusProto.toStatusRuntimeException(
+                status(Status.Code.FAILED_PRECONDITION, CONTENT_UNAVAILABLE, message));
+    }
+
+    /**
+     * A status with one of the contract's reasons.
+     *
+     * @param code the gRPC code
+     * @param reason the {@code ErrorInfo} reason; empty for none
+     * @param message the description
+     * @return the status
+     */
+    static com.google.rpc.Status status(Status.Code code, String reason, String message) {
+        com.google.rpc.Status.Builder status = com.google.rpc.Status.newBuilder()
+                .setCode(code.value())
+                .setMessage(message);
+        if (!reason.isEmpty()) {
+            status.addDetails(Any.pack(ErrorInfo.newBuilder().setReason(reason).setDomain(DOMAIN).build()));
+        }
+        return status.build();
     }
 }
