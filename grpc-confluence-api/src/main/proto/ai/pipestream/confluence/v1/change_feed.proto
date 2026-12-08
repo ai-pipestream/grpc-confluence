@@ -87,6 +87,8 @@ enum PassTrigger {
   PASS_TRIGGER_START = 1;
   // The poll interval elapsed.
   PASS_TRIGGER_TIMER = 2;
+  // The full pass interval of a connector platform watch elapsed.
+  PASS_TRIGGER_FULL_INTERVAL = 3;
 }
 
 // Marker sent after each completed Sync pass.

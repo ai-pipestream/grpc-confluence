@@ -12,8 +12,8 @@ specific to the Confluence connector.
 change stream (`ConfluenceChangeService` and the `grpc-confluence-forge`
 app). It also serves the first calls of the connector platform's
 `ai.pipestream.integration.v1.ConnectorService` (`Describe`, `Probe`,
-`Discover`, `Extract`, `Fetch`, `Write`); `WatchChanges` and `InvokeAction`
-answer `UNIMPLEMENTED` until they are built (issue #20).
+`Discover`, `Extract`, `Fetch`, `Write`, `WatchChanges`); `InvokeAction`
+answers `UNIMPLEMENTED` until it is built (issue #20).
 
 ## Build
 
@@ -33,7 +33,7 @@ build. Do not change how tests are run.
 | Module | What |
 |---|---|
 | `grpc-confluence-api` | `ai.pipestream.confluence.v1`. `confluence_service.proto` is the service; `write.proto` the write messages; `adf.proto` the typed ADF document model; `property.proto` typed property values (no `Struct`); `permission.proto`, `access.proto` (ACL records); `change_feed.proto` and `events.proto` (the change stream); `connector.proto` (the settings, secrets and action options the connector platform carries for this connector). |
-| `grpc-confluence-service` | The process (port 9095). `ConfluenceGrpcService` (rpc handlers), `ConfluenceClient` (REST, retries), `ConfluenceRoutes`, `ConfluenceMapper` (JSON to proto), `ConfluenceWriter` and `AdfCodec` (proto to JSON), `ConfluenceValidator`, `ConfluenceCrawler` (`Sync`), the change sinks (`SyncTableChangeSink`, `KafkaChangeSink`, `OutputChangeSink`, `OkfChangeSink`), `ConfluenceChangeGrpcService`, `ForgeEventQueue`, `ContentInventory` (deletes by absence), `ConfluenceConnectorGrpcService` (the platform's `ConnectorService`), `ConfluenceKinds` (what `Describe` answers: a new `ConfluenceEntity` variant needs a role there), `ConfluenceExtract` (one `Extract` pass over the crawler), `ConfluenceFetch` (one entity by id through the crawler's `readOne`), `ConfluenceWriteStream` (the frames of one `Write` call: uploads, dependencies, how many writes run at a time), `ConfluenceWrite` (one write: its checks, the `ConfluenceWriter` calls it makes and its receipt), `WriteDedupe` (idempotency keys, in memory), `ConnectorErrors` (the contract's error reasons) and `ConfluenceEntities` (a crawled record as the platform's `Entity`; `ChangeSink.Origin` tells it the space and owner the crawler read the record under). |
+| `grpc-confluence-service` | The process (port 9095). `ConfluenceGrpcService` (rpc handlers), `ConfluenceClient` (REST, retries), `ConfluenceRoutes`, `ConfluenceMapper` (JSON to proto), `ConfluenceWriter` and `AdfCodec` (proto to JSON), `ConfluenceValidator`, `ConfluenceCrawler` (`Sync`), the change sinks (`SyncTableChangeSink`, `KafkaChangeSink`, `OutputChangeSink`, `OkfChangeSink`), `ConfluenceChangeGrpcService`, `ForgeEventQueue`, `ContentInventory` (deletes by absence), `ConfluenceConnectorGrpcService` (the platform's `ConnectorService`), `ConfluenceKinds` (what `Describe` answers: a new `ConfluenceEntity` variant needs a role there), `ConfluenceExtract` (one `Extract` pass over the crawler), `ConfluenceFetch` (one entity by id through the crawler's `readOne`), `ConfluenceWriteStream` (the frames of one `Write` call: uploads, dependencies, how many writes run at a time), `ConfluenceWrite` (one write: its checks, the `ConfluenceWriter` calls it makes and its receipt), `WriteDedupe` (idempotency keys, in memory), `ConfluenceWatch` (one `WatchChanges` call: its passes, the events of the connection's Forge queue and their acks), `EventResolver` (what is read again for one Forge event; `ConfluenceChangeGrpcService` and `ConfluenceWatch` both call it), `ConnectorErrors` (the contract's error reasons) and `ConfluenceEntities` (a crawled record as the platform's `Entity`; `ChangeSink.Origin` tells it the space and owner the crawler read the record under). |
 | `grpc-confluence-forge` | Forge app with no UI: product events into Forge KVS, `event-queue` and `app-api` web triggers behind a shared-secret header. `npm test`. |
 | `grpc-confluence-output` | Store keys and OKF catalog mapping (`OkfCatalogSource`). |
 | `grpc-confluence-mcp` | `confluence_*` tools for the combined MCP server. |
@@ -70,6 +70,7 @@ build. Do not change how tests are run.
 | `WriteScenarios` | `liveWriteTest` (`CONFLUENCE_LIVE_WRITE=1`) | `ConfluenceWriteReplayTest` | `recordings/confluence/` |
 | `ConnectorService` `Extract` and `Fetch` of a blog post, an inline comment, a folder, a whiteboard and a Smart Link the run makes and deletes | `liveWriteTest` (the second test of `ConfluenceLiveWriteIT`) | none | none; one row for each kind on stdout |
 | `ConnectorService` `Write`: `LiveWriteProof` makes, changes and deletes one entity of each written kind through the Write stream alone | `liveWriteTest` (the third test of `ConfluenceLiveWriteIT`) | `ConfluenceWriteTest` (fake server, not a replay) | none; one row for each step on stdout |
+| `ConnectorService` `WatchChanges`: `LiveWatchProof` watches the test space over two streams while it makes, changes and deletes one page through `Write` | `liveChangesTest` (the second test of `ConfluenceLiveChangeIT`, after the change steps) | `ConfluenceWatchTest`, and `LiveWatchProofTest` for the proof itself (fake server and fake queue, not a replay) | none; one row for each step on stdout |
 | app properties | `liveAppPropertiesTest` | `ConfluenceWriteReplayTest` | `recordings/confluence-app-properties/` |
 | custom content | `liveWriteTest` with `CONFLUENCE_LIVE_WRITE_CUSTOM_CONTENT_TYPE` (a Forge custom content type) | `ConfluenceWriteReplayTest` | `recordings/confluence-custom-content/` |
 | `AclScenarios` | `liveAclTest` | `ConfluenceAclReplayTest` | `recordings/confluence-acl/` |
@@ -177,6 +178,12 @@ on the test site and both receive its events, so run one change run at a time.
   must be empty or the same id.
 - `ConfluenceWriteStream`: frames arrive on one thread and writes run on
   others; a chunk must never wait on a write that waits on a later frame.
+- `ConfluenceWatch`: an event leaves the Forge queue only after an ack
+  covers the last frame it produced, and an event waiting for its ack is
+  not sent twice on one stream. The changes of an event must be the
+  envelopes a pass sends (`EventResolver` with the pass envelope, the
+  conversion of `ConfluenceExtract.change`). Frames come from the worker
+  thread and acks from the caller's; the terminal call is made once.
 
 - `ConfluenceCrawler`: cursor choice, subtree errors, ACL chain reads,
   `Reconcile` after a full sweep (issues #35, #38, #39, #40).

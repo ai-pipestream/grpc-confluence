@@ -170,16 +170,17 @@ class ConfluenceConnectorServiceTest {
         assertThat(space.getActionsList()).extracting(action -> action.getAction() + " " + action.getOptionsType())
                 .containsExactly("ACTION_DISCOVER ai.pipestream.confluence.v1.DiscoverOptions",
                         "ACTION_EXTRACT ai.pipestream.confluence.v1.ExtractOptions",
+                        "ACTION_WATCH ai.pipestream.confluence.v1.WatchOptions",
                         "ACTION_FETCH ai.pipestream.confluence.v1.FetchOptions");
         assertThat(descriptor.getKindsList().stream().filter(EntityKind::getTopLevel)).containsExactly(space);
         assertThat(descriptor.getKindsList().stream().filter(EntityKind::getBinary))
                 .extracting(EntityKind::getKind).containsExactly("attachment");
         assertThat(kinds.get("page").getScoped()).isTrue();
         assertThat(kinds.get("page").getActionsList()).extracting(action -> action.getAction())
-                .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_FETCH, Action.ACTION_WRITE);
+                .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_WATCH, Action.ACTION_FETCH, Action.ACTION_WRITE);
         // What hangs on a content item is read with a pass, not by id.
         assertThat(kinds.get("label").getActionsList()).extracting(action -> action.getAction())
-                .containsExactly(Action.ACTION_EXTRACT);
+                .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_WATCH);
         assertThat(descriptor.getKindsList()).allSatisfy(kind ->
                 assertThat(kind.getCapabilities().getSupportsRevisionFetch()).as(kind.getKind()).isFalse());
         assertThat(kinds.get("page").getParentKindsList()).contains("space", "page", "folder");

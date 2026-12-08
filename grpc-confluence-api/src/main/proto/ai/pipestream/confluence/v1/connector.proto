@@ -2,10 +2,12 @@ syntax = "proto3";
 
 package ai.pipestream.confluence.v1;
 
+import "ai/pipestream/confluence/v1/change_feed.proto";
 import "ai/pipestream/confluence/v1/common.proto";
 import "ai/pipestream/confluence/v1/confluence_service.proto";
 import "ai/pipestream/confluence/v1/space.proto";
 import "ai/pipestream/confluence/v1/write.proto";
+import "google/protobuf/duration.proto";
 
 option java_multiple_files = true;
 option java_package = "ai.pipestream.confluence.v1";
@@ -40,12 +42,19 @@ message ConnectorSettings {
   BodyFormat body_format = 5;
   // The site's attachment size limit in bytes; 0 = not known.
   int64 max_attachment_bytes = 6;
+  // URL of the event queue web trigger of the companion Forge app
+  // installed on the site (https). Empty = no queue: WatchChanges runs
+  // passes only. With it, ConnectorSecrets.forge_queue_secret is required.
+  string forge_queue_url = 7;
 }
 
 // Secrets of one Confluence site (ConnectorDescriptor.secrets_type).
 message ConnectorSecrets {
   // API token of the Atlassian account. Required.
   string api_token = 1;
+  // Shared secret the Forge app's event queue web trigger checks. Required
+  // with ConnectorSettings.forge_queue_url.
+  string forge_queue_secret = 2;
 }
 
 // Options of ACTION_DISCOVER for kind "space": the filters of ListSpaces.
@@ -96,6 +105,30 @@ message FetchOptions {
   // body_format. Another format than the connection's marks the entity
   // partial.
   BodyFormat body_format = 1;
+}
+
+// Options of ACTION_WATCH, for every kind a watch emits.
+message WatchOptions {
+  // Space keys to cover, beside the spaces WatchOpen.scope names. With
+  // neither, the watch covers the connection's space_keys.
+  repeated string space_keys = 1;
+  // Body representation read for pages, blog posts and comments:
+  // STORAGE_XHTML or ATLAS_DOC_FORMAT. UNSPECIFIED = the connection's
+  // body_format. Another format than the connection's marks those entities
+  // partial.
+  BodyFormat body_format = 2;
+  // Wait between reads of the event queue; unset = 15 seconds. Ignored on
+  // a connection with no queue.
+  google.protobuf.Duration event_interval = 3;
+}
+
+// Detail of one pass of a watch (PassCompleted.detail of WatchChanges).
+message WatchPassDetail {
+  // What started the pass.
+  PassTrigger trigger = 1;
+  // Queued events whose read failed in a way that may pass, and which are
+  // read again after a wait.
+  int32 events_waiting = 2;
 }
 
 // Patch of a Write that creates a comment (KindCapabilities.create_type of

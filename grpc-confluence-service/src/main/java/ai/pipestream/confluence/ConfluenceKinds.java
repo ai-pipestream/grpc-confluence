@@ -4,6 +4,7 @@ import ai.pipestream.confluence.v1.AttachmentUpdate;
 import ai.pipestream.confluence.v1.CommentCreate;
 import ai.pipestream.confluence.v1.CommentUpdate;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
+import ai.pipestream.confluence.v1.ConfluenceEvent;
 import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.confluence.v1.CreateBlogPostRequest;
@@ -18,6 +19,8 @@ import ai.pipestream.confluence.v1.FetchOptions;
 import ai.pipestream.confluence.v1.UpdateBlogPostRequest;
 import ai.pipestream.confluence.v1.UpdatePageRequest;
 import ai.pipestream.confluence.v1.UploadAttachmentHeader;
+import ai.pipestream.confluence.v1.WatchOptions;
+import ai.pipestream.confluence.v1.WatchPassDetail;
 import ai.pipestream.integration.v1.Action;
 import ai.pipestream.integration.v1.ActionSupport;
 import ai.pipestream.integration.v1.ConnectorDescriptor;
@@ -154,6 +157,8 @@ final class ConfluenceKinds {
                 .setVersion(version)
                 .setSettingsType(ConnectorSettings.getDescriptor().getFullName())
                 .setSecretsType(ConnectorSecrets.getDescriptor().getFullName())
+                .addEventTypes(ConfluenceEvent.getDescriptor().getFullName())
+                .addEventTypes(WatchPassDetail.getDescriptor().getFullName())
                 .setTypes(types());
         for (FieldDescriptor variant : ConfluenceEntity.getDescriptor().getOneofs().get(0).getFields()) {
             descriptor.addKinds(kind(variant));
@@ -180,6 +185,10 @@ final class ConfluenceKinds {
         if (EXTRACTED.contains(id)) {
             kind.addActions(ActionSupport.newBuilder().setAction(Action.ACTION_EXTRACT)
                     .setOptionsType(ExtractOptions.getDescriptor().getFullName()));
+        }
+        if (EXTRACTED.contains(id)) {
+            kind.addActions(ActionSupport.newBuilder().setAction(Action.ACTION_WATCH)
+                    .setOptionsType(WatchOptions.getDescriptor().getFullName()));
         }
         if (FETCHED.contains(id)) {
             kind.addActions(ActionSupport.newBuilder().setAction(Action.ACTION_FETCH)
