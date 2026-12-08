@@ -250,33 +250,44 @@ class ConfluenceLiveWriteIT {
                 stub.get().deletePage(DeletePageRequest.newBuilder().setId(parent.getId()).build());
                 stub.get().deletePage(DeletePageRequest.newBuilder().setId(parent.getId()).setPurge(true).build());
             });
-            made.put("comment", stub.get().createInlineComment(CreateInlineCommentRequest.newBuilder()
-                    .setPageId(parent.getId()).setBody(storage("<p>inline " + run + "</p>"))
-                    .setSelection(InlineCommentSelection.newBuilder().setTextSelection("inlinetarget")
-                            .setTextSelectionMatchCount(1).setTextSelectionMatchIndex(0)).build())
+            make("comment", made, outcomes, () -> stub.get().createInlineComment(
+                    CreateInlineCommentRequest.newBuilder().setPageId(parent.getId())
+                            .setBody(storage("<p>inline " + run + "</p>"))
+                            .setSelection(InlineCommentSelection.newBuilder().setTextSelection("inlinetarget")
+                                    .setTextSelectionMatchCount(1).setTextSelectionMatchIndex(0)).build())
                     .getComment().getId());
-            String folder = stub.get().createFolder(CreateFolderRequest.newBuilder().setSpaceId(space.getId())
-                    .setParentId(parent.getId()).setTitle(run + " folder").build()).getFolder().getId();
-            cleanups.push(() -> stub.get().deleteFolder(DeleteFolderRequest.newBuilder().setId(folder).build()));
-            made.put("folder", folder);
-            String whiteboard = stub.get().createWhiteboard(CreateWhiteboardRequest.newBuilder().setSpaceId(space.getId())
-                    .setParentId(parent.getId()).setTitle(run + " whiteboard").build()).getWhiteboard().getId();
-            cleanups.push(() -> stub.get().deleteWhiteboard(
-                    DeleteWhiteboardRequest.newBuilder().setId(whiteboard).build()));
-            made.put("whiteboard", whiteboard);
-            String smartLink = stub.get().createSmartLink(CreateSmartLinkRequest.newBuilder().setSpaceId(space.getId())
-                    .setParentId(parent.getId()).setTitle(run + " smart link")
-                    .setEmbedUrl("https://www.atlassian.com/").build()).getSmartLink().getId();
-            cleanups.push(() -> stub.get().deleteSmartLink(DeleteSmartLinkRequest.newBuilder().setId(smartLink).build()));
-            made.put("smart_link", smartLink);
-            String blogPost = stub.get().createBlogPost(CreateBlogPostRequest.newBuilder().setSpaceId(space.getId())
-                    .setTitle(run + " blog").setBody(storage("<p>blog " + run + "</p>")).build())
-                    .getBlogPost().getId();
-            cleanups.push(() -> {
-                stub.get().deleteBlogPost(DeleteBlogPostRequest.newBuilder().setId(blogPost).build());
-                stub.get().deleteBlogPost(DeleteBlogPostRequest.newBuilder().setId(blogPost).setPurge(true).build());
+            make("folder", made, outcomes, () -> {
+                String id = stub.get().createFolder(CreateFolderRequest.newBuilder().setSpaceId(space.getId())
+                        .setParentId(parent.getId()).setTitle(run + " folder").build()).getFolder().getId();
+                cleanups.push(() -> stub.get().deleteFolder(DeleteFolderRequest.newBuilder().setId(id).build()));
+                return id;
             });
-            made.put("blog_post", blogPost);
+            make("whiteboard", made, outcomes, () -> {
+                String id = stub.get().createWhiteboard(CreateWhiteboardRequest.newBuilder()
+                        .setSpaceId(space.getId()).setParentId(parent.getId()).setTitle(run + " whiteboard")
+                        .build()).getWhiteboard().getId();
+                cleanups.push(() -> stub.get().deleteWhiteboard(
+                        DeleteWhiteboardRequest.newBuilder().setId(id).build()));
+                return id;
+            });
+            make("smart_link", made, outcomes, () -> {
+                String id = stub.get().createSmartLink(CreateSmartLinkRequest.newBuilder()
+                        .setSpaceId(space.getId()).setParentId(parent.getId()).setTitle(run + " smart link")
+                        .setEmbedUrl("https://www.atlassian.com/").build()).getSmartLink().getId();
+                cleanups.push(() -> stub.get().deleteSmartLink(
+                        DeleteSmartLinkRequest.newBuilder().setId(id).build()));
+                return id;
+            });
+            make("blog_post", made, outcomes, () -> {
+                String id = stub.get().createBlogPost(CreateBlogPostRequest.newBuilder().setSpaceId(space.getId())
+                        .setTitle(run + " blog").setBody(storage("<p>blog " + run + "</p>")).build())
+                        .getBlogPost().getId();
+                cleanups.push(() -> {
+                    stub.get().deleteBlogPost(DeleteBlogPostRequest.newBuilder().setId(id).build());
+                    stub.get().deleteBlogPost(DeleteBlogPostRequest.newBuilder().setId(id).setPurge(true).build());
+                });
+                return id;
+            });
 
             String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
                     .setEmail(email).addSpaceKeys(spaceKey).build(), token).getConnectionId();
@@ -329,6 +340,22 @@ class ConfluenceLiveWriteIT {
         assertThat(outcomes).as("one outcome for each kind made").hasSize(5);
         assertThat(outcomes.values()).as("outcomes by kind: %s", outcomes).containsOnly("OK");
         assertThat(leftBehind).as("cleanups that were refused").isEmpty();
+    }
+
+    /**
+     * Makes one item of the run; a refused create is the kind's outcome,
+     * with Confluence's answer on stdout.
+     */
+    private static void make(String kind, Map<String, String> made, Map<String, String> outcomes,
+            Supplier<String> create) {
+        try {
+            made.put(kind, create.get());
+        } catch (StatusRuntimeException e) {
+            outcomes.put(kind, "CREATE_" + e.getStatus().getCode().name());
+            String description = String.valueOf(e.getStatus().getDescription());
+            System.out.println("[ConfluenceLiveWriteIT platform] the " + kind + " was not made: "
+                    + description.substring(0, Math.min(300, description.length())));
+        }
     }
 
     private static EntityRef ref(String connectionId, String kind, String nativeId) {
