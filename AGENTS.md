@@ -134,7 +134,9 @@ on the test site and both receive its events, so run one change run at a time.
   `ResetSpaceTheme` answers 404 and selecting the custom look and feel
   answers 409 ("There is no theme set"), while the custom settings of a
   space are written and reset; an audit record keeps the remote address and
-  the author display name the create sends and has no author account id.
+  the author display name the create sends and has no author account id;
+  a whiteboard or Smart Link title over 60 characters answers 400
+  (`INVALID_ARGUMENT`).
   The live write suite sets the audit retention period to the value it has
   and adds one audit record a run; the record stays in the site's log.
 - App property rpcs are served to Forge apps only, so they go through the

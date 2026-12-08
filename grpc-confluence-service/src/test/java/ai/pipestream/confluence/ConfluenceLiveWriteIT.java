@@ -210,7 +210,8 @@ class ConfluenceLiveWriteIT {
         String baseUrl = env(ConfluenceConnectorConfig.ENV_BASE_URL) == null ? DEFAULT_BASE_URL
                 : env(ConfluenceConnectorConfig.ENV_BASE_URL);
         String spaceKey = env("CONFLUENCE_SPACE_KEY") == null ? DEFAULT_SPACE_KEY : env("CONFLUENCE_SPACE_KEY");
-        String run = "pipestream-live-platform-"
+        // Confluence caps the title of a whiteboard and of a Smart Link at 60 characters.
+        String run = "pipestream-platform-"
                 + DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
                         .format(Instant.now())
                 + "-" + UUID.randomUUID().toString().substring(0, 8);
