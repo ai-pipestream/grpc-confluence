@@ -27,6 +27,8 @@ import ai.pipestream.integration.v1.FetchCompleted;
 import ai.pipestream.integration.v1.FetchFrame;
 import ai.pipestream.integration.v1.FetchRequest;
 import ai.pipestream.integration.v1.FetchResponse;
+import ai.pipestream.integration.v1.InvokeActionRequest;
+import ai.pipestream.integration.v1.InvokeActionResponse;
 import ai.pipestream.integration.v1.ProbeRequest;
 import ai.pipestream.integration.v1.ProbeResponse;
 import ai.pipestream.integration.v1.WatchChangesRequest;
@@ -64,8 +66,8 @@ import tools.jackson.databind.JsonNode;
 /**
  * The connector platform's {@code ConnectorService} for Confluence Cloud.
  * Every call reads the site a {@code ConnectionContext} names with the
- * settings and secrets it carries. Describe, Probe, Discover, Extract, Fetch,
- * Write and WatchChanges are served; InvokeAction answers UNIMPLEMENTED.
+ * settings and secrets it carries. InvokeAction runs the custom actions of
+ * {@link ConfluenceActions}.
  */
 public final class ConfluenceConnectorGrpcService
         implements ConnectorServiceGrpc.AsyncService, io.grpc.BindableService, AutoCloseable {
@@ -83,7 +85,7 @@ public final class ConfluenceConnectorGrpcService
 
     /** One site as a connection reads it, kept while its address and credentials stay the same. */
     private record Site(byte[] fingerprint, ConfluenceConnectorConfig config, ConfluenceClient client,
-            ConfluenceMapper mapper, ForgeEventQueue queue) {
+            ConfluenceMapper mapper, ForgeEventQueue queue, io.grpc.ServerServiceDefinition vendor) {
     }
 
     /**
@@ -313,6 +315,26 @@ public final class ConfluenceConnectorGrpcService
     }
 
     @Override
+    public void invokeAction(InvokeActionRequest request, StreamObserver<InvokeActionResponse> observer) {
+        try {
+            io.grpc.MethodDescriptor<?, ?> method = ConfluenceActions.method(request.getCustomActionId());
+            if (method == null) {
+                throw io.grpc.protobuf.StatusProto.toStatusRuntimeException(ConnectorErrors.status(Status.Code.UNIMPLEMENTED,
+                        ConnectorErrors.ACTION_UNSUPPORTED, request.getCustomActionId().isEmpty()
+                                ? "custom_action_id is required"
+                                : "the connector declares no custom action " + request.getCustomActionId()));
+            }
+            if (request.hasTarget()) {
+                throw invalid("target must be unset: the action's request names what it reads");
+            }
+            Site site = site(request.getConnection());
+            ConfluenceActions.invoke(site.vendor, method, request.getRequest(), observer);
+        } catch (RuntimeException e) {
+            observer.onError(ConnectorErrors.of(e));
+        }
+    }
+
+    @Override
     public StreamObserver<WatchChangesRequest> watchChanges(StreamObserver<WatchChangesResponse> observer) {
         return new ConfluenceWatch(observer, connection -> {
             Site site = site(connection);
@@ -418,10 +440,13 @@ public final class ConfluenceConnectorGrpcService
     }
 
     private Site newSite(byte[] fingerprint, ConfluenceConnectorConfig config, String queueUrl, String queueSecret) {
-        return new Site(fingerprint, config,
-                new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(), limits, http),
-                new ConfluenceMapper(config.baseUrl()),
-                queueUrl.isEmpty() ? null : new ForgeEventQueue(queueUrl, queueSecret, http));
+        ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(), limits,
+                http);
+        return new Site(fingerprint, config, client, new ConfluenceMapper(config.baseUrl()),
+                queueUrl.isEmpty() ? null : new ForgeEventQueue(queueUrl, queueSecret, http),
+                new ConfluenceGrpcService(config, client, ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES, null,
+                        null, null, ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES,
+                        ConfluenceGrpcService.DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES, limits).bindService());
     }
 
     /** Whether a URL is one the event queue client takes: https, or http to this host. */

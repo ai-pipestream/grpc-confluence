@@ -35,6 +35,8 @@ final class ConnectorErrors {
     static final String WRITE_TARGET_MISSING = "WRITE_TARGET_MISSING";
     /** Reason of a write that was not attempted because one it depends on failed. */
     static final String WRITE_DEPENDENCY_FAILED = "WRITE_DEPENDENCY_FAILED";
+    /** A custom action the connector does not declare. */
+    static final String ACTION_UNSUPPORTED = "ACTION_UNSUPPORTED";
 
     private ConnectorErrors() {
     }
@@ -52,7 +54,16 @@ final class ConnectorErrors {
         if (failure instanceof StatusRuntimeException status) {
             return status;
         }
-        ConfluenceGrpcService.Failure mapped = ConfluenceGrpcService.Failure.of(failure);
+        return of(ConfluenceGrpcService.Failure.of(failure));
+    }
+
+    /**
+     * Maps a failure the connector's own service has mapped.
+     *
+     * @param mapped the failure, with what Confluence answered
+     * @return the status to end the call with
+     */
+    static StatusRuntimeException of(ConfluenceGrpcService.Failure mapped) {
         Status status = mapped.status();
         String reason = "";
         if (mapped.httpStatus() == 401) {

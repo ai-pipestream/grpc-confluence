@@ -419,7 +419,7 @@ a `ConnectionContext` with the site's `ConnectorSettings` and
 | `Fetch` | One entity by id, read the way a pass reads it, then the bytes of an attachment when asked for. See below. |
 | `Write` | Creates, changes and deletes pages, blog posts, comments and attachments, and creates and deletes whiteboards, databases, folders and Smart Links, through the calls `ConfluenceService` makes. See below. |
 | `WatchChanges` | Passes of `Extract` on a timer and, when the connection names the Forge app's event queue, the changes its events stand for, removed from the queue once the caller acknowledges their frames. See below. |
-| `InvokeAction` | `UNIMPLEMENTED`. `ConfluenceService` serves this work until it is. |
+| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for. The rpcs that change Confluence are not actions yet. See below. |
 
 A failed call ends with the status the connector's own service would answer,
 with the contract's `google.rpc.ErrorInfo` reason where it names one:
@@ -640,6 +640,37 @@ revision than the full envelope of the same state.
   stream, and a new stream starts the count again; at most 100 events wait
   for their ack at a time, and the queue is not read further until an ack
   arrives; no `EntityError` is sent, so a pass that fails ends the stream.
+
+### InvokeAction
+
+- Actions: `Describe` declares one custom action for each rpc of
+  `ConfluenceService` that reads Confluence, 107 of them. The id is the
+  rpc's name in snake case (`GetPage` is `get_page`), `request_type` and
+  `response_type` are the rpc's own messages, and `mutating` is false. A
+  rpc added to `ConfluenceService` becomes an action with no further code.
+- A call packs the rpc's request message into `request` and gets each
+  response of the rpc as one `result` frame, packed the same way: one frame
+  for a unary rpc, one for each message of a streaming one
+  (`download_attachment` sends the chunks). The action runs the handler of
+  the rpc for the site of the call's connection, so page sizes, limits and
+  retries are those of that connection.
+- No action: `Sync` (`Extract`), `ProbeConnection` (`Probe`),
+  `UploadAttachment` and `Mutate` (`Write`).
+- Refused with `INVALID_ARGUMENT`: a `request` of another type than the
+  action declares or one that cannot be read, a `target` (the request
+  names what it reads), and a `connection_id` inside the packed request
+  (the call's connection names the site). An id that is not declared is
+  `UNIMPLEMENTED` with `ACTION_UNSUPPORTED`. A call Confluence refuses ends
+  with the status the rpc ends with, and with the contract's reasons for
+  401 and 429.
+- Not there yet: the 96 rpcs that change Confluence are not declared, so
+  they run through `ConfluenceService` and, for the kinds it writes,
+  through `Write`; an action that writes has to send a `WriteReceipt` for
+  each entity it wrote, with the revision the next pass sends, and labels,
+  properties, access controls and groups cannot be read by id for that yet.
+  `kinds` of every action is empty, so no action is offered on an entity.
+  `description` names the rpc only: the comments of the proto file are not
+  in the descriptors the process holds. `idempotency_key` is not read.
 
 ## Multiple connections
 
