@@ -677,7 +677,7 @@ revision than the full envelope of the same state.
   `CONFLUENCE_FORGE_APP_URL` is `ConfluenceService`'s alone: a connection
   never uses it.
 - Actions that change Confluence send the rpc's answer as the `result`
-  frame and then one `receipt` for the entity the rpc wrote. A receipt
+  frame and then one `receipt` for each entity the rpc wrote. A receipt
   names the entity and, for one that still exists, the `revision_id` the
   next pass and `Fetch` send for it, read from Confluence after the rpc
   answered (three more reads within a few seconds when the entity is not
@@ -692,7 +692,9 @@ revision than the full envelope of the same state.
   `update_inline_comment`, `update_attachment_properties` and
   `update_space`; and the deletes of a page, a blog post, a footer and an
   inline comment, a database, a folder, a whiteboard, a Smart Link and an
-  attachment. What `copy_page` copies along with the page (attachments,
+  attachment. `create_inline_comment` on a selection sends a second
+  receipt, for the page or blog post it marks: Confluence changes that
+  entity too. What `copy_page` copies along with the page (attachments,
   labels, properties) has no receipt.
 - With a result and no receipt, 16 actions that write nothing an entity of
   the connector carries: `add_watcher`, `remove_watcher`, the creates,

@@ -331,10 +331,22 @@ final class WriteScenarios {
         });
         step("UpdatePageTitle", "UpdatePageTitle", () -> {
             String title = run + " retitled";
-            stub().updatePageTitle(UpdatePageTitleRequest.newBuilder().setId(id).setTitle(title).build());
+            // Confluence answers 409 while it still writes the update before this one.
+            int conflicts = 0;
+            while (true) {
+                try {
+                    stub().updatePageTitle(UpdatePageTitleRequest.newBuilder().setId(id).setTitle(title).build());
+                    break;
+                } catch (StatusRuntimeException e) {
+                    if (e.getStatus().getCode() != Status.Code.ABORTED || ++conflicts > 4) {
+                        throw e;
+                    }
+                    backend.tape().pause(Duration.ofSeconds(2));
+                }
+            }
             Page read = stub().getPage(GetPageRequest.newBuilder().setId(id).build()).getPage();
             check(read.getTitle().equals(title), "the title read back is " + read.getTitle());
-            return "title read back";
+            return "title read back" + (conflicts == 0 ? "" : " (after " + conflicts + " answer(s) of ABORTED)");
         });
         try {
             return stub().getPage(GetPageRequest.newBuilder().setId(id).build()).getPage();
