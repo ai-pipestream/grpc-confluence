@@ -109,7 +109,7 @@ final class ActionShadow implements ClientInterceptor {
     }
 
     /**
-     * Makes every kept call of a declared action again through InvokeAction.
+     * Makes every kept call of a declared action that reads again through InvokeAction.
      *
      * @param connector the connector
      * @param connection the connection the actions run under
@@ -125,7 +125,7 @@ final class ActionShadow implements ClientInterceptor {
         Map<String, Set<String>> fields = new TreeMap<>();
         for (Direct direct : calls()) {
             String id = ConfluenceActions.id(direct.method().getBareMethodName());
-            if (ConfluenceActions.method(id) == null) {
+            if (!reads(id)) {
                 continue;
             }
             Set<String> differing = fields.computeIfAbsent(id, key -> new TreeSet<>());
@@ -161,17 +161,23 @@ final class ActionShadow implements ClientInterceptor {
     }
 
     /**
-     * How many of the kept calls are of each declared action, by action id.
+     * How many of the kept calls are of each declared action that reads, by action id.
      */
     Map<String, Integer> counts() {
         Map<String, Integer> counts = new TreeMap<>();
         for (Direct direct : calls()) {
             String id = ConfluenceActions.id(direct.method().getBareMethodName());
-            if (ConfluenceActions.method(id) != null) {
+            if (reads(id)) {
                 counts.merge(id, 1, Integer::sum);
             }
         }
         return counts;
+    }
+
+    /** Whether an id is a declared action that reads: a call that changes Confluence is never made again. */
+    private static boolean reads(String id) {
+        MethodDescriptor<?, ?> method = ConfluenceActions.method(id);
+        return method != null && !ConfluenceActions.mutating(method);
     }
 
     private static String again(ConnectorServiceGrpc.ConnectorServiceBlockingStub connector,

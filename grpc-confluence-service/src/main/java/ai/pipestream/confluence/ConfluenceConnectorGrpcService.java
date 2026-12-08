@@ -33,6 +33,7 @@ import ai.pipestream.integration.v1.ProbeRequest;
 import ai.pipestream.integration.v1.ProbeResponse;
 import ai.pipestream.integration.v1.WatchChangesRequest;
 import ai.pipestream.integration.v1.WatchChangesResponse;
+import ai.pipestream.integration.v1.WriteReceipt;
 import ai.pipestream.integration.v1.WriteRequest;
 import ai.pipestream.integration.v1.WriteResponse;
 import com.google.protobuf.Any;
@@ -80,7 +81,10 @@ public final class ConfluenceConnectorGrpcService
     private final HttpClient http;
     private final InstantSource clock;
     private final Map<String, Site> sites = new ConcurrentHashMap<>();
-    private final WriteDedupe dedupe = new WriteDedupe(WriteDedupe.DEFAULT_CAPACITY);
+    private final WriteDedupe<WriteReceipt> dedupe = new WriteDedupe<>(WriteDedupe.DEFAULT_CAPACITY,
+            receipt -> receipt.toBuilder().setReplayed(true).build());
+    private final WriteDedupe<List<InvokeActionResponse>> actionDedupe = new WriteDedupe<>(
+            WriteDedupe.DEFAULT_CAPACITY, ConfluenceConnectorGrpcService::replayed);
     private final RereadRetry retry;
 
     /** One site as a connection reads it, kept while its address and credentials stay the same. */
@@ -325,13 +329,55 @@ public final class ConfluenceConnectorGrpcService
                                 : "the connector declares no custom action " + request.getCustomActionId()));
             }
             if (request.hasTarget()) {
-                throw invalid("target must be unset: the action's request names what it reads");
+                throw invalid("target must be unset: the action's request names what it reads or writes");
             }
             Site site = site(request.getConnection());
-            ConfluenceActions.invoke(site.vendor, method, request.getRequest(), observer);
-        } catch (RuntimeException e) {
-            observer.onError(ConnectorErrors.of(e));
+            Message asked = ConfluenceActions.request(method, request.getRequest());
+            if (!ConfluenceActions.mutating(method)) {
+                ConfluenceActions.invoke(site.vendor, method, asked, observer);
+                return;
+            }
+            String connectionId = request.getConnection().getConnectionId();
+            String key = request.getIdempotencyKey();
+            List<InvokeActionResponse> frames = key.isEmpty() ? change(site, connectionId, method, asked, key)
+                    : actionDedupe.run(connectionId, key, request.getCustomActionId() + " "
+                            + HexFormat.of().formatHex(sha256().digest(asked.toByteArray())),
+                            () -> change(site, connectionId, method, asked, key));
+            frames.forEach(observer::onNext);
+            observer.onCompleted();
+        } catch (Throwable t) {
+            if (t instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            observer.onError(t instanceof ConfluenceWrite.Refused refused
+                    ? io.grpc.protobuf.StatusProto.toStatusRuntimeException(refused.status())
+                    : ConnectorErrors.of(t));
         }
+    }
+
+    /** Runs an action that changes Confluence: its result, then the receipt of each entity it wrote. */
+    private List<InvokeActionResponse> change(Site site, String connectionId, io.grpc.MethodDescriptor<?, ?> method,
+            Message asked, String key) throws InterruptedException {
+        ConfluenceActions.Outcome outcome = ConfluenceActions.change(site.vendor, method, asked);
+        List<InvokeActionResponse> frames = new ArrayList<>();
+        frames.add(outcome.result());
+        ConfluenceWrite write = new ConfluenceWrite(connectionId, site.config, site.client, site.mapper, clock);
+        for (ConfluenceActions.Written written : outcome.written()) {
+            frames.add(InvokeActionResponse.newBuilder().setReceipt(write.receiptOf(written.kind(), written.id(),
+                    written.deleted(), key, method.getBareMethodName() + " " + (written.deleted() ? "deleted "
+                            : "wrote ") + written.kind() + " " + written.id())).build());
+        }
+        return List.copyOf(frames);
+    }
+
+    /** The frames of an earlier run of an action, each receipt marked as replayed. */
+    private static List<InvokeActionResponse> replayed(List<InvokeActionResponse> frames) {
+        List<InvokeActionResponse> replayed = new ArrayList<>();
+        for (InvokeActionResponse frame : frames) {
+            replayed.add(frame.hasReceipt() ? frame.toBuilder()
+                    .setReceipt(frame.getReceipt().toBuilder().setReplayed(true)).build() : frame);
+        }
+        return replayed;
     }
 
     @Override

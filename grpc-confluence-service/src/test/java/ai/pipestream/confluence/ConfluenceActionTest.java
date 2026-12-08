@@ -4,6 +4,11 @@ import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
 import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.confluence.v1.CreatePageRequest;
+import ai.pipestream.confluence.v1.CreatePageResponse;
+import ai.pipestream.confluence.v1.DeleteContentTemplateRequest;
+import ai.pipestream.confluence.v1.DeleteContentTemplateResponse;
+import ai.pipestream.confluence.v1.DeletePageRequest;
+import ai.pipestream.confluence.v1.DeletePageResponse;
 import ai.pipestream.confluence.v1.GetAppPropertyRequest;
 import ai.pipestream.confluence.v1.GetPageRequest;
 import ai.pipestream.confluence.v1.GetPageResponse;
@@ -12,13 +17,17 @@ import ai.pipestream.confluence.v1.ListAppPropertiesRequest;
 import ai.pipestream.confluence.v1.ListAppPropertiesResponse;
 import ai.pipestream.confluence.v1.ListPagesRequest;
 import ai.pipestream.confluence.v1.ListPagesResponse;
+import ai.pipestream.confluence.v1.UpdatePageTitleRequest;
 import ai.pipestream.integration.v1.ConnectionContext;
 import ai.pipestream.integration.v1.ConnectorDescriptor;
 import ai.pipestream.integration.v1.CustomAction;
 import ai.pipestream.integration.v1.DescribeRequest;
+import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityRef;
+import ai.pipestream.integration.v1.FetchRequest;
 import ai.pipestream.integration.v1.InvokeActionRequest;
 import ai.pipestream.integration.v1.InvokeActionResponse;
+import ai.pipestream.integration.v1.WriteReceipt;
 import com.google.protobuf.Any;
 import com.google.protobuf.DescriptorProtos.FileDescriptorProto;
 import com.google.protobuf.Message;
@@ -90,18 +99,26 @@ class ConfluenceActionTest {
         Set<String> declared = new TreeSet<>();
         actions().forEach(action -> declared.add(action.getCustomActionId()));
         Set<String> reading = new TreeSet<>();
+        Set<String> changing = new TreeSet<>();
         for (MethodDescriptor<?, ?> method : ConfluenceServiceGrpc.getServiceDescriptor().getMethods()) {
             String rpc = method.getBareMethodName();
-            int claims = (ConfluenceActions.GENERIC.containsKey(rpc) ? 1 : 0)
-                    + (ConfluenceActions.MUTATING.contains(rpc) ? 1 : 0)
-                    + (declared.contains(ConfluenceActions.id(rpc)) ? 1 : 0);
-            assertThat(claims).as("rpc %s is one of: served by a generic action, changing, a custom action", rpc)
+            boolean action = declared.contains(ConfluenceActions.id(rpc));
+            boolean changes = ConfluenceActions.MUTATING.contains(rpc);
+            int claims = (ConfluenceActions.GENERIC.containsKey(rpc) ? 1 : 0) + (action || changes ? 1 : 0);
+            assertThat(claims).as("rpc %s is one of: served by a generic action; a custom action or changing", rpc)
                     .isEqualTo(1);
-            if (declared.contains(ConfluenceActions.id(rpc))) {
-                reading.add(rpc);
+            if (action) {
+                (changes ? changing : reading).add(rpc);
             }
         }
-        assertThat(declared).hasSameSizeAs(reading).hasSize(107);
+        assertThat(reading).hasSize(107);
+        // A changing rpc is an action once what it writes is known: one entity Fetch reads, or none.
+        assertThat(ConfluenceActions.receipted()).hasSize(30).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
+        assertThat(ConfluenceActions.NO_ENTITY).hasSize(16);
+        Set<String> known = new TreeSet<>(ConfluenceActions.receipted());
+        known.addAll(ConfluenceActions.NO_ENTITY);
+        assertThat(changing).isEqualTo(known);
+        assertThat(declared).hasSize(153);
         Set<String> writes = new TreeSet<>(ConfluenceWriteRoutes.rpcs());
         writes.removeAll(ConfluenceWriteRoutes.STREAMING);
         assertThat(ConfluenceActions.MUTATING).as("the rpcs that change Confluence are the write rpcs")
@@ -121,11 +138,15 @@ class ConfluenceActionTest {
             assertThat(action.getDisplayName()).isNotBlank();
             assertThat(action.getDescription()).isNotBlank();
             assertThat(action.getKindsList()).as("an action runs on the connection").isEmpty();
-            assertThat(action.getMutating()).isFalse();
+            assertThat(ConfluenceActions.mutating(ConfluenceActions.method(action.getCustomActionId())))
+                    .isEqualTo(action.getMutating());
             assertThat(messages).contains(action.getRequestType(), action.getResponseType());
         });
         CustomAction getPage = descriptor.getCustomActionsList().stream()
                 .filter(action -> action.getCustomActionId().equals("get_page")).findFirst().orElseThrow();
+        assertThat(getPage.getMutating()).isFalse();
+        assertThat(descriptor.getCustomActionsList().stream().filter(CustomAction::getMutating)).hasSize(46)
+                .anyMatch(action -> action.getCustomActionId().equals("create_page"));
         assertThat(getPage.getDisplayName()).isEqualTo("Get page");
         assertThat(getPage.getRequestType()).isEqualTo("ai.pipestream.confluence.v1.GetPageRequest");
         assertThat(getPage.getResponseType()).isEqualTo("ai.pipestream.confluence.v1.GetPageResponse");
@@ -227,6 +248,138 @@ class ConfluenceActionTest {
     }
 
     // ======================================================================
+    // ACTIONS THAT CHANGE CONFLUENCE
+    // ======================================================================
+
+    @Test
+    void anActionThatCreatesAPageAnswersItsResultAndAReceiptWithTheRevisionTheNextReadSends() throws Exception {
+        fake.stub("POST", V2 + "pages", FakeConfluenceServer.Stub.json(
+                ConfluenceFixtures.pageJson("900", "100", "Runbook", EngSite.T2.toString())));
+        fake.stub(V2 + "pages/900", ConfluenceFixtures.pageJson("900", "100", "Runbook", EngSite.T2.toString()));
+
+        List<InvokeActionResponse> frames = invoke("create_page",
+                CreatePageRequest.newBuilder().setSpaceId("100").setTitle("Runbook").build());
+
+        assertThat(frames).hasSize(2);
+        assertThat(frames.get(0).getResult().unpack(CreatePageResponse.class).getPage().getId()).isEqualTo("900");
+        WriteReceipt receipt = frames.get(1).getReceipt();
+        assertThat(receipt.getEntity()).isEqualTo(ref("page", "900"));
+        assertThat(receipt.getRevisionId()).hasSize(64).isEqualTo(fetch("page", "900").getRevisionId());
+        assertThat(receipt.getWebUrl()).isEqualTo(fake.baseUrl() + "/spaces/ENG/pages/900/Runbook");
+        assertThat(receipt.hasWrittenAt()).isTrue();
+        assertThat(receipt.getReplayed()).isFalse();
+        assertThat(receipt.getWarningsList()).isEmpty();
+        assertThat(fake.requestsTo(V2 + "pages")).filteredOn(request -> request.method().equals("POST")).hasSize(1);
+    }
+
+    @Test
+    void anActionThatChangesAnEntityNamedByItsRequestSendsThatEntitysReceipt() throws Exception {
+        fake.stub("PUT", V2 + "pages/200/title", FakeConfluenceServer.Stub.json(
+                ConfluenceFixtures.pageJson("200", "100", "Design Doc", EngSite.T2.toString())));
+
+        List<InvokeActionResponse> frames = invoke("update_page_title",
+                UpdatePageTitleRequest.newBuilder().setId("200").setTitle("Design Doc").build());
+
+        assertThat(frames).hasSize(2);
+        assertThat(frames.get(0).hasResult()).isTrue();
+        assertThat(frames.get(1).getReceipt().getEntity()).isEqualTo(ref("page", "200"));
+        assertThat(frames.get(1).getReceipt().getRevisionId()).isEqualTo(fetch("page", "200").getRevisionId());
+    }
+
+    @Test
+    void anActionThatDeletesSendsAReceiptWithNoRevision() throws Exception {
+        fake.stub("DELETE", V2 + "pages/200", 204, "");
+
+        List<InvokeActionResponse> frames = invoke("delete_page", DeletePageRequest.newBuilder().setId("200").build());
+
+        assertThat(frames).hasSize(2);
+        assertThat(frames.get(0).getResult().is(DeletePageResponse.class)).isTrue();
+        WriteReceipt receipt = frames.get(1).getReceipt();
+        assertThat(receipt.getEntity()).isEqualTo(ref("page", "200"));
+        assertThat(receipt.getRevisionId()).isEmpty();
+        assertThat(receipt.getReceipt()).isEqualTo("DeletePage deleted page 200");
+        // Nothing is read back after a delete.
+        assertThat(fake.requestsTo(V2 + "pages/200")).extracting(FakeConfluenceServer.RecordedRequest::method)
+                .containsExactly("DELETE");
+    }
+
+    @Test
+    void anActionThatWritesNoEntitySendsItsResultAlone() throws Exception {
+        fake.stub("DELETE", "/wiki/rest/api/template/9001", 204, "");
+
+        List<InvokeActionResponse> frames = invoke("delete_content_template",
+                DeleteContentTemplateRequest.newBuilder().setTemplateId("9001").build());
+
+        assertThat(frames).hasSize(1);
+        assertThat(frames.getFirst().getResult().is(DeleteContentTemplateResponse.class)).isTrue();
+    }
+
+    @Test
+    void anActionUnderAnIdempotencyKeyRunsOnceAndItsReceiptIsReplayed() throws Exception {
+        fake.stub("POST", V2 + "pages", FakeConfluenceServer.Stub.json(
+                ConfluenceFixtures.pageJson("900", "100", "Runbook", EngSite.T2.toString())));
+        fake.stub(V2 + "pages/900", ConfluenceFixtures.pageJson("900", "100", "Runbook", EngSite.T2.toString()));
+        InvokeActionRequest create = InvokeActionRequest.newBuilder().setConnection(platform.context(connectionId))
+                .setCustomActionId("create_page").setIdempotencyKey("key-1").setRequest(Any.pack(
+                        CreatePageRequest.newBuilder().setSpaceId("100").setTitle("Runbook").build())).build();
+
+        List<InvokeActionResponse> first = new ArrayList<>();
+        platform.connector().invokeAction(create).forEachRemaining(first::add);
+        List<InvokeActionResponse> second = new ArrayList<>();
+        platform.connector().invokeAction(create).forEachRemaining(second::add);
+
+        assertThat(fake.requestsTo(V2 + "pages")).filteredOn(request -> request.method().equals("POST")).hasSize(1);
+        assertThat(first.get(1).getReceipt().getIdempotencyKey()).isEqualTo("key-1");
+        assertThat(first.get(1).getReceipt().getReplayed()).isFalse();
+        assertThat(second.get(0)).isEqualTo(first.get(0));
+        assertThat(second.get(1).getReceipt())
+                .isEqualTo(first.get(1).getReceipt().toBuilder().setReplayed(true).build());
+        // The key is bound to the action and the request it first ran with.
+        assertThat(code(() -> platform.connector().invokeAction(create.toBuilder().setRequest(Any.pack(
+                CreatePageRequest.newBuilder().setSpaceId("100").setTitle("Another").build())).build())
+                .forEachRemaining(frame -> { }))).isEqualTo(Status.Code.INVALID_ARGUMENT);
+        assertThat(fake.requestsTo(V2 + "pages")).filteredOn(request -> request.method().equals("POST")).hasSize(1);
+    }
+
+    @Test
+    void aChangingActionThatFailsSendsNoFrameAndKeepsNoKey() throws Exception {
+        fake.stub("POST", V2 + "pages", new FakeConfluenceServer.Stub(409, "{\"message\":\"taken\"}", Map.of()));
+        InvokeActionRequest create = InvokeActionRequest.newBuilder().setConnection(platform.context(connectionId))
+                .setCustomActionId("create_page").setIdempotencyKey("key-2").setRequest(Any.pack(
+                        CreatePageRequest.newBuilder().setSpaceId("100").setTitle("Runbook").build())).build();
+        List<InvokeActionResponse> frames = new ArrayList<>();
+
+        assertThat(code(() -> platform.connector().invokeAction(create).forEachRemaining(frames::add)))
+                .isEqualTo(Status.Code.ABORTED);
+        assertThat(frames).isEmpty();
+
+        // The failed run left no record: the same key runs the action.
+        fake.stub("POST", V2 + "pages", FakeConfluenceServer.Stub.json(
+                ConfluenceFixtures.pageJson("900", "100", "Runbook", EngSite.T2.toString())));
+        fake.stub(V2 + "pages/900", ConfluenceFixtures.pageJson("900", "100", "Runbook", EngSite.T2.toString()));
+        platform.connector().invokeAction(create).forEachRemaining(frames::add);
+        assertThat(frames).hasSize(2);
+        assertThat(frames.get(1).getReceipt().getReplayed()).isFalse();
+    }
+
+    @Test
+    void anEntityThatCannotBeReadBackIsAReceiptWithAWarningAndNoRevision() throws Exception {
+        // Confluence answers the create and never serves the page.
+        fake.stub("POST", V2 + "pages", FakeConfluenceServer.Stub.json(
+                ConfluenceFixtures.pageJson("901", "100", "Ghost", EngSite.T2.toString())));
+
+        List<InvokeActionResponse> frames = invoke("create_page",
+                CreatePageRequest.newBuilder().setSpaceId("100").setTitle("Ghost").build());
+
+        assertThat(frames).hasSize(2);
+        WriteReceipt receipt = frames.get(1).getReceipt();
+        assertThat(receipt.getEntity()).isEqualTo(ref("page", "901"));
+        assertThat(receipt.getRevisionId()).isEmpty();
+        assertThat(receipt.getWarningsList()).hasSize(1);
+        assertThat(receipt.getWarnings(0).getMessage()).contains("could not be read back");
+    }
+
+    // ======================================================================
     // APP PROPERTIES
     // ======================================================================
 
@@ -285,7 +438,8 @@ class ConfluenceActionTest {
 
     @Test
     void anActionTheConnectorDoesNotDeclareIsUnimplementedWithTheContractsReason() throws Exception {
-        for (String id : List.of("", "no_such_action", "create_page", "sync", "mutate", "get_page:1")) {
+        for (String id : List.of("", "no_such_action", "add_labels", "copy_page_hierarchy", "sync", "mutate",
+                "get_page:1")) {
             try {
                 invoke(id, GetPageRequest.newBuilder().setId("200").build());
                 throw new AssertionError(id + " was run");
@@ -356,6 +510,17 @@ class ConfluenceActionTest {
                 .setConnection(platform.context(connectionId)).setCustomActionId(actionId)
                 .setRequest(Any.pack(request)).build()).forEachRemaining(frames::add);
         return frames;
+    }
+
+    private EntityRef ref(String kind, String nativeId) {
+        return EntityRef.newBuilder().setConnectorId(ConfluenceKinds.CONNECTOR_ID).setConnectionId(connectionId)
+                .setKind(kind).setNativeId(nativeId).build();
+    }
+
+    /** The entity as Fetch reads it now. */
+    private Entity fetch(String kind, String nativeId) {
+        return platform.connector().fetch(FetchRequest.newBuilder().setConnection(platform.context(connectionId))
+                .setRef(ref(kind, nativeId)).build()).next().getFrame().getEntity();
     }
 
     private static Status.Code code(Runnable call) {

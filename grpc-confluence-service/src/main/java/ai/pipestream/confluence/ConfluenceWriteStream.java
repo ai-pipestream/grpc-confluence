@@ -77,7 +77,7 @@ final class ConfluenceWriteStream implements StreamObserver<WriteRequest> {
 
     private final StreamObserver<WriteResponse> observer;
     private final Function<ConnectionContext, ConfluenceWrite> writers;
-    private final WriteDedupe dedupe;
+    private final WriteDedupe<WriteReceipt> dedupe;
     private final int concurrency;
     private final Semaphore slots;
     private final Map<String, Pending> writes = new LinkedHashMap<>();
@@ -92,7 +92,7 @@ final class ConfluenceWriteStream implements StreamObserver<WriteRequest> {
      * @param concurrency the most writes the call runs at a time
      */
     ConfluenceWriteStream(StreamObserver<WriteResponse> observer,
-            Function<ConnectionContext, ConfluenceWrite> writers, WriteDedupe dedupe, int concurrency) {
+            Function<ConnectionContext, ConfluenceWrite> writers, WriteDedupe<WriteReceipt> dedupe, int concurrency) {
         this.observer = observer;
         this.writers = writers;
         this.dedupe = dedupe;
