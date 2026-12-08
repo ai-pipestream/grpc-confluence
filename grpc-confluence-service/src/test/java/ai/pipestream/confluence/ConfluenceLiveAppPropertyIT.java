@@ -6,6 +6,8 @@ import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.confluence.v1.DeleteAppPropertyRequest;
 import ai.pipestream.confluence.v1.GetAppPropertyRequest;
 import ai.pipestream.confluence.v1.ListAppPropertiesRequest;
+import ai.pipestream.confluence.v1.PropertyEntry;
+import ai.pipestream.confluence.v1.PropertyObject;
 import ai.pipestream.confluence.v1.PropertyValue;
 import ai.pipestream.confluence.v1.SetAppPropertyRequest;
 import ai.pipestream.integration.v1.InvokeActionRequest;
@@ -14,7 +16,6 @@ import tools.jackson.databind.node.ObjectNode;
 import io.grpc.ClientInterceptors;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
-import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.inprocess.InProcessChannelBuilder;
 import io.grpc.inprocess.InProcessServerBuilder;
@@ -60,6 +61,16 @@ class ConfluenceLiveAppPropertyIT {
     private static final String DEFAULT_BASE_URL = "https://pipestreamai.atlassian.net/wiki";
     private static final String TAG = "[ConfluenceLiveAppPropertyIT] ";
     private static final String ACTIONS_TAG = "[ConfluenceLiveAppPropertyIT actions] ";
+    private static final String SET = "SetAppProperty sets the run's property";
+    private static final String GET = "GetAppProperty reads it";
+    private static final String LIST = "ListAppProperties lists it";
+    private static final String MISSING = "GetAppProperty of a key that is not set";
+    private static final String GET_ACTION = "InvokeAction [get_app_property] through the connection's Forge app";
+    private static final String LIST_ACTION = "InvokeAction [list_app_properties] through the connection's Forge app";
+    private static final String REFUSED = "InvokeAction [list_app_properties] of a connection with no Forge app";
+    private static final String TEXT = "SetAppProperty with a string value, then its delete";
+    private static final String DELETE = "DeleteAppProperty deletes the run's property";
+    private static final String GONE = "GetAppProperty of the deleted property";
 
     private static String env(String name) {
         String value = System.getenv(name);
@@ -202,16 +213,20 @@ class ConfluenceLiveAppPropertyIT {
                     ConnectorSecrets.newBuilder().setApiToken(token).setForgeAppSecret(secret).build())
                     .getConnectionId();
             String withoutApp = platform.connect(settings, token).getConnectionId();
-            direct.setAppProperty(SetAppPropertyRequest.newBuilder().setKey(key)
-                    .setValue(PropertyValue.newBuilder().setStringValue("one")).build());
+            PropertyValue value = PropertyValue.newBuilder().setObjectValue(PropertyObject.newBuilder()
+                    .addEntries(PropertyEntry.newBuilder().setKey("marker")
+                            .setValue(PropertyValue.newBuilder().setStringValue("one")))).build();
+            rows.put(SET, outcome(() -> direct.setAppProperty(SetAppPropertyRequest.newBuilder().setKey(key)
+                    .setValue(value).build())));
             try {
-                direct.getAppProperty(GetAppPropertyRequest.newBuilder().setKey(key).build());
+                rows.put(GET, outcome(() -> direct.getAppProperty(
+                        GetAppPropertyRequest.newBuilder().setKey(key).build())));
                 List<String> listed = new ArrayList<>();
-                direct.listAppProperties(ListAppPropertiesRequest.getDefaultInstance())
-                        .forEachRemaining(property -> listed.add(property.getProperty().getCustomKey()));
-                rows.put("the rpcs read the property the run set", listed.contains(key) ? "OK" : "NOT_LISTED");
-                rows.put("a key that is not set is NOT_FOUND for the rpc", code(() -> direct.getAppProperty(
-                        GetAppPropertyRequest.newBuilder().setKey(key + "-none").build())).name());
+                String list = outcome(() -> direct.listAppProperties(ListAppPropertiesRequest.getDefaultInstance())
+                        .forEachRemaining(property -> listed.add(property.getProperty().getCustomKey())));
+                rows.put(LIST, list.equals("OK") && !listed.contains(key) ? "NOT_LISTED" : list);
+                rows.put(MISSING, outcome(() -> direct.getAppProperty(
+                        GetAppPropertyRequest.newBuilder().setKey(key + "-none").build())));
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
                 while (shadow.counts().values().stream().mapToInt(Integer::intValue).sum() < 3
                         && System.nanoTime() < deadline) {
@@ -220,22 +235,28 @@ class ConfluenceLiveAppPropertyIT {
 
                 Map<String, String> outcomes = shadow.replay(platform.connector(), platform.context(withApp),
                         Map.of());
-                for (String action : List.of("get_app_property", "list_app_properties")) {
-                    rows.put("InvokeAction [" + action + "] through the connection's Forge app",
-                            outcomes.getOrDefault(action, "NOT_CALLED"));
-                }
-                rows.put("InvokeAction [list_app_properties] of a connection with no Forge app is refused",
-                        code(() -> platform.connector().withDeadlineAfter(1, TimeUnit.MINUTES)
-                                .invokeAction(InvokeActionRequest.newBuilder()
-                                        .setConnection(platform.context(withoutApp))
-                                        .setCustomActionId("list_app_properties")
-                                        .setRequest(Any.pack(ListAppPropertiesRequest.getDefaultInstance())).build())
-                                .forEachRemaining(frame -> { })).name());
+                rows.put(GET_ACTION, outcomes.getOrDefault("get_app_property", "NOT_CALLED"));
+                rows.put(LIST_ACTION, outcomes.getOrDefault("list_app_properties", "NOT_CALLED"));
+                rows.put(REFUSED, outcome(() -> platform.connector().withDeadlineAfter(1, TimeUnit.MINUTES)
+                        .invokeAction(InvokeActionRequest.newBuilder()
+                                .setConnection(platform.context(withoutApp))
+                                .setCustomActionId("list_app_properties")
+                                .setRequest(Any.pack(ListAppPropertiesRequest.getDefaultInstance())).build())
+                        .forEachRemaining(frame -> { })));
+                // A value that is a JSON string, not an object.
+                String text = outcome(() -> direct.setAppProperty(SetAppPropertyRequest.newBuilder()
+                        .setKey(key + "-text").setValue(PropertyValue.newBuilder().setStringValue("one")).build()));
+                rows.put(TEXT, text);
             } finally {
-                direct.deleteAppProperty(DeleteAppPropertyRequest.newBuilder().setKey(key).build());
+                rows.put(DELETE, outcome(() -> direct.deleteAppProperty(
+                        DeleteAppPropertyRequest.newBuilder().setKey(key).build())));
+                if ("OK".equals(rows.get(TEXT))) {
+                    rows.put(TEXT, outcome(() -> direct.deleteAppProperty(
+                            DeleteAppPropertyRequest.newBuilder().setKey(key + "-text").build())));
+                }
             }
-            rows.put("the property the run set is deleted", code(() -> direct.getAppProperty(
-                    GetAppPropertyRequest.newBuilder().setKey(key).build())).name());
+            rows.put(GONE, outcome(() -> direct.getAppProperty(
+                    GetAppPropertyRequest.newBuilder().setKey(key).build())));
         } finally {
             channel.shutdownNow();
             server.shutdownNow();
@@ -243,22 +264,40 @@ class ConfluenceLiveAppPropertyIT {
         }
 
         rows.forEach((label, outcome) -> System.out.println(ACTIONS_TAG + label + " | " + outcome));
-        assertThat(rows).containsEntry("the rpcs read the property the run set", "OK")
-                .containsEntry("a key that is not set is NOT_FOUND for the rpc", "NOT_FOUND")
-                .containsEntry("InvokeAction [get_app_property] through the connection's Forge app", ActionShadow.OK)
-                .containsEntry("InvokeAction [list_app_properties] through the connection's Forge app",
-                        ActionShadow.OK)
-                .containsEntry("InvokeAction [list_app_properties] of a connection with no Forge app is refused",
-                        "FAILED_PRECONDITION")
-                .containsEntry("the property the run set is deleted", "NOT_FOUND");
+        // Whether Confluence stores a bare string is its own rule: the row reports it.
+        assertThat(rows.remove(TEXT)).as(TEXT).isIn("OK", "INVALID_ARGUMENT_HTTP_400");
+        Map<String, String> expected = new LinkedHashMap<>();
+        expected.put(SET, "OK");
+        expected.put(GET, "OK");
+        expected.put(LIST, "OK");
+        expected.put(MISSING, "NOT_FOUND_HTTP_404");
+        expected.put(GET_ACTION, ActionShadow.OK);
+        expected.put(LIST_ACTION, ActionShadow.OK);
+        expected.put(REFUSED, "FAILED_PRECONDITION");
+        expected.put(DELETE, "OK");
+        expected.put(GONE, "NOT_FOUND_HTTP_404");
+        assertThat(rows).isEqualTo(expected);
     }
 
-    private static Status.Code code(Runnable call) {
+    /**
+     * How a call ended: OK, or its status code, with the HTTP status when
+     * the description names what Confluence or the Forge trigger answered.
+     */
+    private static String outcome(Runnable call) {
         try {
             call.run();
-            return Status.Code.OK;
+            return "OK";
         } catch (StatusRuntimeException e) {
-            return e.getStatus().getCode();
+            String description = e.getStatus().getDescription() == null ? "" : e.getStatus().getDescription();
+            for (String prefix : List.of("Confluence ", "the Forge app trigger answered ")) {
+                int at = description.indexOf(prefix);
+                int from = at + prefix.length();
+                if (at >= 0 && description.length() >= from + 3
+                        && description.substring(from, from + 3).chars().allMatch(Character::isDigit)) {
+                    return e.getStatus().getCode() + "_HTTP_" + description.substring(from, from + 3);
+                }
+            }
+            return e.getStatus().getCode().name();
         }
     }
 }
