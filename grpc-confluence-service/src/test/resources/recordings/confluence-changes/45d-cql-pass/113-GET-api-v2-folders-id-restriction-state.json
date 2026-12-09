@@ -5,7 +5,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/folders/42467416/restriction-state",
+    "path" : "/wiki/api/v2/folders/48234543/restriction-state",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"

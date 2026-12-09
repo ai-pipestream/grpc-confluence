@@ -25,7 +25,7 @@
     "body" : {
       "json" : {
         "events" : [ {
-          "key" : "evt:001796655580495:c1fa1dc3-f939-4142-b41c-c95054224ff3",
+          "key" : "evt:001796782877862:649a093b-8bd2-4420-b574-683c5b88a893",
           "event" : {
             "context" : {
               "cloudId" : "00000000-0000-0000-0000-000000000001",
@@ -34,12 +34,12 @@
                 "enabled" : false
               }
             },
-            "eventCreatedDate" : "2026-12-07T14:59:38.762Z",
+            "eventCreatedDate" : "2026-12-09T02:21:17.189Z",
             "eventType" : "avi:confluence:created:group",
             "group" : {
-              "id" : "5d1b61d4-f723-4f14-b4ca-1ec2f012cd75",
-              "name" : "pipestream-live-change-20261207T143829Z-281c81d7-group",
-              "resourceAri" : "ari:cloud:identity::group/5d1b61d4-f723-4f14-b4ca-1ec2f012cd75",
+              "id" : "aa2efac0-2e63-480f-b344-c077e41127a4",
+              "name" : "pipestream-live-change-20261209T015815Z-5c545e79-group",
+              "resourceAri" : "ari:cloud:identity::group/aa2efac0-2e63-480f-b344-c077e41127a4",
               "type" : "group"
             },
             "permissions" : {
@@ -47,7 +47,7 @@
             },
             "selfGenerated" : false
           },
-          "expireTime" : "2026-12-14T14:59:40.000Z"
+          "expireTime" : "2026-12-16T02:21:17.000Z"
         } ]
       }
     }

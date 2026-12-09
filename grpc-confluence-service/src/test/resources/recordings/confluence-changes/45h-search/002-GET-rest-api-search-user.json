@@ -24,7 +24,7 @@
         "results" : [ {
           "user" : {
             "type" : "known",
-            "accountId" : "account-5",
+            "accountId" : "account-3",
             "accountType" : "app",
             "publicName" : "User 4",
             "profilePicture" : {
@@ -40,16 +40,16 @@
               "personalSpace" : ""
             },
             "_links" : {
-              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
             }
           },
           "title" : "User 4",
           "excerpt" : "",
-          "url" : "/people/account-5",
+          "url" : "/people/account-3",
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T14:59:18.966Z",
+          "lastModified" : "2026-12-09T02:20:58.082Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -79,7 +79,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T14:59:18.966Z",
+          "lastModified" : "2026-12-09T02:20:58.082Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -111,7 +111,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T14:59:18.966Z",
+          "lastModified" : "2026-12-09T02:20:58.082Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -141,12 +141,12 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T14:59:18.966Z",
+          "lastModified" : "2026-12-09T02:20:58.082Z",
           "score" : 0.0
         }, {
           "user" : {
             "type" : "known",
-            "accountId" : "account-4",
+            "accountId" : "account-2",
             "accountType" : "app",
             "publicName" : "User 5",
             "profilePicture" : {
@@ -162,16 +162,16 @@
               "personalSpace" : ""
             },
             "_links" : {
-              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
             }
           },
           "title" : "User 5",
           "excerpt" : "",
-          "url" : "/people/account-4",
+          "url" : "/people/account-2",
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T14:59:18.966Z",
+          "lastModified" : "2026-12-09T02:20:58.082Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -201,7 +201,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T14:59:18.966Z",
+          "lastModified" : "2026-12-09T02:20:58.082Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -231,12 +231,12 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T14:59:18.966Z",
+          "lastModified" : "2026-12-09T02:20:58.082Z",
           "score" : 0.0
         }, {
           "user" : {
             "type" : "known",
-            "accountId" : "account-3",
+            "accountId" : "account-5",
             "accountType" : "app",
             "publicName" : "User 7",
             "profilePicture" : {
@@ -252,21 +252,21 @@
               "personalSpace" : ""
             },
             "_links" : {
-              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
             }
           },
           "title" : "User 7",
           "excerpt" : "",
-          "url" : "/people/account-3",
+          "url" : "/people/account-5",
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T14:59:18.966Z",
+          "lastModified" : "2026-12-09T02:20:58.082Z",
           "score" : 0.0
         }, {
           "user" : {
             "type" : "known",
-            "accountId" : "account-2",
+            "accountId" : "account-4",
             "accountType" : "app",
             "publicName" : "User 7",
             "profilePicture" : {
@@ -282,16 +282,16 @@
               "personalSpace" : ""
             },
             "_links" : {
-              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+              "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
             }
           },
           "title" : "User 7",
           "excerpt" : "",
-          "url" : "/people/account-2",
+          "url" : "/people/account-4",
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-07T14:59:18.966Z",
+          "lastModified" : "2026-12-09T02:20:58.082Z",
           "score" : 0.0
         } ],
         "start" : 0,
@@ -299,7 +299,7 @@
         "size" : 9,
         "totalSize" : 9,
         "cqlQuery" : "type = user",
-        "searchDuration" : 107,
+        "searchDuration" : 90,
         "archivedResultCount" : 0,
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki",

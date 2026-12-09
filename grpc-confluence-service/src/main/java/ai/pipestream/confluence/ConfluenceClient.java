@@ -164,6 +164,10 @@ public final class ConfluenceClient implements AutoCloseable {
     private static final int MAX_THROTTLE_RETRIES = 5;
     private static final int MAX_SERVER_FAULT_RETRIES = 2;
     private static final Duration SERVER_FAULT_BACKOFF = Duration.ofMillis(500);
+    private static final int MAX_STORAGE_CONFLICT_RETRIES = 4;
+    private static final Duration STORAGE_CONFLICT_BACKOFF = Duration.ofSeconds(1);
+    /** How Confluence words the 409 of a write that met another write of the same item in its storage. */
+    private static final String STORAGE_CONFLICT = "Batch update returned unexpected row count";
     /** Redirect hops allowed on an attachment download (302 to the media CDN). */
     private static final int MAX_DOWNLOAD_REDIRECTS = 5;
     /** Seconds every caller waits after a 429 that names no {@code Retry-After}. */
@@ -1245,12 +1249,14 @@ public final class ConfluenceClient implements AutoCloseable {
     /**
      * Sends within the request budget. A 429 is retried once its pause has
      * passed; a 500, 502 or 504 answer to a GET, PUT or DELETE is retried a
-     * few times.
+     * few times, and so is the 409 Confluence answers to a PUT or DELETE
+     * while it still stores an earlier write of the same item.
      */
     private <T> HttpResponse<T> send(HttpRequest req, HttpResponse.BodyHandler<T> handler)
             throws IOException, InterruptedException {
         int throttled = 0;
         int failed = 0;
+        int conflicts = 0;
         while (true) {
             HttpResponse<T> response = sendOnce(req, handler);
             int status = response.statusCode();
@@ -1262,6 +1268,10 @@ public final class ConfluenceClient implements AutoCloseable {
             } else if (serverFault(status) && repeatable(req.method()) && failed < MAX_SERVER_FAULT_RETRIES) {
                 failed++;
                 backoff = SERVER_FAULT_BACKOFF.multipliedBy(failed).plusMillis(jitterMillis());
+            } else if (storageConflict(response) && repeatable(req.method())
+                    && conflicts < MAX_STORAGE_CONFLICT_RETRIES) {
+                conflicts++;
+                backoff = STORAGE_CONFLICT_BACKOFF.multipliedBy(conflicts).plusMillis(jitterMillis());
             } else {
                 return response;
             }
@@ -1353,6 +1363,16 @@ public final class ConfluenceClient implements AutoCloseable {
 
     private static boolean serverFault(int status) {
         return status == 500 || status == 502 || status == 504;
+    }
+
+    /**
+     * Whether a response is the 409 of Confluence's own storage: the write
+     * was not made, and the same write passes once the earlier one is stored.
+     * A 409 for a stale version number is worded otherwise.
+     */
+    private static boolean storageConflict(HttpResponse<?> response) {
+        return response.statusCode() == 409 && response.body() instanceof String body
+                && body.contains(STORAGE_CONFLICT);
     }
 
     /** Whether sending the same request twice leaves the same state as sending it once. */

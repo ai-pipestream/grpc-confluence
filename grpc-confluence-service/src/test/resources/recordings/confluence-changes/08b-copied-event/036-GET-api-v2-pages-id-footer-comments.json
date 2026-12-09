@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/42369078/footer-comments",
+    "path" : "/wiki/api/v2/pages/47939593/footer-comments",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"

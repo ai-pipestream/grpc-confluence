@@ -1,0 +1,88 @@
+{
+  "scenario" : "45d-cql-pass",
+  "sequence" : 215,
+  "unordered" : 3,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/group/8a3a353b-9402-4eed-a9c0-7b689ce061a1/membersByGroupId",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    }, {
+      "name" : "start",
+      "value" : "0"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "type" : "known",
+          "accountId" : "account-6",
+          "accountType" : "atlassian",
+          "email" : "",
+          "publicName" : "User 3",
+          "profilePicture" : {
+            "path" : "/avatars/avatar-2.png",
+            "width" : 48,
+            "height" : 48,
+            "isDefault" : false
+          },
+          "displayName" : "User 3",
+          "isExternalCollaborator" : false,
+          "isGuest" : false,
+          "locale" : "en_US",
+          "accountStatus" : "active",
+          "_expandable" : {
+            "operations" : "",
+            "personalSpace" : ""
+          },
+          "_links" : {
+            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-6"
+          }
+        }, {
+          "type" : "known",
+          "accountId" : "account-7",
+          "accountType" : "atlassian",
+          "email" : "",
+          "publicName" : "User 2",
+          "profilePicture" : {
+            "path" : "/avatars/avatar-3.png",
+            "width" : 48,
+            "height" : 48,
+            "isDefault" : false
+          },
+          "displayName" : "User 2",
+          "isExternalCollaborator" : false,
+          "isGuest" : false,
+          "locale" : "en_US",
+          "accountStatus" : "active",
+          "_expandable" : {
+            "operations" : "",
+            "personalSpace" : ""
+          },
+          "_links" : {
+            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-7"
+          }
+        } ],
+        "start" : 0,
+        "limit" : 25,
+        "size" : 2,
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/group/8a3a353b-9402-4eed-a9c0-7b689ce061a1/membersByGroupId"
+        }
+      }
+    }
+  }
+}

@@ -1,11 +1,11 @@
 {
   "scenario" : "45e-absence-first-miss",
   "sequence" : 29,
-  "unordered" : 3,
+  "unordered" : 10,
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/41386377/direct-children",
+    "path" : "/wiki/api/v2/pages/47972433/direct-children",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
@@ -22,13 +22,7 @@
     },
     "body" : {
       "json" : {
-        "results" : [ {
-          "id" : "41353377",
-          "status" : "current",
-          "title" : "pipestream-live-change-20261207T143829Z-281c81d7 kept",
-          "childPosition" : 179,
-          "type" : "page"
-        } ],
+        "results" : [ ],
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki"
         }

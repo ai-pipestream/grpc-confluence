@@ -1,0 +1,389 @@
+{
+  "scenario" : "45d-cql-pass",
+  "sequence" : 656,
+  "unordered" : 9,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/search",
+    "query" : [ {
+      "name" : "cql",
+      "value" : "type in (comment, attachment) and lastmodified >= \"2026/12/08 21:18\" and space in (\"LC5C545E79\") order by created asc"
+    }, {
+      "name" : "expand",
+      "value" : "content.space,content.container"
+    }, {
+      "name" : "limit",
+      "value" : "25"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "content" : {
+            "id" : "48365609",
+            "type" : "comment",
+            "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:comment/48365609",
+            "base64EncodedAri" : "opaque-17",
+            "status" : "current",
+            "title" : "Re: pipestream-live-change-20261209T015815Z-5c545e79 kept",
+            "space" : {
+              "id" : 47906917,
+              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/47906917",
+              "key" : "LC5C545E79",
+              "alias" : "LC5C545E79",
+              "name" : "pipestream-live-change-20261209T015815Z-5c545e79",
+              "type" : "global",
+              "status" : "current",
+              "_expandable" : {
+                "settings" : "/rest/api/space/LC5C545E79/settings",
+                "metadata" : "",
+                "identifiers" : "",
+                "roles" : "",
+                "icon" : "",
+                "typeSettings" : "",
+                "description" : "",
+                "history" : "",
+                "operations" : "",
+                "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LC5C545E79",
+                "permissions" : "",
+                "theme" : "/rest/api/space/LC5C545E79/theme",
+                "homepage" : "/rest/api/content/47907152"
+              },
+              "_links" : {
+                "webui" : "/spaces/LC5C545E79",
+                "self" : "https://site-1.example.invalid/wiki/rest/api/space/LC5C545E79"
+              }
+            },
+            "container" : {
+              "id" : "47972433",
+              "type" : "page",
+              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/47972433",
+              "base64EncodedAri" : "opaque-12",
+              "status" : "current",
+              "title" : "pipestream-live-change-20261209T015815Z-5c545e79 kept",
+              "macroRenderedOutput" : { },
+              "extensions" : {
+                "position" : 466
+              },
+              "_expandable" : {
+                "container" : "/rest/api/space/LC5C545E79",
+                "metadata" : "",
+                "restrictions" : "/rest/api/content/47972433/restriction/byOperation",
+                "history" : "/rest/api/content/47972433/history",
+                "body" : "",
+                "version" : "",
+                "descendants" : "/rest/api/content/47972433/descendant",
+                "space" : "/rest/api/space/LC5C545E79",
+                "childTypes" : "",
+                "schedulePublishInfo" : "",
+                "operations" : "",
+                "schedulePublishDate" : "",
+                "children" : "/rest/api/content/47972433/child",
+                "ancestors" : "",
+                "draftVersion" : ""
+              },
+              "_links" : {
+                "self" : "https://site-1.example.invalid/wiki/rest/api/content/47972433",
+                "tinyui" : "/x/UQDcAg",
+                "editui" : "/spaces/LC5C545E79/pages/edit-v2/47972433",
+                "webui" : "/spaces/LC5C545E79/pages/47972433/pipestream-live-change-20261209T015815Z-5c545e79+kept",
+                "edituiv2" : "/spaces/LC5C545E79/pages/edit-v2/47972433"
+              }
+            },
+            "macroRenderedOutput" : { },
+            "extensions" : {
+              "location" : "footer",
+              "_expandable" : {
+                "resolution" : ""
+              }
+            },
+            "_expandable" : {
+              "metadata" : "",
+              "restrictions" : "/rest/api/content/48365609/restriction/byOperation",
+              "history" : "/rest/api/content/48365609/history",
+              "body" : "",
+              "version" : "",
+              "descendants" : "/rest/api/content/48365609/descendant",
+              "childTypes" : "",
+              "schedulePublishInfo" : "",
+              "operations" : "",
+              "schedulePublishDate" : "",
+              "children" : "/rest/api/content/48365609/child",
+              "ancestors" : "",
+              "draftVersion" : ""
+            },
+            "_links" : {
+              "webui" : "/spaces/LC5C545E79/pages/47972433/pipestream-live-change-20261209T015815Z-5c545e79+kept?focusedCommentId=48365609",
+              "self" : "https://site-1.example.invalid/wiki/rest/api/content/48365609"
+            }
+          },
+          "title" : "Re: pipestream-live-change-20261209T015815Z-5c545e79 kept",
+          "excerpt" : "removed comment pipestream-live-change-20261209T015815Z-5c545e79",
+          "url" : "/spaces/LC5C545E79/pages/47972433/pipestream-live-change-20261209T015815Z-5c545e79+kept?focusedCommentId=48365609",
+          "resultGlobalContainer" : {
+            "title" : "pipestream-live-change-20261209T015815Z-5c545e79",
+            "displayUrl" : "/spaces/LC5C545E79"
+          },
+          "breadcrumbs" : [ ],
+          "entityType" : "content",
+          "iconCssClass" : "aui-icon content-type-comment",
+          "lastModified" : "2026-12-09T02:18:04.000Z",
+          "friendlyLastModified" : "2 minutes ago",
+          "score" : 0.0
+        }, {
+          "content" : {
+            "id" : "48431197",
+            "type" : "comment",
+            "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:comment/48431197",
+            "base64EncodedAri" : "opaque-18",
+            "status" : "current",
+            "title" : "Re: pipestream-live-change-20261209T015815Z-5c545e79 kept",
+            "space" : {
+              "id" : 47906917,
+              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/47906917",
+              "key" : "LC5C545E79",
+              "alias" : "LC5C545E79",
+              "name" : "pipestream-live-change-20261209T015815Z-5c545e79",
+              "type" : "global",
+              "status" : "current",
+              "_expandable" : {
+                "settings" : "/rest/api/space/LC5C545E79/settings",
+                "metadata" : "",
+                "identifiers" : "",
+                "roles" : "",
+                "icon" : "",
+                "typeSettings" : "",
+                "description" : "",
+                "history" : "",
+                "operations" : "",
+                "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LC5C545E79",
+                "permissions" : "",
+                "theme" : "/rest/api/space/LC5C545E79/theme",
+                "homepage" : "/rest/api/content/47907152"
+              },
+              "_links" : {
+                "webui" : "/spaces/LC5C545E79",
+                "self" : "https://site-1.example.invalid/wiki/rest/api/space/LC5C545E79"
+              }
+            },
+            "container" : {
+              "id" : "47972433",
+              "type" : "page",
+              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/47972433",
+              "base64EncodedAri" : "opaque-12",
+              "status" : "current",
+              "title" : "pipestream-live-change-20261209T015815Z-5c545e79 kept",
+              "macroRenderedOutput" : { },
+              "extensions" : {
+                "position" : 466
+              },
+              "_expandable" : {
+                "container" : "/rest/api/space/LC5C545E79",
+                "metadata" : "",
+                "restrictions" : "/rest/api/content/47972433/restriction/byOperation",
+                "history" : "/rest/api/content/47972433/history",
+                "body" : "",
+                "version" : "",
+                "descendants" : "/rest/api/content/47972433/descendant",
+                "space" : "/rest/api/space/LC5C545E79",
+                "childTypes" : "",
+                "schedulePublishInfo" : "",
+                "operations" : "",
+                "schedulePublishDate" : "",
+                "children" : "/rest/api/content/47972433/child",
+                "ancestors" : "",
+                "draftVersion" : ""
+              },
+              "_links" : {
+                "self" : "https://site-1.example.invalid/wiki/rest/api/content/47972433",
+                "tinyui" : "/x/UQDcAg",
+                "editui" : "/spaces/LC5C545E79/pages/edit-v2/47972433",
+                "webui" : "/spaces/LC5C545E79/pages/47972433/pipestream-live-change-20261209T015815Z-5c545e79+kept",
+                "edituiv2" : "/spaces/LC5C545E79/pages/edit-v2/47972433"
+              }
+            },
+            "macroRenderedOutput" : { },
+            "extensions" : {
+              "location" : "footer",
+              "_expandable" : {
+                "resolution" : ""
+              }
+            },
+            "_expandable" : {
+              "metadata" : "",
+              "restrictions" : "/rest/api/content/48431197/restriction/byOperation",
+              "history" : "/rest/api/content/48431197/history",
+              "body" : "",
+              "version" : "",
+              "descendants" : "/rest/api/content/48431197/descendant",
+              "childTypes" : "",
+              "schedulePublishInfo" : "",
+              "operations" : "",
+              "schedulePublishDate" : "",
+              "children" : "/rest/api/content/48431197/child",
+              "ancestors" : "",
+              "draftVersion" : ""
+            },
+            "_links" : {
+              "webui" : "/spaces/LC5C545E79/pages/47972433/pipestream-live-change-20261209T015815Z-5c545e79+kept?focusedCommentId=48431197",
+              "self" : "https://site-1.example.invalid/wiki/rest/api/content/48431197"
+            }
+          },
+          "title" : "Re: pipestream-live-change-20261209T015815Z-5c545e79 kept",
+          "excerpt" : "added comment pipestream-live-change-20261209T015815Z-5c545e79",
+          "url" : "/spaces/LC5C545E79/pages/47972433/pipestream-live-change-20261209T015815Z-5c545e79+kept?focusedCommentId=48431197",
+          "resultGlobalContainer" : {
+            "title" : "pipestream-live-change-20261209T015815Z-5c545e79",
+            "displayUrl" : "/spaces/LC5C545E79"
+          },
+          "breadcrumbs" : [ ],
+          "entityType" : "content",
+          "iconCssClass" : "aui-icon content-type-comment",
+          "lastModified" : "2026-12-09T02:18:11.000Z",
+          "friendlyLastModified" : "2 minutes ago",
+          "score" : 0.0
+        }, {
+          "content" : {
+            "id" : "att47874148",
+            "type" : "attachment",
+            "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:attachment/47874148",
+            "base64EncodedAri" : "opaque-13",
+            "status" : "current",
+            "title" : "pipestream-live-change-20261209T015815Z-5c545e79-added.txt",
+            "space" : {
+              "id" : 47906917,
+              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/47906917",
+              "key" : "LC5C545E79",
+              "alias" : "LC5C545E79",
+              "name" : "pipestream-live-change-20261209T015815Z-5c545e79",
+              "type" : "global",
+              "status" : "current",
+              "_expandable" : {
+                "settings" : "/rest/api/space/LC5C545E79/settings",
+                "metadata" : "",
+                "identifiers" : "",
+                "roles" : "",
+                "icon" : "",
+                "typeSettings" : "",
+                "description" : "",
+                "history" : "",
+                "operations" : "",
+                "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LC5C545E79",
+                "permissions" : "",
+                "theme" : "/rest/api/space/LC5C545E79/theme",
+                "homepage" : "/rest/api/content/47907152"
+              },
+              "_links" : {
+                "webui" : "/spaces/LC5C545E79",
+                "self" : "https://site-1.example.invalid/wiki/rest/api/space/LC5C545E79"
+              }
+            },
+            "container" : {
+              "id" : "47972433",
+              "type" : "page",
+              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/47972433",
+              "base64EncodedAri" : "opaque-12",
+              "status" : "current",
+              "title" : "pipestream-live-change-20261209T015815Z-5c545e79 kept",
+              "macroRenderedOutput" : { },
+              "extensions" : {
+                "position" : 466
+              },
+              "_expandable" : {
+                "container" : "/rest/api/space/LC5C545E79",
+                "metadata" : "",
+                "restrictions" : "/rest/api/content/47972433/restriction/byOperation",
+                "history" : "/rest/api/content/47972433/history",
+                "body" : "",
+                "version" : "",
+                "descendants" : "/rest/api/content/47972433/descendant",
+                "space" : "/rest/api/space/LC5C545E79",
+                "childTypes" : "",
+                "schedulePublishInfo" : "",
+                "operations" : "",
+                "schedulePublishDate" : "",
+                "children" : "/rest/api/content/47972433/child",
+                "ancestors" : "",
+                "draftVersion" : ""
+              },
+              "_links" : {
+                "self" : "https://site-1.example.invalid/wiki/rest/api/content/47972433",
+                "tinyui" : "/x/UQDcAg",
+                "editui" : "/spaces/LC5C545E79/pages/edit-v2/47972433",
+                "webui" : "/spaces/LC5C545E79/pages/47972433/pipestream-live-change-20261209T015815Z-5c545e79+kept",
+                "edituiv2" : "/spaces/LC5C545E79/pages/edit-v2/47972433"
+              }
+            },
+            "macroRenderedOutput" : { },
+            "metadata" : {
+              "comment" : "live change run",
+              "mediaType" : "text/plain"
+            },
+            "extensions" : {
+              "mediaType" : "text/plain",
+              "fileSize" : 66,
+              "comment" : "live change run",
+              "mediaTypeDescription" : "Text File",
+              "fileId" : "c8e9fc3e-d572-4f54-891c-5979662f2ed3",
+              "collectionName" : "contentId-47972433"
+            },
+            "_expandable" : {
+              "childTypes" : "",
+              "schedulePublishInfo" : "",
+              "operations" : "",
+              "schedulePublishDate" : "",
+              "children" : "/rest/api/content/att47874148/child",
+              "restrictions" : "/rest/api/content/att47874148/restriction/byOperation",
+              "history" : "/rest/api/content/att47874148/history",
+              "ancestors" : "",
+              "body" : "",
+              "version" : "",
+              "draftVersion" : "",
+              "descendants" : "/rest/api/content/att47874148/descendant"
+            },
+            "_links" : {
+              "webui" : "/pages/viewpageattachments.action?pageId=47972433&preview=%2F47972433%2F47874148%2Fpipestream-live-change-20261209T015815Z-5c545e79-added.txt",
+              "self" : "https://site-1.example.invalid/wiki/rest/api/content/att47874148",
+              "download" : "/rest/api/content/47972433/child/attachment/att47874148/download"
+            }
+          },
+          "title" : "pipestream-live-change-20261209T015815Z-5c545e79-added.txt",
+          "excerpt" : "added attachment pipestream-live-change-20261209T015815Z-5c545e79",
+          "url" : "/pages/viewpageattachments.action?pageId=47972433&preview=%2F47972433%2F47874148%2Fpipestream-live-change-20261209T015815Z-5c545e79-added.txt",
+          "resultGlobalContainer" : {
+            "title" : "pipestream-live-change-20261209T015815Z-5c545e79",
+            "displayUrl" : "/spaces/LC5C545E79"
+          },
+          "breadcrumbs" : [ ],
+          "entityType" : "content",
+          "iconCssClass" : "content-type-attachment-text",
+          "lastModified" : "2026-12-09T02:18:12.000Z",
+          "friendlyLastModified" : "2 minutes ago",
+          "score" : 0.0
+        } ],
+        "start" : 0,
+        "limit" : 25,
+        "size" : 3,
+        "totalSize" : 3,
+        "cqlQuery" : "type in ( comment , attachment ) and lastmodified >= \"2026/12/08 21:18\" and space in ( \"LC5C545E79\" ) order by created asc",
+        "searchDuration" : 135,
+        "archivedResultCount" : 0,
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/search?expand=content.space%2Ccontent.container&cql=type+in+%28comment%2C+attachment%29+and+lastmodified+%3E%3D+%222026%2F12%2F08+21%3A18%22+and+space+in+%28%22LC5C545E79%22%29+order+by+created+asc"
+        }
+      }
+    }
+  }
+}

@@ -1,11 +1,11 @@
 {
   "scenario" : "45f-absence-deletes",
   "sequence" : 62,
-  "unordered" : 4,
+  "unordered" : 11,
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/41877651",
+    "path" : "/wiki/api/v2/pages/48496705",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -13,18 +13,39 @@
     "authorized" : true
   },
   "response" : {
-    "status" : 404,
+    "status" : 200,
     "headers" : {
       "content-type" : "application/json"
     },
     "body" : {
       "json" : {
-        "errors" : [ {
-          "status" : 404,
-          "code" : "NOT_FOUND",
-          "title" : "Not Found",
-          "detail" : null
-        } ]
+        "authorId" : "account-1",
+        "parentType" : null,
+        "parentId" : null,
+        "ownerId" : "account-1",
+        "lastOwnerId" : null,
+        "createdAt" : "2026-12-09T02:18:06.322Z",
+        "position" : null,
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-09T02:18:06.322Z",
+          "ncsStepVersion" : "1"
+        },
+        "spaceId" : "47906917",
+        "body" : { },
+        "status" : "trashed",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 trashed",
+        "id" : "48496705",
+        "_links" : {
+          "editui" : "/spaces/LC5C545E79/pages/edit-v2/48496705",
+          "webui" : "/spaces/LC5C545E79/pages/48496705/pipestream-live-change-20261209T015815Z-5c545e79+trashed",
+          "edituiv2" : "/spaces/LC5C545E79/pages/edit-v2/48496705",
+          "tinyui" : "/x/QQDkAg",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
       }
     }
   }

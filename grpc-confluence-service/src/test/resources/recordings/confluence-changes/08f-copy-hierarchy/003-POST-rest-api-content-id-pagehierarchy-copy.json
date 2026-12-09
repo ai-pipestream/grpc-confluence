@@ -4,7 +4,7 @@
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/42663937/pagehierarchy/copy",
+    "path" : "/wiki/rest/api/content/48005129/pagehierarchy/copy",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -13,7 +13,7 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "destinationPageId" : "41615525",
+        "destinationPageId" : "47874049",
         "copyAttachments" : false,
         "copyPermissions" : false,
         "copyProperties" : false,
@@ -32,10 +32,10 @@
     },
     "body" : {
       "json" : {
-        "id" : "42663959",
-        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/42663959",
+        "id" : "47906839",
+        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/47906839",
         "links" : {
-          "status" : "/rest/api/longtask/42663959"
+          "status" : "/rest/api/longtask/47906839"
         }
       }
     }

@@ -25,7 +25,7 @@
     "body" : {
       "json" : {
         "events" : [ {
-          "key" : "evt:001796654644873:94e976c5-86e2-4850-a4d3-bf0dce3819ac",
+          "key" : "evt:001796781830375:b8bbaaf0-f806-414c-ac33-a630d4be8515",
           "event" : {
             "atlassianId" : "account-1",
             "content" : {
@@ -46,7 +46,7 @@
                   "type" : "known",
                   "username" : "account-1"
                 },
-                "createdDate" : "2026-12-07T14:38:37.525Z",
+                "createdDate" : "2026-12-09T01:58:31.549Z",
                 "latest" : true,
                 "ownedBy" : {
                   "accountId" : "account-1",
@@ -65,7 +65,7 @@
                   "username" : "account-1"
                 }
               },
-              "id" : "42139751",
+              "id" : "47906817",
               "metadata" : {
                 "notificationsPlatformEmail" : false
               },
@@ -85,7 +85,7 @@
                 "type" : "global"
               },
               "status" : "current",
-              "title" : "pipestream-live-change-20261207T143829Z-281c81d7",
+              "title" : "pipestream-live-change-20261209T015815Z-5c545e79",
               "type" : "page",
               "version" : {
                 "by" : {
@@ -105,7 +105,7 @@
                   "username" : "account-1"
                 },
                 "number" : 3,
-                "when" : "2026-12-07T14:39:49.738Z"
+                "when" : "2026-12-09T01:59:46.849Z"
               }
             },
             "context" : {
@@ -115,7 +115,7 @@
                 "enabled" : false
               }
             },
-            "eventCreatedDate" : "2026-12-07T14:44:03.249Z",
+            "eventCreatedDate" : "2026-12-09T02:03:49.768Z",
             "eventType" : "avi:confluence:permissions_updated:page",
             "permissions" : {
               "scopes" : [ "delete:custom-content:confluence", "read:app-data:confluence", "read:confluence-content.all", "read:confluence-content.summary", "read:confluence-groups", "read:confluence-space.summary", "read:confluence-user", "read:custom-content:confluence", "storage:app", "write:app-data:confluence", "write:confluence-content", "write:confluence-space", "write:custom-content:confluence" ]
@@ -123,7 +123,7 @@
             "selfGenerated" : false,
             "suppressNotifications" : false
           },
-          "expireTime" : "2026-12-14T14:44:04.000Z"
+          "expireTime" : "2026-12-16T02:03:50.000Z"
         } ]
       }
     }

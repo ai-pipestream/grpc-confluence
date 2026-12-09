@@ -4,7 +4,7 @@
   "request" : {
     "method" : "PUT",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/footer-comments/42500124",
+    "path" : "/wiki/api/v2/footer-comments/48005151",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -18,7 +18,7 @@
         },
         "body" : {
           "representation" : "storage",
-          "value" : "<p>comment pipestream-live-change-20261207T143829Z-281c81d7 edited</p>"
+          "value" : "<p>comment pipestream-live-change-20261209T015815Z-5c545e79 edited</p>"
         }
       }
     }
@@ -30,27 +30,27 @@
     },
     "body" : {
       "json" : {
-        "id" : "42500124",
+        "id" : "48005151",
         "status" : "current",
-        "title" : "Re: pipestream-live-change-20261207T143829Z-281c81d7",
-        "pageId" : "42139751",
+        "title" : "Re: pipestream-live-change-20261209T015815Z-5c545e79",
+        "pageId" : "47906817",
         "version" : {
           "number" : 2,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:41:55.411Z",
+          "createdAt" : "2026-12-09T02:01:41.273Z",
           "contributorIds" : [ ]
         },
         "resolutionStatus" : "open",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>comment pipestream-live-change-20261207T143829Z-281c81d7 edited</p>"
+            "value" : "<p>comment pipestream-live-change-20261209T015815Z-5c545e79 edited</p>"
           }
         },
         "_links" : {
-          "webui" : "/spaces/CLAUDEGRPC/pages/42139751/pipestream-live-change-20261207T143829Z-281c81d7?focusedCommentId=42500124",
+          "webui" : "/spaces/CLAUDEGRPC/pages/47906817/pipestream-live-change-20261209T015815Z-5c545e79?focusedCommentId=48005151",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

@@ -4,7 +4,7 @@
   "request" : {
     "method" : "PUT",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/42696711",
+    "path" : "/wiki/api/v2/pages/47841305",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -13,9 +13,9 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "id" : "42696711",
+        "id" : "47841305",
         "status" : "current",
-        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 backlog",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 backlog",
         "body" : {
           "representation" : "storage",
           "value" : "<p>backlog 50</p>"
@@ -33,21 +33,21 @@
     },
     "body" : {
       "json" : {
-        "authorId" : "account-1",
         "parentType" : "page",
+        "authorId" : "account-1",
         "parentId" : "7798963",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T14:49:48.783Z",
+        "createdAt" : "2026-12-09T02:09:38.471Z",
         "version" : {
           "number" : 51,
           "message" : null,
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:50:04.588Z",
+          "createdAt" : "2026-12-09T02:09:55.260Z",
           "ncsStepVersion" : "1"
         },
-        "position" : 2168,
+        "position" : 516385352,
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
@@ -56,13 +56,13 @@
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 backlog",
-        "id" : "42696711",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 backlog",
+        "id" : "47841305",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/42696711",
-          "webui" : "/spaces/CLAUDEGRPC/pages/42696711/pipestream-live-change-20261207T143829Z-281c81d7+backlog",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/42696711",
-          "tinyui" : "/x/B4CLAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/47841305",
+          "webui" : "/spaces/CLAUDEGRPC/pages/47841305/pipestream-live-change-20261209T015815Z-5c545e79+backlog",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/47841305",
+          "tinyui" : "/x/GQDaAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }
