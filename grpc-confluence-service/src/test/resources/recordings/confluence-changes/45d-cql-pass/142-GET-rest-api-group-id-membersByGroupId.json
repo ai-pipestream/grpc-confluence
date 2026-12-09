@@ -5,7 +5,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/group/a18cf4e1-b347-4663-9fbc-614d873c1764/membersByGroupId",
+    "path" : "/wiki/rest/api/group/b7dfaa1d-0dc9-4949-b90f-10a6175027a6/membersByGroupId",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
@@ -32,7 +32,7 @@
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki",
-          "self" : "https://site-1.example.invalid/wiki/rest/api/group/a18cf4e1-b347-4663-9fbc-614d873c1764/membersByGroupId"
+          "self" : "https://site-1.example.invalid/wiki/rest/api/group/b7dfaa1d-0dc9-4949-b90f-10a6175027a6/membersByGroupId"
         }
       }
     }

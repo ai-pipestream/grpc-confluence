@@ -7,7 +7,7 @@
     "path" : "/wiki/rest/api/group/by-id",
     "query" : [ {
       "name" : "id",
-      "value" : "5d1b61d4-f723-4f14-b4ca-1ec2f012cd75"
+      "value" : "aa2efac0-2e63-480f-b344-c077e41127a4"
     } ],
     "headers" : {
       "accept" : "application/json"
@@ -28,7 +28,7 @@
           "errors" : [ ],
           "successful" : true
         },
-        "message" : "com.atlassian.confluence.api.service.exceptions.api.NotFoundException: No group with id : 5d1b61d4-f723-4f14-b4ca-1ec2f012cd75"
+        "message" : "com.atlassian.confluence.api.service.exceptions.api.NotFoundException: No group with id : aa2efac0-2e63-480f-b344-c077e41127a4"
       }
     }
   }

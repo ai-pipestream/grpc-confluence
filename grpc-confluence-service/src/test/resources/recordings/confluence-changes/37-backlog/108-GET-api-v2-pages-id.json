@@ -1,0 +1,59 @@
+{
+  "scenario" : "37-backlog",
+  "sequence" : 108,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages/47841305",
+    "query" : [ {
+      "name" : "body-format",
+      "value" : "storage"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "authorId" : "account-1",
+        "parentType" : "page",
+        "parentId" : "7798963",
+        "ownerId" : "account-1",
+        "lastOwnerId" : null,
+        "createdAt" : "2026-12-09T02:09:38.471Z",
+        "position" : 516385352,
+        "version" : {
+          "number" : 106,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-09T02:10:13.017Z",
+          "ncsStepVersion" : "65"
+        },
+        "spaceId" : "7798786",
+        "body" : {
+          "storage" : {
+            "representation" : "storage",
+            "value" : "<p>backlog 105</p>"
+          }
+        },
+        "status" : "current",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 backlog",
+        "id" : "47841305",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/47841305",
+          "webui" : "/spaces/CLAUDEGRPC/pages/47841305/pipestream-live-change-20261209T015815Z-5c545e79+backlog",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/47841305",
+          "tinyui" : "/x/GQDaAg",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

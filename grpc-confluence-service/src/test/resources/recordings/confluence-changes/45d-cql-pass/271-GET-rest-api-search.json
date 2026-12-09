@@ -1,0 +1,47 @@
+{
+  "scenario" : "45d-cql-pass",
+  "sequence" : 271,
+  "unordered" : 4,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/search",
+    "query" : [ {
+      "name" : "cql",
+      "value" : "type in (comment, attachment) and lastmodified >= \"2026/12/08 21:18\" and space in (\"LC5C545E79\") order by created asc"
+    }, {
+      "name" : "expand",
+      "value" : "content.space,content.container"
+    }, {
+      "name" : "limit",
+      "value" : "25"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ ],
+        "start" : 0,
+        "limit" : 25,
+        "size" : 0,
+        "totalSize" : 0,
+        "cqlQuery" : "type in ( comment , attachment ) and lastmodified >= \"2026/12/08 21:18\" and space in ( \"LC5C545E79\" ) order by created asc",
+        "searchDuration" : 75,
+        "archivedResultCount" : 0,
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/search?expand=content.space%2Ccontent.container&cql=type+in+%28comment%2C+attachment%29+and+lastmodified+%3E%3D+%222026%2F12%2F08+21%3A18%22+and+space+in+%28%22LC5C545E79%22%29+order+by+created+asc"
+        }
+      }
+    }
+  }
+}

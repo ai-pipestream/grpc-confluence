@@ -1,0 +1,71 @@
+{
+  "scenario" : "37-backlog",
+  "sequence" : 100,
+  "request" : {
+    "method" : "PUT",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages/47841305",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "id" : "47841305",
+        "status" : "current",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 backlog",
+        "body" : {
+          "representation" : "storage",
+          "value" : "<p>backlog 99</p>"
+        },
+        "version" : {
+          "number" : 100
+        }
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "authorId" : "account-1",
+        "parentType" : "page",
+        "parentId" : "7798963",
+        "ownerId" : "account-1",
+        "lastOwnerId" : null,
+        "createdAt" : "2026-12-09T02:09:38.471Z",
+        "position" : 516385352,
+        "version" : {
+          "number" : 100,
+          "message" : null,
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-09T02:10:10.959Z",
+          "ncsStepVersion" : "1"
+        },
+        "spaceId" : "7798786",
+        "body" : {
+          "storage" : {
+            "representation" : "storage",
+            "value" : "<p>backlog 99</p>"
+          }
+        },
+        "status" : "current",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 backlog",
+        "id" : "47841305",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/47841305",
+          "webui" : "/spaces/CLAUDEGRPC/pages/47841305/pipestream-live-change-20261209T015815Z-5c545e79+backlog",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/47841305",
+          "tinyui" : "/x/GQDaAg",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

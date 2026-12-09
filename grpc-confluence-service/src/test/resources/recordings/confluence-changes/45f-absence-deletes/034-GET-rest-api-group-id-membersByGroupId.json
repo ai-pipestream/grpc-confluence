@@ -1,7 +1,7 @@
 {
   "scenario" : "45f-absence-deletes",
   "sequence" : 34,
-  "unordered" : 4,
+  "unordered" : 11,
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",

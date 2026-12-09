@@ -1,14 +1,14 @@
 {
   "scenario" : "45g-absence-repair",
   "sequence" : 65,
-  "unordered" : 5,
+  "unordered" : 12,
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
     "path" : "/wiki/rest/api/user",
     "query" : [ {
       "name" : "accountId",
-      "value" : "account-4"
+      "value" : "account-2"
     }, {
       "name" : "expand",
       "value" : "operations"
@@ -26,7 +26,7 @@
     "body" : {
       "json" : {
         "type" : "known",
-        "accountId" : "account-4",
+        "accountId" : "account-2",
         "accountType" : "app",
         "email" : "",
         "publicName" : "User 5",
@@ -54,7 +54,7 @@
           "personalSpace" : ""
         },
         "_links" : {
-          "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2",
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki"
         }

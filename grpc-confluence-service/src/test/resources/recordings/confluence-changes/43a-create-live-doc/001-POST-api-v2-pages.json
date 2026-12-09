@@ -14,11 +14,11 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 live",
-        "parentId" : "41615525",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 live",
+        "parentId" : "47874049",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>Live doc of pipestream-live-change-20261207T143829Z-281c81d7.</p>"
+          "value" : "<p>Live doc of pipestream-live-change-20261209T015815Z-5c545e79.</p>"
         },
         "subtype" : "live"
       }
@@ -31,37 +31,37 @@
     },
     "body" : {
       "json" : {
-        "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "41615525",
-        "subtype" : "live",
+        "parentType" : "page",
+        "parentId" : "47874049",
         "ownerId" : "account-1",
+        "subtype" : "live",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T14:51:38.586Z",
-        "position" : 882568719,
+        "createdAt" : "2026-12-09T02:11:14.099Z",
+        "position" : 738984832,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:51:38.586Z",
+          "createdAt" : "2026-12-09T02:11:14.099Z",
           "ncsStepVersion" : "1"
         },
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Live doc of pipestream-live-change-20261207T143829Z-281c81d7.</p>"
+            "value" : "<p>Live doc of pipestream-live-change-20261209T015815Z-5c545e79.</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 live",
-        "id" : "41025662",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 live",
+        "id" : "48463913",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/41025662/pipestream-live-change-20261207T143829Z-281c81d7+live",
-          "webui" : "/spaces/CLAUDEGRPC/pages/41025662/pipestream-live-change-20261207T143829Z-281c81d7+live",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/41025662/pipestream-live-change-20261207T143829Z-281c81d7+live",
-          "tinyui" : "/x/fgByAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/48463913/pipestream-live-change-20261209T015815Z-5c545e79+live",
+          "webui" : "/spaces/CLAUDEGRPC/pages/48463913/pipestream-live-change-20261209T015815Z-5c545e79+live",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/48463913/pipestream-live-change-20261209T015815Z-5c545e79+live",
+          "tinyui" : "/x/KYDjAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

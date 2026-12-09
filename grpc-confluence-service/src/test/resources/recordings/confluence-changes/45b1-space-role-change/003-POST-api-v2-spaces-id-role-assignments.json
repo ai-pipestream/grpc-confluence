@@ -4,7 +4,7 @@
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/spaces/41386201/role-assignments",
+    "path" : "/wiki/api/v2/spaces/47906917/role-assignments",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -15,7 +15,7 @@
       "json" : [ {
         "principal" : {
           "principalType" : "USER",
-          "principalId" : "account-5"
+          "principalId" : "account-3"
         },
         "roleId" : "0c103ff5-44d0-4b2a-b80d-8690442c95f0"
       } ]
@@ -32,7 +32,7 @@
           "roleId" : "0c103ff5-44d0-4b2a-b80d-8690442c95f0",
           "principal" : {
             "principalType" : "USER",
-            "principalId" : "account-5"
+            "principalId" : "account-3"
           }
         } ],
         "_links" : {

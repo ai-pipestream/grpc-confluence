@@ -14,11 +14,11 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 sibling",
-        "parentId" : "42139751",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 sibling",
+        "parentId" : "47906817",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>Moved by pipestream-live-change-20261207T143829Z-281c81d7.</p>"
+          "value" : "<p>Moved by pipestream-live-change-20261209T015815Z-5c545e79.</p>"
         }
       }
     }
@@ -30,36 +30,36 @@
     },
     "body" : {
       "json" : {
-        "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "42139751",
+        "parentType" : "page",
+        "parentId" : "47906817",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T14:40:07.424Z",
+        "createdAt" : "2026-12-09T02:00:05.606Z",
+        "position" : 840,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:40:07.424Z",
+          "createdAt" : "2026-12-09T02:00:05.606Z",
           "ncsStepVersion" : "1"
         },
-        "position" : 611,
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Moved by pipestream-live-change-20261207T143829Z-281c81d7.</p>"
+            "value" : "<p>Moved by pipestream-live-change-20261209T015815Z-5c545e79.</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 sibling",
-        "id" : "41975884",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 sibling",
+        "id" : "48070657",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41975884",
-          "webui" : "/spaces/CLAUDEGRPC/pages/41975884/pipestream-live-change-20261207T143829Z-281c81d7+sibling",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41975884",
-          "tinyui" : "/x/TICAAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/48070657",
+          "webui" : "/spaces/CLAUDEGRPC/pages/48070657/pipestream-live-change-20261209T015815Z-5c545e79+sibling",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/48070657",
+          "tinyui" : "/x/AYDdAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

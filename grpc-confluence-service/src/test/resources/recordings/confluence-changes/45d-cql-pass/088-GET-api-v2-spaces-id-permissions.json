@@ -5,10 +5,10 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/spaces/41386201/permissions",
+    "path" : "/wiki/api/v2/spaces/47906917/permissions",
     "query" : [ {
       "name" : "cursor",
-      "value" : "opaque-14"
+      "value" : "opaque-16"
     }, {
       "name" : "limit",
       "value" : "25"
@@ -26,94 +26,94 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "id" : "42401822",
+          "id" : "48234534",
           "principal" : {
             "type" : "user",
-            "id" : "account-5"
-          },
-          "operation" : {
-            "key" : "delete",
-            "targetType" : "comment"
-          }
-        }, {
-          "id" : "42401823",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-5"
-          },
-          "operation" : {
-            "key" : "create",
-            "targetType" : "blogpost"
-          }
-        }, {
-          "id" : "42401824",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-5"
+            "id" : "account-3"
           },
           "operation" : {
             "key" : "restrict_content",
             "targetType" : "space"
           }
         }, {
-          "id" : "42401825",
+          "id" : "48234535",
           "principal" : {
             "type" : "user",
-            "id" : "account-5"
-          },
-          "operation" : {
-            "key" : "create",
-            "targetType" : "comment"
-          }
-        }, {
-          "id" : "42401826",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-5"
-          },
-          "operation" : {
-            "key" : "archive",
-            "targetType" : "page"
-          }
-        }, {
-          "id" : "42401827",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-5"
-          },
-          "operation" : {
-            "key" : "update",
-            "targetType" : "blogpost"
-          }
-        }, {
-          "id" : "42401828",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-5"
+            "id" : "account-3"
           },
           "operation" : {
             "key" : "delete",
             "targetType" : "space"
           }
         }, {
-          "id" : "42401829",
+          "id" : "48234536",
           "principal" : {
             "type" : "user",
-            "id" : "account-5"
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "archive",
+            "targetType" : "page"
+          }
+        }, {
+          "id" : "48234537",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "read",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "48234538",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "delete",
+            "targetType" : "comment"
+          }
+        }, {
+          "id" : "48234539",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-3"
           },
           "operation" : {
             "key" : "create",
-            "targetType" : "attachment"
+            "targetType" : "blogpost"
           }
         }, {
-          "id" : "42401830",
+          "id" : "48234540",
           "principal" : {
             "type" : "user",
-            "id" : "account-5"
+            "id" : "account-3"
           },
           "operation" : {
-            "key" : "export_content",
-            "targetType" : "space"
+            "key" : "create",
+            "targetType" : "comment"
+          }
+        }, {
+          "id" : "48234541",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "create",
+            "targetType" : "page"
+          }
+        }, {
+          "id" : "48234542",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "update",
+            "targetType" : "page"
           }
         } ],
         "_links" : {

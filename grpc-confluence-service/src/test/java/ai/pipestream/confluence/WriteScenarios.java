@@ -25,7 +25,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
@@ -332,12 +331,10 @@ final class WriteScenarios {
         });
         step("UpdatePageTitle", "UpdatePageTitle", () -> {
             String title = run + " retitled";
-            AtomicInteger conflicts = new AtomicInteger();
-            settled(conflicts, () -> stub().updatePageTitle(
-                    UpdatePageTitleRequest.newBuilder().setId(id).setTitle(title).build()));
+            stub().updatePageTitle(UpdatePageTitleRequest.newBuilder().setId(id).setTitle(title).build());
             Page read = stub().getPage(GetPageRequest.newBuilder().setId(id).build()).getPage();
             check(read.getTitle().equals(title), "the title read back is " + read.getTitle());
-            return "title read back" + conflicted(conflicts);
+            return "title read back";
         });
         try {
             return stub().getPage(GetPageRequest.newBuilder().setId(id).build()).getPage();
@@ -1118,14 +1115,13 @@ final class WriteScenarios {
         step("SetContentState", "SetContentState (a state the space suggests, by id)", () -> {
             require(pageId.get(), "no page was created");
             ContentState wanted = require(suggested.get(), "the space suggests no state");
-            AtomicInteger conflicts = new AtomicInteger();
-            ContentState state = settled(conflicts, () -> stub().setContentState(SetContentStateRequest.newBuilder()
+            ContentState state = stub().setContentState(SetContentStateRequest.newBuilder()
                     .setContentId(pageId.get()).setTarget(ContentStateTarget.CONTENT_STATE_TARGET_CURRENT)
-                    .setStateId(wanted.getId()).build()))
+                    .setStateId(wanted.getId()).build())
                     .getAssignment().getState();
             check(state.getId() == wanted.getId(), "the state answered is " + state.getId());
             assigned.set(state);
-            return "state " + state.getId() + " (" + state.getName() + ")" + conflicted(conflicts);
+            return "state " + state.getId() + " (" + state.getName() + ")";
         });
         step("ListContentWithState", "ListContentWithState", () -> {
             ContentState set = require(assigned.get(), "no state was set");
@@ -1143,15 +1139,27 @@ final class WriteScenarios {
         });
         step("RemoveContentState", "RemoveContentState", () -> {
             require(assigned.get(), "no state was set");
-            AtomicInteger conflicts = new AtomicInteger();
-            ContentStateAssignment removed = settled(conflicts, () -> stub().removeContentState(
-                    RemoveContentStateRequest.newBuilder().setContentId(pageId.get())
-                            .setTarget(ContentStateTarget.CONTENT_STATE_TARGET_CURRENT).build()))
-                    .getAssignment();
+            // Confluence answers 409 while it still writes the state change before this one.
+            ContentStateAssignment removed = null;
+            int conflicts = 0;
+            while (removed == null) {
+                try {
+                    removed = stub().removeContentState(RemoveContentStateRequest.newBuilder()
+                            .setContentId(pageId.get())
+                            .setTarget(ContentStateTarget.CONTENT_STATE_TARGET_CURRENT).build())
+                            .getAssignment();
+                } catch (StatusRuntimeException e) {
+                    if (e.getStatus().getCode() != Status.Code.ABORTED || ++conflicts > 4) {
+                        throw e;
+                    }
+                    backend.tape().pause(Duration.ofSeconds(2));
+                }
+            }
             check(!removed.hasState(), "a state was answered: " + removed.getState().getName());
             check(!stub().getContentState(GetContentStateRequest.newBuilder().setContentId(pageId.get())
                     .build()).getAssignment().hasState(), "the page still has a state");
-            return "no state read back" + conflicted(conflicts);
+            return "no state read back" + (conflicts == 0 ? "" : " (after " + conflicts
+                    + " answer(s) of ABORTED)");
         });
     }
 
@@ -2363,29 +2371,6 @@ final class WriteScenarios {
     // ======================================================================
     // STEPS AND ROWS
     // ======================================================================
-
-    /**
-     * Sends a write again, up to four times two seconds apart, while it ends
-     * ABORTED: Confluence answers 409 to a write of an item while it still
-     * writes the change before it.
-     */
-    private <T> T settled(AtomicInteger conflicts, Supplier<T> write) throws InterruptedException {
-        while (true) {
-            try {
-                return write.get();
-            } catch (StatusRuntimeException e) {
-                if (e.getStatus().getCode() != Status.Code.ABORTED || conflicts.incrementAndGet() > 4) {
-                    throw e;
-                }
-                backend.tape().pause(Duration.ofSeconds(2));
-            }
-        }
-    }
-
-    /** The suffix of a step's detail that says how often a write was sent again. */
-    private static String conflicted(AtomicInteger conflicts) {
-        return conflicts.get() == 0 ? "" : " (after " + conflicts.get() + " answer(s) of ABORTED)";
-    }
 
     /** Runs one step; any failure is a FAIL row. */
     private boolean step(String rpc, String label, Step body) {

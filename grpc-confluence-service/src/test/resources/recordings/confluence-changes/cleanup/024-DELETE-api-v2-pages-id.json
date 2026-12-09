@@ -4,7 +4,7 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/41975884",
+    "path" : "/wiki/api/v2/pages/48070657",
     "query" : [ {
       "name" : "purge",
       "value" : "true"

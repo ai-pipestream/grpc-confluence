@@ -5,7 +5,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/41353377/direct-children",
+    "path" : "/wiki/api/v2/pages/47972433/direct-children",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
@@ -23,10 +23,10 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "id" : "42467416",
+          "id" : "48234543",
           "status" : "current",
-          "title" : "pipestream-live-change-20261207T143829Z-281c81d7 removed folder",
-          "childPosition" : 525346003,
+          "title" : "pipestream-live-change-20261209T015815Z-5c545e79 removed folder",
+          "childPosition" : 139557509,
           "type" : "folder"
         } ],
         "_links" : {

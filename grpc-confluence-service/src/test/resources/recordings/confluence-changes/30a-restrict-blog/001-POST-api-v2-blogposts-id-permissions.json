@@ -4,7 +4,7 @@
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/blogposts/41615547/permissions",
+    "path" : "/wiki/api/v2/blogposts/48332807/permissions",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -36,7 +36,7 @@
             "principalType" : "user",
             "principalId" : "account-1"
           },
-          "createdAt" : "2026-12-07T14:47:31.047Z",
+          "createdAt" : "2026-12-09T02:07:20.377Z",
           "createdByAaid" : "account-1",
           "createdBy" : "account-1"
         } ],

@@ -14,11 +14,11 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 tree",
-        "parentId" : "41615525",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 tree",
+        "parentId" : "47874049",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>Tree of pipestream-live-change-20261207T143829Z-281c81d7.</p>"
+          "value" : "<p>Tree of pipestream-live-change-20261209T015815Z-5c545e79.</p>"
         }
       }
     }
@@ -30,36 +30,36 @@
     },
     "body" : {
       "json" : {
-        "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "41615525",
+        "parentType" : "page",
+        "parentId" : "47874049",
+        "spaceId" : "7798786",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T14:41:09.583Z",
-        "position" : 671984622,
+        "createdAt" : "2026-12-09T02:01:09.557Z",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:41:09.583Z",
+          "createdAt" : "2026-12-09T02:01:09.557Z",
           "ncsStepVersion" : "1"
         },
-        "id" : "42663937",
-        "spaceId" : "7798786",
+        "position" : 559318835,
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Tree of pipestream-live-change-20261207T143829Z-281c81d7.</p>"
+            "value" : "<p>Tree of pipestream-live-change-20261209T015815Z-5c545e79.</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 tree",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 tree",
+        "id" : "48005129",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/42663937",
-          "webui" : "/spaces/CLAUDEGRPC/pages/42663937/pipestream-live-change-20261207T143829Z-281c81d7+tree",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/42663937",
-          "tinyui" : "/x/AQCLAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/48005129",
+          "webui" : "/spaces/CLAUDEGRPC/pages/48005129/pipestream-live-change-20261209T015815Z-5c545e79+tree",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/48005129",
+          "tinyui" : "/x/CYDcAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }
