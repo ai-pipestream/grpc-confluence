@@ -125,7 +125,10 @@ Every rpc on one connection goes through one client with one request budget:
 at most `CONFLUENCE_MAX_IN_FLIGHT` requests in flight and
 `CONFLUENCE_REQUESTS_PER_SECOND` started per second (bursts of up to one
 second's worth). A 429 stops every request on the connection until its
-`Retry-After` has passed. A `Sync` walks at most `CONFLUENCE_CRAWL_WORKERS`
+`Retry-After` has passed. A PUT or DELETE that Confluence answers 409 to
+because it still stores an earlier write of the same item ("Batch update
+returned unexpected row count") is sent again up to four times, one to four
+seconds apart; a 409 for a stale version is the caller's (`ABORTED`). A `Sync` walks at most `CONFLUENCE_CRAWL_WORKERS`
 pages and blog posts at a time and logs, per space sweep, the requests sent,
 the most in flight, the 429 answers and the total time waited. A streamed
 attachment download holds an in-flight slot until the response headers

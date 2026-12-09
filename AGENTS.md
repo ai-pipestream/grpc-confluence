@@ -128,8 +128,12 @@ on the test site and both receive its events, so run one change run at a time.
   space permission removal (400 `InvalidRbacOperationException`), so
   `AddSpacePermission` and `RemoveSpacePermission` are not proven live;
   `SetSpaceCustomContentPermissions` is refused to an API token (400, apps
-  only); a content state removal sent right after a state change of the
-  same page can answer 409 (`ABORTED`) and passes on a retry; Confluence
+  only); a write of an item sent right after another write of it can
+  answer 409 with "Batch update returned unexpected row count" (seen for a
+  content state removal, a second state change, a title update and a page
+  update, each passing when sent again): `ConfluenceClient` sends a PUT or
+  DELETE again up to four times on that answer, and a 409 for a stale
+  version number is not sent again; Confluence
   Cloud answers 501 (`UNIMPLEMENTED`) for the lists of favourite relations
   and serves a single one; a draft page made through v2 publishes through
   both blueprint routes; the bulk conversion read takes `ids` once for each
@@ -199,7 +203,9 @@ on the test site and both receive its events, so run one change run at a time.
 
 - `ConfluenceCrawler`: cursor choice, subtree errors, ACL chain reads,
   `Reconcile` after a full sweep (issues #35, #38, #39, #40).
-- `ConfluenceClient`: paging on 3xx and empty bodies (#43), retry rules.
+- `ConfluenceClient`: paging on 3xx and empty bodies (#43), retry rules
+  (which answers are sent again, and only for a GET, PUT or DELETE; the 409
+  of Confluence's storage is told from a version conflict by its wording).
 - `ConfluenceGrpcService` request validation against what the response type
   can hold (#41).
 - `ForgeEventQueue` and `ConfluenceChangeGrpcService`: ack only after
