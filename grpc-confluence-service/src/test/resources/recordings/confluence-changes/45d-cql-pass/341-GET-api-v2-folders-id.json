@@ -1,0 +1,50 @@
+{
+  "scenario" : "45d-cql-pass",
+  "sequence" : 341,
+  "unordered" : 5,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/folders/48234543",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "id" : "48234543",
+        "type" : "folder",
+        "parentId" : "47972433",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 removed folder",
+        "parentType" : "page",
+        "position" : 139557509,
+        "authorId" : "account-1",
+        "ownerId" : "account-1",
+        "createdAt" : 1796782686065,
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-09T02:18:06.065Z"
+        },
+        "status" : "current",
+        "spaceId" : "47906917",
+        "_links" : {
+          "editui" : "/spaces/LC5C545E79/folder/48234543",
+          "webui" : "/spaces/LC5C545E79/folder/48234543",
+          "edituiv2" : "/spaces/LC5C545E79/folder/48234543",
+          "tinyui" : "/x/LwDgAg",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

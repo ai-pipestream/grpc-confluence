@@ -1,14 +1,14 @@
 {
   "scenario" : "45e-absence-first-miss",
   "sequence" : 60,
-  "unordered" : 3,
+  "unordered" : 10,
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
     "path" : "/wiki/rest/api/user",
     "query" : [ {
       "name" : "accountId",
-      "value" : "account-5"
+      "value" : "account-3"
     }, {
       "name" : "expand",
       "value" : "operations"
@@ -26,7 +26,7 @@
     "body" : {
       "json" : {
         "type" : "known",
-        "accountId" : "account-5",
+        "accountId" : "account-3",
         "accountType" : "app",
         "email" : "",
         "publicName" : "User 4",
@@ -54,7 +54,7 @@
           "personalSpace" : ""
         },
         "_links" : {
-          "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3",
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki"
         }

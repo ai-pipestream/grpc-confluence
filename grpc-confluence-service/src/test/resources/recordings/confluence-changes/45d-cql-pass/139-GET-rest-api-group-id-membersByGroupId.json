@@ -5,7 +5,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/group/820aeb40-03aa-4bab-9840-d51b6ab2d080/membersByGroupId",
+    "path" : "/wiki/rest/api/group/8ac2b011-1ce0-41d6-a0f5-df5e888fc51f/membersByGroupId",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
@@ -25,62 +25,14 @@
     },
     "body" : {
       "json" : {
-        "results" : [ {
-          "type" : "known",
-          "accountId" : "account-6",
-          "accountType" : "atlassian",
-          "email" : "",
-          "publicName" : "User 3",
-          "profilePicture" : {
-            "path" : "/avatars/avatar-2.png",
-            "width" : 48,
-            "height" : 48,
-            "isDefault" : false
-          },
-          "displayName" : "User 3",
-          "isExternalCollaborator" : false,
-          "isGuest" : false,
-          "locale" : "en_US",
-          "accountStatus" : "active",
-          "_expandable" : {
-            "operations" : "",
-            "personalSpace" : ""
-          },
-          "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-6"
-          }
-        }, {
-          "type" : "known",
-          "accountId" : "account-7",
-          "accountType" : "atlassian",
-          "email" : "",
-          "publicName" : "User 2",
-          "profilePicture" : {
-            "path" : "/avatars/avatar-3.png",
-            "width" : 48,
-            "height" : 48,
-            "isDefault" : false
-          },
-          "displayName" : "User 2",
-          "isExternalCollaborator" : false,
-          "isGuest" : false,
-          "locale" : "en_US",
-          "accountStatus" : "active",
-          "_expandable" : {
-            "operations" : "",
-            "personalSpace" : ""
-          },
-          "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-7"
-          }
-        } ],
+        "results" : [ ],
         "start" : 0,
         "limit" : 25,
-        "size" : 2,
+        "size" : 0,
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki",
-          "self" : "https://site-1.example.invalid/wiki/rest/api/group/820aeb40-03aa-4bab-9840-d51b6ab2d080/membersByGroupId"
+          "self" : "https://site-1.example.invalid/wiki/rest/api/group/8ac2b011-1ce0-41d6-a0f5-df5e888fc51f/membersByGroupId"
         }
       }
     }

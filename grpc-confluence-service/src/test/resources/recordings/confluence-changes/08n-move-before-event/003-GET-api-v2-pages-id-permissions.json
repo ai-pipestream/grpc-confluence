@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/41975884/permissions",
+    "path" : "/wiki/api/v2/pages/48070657/permissions",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
@@ -27,7 +27,7 @@
             "principalType" : "user",
             "principalId" : "account-1"
           },
-          "createdAt" : "2026-12-07T14:40:07.448Z",
+          "createdAt" : "2026-12-09T02:00:05.669Z",
           "createdByAaid" : "account-1",
           "createdBy" : "account-1"
         } ],

@@ -4,7 +4,7 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/attachments/att41418917",
+    "path" : "/wiki/api/v2/attachments/att48463936",
     "query" : [ {
       "name" : "purge",
       "value" : "true"

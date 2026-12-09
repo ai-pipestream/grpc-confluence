@@ -1,7 +1,7 @@
 {
   "scenario" : "45e-absence-first-miss",
   "sequence" : 8,
-  "unordered" : 3,
+  "unordered" : 10,
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
@@ -11,7 +11,7 @@
       "value" : "view"
     }, {
       "name" : "keys",
-      "value" : "LC281C81D7"
+      "value" : "LC5C545E79"
     }, {
       "name" : "limit",
       "value" : "25"
@@ -31,24 +31,24 @@
         "results" : [ {
           "spaceOwnerId" : "account-1",
           "authorId" : "account-1",
-          "homepageId" : "41386377",
-          "createdAt" : "2026-12-07T14:51:58.030Z",
+          "homepageId" : "47907152",
+          "createdAt" : "2026-12-09T02:11:34.303Z",
           "icon" : null,
-          "name" : "pipestream-live-change-20261207T143829Z-281c81d7",
-          "key" : "LC281C81D7",
-          "id" : "41386201",
-          "type" : "global",
           "description" : {
             "view" : {
               "representation" : "view",
-              "value" : "Created by the live change run pipestream-live-change-20261207T143829Z-281c81d7"
+              "value" : "Created by the live change run pipestream-live-change-20261209T015815Z-5c545e79"
             }
           },
           "status" : "current",
+          "name" : "pipestream-live-change-20261209T015815Z-5c545e79",
+          "key" : "LC5C545E79",
+          "id" : "47906917",
+          "type" : "global",
           "_links" : {
-            "webui" : "/spaces/LC281C81D7"
+            "webui" : "/spaces/LC5C545E79"
           },
-          "currentActiveAlias" : "LC281C81D7"
+          "currentActiveAlias" : "LC5C545E79"
         } ],
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki"
