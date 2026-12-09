@@ -1,66 +1,84 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.AddLabelsRequest;
+import ai.pipestream.confluence.v1.AddSpaceLabelsRequest;
 import ai.pipestream.confluence.v1.AddWatcherRequest;
+import ai.pipestream.confluence.v1.Attachment;
+import ai.pipestream.confluence.v1.ConfluenceEntity;
+import ai.pipestream.confluence.v1.ContentBody;
+import ai.pipestream.confluence.v1.ContentProperty;
+import ai.pipestream.confluence.v1.ContentRef;
 import ai.pipestream.confluence.v1.ContentStateInput;
 import ai.pipestream.confluence.v1.ContentStateTarget;
 import ai.pipestream.confluence.v1.ContentStatus;
+import ai.pipestream.confluence.v1.ContentType;
+import ai.pipestream.confluence.v1.CopyPageDestination;
+import ai.pipestream.confluence.v1.CopyPageRequest;
+import ai.pipestream.confluence.v1.CopyPageResponse;
+import ai.pipestream.confluence.v1.CreateBlogPostRequest;
+import ai.pipestream.confluence.v1.CreateBlogPostResponse;
+import ai.pipestream.confluence.v1.CreateContentPropertyRequest;
+import ai.pipestream.confluence.v1.CreateContentPropertyResponse;
+import ai.pipestream.confluence.v1.CreateDatabaseRequest;
+import ai.pipestream.confluence.v1.CreateFolderRequest;
+import ai.pipestream.confluence.v1.CreateFooterCommentRequest;
+import ai.pipestream.confluence.v1.CreateFooterCommentResponse;
+import ai.pipestream.confluence.v1.CreateInlineCommentRequest;
 import ai.pipestream.confluence.v1.CreateInlineCommentResponse;
+import ai.pipestream.confluence.v1.CreatePageRequest;
+import ai.pipestream.confluence.v1.CreatePageResponse;
 import ai.pipestream.confluence.v1.CreateRelationRequest;
+import ai.pipestream.confluence.v1.CreateSmartLinkRequest;
+import ai.pipestream.confluence.v1.CreateSpacePropertyRequest;
+import ai.pipestream.confluence.v1.CreateSpacePropertyResponse;
 import ai.pipestream.confluence.v1.CreateUserPropertyRequest;
+import ai.pipestream.confluence.v1.CreateWhiteboardRequest;
+import ai.pipestream.confluence.v1.DeleteAttachmentRequest;
+import ai.pipestream.confluence.v1.DeleteBlogPostRequest;
+import ai.pipestream.confluence.v1.DeleteContentPropertyRequest;
 import ai.pipestream.confluence.v1.DeleteContentVersionRequest;
+import ai.pipestream.confluence.v1.DeleteDatabaseRequest;
+import ai.pipestream.confluence.v1.DeleteFolderRequest;
+import ai.pipestream.confluence.v1.DeleteFooterCommentRequest;
+import ai.pipestream.confluence.v1.DeleteInlineCommentRequest;
+import ai.pipestream.confluence.v1.DeletePageRequest;
 import ai.pipestream.confluence.v1.DeleteRelationRequest;
+import ai.pipestream.confluence.v1.DeleteSmartLinkRequest;
+import ai.pipestream.confluence.v1.DeleteSpacePropertyRequest;
 import ai.pipestream.confluence.v1.DeleteUserPropertyRequest;
+import ai.pipestream.confluence.v1.DeleteWhiteboardRequest;
 import ai.pipestream.confluence.v1.GetUserPropertyRequest;
 import ai.pipestream.confluence.v1.GetUserPropertyResponse;
+import ai.pipestream.confluence.v1.InlineCommentSelection;
+import ai.pipestream.confluence.v1.LabelInput;
+import ai.pipestream.confluence.v1.MovePagePosition;
+import ai.pipestream.confluence.v1.MovePageRequest;
 import ai.pipestream.confluence.v1.PropertyEntry;
+import ai.pipestream.confluence.v1.PropertyKey;
 import ai.pipestream.confluence.v1.PropertyObject;
 import ai.pipestream.confluence.v1.PropertyValue;
 import ai.pipestream.confluence.v1.PublishBlueprintDraftRequest;
 import ai.pipestream.confluence.v1.RelationEntity;
 import ai.pipestream.confluence.v1.RelationEntityType;
 import ai.pipestream.confluence.v1.RemoveContentStateRequest;
+import ai.pipestream.confluence.v1.RemoveLabelRequest;
+import ai.pipestream.confluence.v1.RemoveSpaceLabelRequest;
+import ai.pipestream.confluence.v1.RemoveWatcherRequest;
 import ai.pipestream.confluence.v1.RestoreContentVersionRequest;
 import ai.pipestream.confluence.v1.SetContentStateRequest;
 import ai.pipestream.confluence.v1.Space;
-import ai.pipestream.confluence.v1.UpdateInlineCommentRequest;
-import ai.pipestream.confluence.v1.UpdateUserPropertyRequest;
-import ai.pipestream.confluence.v1.Attachment;
-import ai.pipestream.confluence.v1.ConfluenceEntity;
-import ai.pipestream.confluence.v1.ContentBody;
-import ai.pipestream.confluence.v1.CopyPageDestination;
-import ai.pipestream.confluence.v1.CopyPageRequest;
-import ai.pipestream.confluence.v1.CopyPageResponse;
-import ai.pipestream.confluence.v1.CreateBlogPostRequest;
-import ai.pipestream.confluence.v1.CreateBlogPostResponse;
-import ai.pipestream.confluence.v1.CreateDatabaseRequest;
-import ai.pipestream.confluence.v1.CreateFolderRequest;
-import ai.pipestream.confluence.v1.CreateFooterCommentRequest;
-import ai.pipestream.confluence.v1.CreateFooterCommentResponse;
-import ai.pipestream.confluence.v1.CreateInlineCommentRequest;
-import ai.pipestream.confluence.v1.CreatePageRequest;
-import ai.pipestream.confluence.v1.CreatePageResponse;
-import ai.pipestream.confluence.v1.CreateSmartLinkRequest;
-import ai.pipestream.confluence.v1.CreateWhiteboardRequest;
-import ai.pipestream.confluence.v1.DeleteAttachmentRequest;
-import ai.pipestream.confluence.v1.DeleteBlogPostRequest;
-import ai.pipestream.confluence.v1.DeleteDatabaseRequest;
-import ai.pipestream.confluence.v1.DeleteFolderRequest;
-import ai.pipestream.confluence.v1.DeleteFooterCommentRequest;
-import ai.pipestream.confluence.v1.DeleteInlineCommentRequest;
-import ai.pipestream.confluence.v1.DeletePageRequest;
-import ai.pipestream.confluence.v1.DeleteSmartLinkRequest;
-import ai.pipestream.confluence.v1.DeleteWhiteboardRequest;
-import ai.pipestream.confluence.v1.InlineCommentSelection;
-import ai.pipestream.confluence.v1.MovePagePosition;
-import ai.pipestream.confluence.v1.MovePageRequest;
-import ai.pipestream.confluence.v1.RemoveWatcherRequest;
+import ai.pipestream.confluence.v1.SpaceProperty;
 import ai.pipestream.confluence.v1.StorageBody;
 import ai.pipestream.confluence.v1.UpdateAttachmentPropertiesRequest;
 import ai.pipestream.confluence.v1.UpdateBlogPostRequest;
+import ai.pipestream.confluence.v1.UpdateContentPropertyRequest;
 import ai.pipestream.confluence.v1.UpdateFooterCommentRequest;
+import ai.pipestream.confluence.v1.UpdateInlineCommentRequest;
 import ai.pipestream.confluence.v1.UpdatePageRequest;
 import ai.pipestream.confluence.v1.UpdatePageTitleRequest;
 import ai.pipestream.confluence.v1.UpdatePageTitleResponse;
+import ai.pipestream.confluence.v1.UpdateSpacePropertyRequest;
+import ai.pipestream.confluence.v1.UpdateUserPropertyRequest;
 import ai.pipestream.confluence.v1.UploadAttachmentHeader;
 import ai.pipestream.confluence.v1.WatchTarget;
 import ai.pipestream.integration.v1.Content;
@@ -136,6 +154,8 @@ final class LiveActionProof {
     private final List<String> notes = new ArrayList<>();
     /** The delete of the user property the run set and has not deleted. */
     private Delete property;
+    /** What removes the label the run put on the space; null when there is none. */
+    private Delete spaceLabel;
     private int actions;
 
     /** The frames of one action, or the code it failed with. */
@@ -440,6 +460,76 @@ final class LiveActionProof {
                 DeleteRelationRequest.newBuilder().setRelationName("favourite").setSource(caller)
                         .setTarget(favourite).build(), "")));
 
+        // A label and a property of the page: each is an entity of its own under the page.
+        String tag = "pipestream-" + run.substring(run.length() - 6).toLowerCase(Locale.ROOT);
+        String labelled = "add_labels adds a label and sends the label's receipt";
+        EntityRef pageLabel = under(labelled, written(labelled, act("add_labels", AddLabelsRequest.newBuilder()
+                .setContentId(pageId).addLabels(LabelInput.newBuilder().setName(tag)).build(), ""), null),
+                "label", "page:" + pageId + "/label/");
+        if (pageLabel != null) {
+            remember(pageLabel, del("remove_label",
+                    RemoveLabelRequest.newBuilder().setContentId(pageId).setName(tag).build()));
+        }
+        ContentRef onPage = ContentRef.newBuilder().setType(ContentType.CONTENT_TYPE_PAGE).setId(pageId).build();
+        String propertyKey = "pipestream-act-" + run.substring(run.length() - 6);
+        String propertied = "create_content_property makes a property and sends its receipt";
+        Acted pageProperty = act("create_content_property", CreateContentPropertyRequest.newBuilder()
+                .setContent(onPage).setKey(PropertyKey.PROPERTY_KEY_CUSTOM).setCustomKey(propertyKey)
+                .setValue(value(1)).build(), "");
+        EntityRef contentProperty = under(propertied, written(propertied, pageProperty, null), "content_property",
+                "page:" + pageId + "/property/");
+        if (contentProperty != null) {
+            ContentProperty made = pageProperty.result(CreateContentPropertyResponse.class).getProperty();
+            remember(contentProperty, del("delete_content_property", DeleteContentPropertyRequest.newBuilder()
+                    .setContent(onPage).setPropertyId(made.getId()).build()));
+            String before = revisions.get(contentProperty);
+            String changed = "update_content_property changes the property and sends its receipt";
+            written(changed, act("update_content_property", UpdateContentPropertyRequest.newBuilder()
+                    .setContent(onPage).setPropertyId(made.getId()).setKey(PropertyKey.PROPERTY_KEY_CUSTOM)
+                    .setCustomKey(propertyKey).setValue(value(2))
+                    .setExpectedVersion(made.getVersion().getNumber()).build(), ""), contentProperty);
+            another(changed, before, contentProperty);
+        }
+
+        // A property of the space: an entity under the space.
+        String spaced = "create_space_property makes a property and sends its receipt";
+        Acted ofSpace = act("create_space_property", CreateSpacePropertyRequest.newBuilder().setSpaceId(spaceId)
+                .setKey(PropertyKey.PROPERTY_KEY_CUSTOM).setCustomKey(propertyKey).setValue(value(1)).build(), "");
+        EntityRef spaceProperty = under(spaced, written(spaced, ofSpace, null), "space_property",
+                "space:" + spaceId + "/property/");
+        if (spaceProperty != null) {
+            SpaceProperty made = ofSpace.result(CreateSpacePropertyResponse.class).getProperty();
+            remember(spaceProperty, del("delete_space_property", DeleteSpacePropertyRequest.newBuilder()
+                    .setSpaceId(spaceId).setPropertyId(made.getId()).build()));
+            String before = revisions.get(spaceProperty);
+            String changed = "update_space_property changes the property and sends its receipt";
+            written(changed, act("update_space_property", UpdateSpacePropertyRequest.newBuilder()
+                    .setSpaceId(spaceId).setPropertyId(made.getId()).setKey(PropertyKey.PROPERTY_KEY_CUSTOM)
+                    .setCustomKey(propertyKey).setValue(value(2))
+                    .setExpectedVersion(made.getVersion().getNumber()).build(), ""), spaceProperty);
+            another(changed, before, spaceProperty);
+        }
+
+        // A label of the space: no pass reads one, so a result and no receipt, and the space stays as it is.
+        Entity unlabelled = read(space);
+        String testSpaceKey = unlabelled.getPayload().unpack(Space.class).getKey();
+        Delete unlabel = del("remove_space_label",
+                RemoveSpaceLabelRequest.newBuilder().setSpaceKey(testSpaceKey).setName(tag).build());
+        String spaceLabelled = resultOnly(act("add_space_labels", AddSpaceLabelsRequest.newBuilder()
+                .setSpaceKey(testSpaceKey).addLabels(LabelInput.newBuilder().setName(tag)).build(), ""));
+        outcomes.put("add_space_labels answers its result and no receipt", spaceLabelled);
+        if (spaceLabelled.equals(OK)) {
+            spaceLabel = unlabel;
+            outcomes.put("a label of the space leaves the space as Fetch sends it",
+                    read(space).getRevisionId().equals(unlabelled.getRevisionId()) ? OK
+                            : "CHANGED " + differing(unlabelled, read(space)));
+            String removed = resultOnly(act(unlabel.actionId(), unlabel.request(), ""));
+            outcomes.put("remove_space_label answers its result and no receipt", removed);
+            if (removed.equals(OK)) {
+                spaceLabel = null;
+            }
+        }
+
         // Actions that write nothing the platform keeps: a result and no receipt.
         outcomes.put("add_watcher answers its result and no receipt", resultOnly(act("add_watcher",
                 AddWatcherRequest.newBuilder().setTarget(WatchTarget.newBuilder().setContentId(pageId)).build(),
@@ -552,6 +642,9 @@ final class LiveActionProof {
         revisions.clear();
         if (property != null && act(property.actionId(), property.request(), "").failure() != null) {
             left.add("user property");
+        }
+        if (spaceLabel != null && act(spaceLabel.actionId(), spaceLabel.request(), "").failure() != null) {
+            left.add("space label");
         }
         while (!made.isEmpty()) {
             Map.Entry<EntityRef, List<Delete>> item = made.pop();
@@ -676,6 +769,15 @@ final class LiveActionProof {
             names.add("payload");
         }
         return names;
+    }
+
+    /** A receipt's entity must be of a kind and have a native id that starts with its owner. */
+    private EntityRef under(String label, EntityRef ref, String kind, String owner) {
+        if (ref != null && OK.equals(outcomes.get(label))
+                && !(ref.getKind().equals(kind) && ref.getNativeId().startsWith(owner))) {
+            outcomes.put(label, "OTHER_ENTITY");
+        }
+        return ref;
     }
 
     /** A change must give the entity another revision than it had. */

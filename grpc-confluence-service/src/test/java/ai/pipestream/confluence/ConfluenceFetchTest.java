@@ -113,6 +113,26 @@ class ConfluenceFetchTest {
     }
 
     @Test
+    void aLabelAndAPropertyAreReadThroughTheItemOrSpaceTheirNativeIdNames() {
+        Map<String, Entity> sent = pass(true);
+
+        for (String label : List.of("label page:200/label/l1", "content_property page:200/property/p1",
+                "space_property space:100/property/sp1")) {
+            assertThat(sent).containsKey(label);
+            Fetched fetched = fetch(request(label).setIncludeSecurity(true));
+
+            assertThat(fetched.order()).as(label)
+                    .containsExactly(FetchFrame.FrameCase.ENTITY, FetchFrame.FrameCase.COMPLETED);
+            assertThat(fetched.entity().toBuilder().clearObservedAt().build()).as(label)
+                    .isEqualTo(sent.get(label).toBuilder().clearObservedAt().build());
+            assertThat(recorder.recordOne(fetched.entity()).getWritten()).as(label + " is a replay").isFalse();
+        }
+        // A label the page does not carry.
+        assertThat(failure(request("label page:200/label/l9")).getStatus().getCode())
+                .isEqualTo(Status.Code.NOT_FOUND);
+    }
+
+    @Test
     void aFetchWithoutSecurityReadsNoSecurityRouteAndSendsTheSamePayloadWithoutAccess() {
         for (String label : List.of("space 100", "page 200", "blog_post 300", "whiteboard w1")) {
             Entity secured = fetch(request(label).setIncludeSecurity(true)).entity();
@@ -304,8 +324,12 @@ class ConfluenceFetchTest {
                 request().setRef(page.toBuilder().setConnectionId("another-connection")),
                 request().setRef(page.toBuilder().clearNativeId()),
                 request(),
-                request().setRef(ref("label", "page:200/label/l1")),
+                request().setRef(ref("database_entry", "database:d1/entry/row1")),
                 request().setRef(ref("access_chain", "page:200/access")),
+                request().setRef(ref("label", "l1")),
+                request().setRef(ref("label", "attachment:a1/label/l1")),
+                request().setRef(ref("content_property", "p1")),
+                request().setRef(ref("space_property", "page:200/property/p1")),
                 request().setRef(ref("nonsense", "1")),
                 request().setRef(page).setMaxBytes(-1),
                 request().setRef(page).setOptions(Any.pack(settings().build())),

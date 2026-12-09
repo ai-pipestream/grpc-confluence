@@ -53,10 +53,68 @@ final class ConfluenceEntities {
      *
      * @param connectionId the catalog connection the record was read through
      * @param record the record
+     * @param origin the space and content item the crawler read it under
      * @return its entity ref
+     * @throws IllegalStateException when a property was read under no owner
      */
-    static EntityRef ref(String connectionId, ConfluenceEntity record) {
-        return ref(connectionId, kind(record), record.getEntityId());
+    static EntityRef ref(String connectionId, ConfluenceEntity record, ChangeSink.Origin origin) {
+        String kind = kind(record);
+        return ref(connectionId, kind, nativeId(kind, record.getEntityId(), origin));
+    }
+
+    /**
+     * The native id of a record. Confluence reads a property only through
+     * the item or space it is set on, so a property's native id names that
+     * owner before the property's own id. Every other kind keeps the id of
+     * its record.
+     *
+     * @param kind the record's kind
+     * @param recordId the record's entity id
+     * @param origin the space and content item the crawler read the record under
+     * @return the native id
+     * @throws IllegalStateException when a property was read under no owner
+     */
+    static String nativeId(String kind, String recordId, ChangeSink.Origin origin) {
+        return switch (kind) {
+            case "content_property" -> {
+                if (origin.ownerId().isEmpty()) {
+                    throw new IllegalStateException("content_property " + recordId + " was read under no item");
+                }
+                yield propertyId(platformKind(origin.ownerKind()), origin.ownerId(), recordId);
+            }
+            case "space_property" -> {
+                if (origin.spaceId().isEmpty()) {
+                    throw new IllegalStateException("space_property " + recordId + " was read under no space");
+                }
+                yield propertyId(ConfluenceKinds.SPACE, origin.spaceId(), recordId);
+            }
+            default -> recordId;
+        };
+    }
+
+    /**
+     * The native id of a label on a page or blog post.
+     *
+     * @param ownerKind the kind of the item the label is on
+     * @param ownerId the id of that item
+     * @param labelId the label's own id
+     * @return {@code <owner>/label/<labelId>}, the owner as {@code page:<id>} or {@code blogpost:<id>}
+     */
+    static String labelId(String ownerKind, String ownerId, String labelId) {
+        return new Container(ownerKind, ownerId).owner() + "/label/" + labelId;
+    }
+
+    /**
+     * The native id of a property.
+     *
+     * @param ownerKind the kind of the item or space the property is set on
+     * @param ownerId the id of that item or space
+     * @param propertyId the property's own id
+     * @return {@code <owner>/property/<propertyId>}, the owner as {@code page:<id>},
+     *         {@code blogpost:<id>} or {@code space:<id>}
+     */
+    static String propertyId(String ownerKind, String ownerId, String propertyId) {
+        return new Container(ownerKind, ownerId).owner() + "/property/" + propertyId;
     }
 
     /**
@@ -90,7 +148,7 @@ final class ConfluenceEntities {
         Message payload = (Message) record.getField(variant);
         String spaceId = !origin.spaceId().isEmpty() ? origin.spaceId() : text(payload, "space_id");
         Entity.Builder entity = Entity.newBuilder()
-                .setRef(ref(connectionId, kind, record.getEntityId()))
+                .setRef(ref(connectionId, kind, nativeId(kind, record.getEntityId(), origin)))
                 .setTitle(title(payload))
                 .setSourceUri(text(payload, "web_url"))
                 .setPayload(pack(payload))

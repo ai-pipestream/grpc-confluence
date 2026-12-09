@@ -13,8 +13,8 @@ change stream (`ConfluenceChangeService` and the `grpc-confluence-forge`
 app). It also serves the first calls of the connector platform's
 `ai.pipestream.integration.v1.ConnectorService` (`Describe`, `Probe`,
 `Discover`, `Extract`, `Fetch`, `Write`, `WatchChanges`, and `InvokeAction`
-for the rpcs of `ConfluenceService` that read and for 52 of the 96 that
-change Confluence); the other 44 are not custom actions yet (issue #20;
+for the rpcs of `ConfluenceService` that read and for 64 of the 96 that
+change Confluence); the other 32 are not custom actions yet (issue #20;
 the README's InvokeAction section lists them).
 
 ## Build
@@ -211,6 +211,12 @@ on the test site and both receive its events, so run one change run at a time.
   one that changed with no receipt), and a rpc is in `NO_ENTITY` only when
   nothing it writes is in an entity envelope. `ActionShadow` never makes a
   changing call again.
+  On the platform path the native id of a property names its owner
+  (`ConfluenceEntities.nativeId`; the record ids of `Sync` stay bare), and
+  `ConfluenceCrawler.readOne` reads a label or a property through that
+  owner. A label or content property action looks its item's kind up
+  before the rpc (`ConfluenceActions.named`) and is refused for a kind
+  whose labels and properties no pass reads.
   The client of a connection is set with `forgeAppOnly`: it sends app
   property calls through the Forge app the connection names and refuses
   them without one, and never takes the app of the process environment,

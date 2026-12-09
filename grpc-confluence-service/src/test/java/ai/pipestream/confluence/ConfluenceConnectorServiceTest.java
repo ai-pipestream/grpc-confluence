@@ -178,8 +178,13 @@ class ConfluenceConnectorServiceTest {
         assertThat(kinds.get("page").getScoped()).isTrue();
         assertThat(kinds.get("page").getActionsList()).extracting(action -> action.getAction())
                 .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_WATCH, Action.ACTION_FETCH, Action.ACTION_WRITE);
-        // What hangs on a content item is read with a pass, not by id.
-        assertThat(kinds.get("label").getActionsList()).extracting(action -> action.getAction())
+        // A label and a property are read by id through the item or space their native id names.
+        for (String onAnOwner : List.of("label", "content_property", "space_property")) {
+            assertThat(kinds.get(onAnOwner).getActionsList()).as(onAnOwner).extracting(action -> action.getAction())
+                    .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_WATCH, Action.ACTION_FETCH);
+        }
+        // The rows of a database are read with a pass, not by id.
+        assertThat(kinds.get("database_entry").getActionsList()).extracting(action -> action.getAction())
                 .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_WATCH);
         assertThat(descriptor.getKindsList()).allSatisfy(kind ->
                 assertThat(kind.getCapabilities().getSupportsRevisionFetch()).as(kind.getKind()).isFalse());

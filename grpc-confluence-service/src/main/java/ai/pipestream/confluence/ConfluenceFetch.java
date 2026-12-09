@@ -68,7 +68,12 @@ final class ConfluenceFetch {
         if (!request.getIncludeSecurity()) {
             crawler.withoutSecurity();
         }
-        crawler.readOne(ref.getKind(), ref.getNativeId());
+        try {
+            crawler.readOne(ref.getKind(), ref.getNativeId());
+        } catch (IllegalArgumentException e) {
+            // A native id that does not have the form of its kind.
+            throw invalid(e.getMessage());
+        }
         Captured read = capture.read.get();
         if (read == null) {
             throw Status.NOT_FOUND.withDescription(ref.getKind() + " " + ref.getNativeId()
@@ -117,8 +122,9 @@ final class ConfluenceFetch {
         @Override
         public void emit(ConfluenceChange change, Origin origin) {
             ConfluenceEntity record = change.getEntity();
-            if (ConfluenceEntities.kind(record).equals(ref.getKind())
-                    && record.getEntityId().equals(ref.getNativeId())) {
+            String kind = ConfluenceEntities.kind(record);
+            if (kind.equals(ref.getKind())
+                    && ConfluenceEntities.nativeId(kind, record.getEntityId(), origin).equals(ref.getNativeId())) {
                 read.set(new Captured(record, origin));
             }
         }

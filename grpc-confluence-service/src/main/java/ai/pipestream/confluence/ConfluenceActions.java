@@ -1,8 +1,13 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.AddLabelsRequest;
+import ai.pipestream.confluence.v1.AddLabelsResponse;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
+import ai.pipestream.confluence.v1.ContentRef;
 import ai.pipestream.confluence.v1.CopyPageResponse;
 import ai.pipestream.confluence.v1.CreateBlogPostResponse;
+import ai.pipestream.confluence.v1.CreateContentPropertyRequest;
+import ai.pipestream.confluence.v1.CreateContentPropertyResponse;
 import ai.pipestream.confluence.v1.CreateDatabaseResponse;
 import ai.pipestream.confluence.v1.CreateFolderResponse;
 import ai.pipestream.confluence.v1.CreateFooterCommentResponse;
@@ -10,10 +15,13 @@ import ai.pipestream.confluence.v1.CreateInlineCommentRequest;
 import ai.pipestream.confluence.v1.CreateInlineCommentResponse;
 import ai.pipestream.confluence.v1.CreatePageResponse;
 import ai.pipestream.confluence.v1.CreateSmartLinkResponse;
+import ai.pipestream.confluence.v1.CreateSpacePropertyRequest;
+import ai.pipestream.confluence.v1.CreateSpacePropertyResponse;
 import ai.pipestream.confluence.v1.CreateSpaceResponse;
 import ai.pipestream.confluence.v1.CreateWhiteboardResponse;
 import ai.pipestream.confluence.v1.DeleteAttachmentRequest;
 import ai.pipestream.confluence.v1.DeleteBlogPostRequest;
+import ai.pipestream.confluence.v1.DeleteContentPropertyRequest;
 import ai.pipestream.confluence.v1.DeleteContentVersionRequest;
 import ai.pipestream.confluence.v1.DeleteDatabaseRequest;
 import ai.pipestream.confluence.v1.DeleteFolderRequest;
@@ -21,20 +29,25 @@ import ai.pipestream.confluence.v1.DeleteFooterCommentRequest;
 import ai.pipestream.confluence.v1.DeleteInlineCommentRequest;
 import ai.pipestream.confluence.v1.DeletePageRequest;
 import ai.pipestream.confluence.v1.DeleteSmartLinkRequest;
+import ai.pipestream.confluence.v1.DeleteSpacePropertyRequest;
 import ai.pipestream.confluence.v1.DeleteWhiteboardRequest;
+import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.MovePageRequest;
 import ai.pipestream.confluence.v1.PublishBlueprintDraftResponse;
 import ai.pipestream.confluence.v1.RedactBlogPostRequest;
 import ai.pipestream.confluence.v1.RedactPageRequest;
 import ai.pipestream.confluence.v1.RemoveContentStateRequest;
+import ai.pipestream.confluence.v1.RemoveLabelRequest;
 import ai.pipestream.confluence.v1.RestoreContentVersionRequest;
 import ai.pipestream.confluence.v1.SetContentStateRequest;
 import ai.pipestream.confluence.v1.UpdateAttachmentPropertiesRequest;
 import ai.pipestream.confluence.v1.UpdateBlogPostRequest;
+import ai.pipestream.confluence.v1.UpdateContentPropertyRequest;
 import ai.pipestream.confluence.v1.UpdateFooterCommentRequest;
 import ai.pipestream.confluence.v1.UpdateInlineCommentRequest;
 import ai.pipestream.confluence.v1.UpdatePageRequest;
 import ai.pipestream.confluence.v1.UpdatePageTitleRequest;
+import ai.pipestream.confluence.v1.UpdateSpacePropertyRequest;
 import ai.pipestream.confluence.v1.UpdateSpaceResponse;
 import ai.pipestream.integration.v1.CustomAction;
 import ai.pipestream.integration.v1.InvokeActionResponse;
@@ -53,8 +66,10 @@ import io.grpc.stub.ServerCallStreamObserver;
 import io.grpc.stub.StreamObserver;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -118,9 +133,48 @@ final class ConfluenceActions {
     record Written(String kind, String id, boolean deleted) {
     }
 
-    /** What a changing rpc wrote, read from its request and its response. */
+    /** What a changing rpc wrote, read from its request, its response and what was read before it ran. */
     private interface Writes {
-        List<Written> of(Message request, Message response);
+        List<Written> of(Message request, Message response, Named named);
+    }
+
+    /** What the connector reads from Confluence before an rpc of the write table runs. */
+    interface Lookup {
+
+        /**
+         * The kind of a content item.
+         *
+         * @param contentId the item's id
+         * @return the kind, one Fetch reads by id
+         * @throws InterruptedException when the calling thread is interrupted
+         * @throws io.grpc.StatusRuntimeException NOT_FOUND for an id Confluence does not
+         *         know, FAILED_PRECONDITION for a kind Fetch does not read by id
+         */
+        String contentKind(String contentId) throws InterruptedException;
+
+        /**
+         * The id of the label of a name on a page or blog post.
+         *
+         * @param ownerKind {@code page} or {@code blog_post}
+         * @param contentId the item's id
+         * @param name the label's name
+         * @return the label's id; empty when the item has no label of that name
+         * @throws InterruptedException when the calling thread is interrupted
+         */
+        String labelId(String ownerKind, String contentId, String name) throws InterruptedException;
+    }
+
+    /**
+     * What the request of an rpc names, as read before the rpc ran.
+     *
+     * @param contentKind the kind of the content item the request names by id alone; empty when it names none
+     * @param labelId the id of the label the request names by its name; empty when it names none
+     *        or the item has no such label
+     */
+    record Named(String contentKind, String labelId) {
+
+        /** A request whose entities the write table names without a read. */
+        static final Named NOTHING = new Named("", "");
     }
 
     /**
@@ -150,7 +204,8 @@ final class ConfluenceActions {
             "DeleteContentTemplate", "CreateUserProperty", "UpdateUserProperty", "DeleteUserProperty",
             "SetAuditRetentionPeriod", "CreateAuditRecord", "SelectLookAndFeel", "UpdateCustomLookAndFeel",
             "ResetCustomLookAndFeel", "SetSpaceTheme", "ResetSpaceTheme", "UpdateSpaceSettings",
-            "CreateRelation", "DeleteRelation");
+            "CreateRelation", "DeleteRelation", "AddSpaceLabels", "RemoveSpaceLabel", "SetAppProperty",
+            "DeleteAppProperty");
 
     private static final Map<String, MethodDescriptor<?, ?>> METHODS = methods();
 
@@ -195,7 +250,7 @@ final class ConfluenceActions {
         created(writes, "CreateBlogPost", "blog_post", CreateBlogPostResponse.class, r -> r.getBlogPost().getId());
         created(writes, "CreateFooterComment", "comment", CreateFooterCommentResponse.class,
                 r -> r.getComment().getId());
-        writes.put("CreateInlineComment", (asked, answered) -> {
+        writes.put("CreateInlineComment", (asked, answered, named) -> {
             CreateInlineCommentRequest request = (CreateInlineCommentRequest) asked;
             List<Written> written = new ArrayList<>();
             written.add(new Written("comment", ((CreateInlineCommentResponse) answered).getComment().getId(), false));
@@ -240,6 +295,45 @@ final class ConfluenceActions {
         // The delete of an old version gives the versions after it, the current one too, another number.
         named(writes, "DeleteContentVersion", CONTENT, DeleteContentVersionRequest.class,
                 DeleteContentVersionRequest::getContentId, false);
+        writes.put("AddLabels", (asked, answered, named) -> {
+            AddLabelsRequest request = (AddLabelsRequest) asked;
+            Set<String> names = new HashSet<>();
+            request.getLabelsList().forEach(label -> names.add(label.getName()));
+            List<Written> written = new ArrayList<>();
+            // Confluence answers every label of the item: the ones the request names are the ones written.
+            for (Label label : ((AddLabelsResponse) answered).getLabelsList()) {
+                if (names.contains(label.getName())) {
+                    written.add(new Written("label", ConfluenceEntities.labelId(named.contentKind(),
+                            request.getContentId(), label.getId()), false));
+                }
+            }
+            return List.copyOf(written);
+        });
+        writes.put("RemoveLabel", (asked, answered, named) -> named.labelId().isEmpty() ? List.of()
+                : List.of(new Written("label", ConfluenceEntities.labelId(named.contentKind(),
+                        ((RemoveLabelRequest) asked).getContentId(), named.labelId()), true)));
+        writes.put("CreateContentProperty", (asked, answered, named) -> List.of(new Written("content_property",
+                ConfluenceEntities.propertyId(named.contentKind(),
+                        ((CreateContentPropertyRequest) asked).getContent().getId(),
+                        ((CreateContentPropertyResponse) answered).getProperty().getId()), false)));
+        writes.put("UpdateContentProperty", (asked, answered, named) -> {
+            UpdateContentPropertyRequest request = (UpdateContentPropertyRequest) asked;
+            return List.of(new Written("content_property", ConfluenceEntities.propertyId(named.contentKind(),
+                    request.getContent().getId(), request.getPropertyId()), false));
+        });
+        writes.put("DeleteContentProperty", (asked, answered, named) -> {
+            DeleteContentPropertyRequest request = (DeleteContentPropertyRequest) asked;
+            return List.of(new Written("content_property", ConfluenceEntities.propertyId(named.contentKind(),
+                    request.getContent().getId(), request.getPropertyId()), true));
+        });
+        writes.put("CreateSpaceProperty", (asked, answered, named) -> List.of(new Written("space_property",
+                ConfluenceEntities.propertyId(ConfluenceKinds.SPACE,
+                        ((CreateSpacePropertyRequest) asked).getSpaceId(),
+                        ((CreateSpacePropertyResponse) answered).getProperty().getId()), false)));
+        named(writes, "UpdateSpaceProperty", "space_property", UpdateSpacePropertyRequest.class,
+                r -> ConfluenceEntities.propertyId(ConfluenceKinds.SPACE, r.getSpaceId(), r.getPropertyId()), false);
+        named(writes, "DeleteSpaceProperty", "space_property", DeleteSpacePropertyRequest.class,
+                r -> ConfluenceEntities.propertyId(ConfluenceKinds.SPACE, r.getSpaceId(), r.getPropertyId()), true);
         named(writes, "DeletePage", "page", DeletePageRequest.class, DeletePageRequest::getId, true);
         named(writes, "DeleteBlogPost", "blog_post", DeleteBlogPostRequest.class, DeleteBlogPostRequest::getId,
                 true);
@@ -261,13 +355,15 @@ final class ConfluenceActions {
     /** An rpc whose response holds the entity it created or changed. */
     private static <R extends Message> void created(Map<String, Writes> writes, String rpc, String kind,
             Class<R> response, Function<R, String> id) {
-        writes.put(rpc, (asked, answered) -> List.of(new Written(kind, id.apply(response.cast(answered)), false)));
+        writes.put(rpc,
+                (asked, answered, named) -> List.of(new Written(kind, id.apply(response.cast(answered)), false)));
     }
 
     /** An rpc whose request names the entity it changes or deletes. */
     private static <Q extends Message> void named(Map<String, Writes> writes, String rpc, String kind,
             Class<Q> request, Function<Q, String> id, boolean deleted) {
-        writes.put(rpc, (asked, answered) -> List.of(new Written(kind, id.apply(request.cast(asked)), deleted)));
+        writes.put(rpc,
+                (asked, answered, named) -> List.of(new Written(kind, id.apply(request.cast(asked)), deleted)));
     }
 
     /**
@@ -421,12 +517,12 @@ final class ConfluenceActions {
      * @param vendor the {@code ConfluenceService} of the connection's site
      * @param method the rpc of the action
      * @param request the rpc's request, from {@link #request}
-     * @param contentKind the kind of the item {@link #contentId} names; null when it names none
+     * @param named what the request names, from {@link #named}
      * @return the rpc's response as the action's result frame, and the entities the rpc wrote
      * @throws io.grpc.StatusRuntimeException when the rpc fails, with the status of {@link ConnectorErrors}
      */
     static Outcome change(ServerServiceDefinition vendor, MethodDescriptor<?, ?> method, Message request,
-            String contentKind) {
+            Named named) {
         List<InvokeActionResponse> frames = new ArrayList<>();
         AtomicReference<Throwable> failed = new AtomicReference<>();
         invoke(vendor, method, request, new StreamObserver<>() {
@@ -464,24 +560,66 @@ final class ConfluenceActions {
             throw new IllegalStateException(e);
         }
         List<Written> written = new ArrayList<>();
-        for (Written entity : writes.of(request, response)) {
-            written.add(entity.kind().equals(CONTENT) ? new Written(contentKind, entity.id(), entity.deleted())
-                    : entity);
+        for (Written entity : writes.of(request, response, named)) {
+            written.add(entity.kind().equals(CONTENT)
+                    ? new Written(named.contentKind(), entity.id(), entity.deleted()) : entity);
         }
         return new Outcome(frames.getFirst(), List.copyOf(written));
     }
 
     /**
-     * The content item an rpc changes when its request names the item by id
-     * alone, of whatever kind.
+     * Reads what the request of a changing rpc names and the write table
+     * needs, before the rpc runs: nothing is written that no receipt could
+     * name.
      *
      * @param method the rpc of the action
      * @param request the rpc's request, from {@link #request}
-     * @return the item's id; null for an rpc whose entities' kinds the write table names
+     * @param lookup the reads of the connection's site
+     * @return what the request names; {@link Named#NOTHING} for an rpc the table names without a read
+     * @throws InterruptedException when the calling thread is interrupted
+     * @throws io.grpc.StatusRuntimeException NOT_FOUND for a content item
+     *         Confluence does not know; FAILED_PRECONDITION for an item
+     *         Fetch does not read by id, and for a label or a property of an
+     *         item whose labels and properties no pass reads
      */
-    static String contentId(MethodDescriptor<?, ?> method, Message request) {
+    static Named named(MethodDescriptor<?, ?> method, Message request, Lookup lookup) throws InterruptedException {
         String rpc = method.getBareMethodName();
-        return BY_CONTENT_ID.contains(rpc) ? WRITES.get(rpc).of(request, null).getFirst().id() : null;
+        if (BY_CONTENT_ID.contains(rpc)) {
+            return new Named(lookup.contentKind(
+                    WRITES.get(rpc).of(request, null, Named.NOTHING).getFirst().id()), "");
+        }
+        return switch (request) {
+            case AddLabelsRequest add -> new Named(carrier(rpc, lookup.contentKind(add.getContentId())), "");
+            case RemoveLabelRequest remove -> {
+                String kind = carrier(rpc, lookup.contentKind(remove.getContentId()));
+                yield new Named(kind, lookup.labelId(kind, remove.getContentId(), remove.getName()));
+            }
+            case CreateContentPropertyRequest create -> new Named(carrier(rpc, create.getContent()), "");
+            case UpdateContentPropertyRequest update -> new Named(carrier(rpc, update.getContent()), "");
+            case DeleteContentPropertyRequest delete -> new Named(carrier(rpc, delete.getContent()), "");
+            default -> Named.NOTHING;
+        };
+    }
+
+    /** The kind of the item a property rpc names; empty for a request that names no type, which the rpc refuses. */
+    private static String carrier(String rpc, ContentRef content) {
+        return switch (content.getType()) {
+            case CONTENT_TYPE_UNSPECIFIED, UNRECOGNIZED -> "";
+            case CONTENT_TYPE_PAGE -> "page";
+            case CONTENT_TYPE_BLOG_POST -> "blog_post";
+            default -> carrier(rpc, content.getType().name().substring("CONTENT_TYPE_".length())
+                    .toLowerCase(Locale.ROOT));
+        };
+    }
+
+    /** A page or a blog post: the items whose labels and properties a pass reads. */
+    private static String carrier(String rpc, String kind) {
+        if (!kind.equals("page") && !kind.equals("blog_post")) {
+            throw Status.FAILED_PRECONDITION.withDescription("the " + id(rpc) + " action names an item of kind "
+                    + kind + ": a pass of this connector reads the labels and properties of pages and blog"
+                    + " posts only, so the action could send no receipt").asRuntimeException();
+        }
+        return kind;
     }
 
     /**

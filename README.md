@@ -422,7 +422,7 @@ a `ConnectionContext` with the site's `ConnectorSettings` and
 | `Fetch` | One entity by id, read the way a pass reads it, then the bytes of an attachment when asked for. See below. |
 | `Write` | Creates, changes and deletes pages, blog posts, comments and attachments, and creates and deletes whiteboards, databases, folders and Smart Links, through the calls `ConfluenceService` makes. See below. |
 | `WatchChanges` | Passes of `Extract` on a timer and, when the connection names the Forge app's event queue, the changes its events stand for, removed from the queue once the caller acknowledges their frames. See below. |
-| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 52 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
+| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 64 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
 
 A failed call ends with the status the connector's own service would answer,
 with the contract's `google.rpc.ErrorInfo` reason where it names one:
@@ -464,7 +464,12 @@ revision than the full envelope of the same state.
   `space_role_assignment`) and `user`, `group`, `group_member`. These
   declare `ACTION_EXTRACT` in `Describe`; any other kind in `kinds` is
   `INVALID_ARGUMENT`.
-- Entity: the native id is the record's `entity_id` in `Sync`, the payload
+- Entity: the native id is the record's `entity_id` in `Sync`, except that
+  a property's id follows what it is a property of
+  (`page:<id>/property/<id>`, `blogpost:<id>/property/<id>`,
+  `space:<id>/property/<id>`), as a label's does
+  (`page:<id>/label/<id>`): Confluence reads a property through its
+  owner alone. The payload
   is the record's own message, the scope is the space, `parents` names what
   the record hangs on (parent content, the page of a comment, the database
   of an entry, the space otherwise). An attachment carries `Content` with its download URL as
@@ -493,10 +498,14 @@ revision than the full envelope of the same state.
 ### Fetch
 
 - Kinds: `space`, `page`, `blog_post`, `comment`, `attachment`,
-  `whiteboard`, `database`, `folder` and `smart_link`, which declare
-  `ACTION_FETCH` in `Describe`. Any other kind is `INVALID_ARGUMENT`: what
-  hangs on a content item (labels, properties, database records), the
-  access controls and the principals are read by a pass.
+  `whiteboard`, `database`, `folder`, `smart_link`, `label`,
+  `content_property` and `space_property`, which declare
+  `ACTION_FETCH` in `Describe`. Any other kind is `INVALID_ARGUMENT`:
+  database records, the access controls and the principals are read by a
+  pass. A label and a content property are read through the page or blog
+  post their native id names, a space property through its space; a native
+  id that names no owner, or an owner of another kind, is
+  `INVALID_ARGUMENT`.
 - Entity: the envelope a pass sends for the same state of the site, so the
   platform's fingerprint of it is the same and its ledger takes it as a
   replay. A comment is read as a footer comment and, when Confluence does
@@ -647,7 +656,7 @@ revision than the full envelope of the same state.
 ### InvokeAction
 
 - Actions: `Describe` declares one custom action for each rpc of
-  `ConfluenceService` that reads Confluence, 107 of them, and for 52 of the
+  `ConfluenceService` that reads Confluence, 107 of them, and for 64 of the
   96 rpcs that change it (`mutating` is true for those; the list is below).
   The id is the rpc's name in snake case (`GetPage` is `get_page`), and
   `request_type` and `response_type` are the rpc's own messages. A rpc that
@@ -671,7 +680,8 @@ revision than the full envelope of the same state.
   with `UPSTREAM_UNAUTHENTICATED` where the rpc answers
   `PERMISSION_DENIED`, and a 429 carries `RATE_LIMITED`.
 - App properties: Confluence serves them to an app only.
-  `list_app_properties` and `get_app_property` go through the `app-api` web
+  `list_app_properties`, `get_app_property`, `set_app_property` and
+  `delete_app_property` go through the `app-api` web
   trigger of the Forge app the connection names in
   `ConnectorSettings.forge_app_url` and `ConnectorSecrets.forge_app_secret`
   (`https`, plain `http` to the local host only; a URL without a secret is
@@ -687,7 +697,7 @@ revision than the full envelope of the same state.
   served yet; then a receipt with a warning and no revision). The receipt
   of a delete has no revision. A rpc that fails sends no frame. No `change`
   frame is sent.
-- With a receipt, 34 actions: the creates of a page, a blog post, a footer
+- With a receipt, 42 actions: the creates of a page, a blog post, a footer
   and an inline comment, a database, a folder, a whiteboard, a Smart Link
   and a space; `copy_page` and `publish_blueprint_draft` (the page made);
   `update_page`, `update_page_title`, `move_page`, `redact_page`,
@@ -703,25 +713,36 @@ revision than the full envelope of the same state.
   by id alone: the action
   asks Confluence for the item's kind before it runs the rpc, and is
   `NOT_FOUND` for an id Confluence does not know and `FAILED_PRECONDITION`
-  for a kind `Fetch` does not read by id (custom content). What `copy_page`
+  for a kind `Fetch` does not read by id (custom content). `add_labels`
+  sends the receipt of each label the request named, `remove_label` the
+  receipt of the label it removed (its id is read by name before the rpc;
+  a name the item does not carry runs the rpc and sends no receipt), and
+  the creates, updates and deletes of a content property and of a space
+  property the receipt of the property. A pass reads the labels and
+  properties of pages and blog posts only, so a label or content property
+  action that names an item of another kind is `FAILED_PRECONDITION`
+  and Confluence is not written. What `copy_page`
   copies along with the page (attachments, labels, properties) has no
   receipt.
-- With a result and no receipt, 18 actions that write nothing an entity of
+- With a result and no receipt, 22 actions that write nothing an entity of
   the connector carries: `add_watcher`, `remove_watcher`, the creates,
   updates and deletes of a content template and of a user property,
   `set_audit_retention_period`, `create_audit_record`,
   `select_look_and_feel`, `update_custom_look_and_feel`,
   `reset_custom_look_and_feel`, `set_space_theme`, `reset_space_theme`,
-  `update_space_settings`, `create_relation` and `delete_relation`.
+  `update_space_settings`, `create_relation`, `delete_relation`,
+  `add_space_labels`, `remove_space_label` (a pass reads no label of a
+  space), `set_app_property` and `delete_app_property` (no pass reads an
+  app property).
 - `idempotency_key` of an action that changes Confluence: a second call of
   the same connection with the same key and the same request runs nothing
   and answers the frames of the first, its receipt with `replayed` set;
   another action or request under the key is `INVALID_ARGUMENT`. A call
   that failed keeps no key. The keys are held in memory, 10,000 of them,
   and are lost at a restart. An action that reads does not read the key.
-- Not there yet: 44 rpcs that change Confluence are not declared, so they
-  run through `ConfluenceService` alone. The writes of labels, content,
-  space and app properties, custom content, tasks, content restrictions
+- Not there yet: 32 rpcs that change Confluence are not declared, so they
+  run through `ConfluenceService` alone. The writes of custom content,
+  tasks, content restrictions
   and their state, classification levels, space permissions, space roles
   and their assignments, and groups and their members wait for a read by
   id of what they write. `copy_page_hierarchy`,
