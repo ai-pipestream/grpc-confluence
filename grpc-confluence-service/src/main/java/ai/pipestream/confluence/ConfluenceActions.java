@@ -14,6 +14,7 @@ import ai.pipestream.confluence.v1.CreateSpaceResponse;
 import ai.pipestream.confluence.v1.CreateWhiteboardResponse;
 import ai.pipestream.confluence.v1.DeleteAttachmentRequest;
 import ai.pipestream.confluence.v1.DeleteBlogPostRequest;
+import ai.pipestream.confluence.v1.DeleteContentVersionRequest;
 import ai.pipestream.confluence.v1.DeleteDatabaseRequest;
 import ai.pipestream.confluence.v1.DeleteFolderRequest;
 import ai.pipestream.confluence.v1.DeleteFooterCommentRequest;
@@ -138,7 +139,7 @@ final class ConfluenceActions {
 
     /** The rpcs of the write table that name the content item they change by id alone, of whatever kind. */
     private static final Set<String> BY_CONTENT_ID = Set.of("SetContentState", "RemoveContentState",
-            "RestoreContentVersion");
+            "RestoreContentVersion", "DeleteContentVersion");
 
     /**
      * The changing rpcs that write nothing the connector has a kind for and
@@ -149,7 +150,7 @@ final class ConfluenceActions {
             "DeleteContentTemplate", "CreateUserProperty", "UpdateUserProperty", "DeleteUserProperty",
             "SetAuditRetentionPeriod", "CreateAuditRecord", "SelectLookAndFeel", "UpdateCustomLookAndFeel",
             "ResetCustomLookAndFeel", "SetSpaceTheme", "ResetSpaceTheme", "UpdateSpaceSettings",
-            "DeleteContentVersion", "CreateRelation", "DeleteRelation");
+            "CreateRelation", "DeleteRelation");
 
     private static final Map<String, MethodDescriptor<?, ?>> METHODS = methods();
 
@@ -236,6 +237,9 @@ final class ConfluenceActions {
                 RemoveContentStateRequest::getContentId, false);
         named(writes, "RestoreContentVersion", CONTENT, RestoreContentVersionRequest.class,
                 RestoreContentVersionRequest::getContentId, false);
+        // The delete of an old version gives the versions after it, the current one too, another number.
+        named(writes, "DeleteContentVersion", CONTENT, DeleteContentVersionRequest.class,
+                DeleteContentVersionRequest::getContentId, false);
         named(writes, "DeletePage", "page", DeletePageRequest.class, DeletePageRequest::getId, true);
         named(writes, "DeleteBlogPost", "blog_post", DeleteBlogPostRequest.class, DeleteBlogPostRequest::getId,
                 true);

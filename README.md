@@ -687,7 +687,7 @@ revision than the full envelope of the same state.
   served yet; then a receipt with a warning and no revision). The receipt
   of a delete has no revision. A rpc that fails sends no frame. No `change`
   frame is sent.
-- With a receipt, 33 actions: the creates of a page, a blog post, a footer
+- With a receipt, 34 actions: the creates of a page, a blog post, a footer
   and an inline comment, a database, a folder, a whiteboard, a Smart Link
   and a space; `copy_page` and `publish_blueprint_draft` (the page made);
   `update_page`, `update_page_title`, `move_page`, `redact_page`,
@@ -697,21 +697,22 @@ revision than the full envelope of the same state.
   inline comment, a database, a folder, a whiteboard, a Smart Link and an
   attachment. `create_inline_comment` on a selection sends a second
   receipt, for the page or blog post it marks: Confluence changes that
-  entity too. `set_content_state`, `remove_content_state` and
-  `restore_content_version` name a content item by id alone: the action
+  entity too. `set_content_state`, `remove_content_state`,
+  `restore_content_version` and `delete_content_version` (the delete of an
+  old version gives the item another version number) name a content item
+  by id alone: the action
   asks Confluence for the item's kind before it runs the rpc, and is
   `NOT_FOUND` for an id Confluence does not know and `FAILED_PRECONDITION`
   for a kind `Fetch` does not read by id (custom content). What `copy_page`
   copies along with the page (attachments, labels, properties) has no
   receipt.
-- With a result and no receipt, 19 actions that write nothing an entity of
+- With a result and no receipt, 18 actions that write nothing an entity of
   the connector carries: `add_watcher`, `remove_watcher`, the creates,
   updates and deletes of a content template and of a user property,
   `set_audit_retention_period`, `create_audit_record`,
   `select_look_and_feel`, `update_custom_look_and_feel`,
   `reset_custom_look_and_feel`, `set_space_theme`, `reset_space_theme`,
-  `update_space_settings`, `delete_content_version` (an old version; the
-  item stays as it is), `create_relation` and `delete_relation`.
+  `update_space_settings`, `create_relation` and `delete_relation`.
 - `idempotency_key` of an action that changes Confluence: a second call of
   the same connection with the same key and the same request runs nothing
   and answers the frames of the first, its receipt with `replayed` set;

@@ -137,8 +137,9 @@ on the test site and both receive its events, so run one change run at a time.
   DELETE again up to four times on that answer, and a 409 for a stale
   version number is not sent again; an inline comment on a selection
   changes the page it marks (the page has another revision after it), and
-  the comment's delete left the page as it was; `Fetch` serves a draft page
-  by id; Confluence
+  the comment's delete left the page as it was; the delete of an old
+  version gives the page another version number, so its action sends the
+  page's receipt; `Fetch` serves a draft page by id; Confluence
   Cloud answers 501 (`UNIMPLEMENTED`) for the lists of favourite relations
   and serves a single one; a draft page made through v2 publishes through
   both blueprint routes; the bulk conversion read takes `ids` once for each

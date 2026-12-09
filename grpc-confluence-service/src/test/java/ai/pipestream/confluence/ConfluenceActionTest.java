@@ -10,6 +10,8 @@ import ai.pipestream.confluence.v1.CreatePageRequest;
 import ai.pipestream.confluence.v1.CreatePageResponse;
 import ai.pipestream.confluence.v1.DeleteContentTemplateRequest;
 import ai.pipestream.confluence.v1.DeleteContentTemplateResponse;
+import ai.pipestream.confluence.v1.DeleteContentVersionRequest;
+import ai.pipestream.confluence.v1.DeleteContentVersionResponse;
 import ai.pipestream.confluence.v1.DeletePageRequest;
 import ai.pipestream.confluence.v1.DeletePageResponse;
 import ai.pipestream.confluence.v1.GetAppPropertyRequest;
@@ -120,8 +122,8 @@ class ConfluenceActionTest {
         }
         assertThat(reading).hasSize(107);
         // A changing rpc is an action once what it writes is known: one entity Fetch reads, or none.
-        assertThat(ConfluenceActions.receipted()).hasSize(33).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
-        assertThat(ConfluenceActions.NO_ENTITY).hasSize(19);
+        assertThat(ConfluenceActions.receipted()).hasSize(34).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
+        assertThat(ConfluenceActions.NO_ENTITY).hasSize(18);
         Set<String> known = new TreeSet<>(ConfluenceActions.receipted());
         known.addAll(ConfluenceActions.NO_ENTITY);
         assertThat(changing).isEqualTo(known);
@@ -331,6 +333,15 @@ class ConfluenceActionTest {
         assertThat(frames.get(0).getResult().is(SetContentStateResponse.class)).isTrue();
         assertThat(frames.get(1).getReceipt().getEntity()).isEqualTo(ref("page", "200"));
         assertThat(frames.get(1).getReceipt().getRevisionId()).isEqualTo(fetch("page", "200").getRevisionId());
+
+        // The delete of an old version leaves the item, with another version number: a receipt with a revision.
+        fake.stub("DELETE", "/wiki/rest/api/content/200/version/1", 204, "");
+        List<InvokeActionResponse> pruned = invoke("delete_content_version", DeleteContentVersionRequest.newBuilder()
+                .setContentId("200").setVersionNumber(1).build());
+        assertThat(pruned).hasSize(2);
+        assertThat(pruned.get(0).getResult().is(DeleteContentVersionResponse.class)).isTrue();
+        assertThat(pruned.get(1).getReceipt().getEntity()).isEqualTo(ref("page", "200"));
+        assertThat(pruned.get(1).getReceipt().getRevisionId()).isEqualTo(fetch("page", "200").getRevisionId());
 
         // A kind that is not read by id, and an id Confluence does not know: refused before anything is written.
         assertThat(code(() -> invoke("set_content_state", SetContentStateRequest.newBuilder().setContentId("77")

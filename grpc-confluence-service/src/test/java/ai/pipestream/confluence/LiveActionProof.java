@@ -394,7 +394,7 @@ final class LiveActionProof {
                             : !again.getReplayed() ? "NOT_REPLAYED"
                             : !again.getRevisionId().equals(once.receipt().getRevisionId()) ? "OTHER_REVISION" : OK);
 
-            // Versions of that page: a restore changes the page, the delete of an old version does not.
+            // Versions of that page: a restore changes the page, and so does the delete of an old version.
             written("update_page_title gives the keyed page a second version", act("update_page_title",
                     UpdatePageTitleRequest.newBuilder().setId(keyedId).setTitle(run + " keyed v2").build(), ""),
                     keyedPage);
@@ -405,9 +405,12 @@ final class LiveActionProof {
                     keyedPage);
             notes.add("a version restore " + (unrestored.equals(revisions.get(keyedPage)) ? "left" : "changed")
                     + " the page's revision");
-            outcomes.put("delete_content_version answers its result and no receipt",
-                    resultOnly(act("delete_content_version", DeleteContentVersionRequest.newBuilder()
-                            .setContentId(keyedId).setVersionNumber(2).build(), "")));
+            String unpruned = revisions.get(keyedPage);
+            written("delete_content_version deletes version 2 and sends the page's receipt",
+                    act("delete_content_version", DeleteContentVersionRequest.newBuilder()
+                            .setContentId(keyedId).setVersionNumber(2).build(), ""), keyedPage);
+            notes.add("the delete of an old version " + (unpruned.equals(revisions.get(keyedPage)) ? "left"
+                    : "changed") + " the page's revision");
         }
 
         // Content states: each changes the page, so each sends the page's receipt.
