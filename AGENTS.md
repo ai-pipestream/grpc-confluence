@@ -13,8 +13,9 @@ change stream (`ConfluenceChangeService` and the `grpc-confluence-forge`
 app). It also serves the first calls of the connector platform's
 `ai.pipestream.integration.v1.ConnectorService` (`Describe`, `Probe`,
 `Discover`, `Extract`, `Fetch`, `Write`, `WatchChanges`, and `InvokeAction`
-for the rpcs of `ConfluenceService` that read); the rpcs that change
-Confluence are not custom actions yet (issue #20).
+for the rpcs of `ConfluenceService` that read and for 46 of the 96 that
+change Confluence); the other 50 are not custom actions yet (issue #20;
+the README's InvokeAction section lists them).
 
 ## Build
 
@@ -34,7 +35,7 @@ build. Do not change how tests are run.
 | Module | What |
 |---|---|
 | `grpc-confluence-api` | `ai.pipestream.confluence.v1`. `confluence_service.proto` is the service; `write.proto` the write messages; `adf.proto` the typed ADF document model; `property.proto` typed property values (no `Struct`); `permission.proto`, `access.proto` (ACL records); `change_feed.proto` and `events.proto` (the change stream); `connector.proto` (the settings, secrets and action options the connector platform carries for this connector). |
-| `grpc-confluence-service` | The process (port 9095). `ConfluenceGrpcService` (rpc handlers), `ConfluenceClient` (REST, retries), `ConfluenceRoutes`, `ConfluenceMapper` (JSON to proto), `ConfluenceWriter` and `AdfCodec` (proto to JSON), `ConfluenceValidator`, `ConfluenceCrawler` (`Sync`), the change sinks (`SyncTableChangeSink`, `KafkaChangeSink`, `OutputChangeSink`, `OkfChangeSink`), `ConfluenceChangeGrpcService`, `ForgeEventQueue`, `ContentInventory` (deletes by absence), `ConfluenceConnectorGrpcService` (the platform's `ConnectorService`), `ConfluenceKinds` (what `Describe` answers: a new `ConfluenceEntity` variant needs a role there), `ConfluenceExtract` (one `Extract` pass over the crawler), `ConfluenceFetch` (one entity by id through the crawler's `readOne`), `ConfluenceWriteStream` (the frames of one `Write` call: uploads, dependencies, how many writes run at a time), `ConfluenceWrite` (one write: its checks, the `ConfluenceWriter` calls it makes and its receipt), `WriteDedupe` (idempotency keys, in memory), `ConfluenceWatch` (one `WatchChanges` call: its passes, the events of the connection's Forge queue and their acks), `EventResolver` (what is read again for one Forge event; `ConfluenceChangeGrpcService` and `ConfluenceWatch` both call it), `ConfluenceActions` (the custom actions `Describe` declares and `InvokeAction` runs: each rpc of `ConfluenceService` that is in neither `GENERIC` nor `MUTATING`, so a new rpc that changes Confluence must be added to `MUTATING`), `ConnectorErrors` (the contract's error reasons) and `ConfluenceEntities` (a crawled record as the platform's `Entity`; `ChangeSink.Origin` tells it the space and owner the crawler read the record under). |
+| `grpc-confluence-service` | The process (port 9095). `ConfluenceGrpcService` (rpc handlers), `ConfluenceClient` (REST, retries), `ConfluenceRoutes`, `ConfluenceMapper` (JSON to proto), `ConfluenceWriter` and `AdfCodec` (proto to JSON), `ConfluenceValidator`, `ConfluenceCrawler` (`Sync`), the change sinks (`SyncTableChangeSink`, `KafkaChangeSink`, `OutputChangeSink`, `OkfChangeSink`), `ConfluenceChangeGrpcService`, `ForgeEventQueue`, `ContentInventory` (deletes by absence), `ConfluenceConnectorGrpcService` (the platform's `ConnectorService`), `ConfluenceKinds` (what `Describe` answers: a new `ConfluenceEntity` variant needs a role there), `ConfluenceExtract` (one `Extract` pass over the crawler), `ConfluenceFetch` (one entity by id through the crawler's `readOne`), `ConfluenceWriteStream` (the frames of one `Write` call: uploads, dependencies, how many writes run at a time), `ConfluenceWrite` (one write: its checks, the `ConfluenceWriter` calls it makes and its receipt), `WriteDedupe` (idempotency keys, in memory), `ConfluenceWatch` (one `WatchChanges` call: its passes, the events of the connection's Forge queue and their acks), `EventResolver` (what is read again for one Forge event; `ConfluenceChangeGrpcService` and `ConfluenceWatch` both call it), `ConfluenceActions` (the custom actions `Describe` declares and `InvokeAction` runs: each rpc of `ConfluenceService` that is in neither `GENERIC` nor `MUTATING`, and each rpc of `MUTATING` that is in `WRITES`, which names the entity the rpc wrote for its receipt, or in `NO_ENTITY`; a new rpc that changes Confluence must be added to `MUTATING`, and is an action once it is in one of the two), `ConnectorErrors` (the contract's error reasons) and `ConfluenceEntities` (a crawled record as the platform's `Entity`; `ChangeSink.Origin` tells it the space and owner the crawler read the record under). |
 | `grpc-confluence-forge` | Forge app with no UI: product events into Forge KVS, `event-queue` and `app-api` web triggers behind a shared-secret header. `npm test`. |
 | `grpc-confluence-output` | Store keys and OKF catalog mapping (`OkfCatalogSource`). |
 | `grpc-confluence-mcp` | `confluence_*` tools for the combined MCP server. |
@@ -72,6 +73,7 @@ build. Do not change how tests are run.
 | `ConnectorService` `Extract` and `Fetch` of a blog post, an inline comment, a folder, a whiteboard and a Smart Link the run makes and deletes | `liveWriteTest` (the second test of `ConfluenceLiveWriteIT`) | none | none; one row for each kind on stdout |
 | `ConnectorService` `Write`: `LiveWriteProof` makes, changes and deletes one entity of each written kind through the Write stream alone | `liveWriteTest` (the third test of `ConfluenceLiveWriteIT`) | `ConfluenceWriteTest` (fake server, not a replay) | none; one row for each step on stdout |
 | `ConnectorService` `WatchChanges`: `LiveWatchProof` watches the test space over two streams while it makes, changes and deletes one page through `Write` | `liveChangesTest` (the second test of `ConfluenceLiveChangeIT`, after the change steps) | `ConfluenceWatchTest`, and `LiveWatchProofTest` for the proof itself (fake server and fake queue, not a replay) | none; one row for each step on stdout |
+| `ConnectorService` `InvokeAction` of the actions that change Confluence: `LiveActionProof` makes, changes and deletes one item of each kind through the actions alone and checks each receipt against `Fetch` and one `Extract` pass | `liveWriteTest` (the fourth test of `ConfluenceLiveWriteIT`) | `ConfluenceActionTest` (fake server, not a replay) | none; one row for each step on stdout |
 | app properties | `liveAppPropertiesTest` | `ConfluenceWriteReplayTest` | `recordings/confluence-app-properties/` |
 | `ConnectorService` `InvokeAction` of the app property actions, for a connection that names the Forge app and for one that does not | `liveAppPropertiesTest` (the second test of `ConfluenceLiveAppPropertyIT`) | `ConfluenceActionTest` (fake server, not a replay) | none; one row for each step on stdout |
 | custom content | `liveWriteTest` with `CONFLUENCE_LIVE_WRITE_CUSTOM_CONTENT_TYPE` (a Forge custom content type) | `ConfluenceWriteReplayTest` | `recordings/confluence-custom-content/` |
@@ -133,7 +135,10 @@ on the test site and both receive its events, so run one change run at a time.
   content state removal, a second state change, a title update and a page
   update, each passing when sent again): `ConfluenceClient` sends a PUT or
   DELETE again up to four times on that answer, and a 409 for a stale
-  version number is not sent again; Confluence
+  version number is not sent again; an inline comment on a selection
+  changes the page it marks (the page has another revision after it), and
+  the comment's delete left the page as it was; `Fetch` serves a draft page
+  by id; Confluence
   Cloud answers 501 (`UNIMPLEMENTED`) for the lists of favourite relations
   and serves a single one; a draft page made through v2 publishes through
   both blueprint routes; the bulk conversion read takes `ids` once for each
@@ -196,6 +201,15 @@ on the test site and both receive its events, so run one change run at a time.
   which is how 401 and 429 get the contract's reasons. A rpc that changes
   Confluence must be in `MUTATING` (a test pins the set to
   `ConfluenceWriteRoutes`), or it is declared as an action that reads.
+  An action that changes Confluence sends the rpc's result and then a
+  receipt whose revision comes from a read after the rpc (`ConfluenceWrite.receiptOf`),
+  never from the rpc's response; `WRITES` must name every entity the rpc
+  wrote that `Fetch` reads by id, also one the rpc is not named for
+  (`CreateInlineComment` names the page it marks; `LiveActionProof` reads
+  every page and blog post of its run again after each action and fails on
+  one that changed with no receipt), and a rpc is in `NO_ENTITY` only when
+  nothing it writes is in an entity envelope. `ActionShadow` never makes a
+  changing call again.
   The client of a connection is set with `forgeAppOnly`: it sends app
   property calls through the Forge app the connection names and refuses
   them without one, and never takes the app of the process environment,

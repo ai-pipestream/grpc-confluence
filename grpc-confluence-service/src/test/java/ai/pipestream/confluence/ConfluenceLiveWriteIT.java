@@ -407,6 +407,70 @@ class ConfluenceLiveWriteIT {
     }
 
     /**
+     * Makes, changes and deletes one item of each kind the changing custom
+     * actions write, through the connector platform's InvokeAction alone,
+     * as {@link LiveActionProof} lists, and prints one row for each step,
+     * with outcome codes only.
+     */
+    @Test
+    void changesThroughTheCustomActionsOfTheConnectorPlatform() throws Exception {
+        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
+                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
+        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
+                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        assumeTrue(email != null && token != null,
+                "no live Confluence credentials in the environment; skipping");
+        assumeTrue("1".equals(env("CONFLUENCE_LIVE_WRITE")),
+                "CONFLUENCE_LIVE_WRITE=1 is not set; skipping the live write run");
+        String baseUrl = env(ConfluenceConnectorConfig.ENV_BASE_URL) == null ? DEFAULT_BASE_URL
+                : env(ConfluenceConnectorConfig.ENV_BASE_URL);
+        String spaceKey = env("CONFLUENCE_SPACE_KEY") == null ? DEFAULT_SPACE_KEY : env("CONFLUENCE_SPACE_KEY");
+        // Confluence caps the title of a whiteboard and of a Smart Link at 60 characters.
+        String run = "pipestream-act-"
+                + DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
+                        .format(Instant.now())
+                + "-" + UUID.randomUUID().toString().substring(0, 6);
+
+        Map<String, String> outcomes;
+        int actions;
+        List<String> notes;
+        try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
+                PlatformStack platform = PlatformStack.start(service)) {
+            String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setEmail(email).addSpaceKeys(spaceKey).build(), token).getConnectionId();
+            EntityRef space = null;
+            Iterator<DiscoverResponse> discovered = platform.connector().withDeadlineAfter(2, TimeUnit.MINUTES)
+                    .discover(DiscoverRequest.newBuilder().setConnection(platform.context(connectionId)).build());
+            while (discovered.hasNext()) {
+                Entity entity = discovered.next().getEntity();
+                if (entity.getRef().getKind().equals("space")) {
+                    space = entity.getRef();
+                }
+            }
+            assertThat(space).as("the space of the connection, from Discover").isNotNull();
+            LiveActionProof proof = new LiveActionProof(platform, connectionId, space, run);
+            outcomes = proof.run();
+            actions = proof.actions();
+            notes = proof.notes();
+        }
+        String tag = "[ConfluenceLiveWriteIT action] ";
+        outcomes.forEach((step, outcome) -> System.out.println(tag + "| ConnectorService.InvokeAction [" + step
+                + "] | " + outcome));
+        notes.forEach(note -> System.out.println(tag + "seen: " + note));
+        System.out.println(tag + actions + " actions invoked, " + outcomes.size() + " steps");
+        assumeTrue(!outcomes.getOrDefault("create_page makes a page", "").equals("FAILED_PERMISSION_DENIED"),
+                "the account may not create a page in the space; skipping");
+        Map<String, String> failed = new LinkedHashMap<>();
+        outcomes.forEach((step, outcome) -> {
+            if (!outcome.equals("OK")) {
+                failed.put(step, outcome);
+            }
+        });
+        assertThat(failed).as("steps of the live action proof that did not pass").isEmpty();
+        assertThat(outcomes).as("the steps of the proof").hasSizeGreaterThan(30);
+    }
+
+    /**
      * Makes one item of the run; a refused create is the kind's outcome,
      * with Confluence's answer on stdout.
      */

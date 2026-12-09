@@ -781,6 +781,27 @@ final class ConfluenceWrite {
         return receipt.build();
     }
 
+    /**
+     * The receipt of an entity a custom action wrote.
+     *
+     * @param kind the entity's kind, one Fetch reads by id
+     * @param id the entity's id
+     * @param deleted whether the action deleted it
+     * @param idempotencyKey the key the action ran under; empty when it had none
+     * @param log what the action did, for logs
+     * @return the receipt: with the revision a pass now sends when the
+     *         entity was created or changed and can be read back
+     * @throws InterruptedException when the calling thread is interrupted
+     */
+    WriteReceipt receiptOf(String kind, String id, boolean deleted, String idempotencyKey, String log)
+            throws InterruptedException {
+        WriteReceipt.Builder receipt = WriteReceipt.newBuilder().setIdempotencyKey(idempotencyKey);
+        if (deleted) {
+            return receipt.setEntity(ref(kind, id)).setWrittenAt(now()).setReceipt(log).build();
+        }
+        return written(receipt, kind, id, log, Given.NONE);
+    }
+
     private static WriteNote note(String field, String original, String stored, String message) {
         byte[] bytes = original.getBytes(StandardCharsets.UTF_8);
         WriteNote.Builder note = WriteNote.newBuilder()

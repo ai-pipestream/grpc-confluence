@@ -1,0 +1,781 @@
+package ai.pipestream.confluence;
+
+import ai.pipestream.confluence.v1.AddWatcherRequest;
+import ai.pipestream.confluence.v1.ContentStatus;
+import ai.pipestream.confluence.v1.CreateInlineCommentResponse;
+import ai.pipestream.confluence.v1.CreateUserPropertyRequest;
+import ai.pipestream.confluence.v1.DeleteUserPropertyRequest;
+import ai.pipestream.confluence.v1.GetUserPropertyRequest;
+import ai.pipestream.confluence.v1.GetUserPropertyResponse;
+import ai.pipestream.confluence.v1.PropertyEntry;
+import ai.pipestream.confluence.v1.PropertyObject;
+import ai.pipestream.confluence.v1.PropertyValue;
+import ai.pipestream.confluence.v1.PublishBlueprintDraftRequest;
+import ai.pipestream.confluence.v1.Space;
+import ai.pipestream.confluence.v1.UpdateInlineCommentRequest;
+import ai.pipestream.confluence.v1.UpdateUserPropertyRequest;
+import ai.pipestream.confluence.v1.Attachment;
+import ai.pipestream.confluence.v1.ConfluenceEntity;
+import ai.pipestream.confluence.v1.ContentBody;
+import ai.pipestream.confluence.v1.CopyPageDestination;
+import ai.pipestream.confluence.v1.CopyPageRequest;
+import ai.pipestream.confluence.v1.CopyPageResponse;
+import ai.pipestream.confluence.v1.CreateBlogPostRequest;
+import ai.pipestream.confluence.v1.CreateBlogPostResponse;
+import ai.pipestream.confluence.v1.CreateDatabaseRequest;
+import ai.pipestream.confluence.v1.CreateFolderRequest;
+import ai.pipestream.confluence.v1.CreateFooterCommentRequest;
+import ai.pipestream.confluence.v1.CreateFooterCommentResponse;
+import ai.pipestream.confluence.v1.CreateInlineCommentRequest;
+import ai.pipestream.confluence.v1.CreatePageRequest;
+import ai.pipestream.confluence.v1.CreatePageResponse;
+import ai.pipestream.confluence.v1.CreateSmartLinkRequest;
+import ai.pipestream.confluence.v1.CreateWhiteboardRequest;
+import ai.pipestream.confluence.v1.DeleteAttachmentRequest;
+import ai.pipestream.confluence.v1.DeleteBlogPostRequest;
+import ai.pipestream.confluence.v1.DeleteDatabaseRequest;
+import ai.pipestream.confluence.v1.DeleteFolderRequest;
+import ai.pipestream.confluence.v1.DeleteFooterCommentRequest;
+import ai.pipestream.confluence.v1.DeleteInlineCommentRequest;
+import ai.pipestream.confluence.v1.DeletePageRequest;
+import ai.pipestream.confluence.v1.DeleteSmartLinkRequest;
+import ai.pipestream.confluence.v1.DeleteWhiteboardRequest;
+import ai.pipestream.confluence.v1.InlineCommentSelection;
+import ai.pipestream.confluence.v1.MovePagePosition;
+import ai.pipestream.confluence.v1.MovePageRequest;
+import ai.pipestream.confluence.v1.RemoveWatcherRequest;
+import ai.pipestream.confluence.v1.StorageBody;
+import ai.pipestream.confluence.v1.UpdateAttachmentPropertiesRequest;
+import ai.pipestream.confluence.v1.UpdateBlogPostRequest;
+import ai.pipestream.confluence.v1.UpdateFooterCommentRequest;
+import ai.pipestream.confluence.v1.UpdatePageRequest;
+import ai.pipestream.confluence.v1.UpdatePageTitleRequest;
+import ai.pipestream.confluence.v1.UpdatePageTitleResponse;
+import ai.pipestream.confluence.v1.UploadAttachmentHeader;
+import ai.pipestream.confluence.v1.WatchTarget;
+import ai.pipestream.integration.v1.Content;
+import ai.pipestream.integration.v1.Entity;
+import ai.pipestream.integration.v1.EntityRef;
+import ai.pipestream.integration.v1.ExtractRequest;
+import ai.pipestream.integration.v1.FetchRequest;
+import ai.pipestream.integration.v1.InvokeActionRequest;
+import ai.pipestream.integration.v1.InvokeActionResponse;
+import ai.pipestream.integration.v1.WriteContentChunk;
+import ai.pipestream.integration.v1.WriteContentEnd;
+import ai.pipestream.integration.v1.WriteHeader;
+import ai.pipestream.integration.v1.WriteOperation;
+import ai.pipestream.integration.v1.WriteReceipt;
+import ai.pipestream.integration.v1.WriteRequest;
+import ai.pipestream.integration.v1.WriteResponse;
+import com.google.protobuf.Any;
+import com.google.protobuf.ByteString;
+import com.google.protobuf.Descriptors.FieldDescriptor;
+import com.google.protobuf.DynamicMessage;
+import com.google.protobuf.InvalidProtocolBufferException;
+import com.google.protobuf.Message;
+import io.grpc.StatusRuntimeException;
+
+import java.security.MessageDigest;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * The steps that prove the custom actions that change Confluence against a
+ * site: one item of each kind is made, changed and deleted through
+ * InvokeAction alone (an attachment is made through Write, which has no
+ * action), every receipt is checked against a read of the entity right
+ * after, and one pass of the space must send each written entity with the
+ * revision of its last receipt. A step never throws: its outcome is a code.
+ * The run deletes what it made.
+ */
+final class LiveActionProof {
+
+    private static final String OK = "OK";
+
+    private final PlatformStack platform;
+    private final String connectionId;
+    private final EntityRef space;
+    private final String run;
+    private final Map<String, String> outcomes = new LinkedHashMap<>();
+    /** What the run made and has not deleted, the newest first, with the request that deletes each. */
+    private final Deque<Map.Entry<EntityRef, List<Delete>>> made = new ArrayDeque<>();
+    /** The revision of the last receipt of each entity that still exists. */
+    private final Map<EntityRef, String> revisions = new LinkedHashMap<>();
+    /** The envelope Fetch sent for each of those entities when its revision was last taken. */
+    private final Map<EntityRef, Entity> envelopes = new HashMap<>();
+    /** The step that made each entity, to name it in an outcome. */
+    private final Map<EntityRef, String> roles = new HashMap<>();
+    /** The pages and blog posts that changed with no receipt naming them, by the action that ran before. */
+    private final List<String> drifted = new ArrayList<>();
+    /** The action or write that ran last and has not been checked for such changes. */
+    private String last;
+    /** What was seen that no step judges. */
+    private final List<String> notes = new ArrayList<>();
+    /** The delete of the user property the run set and has not deleted. */
+    private Delete property;
+    private int actions;
+
+    /** The frames of one action, or the code it failed with. */
+    private record Acted(List<InvokeActionResponse> frames, String failure) {
+
+        /** The receipt of the entity the action is named for; null unless a result and then receipts came. */
+        WriteReceipt receipt() {
+            return frames.size() >= 2 && frames.stream().skip(1).allMatch(InvokeActionResponse::hasReceipt)
+                    ? frames.get(1).getReceipt() : null;
+        }
+
+        /** The receipts after the first: what the action wrote besides. */
+        List<WriteReceipt> others() {
+            return receipt() == null ? List.of()
+                    : frames.stream().skip(2).map(InvokeActionResponse::getReceipt).toList();
+        }
+
+        <R extends Message> R result(Class<R> type) {
+            try {
+                return frames.isEmpty() || !frames.getFirst().hasResult() ? null
+                        : frames.getFirst().getResult().unpack(type);
+            } catch (InvalidProtocolBufferException e) {
+                return null;
+            }
+        }
+    }
+
+    /**
+     * Creates the proof.
+     *
+     * @param platform the platform the connector is registered in
+     * @param connectionId the connection to act through
+     * @param space the space the run stays in
+     * @param run the prefix of every title the run makes; at most 40 characters
+     */
+    LiveActionProof(PlatformStack platform, String connectionId, EntityRef space, String run) {
+        this.platform = platform;
+        this.connectionId = connectionId;
+        this.space = space;
+        this.run = run;
+    }
+
+    /**
+     * Runs every step and deletes what the run made.
+     *
+     * @return the outcome of each step, by its label
+     */
+    Map<String, String> run() {
+        try {
+            steps();
+        } catch (Exception e) {
+            outcomes.put("the run", "ABORTED_" + (e instanceof StatusRuntimeException status
+                    ? status.getStatus().getCode().name() : e.getClass().getSimpleName()));
+        } finally {
+            cleanUp();
+        }
+        return outcomes;
+    }
+
+    /**
+     * How many actions the run invoked.
+     *
+     * @return the count
+     */
+    int actions() {
+        return actions;
+    }
+
+    /**
+     * What the run saw that no step judges.
+     *
+     * @return the notes, in the order they were made
+     */
+    List<String> notes() {
+        return notes;
+    }
+
+    private void steps() throws Exception {
+        String spaceId = space.getNativeId();
+
+        // Pages: create, rename, rewrite, move, copy.
+        Acted created = act("create_page", CreatePageRequest.newBuilder().setSpaceId(spaceId)
+                .setTitle(run + " page").setBody(storage("<p>Made by " + run + " inlinetarget</p>")).build(), "");
+        EntityRef page = written("create_page makes a page", created, null);
+        if (page == null) {
+            return;
+        }
+        String pageId = page.getNativeId();
+        remember(page, del("delete_page", DeletePageRequest.newBuilder().setId(pageId).build()),
+                del("delete_page", DeletePageRequest.newBuilder().setId(pageId).setPurge(true).build()));
+        String first = revisions.get(page);
+
+        Acted renamed = act("update_page_title", UpdatePageTitleRequest.newBuilder().setId(pageId)
+                .setTitle(run + " page v2").build(), "");
+        written("update_page_title renames the page", renamed, page);
+        another("update_page_title renames the page", first, page);
+        UpdatePageTitleResponse renamedPage = renamed.result(UpdatePageTitleResponse.class);
+        int version = renamedPage == null ? 0 : renamedPage.getPage().getVersion().getNumber();
+        String second = revisions.get(page);
+        written("update_page rewrites the body with the version the last answer named",
+                act("update_page", UpdatePageRequest.newBuilder().setId(pageId).setTitle(run + " page v2")
+                        .setBody(storage("<p>Rewritten by " + run + " inlinetarget</p>"))
+                        .setExpectedVersion(version).build(), ""), page);
+        another("update_page rewrites the body with the version the last answer named", second, page);
+
+        EntityRef parent = written("create_page makes a second page", act("create_page",
+                CreatePageRequest.newBuilder().setSpaceId(spaceId).setTitle(run + " parent")
+                        .setBody(storage("<p>parent</p>")).build(), ""), null);
+        if (parent != null) {
+            String parentId = parent.getNativeId();
+            // Deleted last: the pages under it go first.
+            made.addLast(Map.entry(parent, List.of(
+                    del("delete_page", DeletePageRequest.newBuilder().setId(parentId).build()),
+                    del("delete_page", DeletePageRequest.newBuilder().setId(parentId).setPurge(true).build()))));
+            String moved = "move_page puts the first page under the second";
+            written(moved, act("move_page", MovePageRequest.newBuilder().setPageId(pageId)
+                    .setPosition(MovePagePosition.MOVE_PAGE_POSITION_APPEND).setTargetId(parentId).build(), ""),
+                    page);
+            if (OK.equals(outcomes.get(moved)) && !read(page).getParentsList().contains(parent)) {
+                outcomes.put(moved, "PARENT");
+            }
+            Acted copied = act("copy_page", CopyPageRequest.newBuilder().setId(pageId)
+                    .setDestination(CopyPageDestination.newBuilder().setParentPageId(parentId))
+                    .setPageTitle(run + " copy").build(), "");
+            EntityRef copy = written("copy_page copies the first page under the second", copied, null);
+            if (copy != null) {
+                String copyId = copy.getNativeId();
+                remember(copy, del("delete_page", DeletePageRequest.newBuilder().setId(copyId).build()),
+                        del("delete_page", DeletePageRequest.newBuilder().setId(copyId).setPurge(true).build()));
+                if (copyId.equals(pageId) || copied.result(CopyPageResponse.class) == null) {
+                    outcomes.put("copy_page copies the first page under the second", "NOT_A_COPY");
+                }
+            }
+        }
+
+        // Comments.
+        Acted footerMade = act("create_footer_comment", CreateFooterCommentRequest.newBuilder().setPageId(pageId)
+                .setBody(storage("<p>footer " + run + "</p>")).build(), "");
+        EntityRef footer = written("create_footer_comment makes a footer comment", footerMade, null);
+        if (footer != null) {
+            remember(footer, del("delete_footer_comment",
+                    DeleteFooterCommentRequest.newBuilder().setId(footer.getNativeId()).build()));
+            CreateFooterCommentResponse made = footerMade.result(CreateFooterCommentResponse.class);
+            String before = revisions.get(footer);
+            written("update_footer_comment changes its body", act("update_footer_comment",
+                    UpdateFooterCommentRequest.newBuilder().setId(footer.getNativeId())
+                            .setBody(storage("<p>footer v2 " + run + "</p>"))
+                            .setExpectedVersion(made == null ? 0 : made.getComment().getVersion().getNumber())
+                            .build(), ""), footer);
+            another("update_footer_comment changes its body", before, footer);
+        }
+        // The comment's marker goes into the body of the page: a second receipt, of the page.
+        String marked = "create_inline_comment makes an inline comment and sends the page's receipt too";
+        String unmarked = revisions.get(page);
+        Acted inlineMade = act("create_inline_comment",
+                CreateInlineCommentRequest.newBuilder().setPageId(pageId)
+                        .setBody(storage("<p>inline " + run + "</p>"))
+                        .setSelection(InlineCommentSelection.newBuilder().setTextSelection("inlinetarget")
+                                .setTextSelectionMatchCount(1).setTextSelectionMatchIndex(0)).build(), "");
+        EntityRef inline = written(marked, inlineMade, null);
+        another(marked, unmarked, page);
+        if (inline != null) {
+            remember(inline, del("delete_inline_comment",
+                    DeleteInlineCommentRequest.newBuilder().setId(inline.getNativeId()).build()));
+            CreateInlineCommentResponse made = inlineMade.result(CreateInlineCommentResponse.class);
+            String before = revisions.get(inline);
+            String resolved = "update_inline_comment changes its body and resolves it";
+            written(resolved, act("update_inline_comment",
+                    UpdateInlineCommentRequest.newBuilder().setId(inline.getNativeId())
+                            .setBody(storage("<p>inline v2 " + run + "</p>"))
+                            .setExpectedVersion(made == null ? 0 : made.getComment().getVersion().getNumber())
+                            .setResolved(true).build(), ""), inline);
+            another(resolved, before, inline);
+        }
+
+        // A blog post.
+        Acted blogMade = act("create_blog_post", CreateBlogPostRequest.newBuilder().setSpaceId(spaceId)
+                .setTitle(run + " blog").setBody(storage("<p>blog " + run + "</p>")).build(), "");
+        EntityRef blog = written("create_blog_post makes a blog post", blogMade, null);
+        if (blog != null) {
+            String blogId = blog.getNativeId();
+            remember(blog, del("delete_blog_post", DeleteBlogPostRequest.newBuilder().setId(blogId).build()),
+                    del("delete_blog_post", DeleteBlogPostRequest.newBuilder().setId(blogId).setPurge(true).build()));
+            CreateBlogPostResponse made = blogMade.result(CreateBlogPostResponse.class);
+            String before = revisions.get(blog);
+            written("update_blog_post changes its title and body", act("update_blog_post",
+                    UpdateBlogPostRequest.newBuilder().setId(blogId).setTitle(run + " blog v2")
+                            .setBody(storage("<p>blog v2 " + run + "</p>"))
+                            .setExpectedVersion(made == null ? 0 : made.getBlogPost().getVersion().getNumber())
+                            .build(), ""), blog);
+            another("update_blog_post changes its title and body", before, blog);
+        }
+
+        // The items of the page tree.
+        EntityRef folder = written("create_folder makes a folder under the page", act("create_folder",
+                CreateFolderRequest.newBuilder().setSpaceId(spaceId).setParentId(pageId).setTitle(run + " folder")
+                        .build(), ""), null);
+        if (folder != null) {
+            remember(folder, del("delete_folder", DeleteFolderRequest.newBuilder().setId(folder.getNativeId()).build()));
+        }
+        EntityRef whiteboard = written("create_whiteboard makes a whiteboard under the page",
+                act("create_whiteboard", CreateWhiteboardRequest.newBuilder().setSpaceId(spaceId)
+                        .setParentId(pageId).setTitle(run + " whiteboard").build(), ""), null);
+        if (whiteboard != null) {
+            remember(whiteboard, del("delete_whiteboard",
+                    DeleteWhiteboardRequest.newBuilder().setId(whiteboard.getNativeId()).build()));
+        }
+        EntityRef database = written("create_database makes a database under the page", act("create_database",
+                CreateDatabaseRequest.newBuilder().setSpaceId(spaceId).setParentId(pageId)
+                        .setTitle(run + " database").build(), ""), null);
+        if (database != null) {
+            remember(database, del("delete_database",
+                    DeleteDatabaseRequest.newBuilder().setId(database.getNativeId()).build()));
+        }
+        EntityRef link = written("create_smart_link makes a Smart Link under the page", act("create_smart_link",
+                CreateSmartLinkRequest.newBuilder().setSpaceId(spaceId).setParentId(pageId).setTitle(run + " link")
+                        .setEmbedUrl("https://www.atlassian.com/").build(), ""), null);
+        if (link != null) {
+            remember(link, del("delete_smart_link",
+                    DeleteSmartLinkRequest.newBuilder().setId(link.getNativeId()).build()));
+        }
+
+        // An attachment, made through Write: no action uploads one.
+        EntityRef attachment = upload(page);
+        if (attachment != null) {
+            String attachmentId = attachment.getNativeId();
+            remember(attachment, del("delete_attachment",
+                    DeleteAttachmentRequest.newBuilder().setId(attachmentId).build()),
+                    del("delete_attachment",
+                            DeleteAttachmentRequest.newBuilder().setId(attachmentId).setPurge(true).build()));
+            String before = revisions.get(attachment);
+            int attachmentVersion = read(attachment).getPayload().unpack(Attachment.class).getVersion().getNumber();
+            String label = "update_attachment_properties renames the attachment";
+            written(label, act("update_attachment_properties", UpdateAttachmentPropertiesRequest.newBuilder()
+                    .setContentId(pageId).setAttachmentId(attachmentId).setExpectedVersion(attachmentVersion)
+                    .setTitle(run + "-renamed.bin").build(), ""), attachment);
+            another(label, before, attachment);
+        }
+
+        // An idempotency key: the second call makes nothing and answers the first one's frames.
+        InvokeActionRequest keyed = request("create_page", CreatePageRequest.newBuilder().setSpaceId(spaceId)
+                .setTitle(run + " keyed").setBody(storage("<p>keyed</p>")).build(), run + "-key");
+        Acted once = act(keyed);
+        EntityRef keyedPage = written("create_page under an idempotency key makes a page", once, null);
+        if (keyedPage != null) {
+            String keyedId = keyedPage.getNativeId();
+            remember(keyedPage, del("delete_page", DeletePageRequest.newBuilder().setId(keyedId).build()),
+                    del("delete_page", DeletePageRequest.newBuilder().setId(keyedId).setPurge(true).build()));
+            Acted twice = act(keyed);
+            WriteReceipt again = twice.receipt();
+            CreatePageResponse second2 = twice.result(CreatePageResponse.class);
+            outcomes.put("the same call under the same key makes no second page and replays the receipt",
+                    twice.failure() != null ? twice.failure()
+                            : again == null || second2 == null ? "FRAMES_" + twice.frames().size()
+                            : !second2.getPage().getId().equals(keyedId) ? "ANOTHER_PAGE"
+                            : !again.getReplayed() ? "NOT_REPLAYED"
+                            : !again.getRevisionId().equals(once.receipt().getRevisionId()) ? "OTHER_REVISION" : OK);
+        }
+
+        // Actions that write nothing the platform keeps: a result and no receipt.
+        outcomes.put("add_watcher answers its result and no receipt", resultOnly(act("add_watcher",
+                AddWatcherRequest.newBuilder().setTarget(WatchTarget.newBuilder().setContentId(pageId)).build(),
+                "")));
+        outcomes.put("remove_watcher answers its result and no receipt", resultOnly(act("remove_watcher",
+                RemoveWatcherRequest.newBuilder().setTarget(WatchTarget.newBuilder().setContentId(pageId)).build(),
+                "")));
+
+        // The caller's own user properties: results and no receipts; the value is read back through its action.
+        CreatePageResponse firstPage = created.result(CreatePageResponse.class);
+        String me = firstPage == null ? "" : firstPage.getPage().getAuthorId();
+        String key = "pipestream-act-" + run.substring(run.length() - 6);
+        Delete unset = del("delete_user_property",
+                DeleteUserPropertyRequest.newBuilder().setUserId(me).setKey(key).build());
+        String set = resultOnly(act("create_user_property", CreateUserPropertyRequest.newBuilder().setUserId(me)
+                .setKey(key).setValue(value(1)).build(), ""));
+        outcomes.put("create_user_property answers its result and no receipt", set);
+        if (set.equals(OK)) {
+            property = unset;
+            String changed = resultOnly(act("update_user_property", UpdateUserPropertyRequest.newBuilder()
+                    .setUserId(me).setKey(key).setValue(value(2)).build(), ""));
+            if (changed.equals(OK)) {
+                GetUserPropertyResponse stored = act("get_user_property", GetUserPropertyRequest.newBuilder()
+                        .setUserId(me).setKey(key).build(), "").result(GetUserPropertyResponse.class);
+                changed = stored != null && entries(stored.getProperty().getValue()).equals(entries(value(2)))
+                        ? OK : "NOT_STORED";
+            }
+            outcomes.put("update_user_property answers its result and no receipt, and the new value is read",
+                    changed);
+            String removed = resultOnly(act(unset.actionId(), unset.request(), ""));
+            outcomes.put("delete_user_property answers its result and no receipt", removed);
+            if (removed.equals(OK)) {
+                property = null;
+            }
+        }
+
+        // A draft, published through the blueprint route: the page it becomes has the receipt.
+        String draftMade = "create_page makes a draft";
+        Acted drafted = act("create_page", CreatePageRequest.newBuilder().setSpaceId(spaceId).setParentId(pageId)
+                .setStatus(ContentStatus.CONTENT_STATUS_DRAFT).setTitle(run + " draft")
+                .setBody(storage("<p>a draft to publish</p>")).build(), "");
+        WriteReceipt draftReceipt = drafted.receipt();
+        if (drafted.failure() != null || draftReceipt == null || draftReceipt.getEntity().getNativeId().isEmpty()) {
+            outcomes.put(draftMade, drafted.failure() != null ? "FAILED_" + drafted.failure()
+                    : "FRAMES_" + drafted.frames().size());
+        } else {
+            outcomes.put(draftMade, OK);
+            EntityRef draft = draftReceipt.getEntity();
+            String draftId = draft.getNativeId();
+            notes.add(draftReceipt.getRevisionId().isEmpty()
+                    ? "the receipt of a draft has no revision and " + draftReceipt.getWarningsCount() + " warning(s)"
+                    : "the receipt of a draft has a revision");
+            remember(draft, del("delete_page", DeletePageRequest.newBuilder().setId(draftId).setDraft(true).build()));
+            String spaceKey = read(space).getPayload().unpack(Space.class).getKey();
+            EntityRef published = written("publish_blueprint_draft publishes the draft as a page",
+                    act("publish_blueprint_draft", PublishBlueprintDraftRequest.newBuilder().setDraftId(draftId)
+                            .setTitle(run + " published").setSpaceKey(spaceKey).setParentId(pageId).build(), ""),
+                    null);
+            if (published != null) {
+                // The draft is the page now.
+                made.pop();
+                String publishedId = published.getNativeId();
+                remember(published, del("delete_page", DeletePageRequest.newBuilder().setId(publishedId).build()),
+                        del("delete_page", DeletePageRequest.newBuilder().setId(publishedId).setPurge(true).build()));
+            }
+        }
+
+        // An action Confluence refuses: no frame, the rpc's status.
+        Acted refused = act("update_page_title", UpdatePageTitleRequest.newBuilder().setId("999999999999")
+                .setTitle(run + " nothing").build(), "");
+        outcomes.put("an action Confluence refuses sends no frame and ends NOT_FOUND",
+                refused.failure() == null ? "FRAMES_" + refused.frames().size()
+                        : refused.failure().equals("NOT_FOUND") ? OK : refused.failure());
+
+        drift();
+        outcomes.put("one pass sends every written entity with the revision Fetch sends", pass());
+
+        // Deletes, the newest first, each with its receipt.
+        while (!made.isEmpty()) {
+            Map.Entry<EntityRef, List<Delete>> item = made.pop();
+            EntityRef ref = item.getKey();
+            revisions.remove(ref);
+            envelopes.remove(ref);
+            List<Delete> deletes = item.getValue();
+            String label = deletes.getFirst().actionId() + " deletes the " + what(ref);
+            String outcome = OK;
+            for (Delete delete : deletes) {
+                Acted deleted = act(delete.actionId(), delete.request(), "");
+                WriteReceipt receipt = deleted.receipt();
+                String got = deleted.failure() != null ? "FAILED_" + deleted.failure()
+                        : receipt == null ? "FRAMES_" + deleted.frames().size()
+                        : !receipt.getEntity().equals(ref) ? "OTHER_ENTITY"
+                        : !receipt.getRevisionId().isEmpty() ? "HAS_REVISION" : OK;
+                if (!got.equals(OK)) {
+                    outcome = got;
+                    break;
+                }
+            }
+            // Several items share a label (pages): the first failure of a label stays.
+            outcomes.merge(label, outcome, (before, now) -> before.equals(OK) ? now : before);
+        }
+        drift();
+        outcomes.put("no action changes a page or a blog post that its receipts do not name",
+                drifted.isEmpty() ? OK : "CHANGED " + drifted);
+    }
+
+    /** Deletes what a failed step left, through the actions. */
+    private void cleanUp() {
+        List<String> left = new ArrayList<>();
+        revisions.clear();
+        if (property != null && act(property.actionId(), property.request(), "").failure() != null) {
+            left.add("user property");
+        }
+        while (!made.isEmpty()) {
+            Map.Entry<EntityRef, List<Delete>> item = made.pop();
+            for (Delete delete : item.getValue()) {
+                Acted deleted = act(delete.actionId(), delete.request(), "");
+                if (deleted.failure() != null) {
+                    left.add(item.getKey().getKind() + ":" + deleted.failure());
+                    break;
+                }
+            }
+        }
+        outcomes.put("everything the run made is deleted through the actions", left.isEmpty() ? OK
+                : "LEFT_BEHIND " + left);
+    }
+
+    // ======================================================================
+    // STEPS
+    // ======================================================================
+
+    /**
+     * Judges an action that created or changed one entity: a result frame,
+     * then one receipt that names the entity with the revision a read of it
+     * sends right after.
+     *
+     * @param expected the entity the receipt must name; null when the action made it
+     * @return the entity of the receipt; null when the step failed
+     */
+    private EntityRef written(String label, Acted acted, EntityRef expected) {
+        WriteReceipt receipt = acted.receipt();
+        String outcome;
+        if (acted.failure() != null) {
+            outcome = "FAILED_" + acted.failure();
+        } else if (receipt == null || !acted.frames().getFirst().hasResult()) {
+            outcome = "FRAMES_" + acted.frames().size();
+        } else if (receipt.getEntity().getNativeId().isEmpty()
+                || expected != null && !receipt.getEntity().equals(expected)) {
+            outcome = "OTHER_ENTITY";
+        } else if (receipt.getWarningsCount() > 0) {
+            outcome = "WARNINGS";
+        } else if (receipt.getRevisionId().isEmpty()) {
+            outcome = "NO_REVISION";
+        } else {
+            outcome = fetched(receipt);
+            for (WriteReceipt other : acted.others()) {
+                // What the action wrote besides: its receipt must hold the revision Fetch sends too.
+                String also = other.getRevisionId().isEmpty() ? "NO_REVISION" : fetched(other);
+                if (outcome.equals(OK) && !also.equals(OK)) {
+                    outcome = also + "_OF_" + other.getEntity().getKind().toUpperCase(Locale.ROOT);
+                }
+                revisions.computeIfPresent(other.getEntity(), (ref, before) -> other.getRevisionId());
+            }
+        }
+        outcomes.put(label, outcome);
+        if (receipt == null || receipt.getEntity().getNativeId().isEmpty()) {
+            return null;
+        }
+        revisions.put(receipt.getEntity(), receipt.getRevisionId());
+        roles.putIfAbsent(receipt.getEntity(), label);
+        return receipt.getEntity();
+    }
+
+    /** Whether Fetch sends the entity of a receipt with the receipt's revision; keeps the envelope. */
+    private String fetched(WriteReceipt receipt) {
+        try {
+            Entity entity = read(receipt.getEntity());
+            envelopes.put(receipt.getEntity(), entity);
+            return receipt.getRevisionId().equals(entity.getRevisionId()) ? OK : "OTHER_REVISION";
+        } catch (StatusRuntimeException e) {
+            return "READ_" + e.getStatus().getCode().name();
+        }
+    }
+
+    /**
+     * Reads every page and blog post the run made again: one whose revision
+     * is no longer the one of its last receipt was changed by the action
+     * that ran last, which sent no receipt for it.
+     */
+    private void drift() {
+        if (last == null) {
+            return;
+        }
+        for (Map.Entry<EntityRef, String> held : List.copyOf(revisions.entrySet())) {
+            EntityRef ref = held.getKey();
+            if (!ref.getKind().equals("page") && !ref.getKind().equals("blog_post")) {
+                continue;
+            }
+            try {
+                Entity now = read(ref);
+                if (!now.getRevisionId().equals(held.getValue())) {
+                    drifted.add(last + " changed the " + what(ref) + " of [" + roles.get(ref) + "] "
+                            + differing(envelopes.get(ref), now));
+                    revisions.put(ref, now.getRevisionId());
+                    envelopes.put(ref, now);
+                }
+            } catch (StatusRuntimeException e) {
+                drifted.add(last + ": the " + what(ref) + " of [" + roles.get(ref) + "] READ_"
+                        + e.getStatus().getCode().name());
+            }
+        }
+        last = null;
+    }
+
+    /** The names of the envelope and payload fields in which two envelopes of one entity differ. */
+    private static Set<String> differing(Entity before, Entity now) {
+        Set<String> names = new TreeSet<>();
+        if (before == null) {
+            return names;
+        }
+        ActionShadow.differences("", before.toBuilder().clearObservedAt().clearAccess().clearPayload()
+                .clearRevisionId().clearFingerprint().build(), now.toBuilder().clearObservedAt().clearAccess()
+                .clearPayload().clearRevisionId().clearFingerprint().build(), names);
+        FieldDescriptor variant = ConfluenceEntity.getDescriptor().findFieldByName(now.getRef().getKind());
+        if (variant == null || !before.getPayload().getTypeUrl().equals(now.getPayload().getTypeUrl())) {
+            names.add("payload");
+            return names;
+        }
+        try {
+            ActionShadow.differences("payload",
+                    DynamicMessage.parseFrom(variant.getMessageType(), before.getPayload().getValue()),
+                    DynamicMessage.parseFrom(variant.getMessageType(), now.getPayload().getValue()), names);
+        } catch (InvalidProtocolBufferException e) {
+            names.add("payload");
+        }
+        return names;
+    }
+
+    /** A change must give the entity another revision than it had. */
+    private void another(String label, String before, EntityRef ref) {
+        if (OK.equals(outcomes.get(label)) && before != null && before.equals(revisions.get(ref))) {
+            outcomes.put(label, "SAME_REVISION");
+        }
+    }
+
+    private static String resultOnly(Acted acted) {
+        return acted.failure() != null ? "FAILED_" + acted.failure()
+                : acted.frames().size() == 1 && acted.frames().getFirst().hasResult() ? OK
+                : "FRAMES_" + acted.frames().size();
+    }
+
+    /** One pass of the space: the revision each written entity is sent with against the one Fetch sent. */
+    private String pass() throws InterruptedException {
+        Map<EntityRef, Entity> sent = new HashMap<>();
+        List<String> missing = new ArrayList<>();
+        // A listing can lag a write by a few seconds.
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            sent.clear();
+            try {
+                platform.connector().withDeadlineAfter(30, TimeUnit.MINUTES).extract(ExtractRequest.newBuilder()
+                        .setConnection(platform.context(connectionId)).build()).forEachRemaining(response -> {
+                            if (response.getEvent().hasChange()) {
+                                Entity entity = response.getEvent().getChange().getEntity();
+                                sent.put(entity.getRef(), entity);
+                            }
+                        });
+            } catch (StatusRuntimeException e) {
+                return "PASS_" + e.getStatus().getCode().name();
+            }
+            missing.clear();
+            revisions.forEach((ref, revision) -> {
+                Entity entity = sent.get(ref);
+                if (entity == null) {
+                    missing.add("the " + what(ref) + " of [" + roles.get(ref) + "] is not sent");
+                } else if (!revision.equals(entity.getRevisionId())) {
+                    missing.add("the " + what(ref) + " of [" + roles.get(ref) + "] "
+                            + differing(envelopes.get(ref), entity));
+                }
+            });
+            if (missing.isEmpty()) {
+                return OK;
+            }
+            TimeUnit.SECONDS.sleep(10);
+        }
+        return "OTHER_REVISION " + missing;
+    }
+
+    /** Makes a small attachment on a page through Write; null, with an outcome, when it is not made. */
+    private EntityRef upload(EntityRef page) {
+        drift();
+        String label = "an attachment is made through Write for the attachment actions";
+        byte[] bytes = new byte[4096];
+        for (int i = 0; i < bytes.length; i++) {
+            bytes[i] = (byte) (i * 7 + i / 251);
+        }
+        try {
+            WriteResponse answer = WriteCalls.send(platform.connectorAsync(),
+                    WriteRequest.newBuilder().setHeader(WriteHeader.newBuilder().setWriteId("attach").setRunId(run)
+                            .setConnection(platform.context(connectionId))
+                            .setOperation(WriteOperation.WRITE_OPERATION_CREATE).setParent(page)
+                            .setPatch(Any.pack(UploadAttachmentHeader.newBuilder().setFileName(run + ".bin")
+                                    .build()))
+                            .setContent(Content.newBuilder().setMediaType("application/octet-stream")
+                                    .setSizeBytes(bytes.length))).build(),
+                    WriteRequest.newBuilder().setChunk(WriteContentChunk.newBuilder().setWriteId("attach")
+                            .setData(ByteString.copyFrom(bytes))).build(),
+                    WriteRequest.newBuilder().setEnd(WriteContentEnd.newBuilder().setWriteId("attach")
+                            .setSha256(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                                    .digest(bytes)))).build())
+                    .get(10, TimeUnit.MINUTES).get("attach");
+            if (answer == null || !answer.hasAck()) {
+                outcomes.put(label, answer == null ? "UNANSWERED" : "REFUSED_" + answer.getError().getCode());
+                return null;
+            }
+            outcomes.put(label, OK);
+            revisions.put(answer.getAck().getEntity(), answer.getAck().getRevisionId());
+            roles.put(answer.getAck().getEntity(), label);
+            last = "the Write of an attachment";
+            return answer.getAck().getEntity();
+        } catch (Exception e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            outcomes.put(label, "FAILED_" + e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    // ======================================================================
+    // CALLS
+    // ======================================================================
+
+    private Acted act(String actionId, Message request, String key) {
+        return act(request(actionId, request, key));
+    }
+
+    private Acted act(InvokeActionRequest request) {
+        drift();
+        actions++;
+        List<InvokeActionResponse> frames = new ArrayList<>();
+        try {
+            platform.connector().withDeadlineAfter(5, TimeUnit.MINUTES).invokeAction(request)
+                    .forEachRemaining(frames::add);
+            last = request.getCustomActionId();
+            return new Acted(frames, null);
+        } catch (StatusRuntimeException e) {
+            return new Acted(frames, e.getStatus().getCode().name());
+        }
+    }
+
+    private InvokeActionRequest request(String actionId, Message request, String key) {
+        return InvokeActionRequest.newBuilder().setConnection(platform.context(connectionId))
+                .setCustomActionId(actionId).setRequest(Any.pack(request)).setIdempotencyKey(key).setRunId(run)
+                .build();
+    }
+
+    private Entity read(EntityRef ref) {
+        return platform.connector().withDeadlineAfter(5, TimeUnit.MINUTES).fetch(FetchRequest.newBuilder()
+                .setConnection(platform.context(connectionId)).setRef(ref).build()).next().getFrame().getEntity();
+    }
+
+    private void remember(EntityRef ref, Delete... deletes) {
+        made.push(Map.entry(ref, List.of(deletes)));
+    }
+
+    private static Delete del(String actionId, Message request) {
+        return new Delete(actionId, request);
+    }
+
+    /** An action that deletes an item the run made. */
+    private record Delete(String actionId, Message request) {
+    }
+
+    /** The kind of an entity in words, for a step's label. */
+    private static String what(EntityRef ref) {
+        return ref.getKind().replace('_', ' ');
+    }
+
+    private PropertyValue value(int step) {
+        return PropertyValue.newBuilder().setObjectValue(PropertyObject.newBuilder()
+                .addEntries(PropertyEntry.newBuilder().setKey("run")
+                        .setValue(PropertyValue.newBuilder().setStringValue(run)))
+                .addEntries(PropertyEntry.newBuilder().setKey("step")
+                        .setValue(PropertyValue.newBuilder().setIntegerValue(step)))).build();
+    }
+
+    private static Map<String, PropertyValue> entries(PropertyValue object) {
+        Map<String, PropertyValue> entries = new TreeMap<>();
+        object.getObjectValue().getEntriesList().forEach(entry -> entries.put(entry.getKey(), entry.getValue()));
+        return entries;
+    }
+
+    private static ContentBody storage(String xhtml) {
+        return ContentBody.newBuilder().setStorage(StorageBody.newBuilder().setValue(xhtml)).build();
+    }
+}

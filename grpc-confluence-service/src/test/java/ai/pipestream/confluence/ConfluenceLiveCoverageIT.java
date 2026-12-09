@@ -1412,7 +1412,7 @@ class ConfluenceLiveCoverageIT {
     }
 
     /**
-     * Every call the run made of a rpc that is a custom action, made again
+     * Every call the run made of a rpc that is a custom action that reads, made again
      * through InvokeAction of a connector on the same site: each must end
      * with the status the rpc ended with and answer as many frames of the
      * rpc's response type; a 401 of Confluence is the action's
@@ -1430,6 +1430,10 @@ class ConfluenceLiveCoverageIT {
                     Map.of("list_app_properties", Status.Code.FAILED_PRECONDITION,
                             "get_app_property", Status.Code.FAILED_PRECONDITION));
             for (CustomAction action : ConfluenceActions.declared()) {
+                if (action.getMutating()) {
+                    // This run changes nothing; the live write run proves the actions that do.
+                    continue;
+                }
                 String id = action.getCustomActionId();
                 String label = "ConnectorService.InvokeAction [" + id + "]";
                 String outcome = outcomes.get(id);

@@ -422,7 +422,7 @@ a `ConnectionContext` with the site's `ConnectorSettings` and
 | `Fetch` | One entity by id, read the way a pass reads it, then the bytes of an attachment when asked for. See below. |
 | `Write` | Creates, changes and deletes pages, blog posts, comments and attachments, and creates and deletes whiteboards, databases, folders and Smart Links, through the calls `ConfluenceService` makes. See below. |
 | `WatchChanges` | Passes of `Extract` on a timer and, when the connection names the Forge app's event queue, the changes its events stand for, removed from the queue once the caller acknowledges their frames. See below. |
-| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for. The rpcs that change Confluence are not actions yet. See below. |
+| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 46 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
 
 A failed call ends with the status the connector's own service would answer,
 with the contract's `google.rpc.ErrorInfo` reason where it names one:
@@ -647,10 +647,13 @@ revision than the full envelope of the same state.
 ### InvokeAction
 
 - Actions: `Describe` declares one custom action for each rpc of
-  `ConfluenceService` that reads Confluence, 107 of them. The id is the
-  rpc's name in snake case (`GetPage` is `get_page`), `request_type` and
-  `response_type` are the rpc's own messages, and `mutating` is false. A
-  rpc added to `ConfluenceService` becomes an action with no further code.
+  `ConfluenceService` that reads Confluence, 107 of them, and for 46 of the
+  96 rpcs that change it (`mutating` is true for those; the list is below).
+  The id is the rpc's name in snake case (`GetPage` is `get_page`), and
+  `request_type` and `response_type` are the rpc's own messages. A rpc that
+  reads becomes an action with no further code when it is added to
+  `ConfluenceService`; one that changes Confluence becomes an action when
+  `ConfluenceActions` names what it writes.
 - A call packs the rpc's request message into `request` and gets each
   response of the rpc as one `result` frame, packed the same way: one frame
   for a unary rpc, one for each message of a streaming one
@@ -661,7 +664,7 @@ revision than the full envelope of the same state.
   `UploadAttachment` and `Mutate` (`Write`).
 - Refused with `INVALID_ARGUMENT`: a `request` of another type than the
   action declares or one that cannot be read, a `target` (the request
-  names what it reads), and a `connection_id` inside the packed request
+  names what it reads or writes), and a `connection_id` inside the packed request
   (the call's connection names the site). An id that is not declared is
   `UNIMPLEMENTED` with `ACTION_UNSUPPORTED`. A call Confluence refuses ends
   with the status the rpc ends with, except that a 401 is `UNAUTHENTICATED`
@@ -676,14 +679,55 @@ revision than the full envelope of the same state.
   `FAILED_PRECONDITION` and Confluence is not called. The app of
   `CONFLUENCE_FORGE_APP_URL` is `ConfluenceService`'s alone: a connection
   never uses it.
-- Not there yet: the 96 rpcs that change Confluence are not declared, so
-  they run through `ConfluenceService` and, for the kinds it writes,
-  through `Write`; an action that writes has to send a `WriteReceipt` for
-  each entity it wrote, with the revision the next pass sends, and labels,
-  properties, access controls and groups cannot be read by id for that yet.
+- Actions that change Confluence send the rpc's answer as the `result`
+  frame and then one `receipt` for each entity the rpc wrote. A receipt
+  names the entity and, for one that still exists, the `revision_id` the
+  next pass and `Fetch` send for it, read from Confluence after the rpc
+  answered (three more reads within a few seconds when the entity is not
+  served yet; then a receipt with a warning and no revision). The receipt
+  of a delete has no revision. A rpc that fails sends no frame. No `change`
+  frame is sent.
+- With a receipt, 30 actions: the creates of a page, a blog post, a footer
+  and an inline comment, a database, a folder, a whiteboard, a Smart Link
+  and a space; `copy_page` and `publish_blueprint_draft` (the page made);
+  `update_page`, `update_page_title`, `move_page`, `redact_page`,
+  `update_blog_post`, `redact_blog_post`, `update_footer_comment`,
+  `update_inline_comment`, `update_attachment_properties` and
+  `update_space`; and the deletes of a page, a blog post, a footer and an
+  inline comment, a database, a folder, a whiteboard, a Smart Link and an
+  attachment. `create_inline_comment` on a selection sends a second
+  receipt, for the page or blog post it marks: Confluence changes that
+  entity too. What `copy_page` copies along with the page (attachments,
+  labels, properties) has no receipt.
+- With a result and no receipt, 16 actions that write nothing an entity of
+  the connector carries: `add_watcher`, `remove_watcher`, the creates,
+  updates and deletes of a content template and of a user property,
+  `set_audit_retention_period`, `create_audit_record`,
+  `select_look_and_feel`, `update_custom_look_and_feel`,
+  `reset_custom_look_and_feel`, `set_space_theme`, `reset_space_theme` and
+  `update_space_settings`.
+- `idempotency_key` of an action that changes Confluence: a second call of
+  the same connection with the same key and the same request runs nothing
+  and answers the frames of the first, its receipt with `replayed` set;
+  another action or request under the key is `INVALID_ARGUMENT`. A call
+  that failed keeps no key. The keys are held in memory, 10,000 of them,
+  and are lost at a restart. An action that reads does not read the key.
+- Not there yet: 50 rpcs that change Confluence are not declared, so they
+  run through `ConfluenceService` alone. The writes of labels, content,
+  space and app properties, custom content, tasks, content restrictions
+  and their state, classification levels, space permissions, space roles
+  and their assignments, groups and their members, and relations wait for
+  a read by id of what they write. `restore_content_version`,
+  `delete_content_version`, `set_content_state` and `remove_content_state`
+  wait for a live check of what they leave of the page. `copy_page_hierarchy`,
+  `archive_pages`, `delete_page_tree` and `delete_space` start a task that
+  writes after the rpc answered, so the rpc cannot name what was written.
+  `invite_by_email` can add users to the site, and `enable_admin_key` and
+  `disable_admin_key` change what the account of the connection may read:
+  whether a connection may do either is the owner's call.
   `kinds` of every action is empty, so no action is offered on an entity.
   `description` names the rpc only: the comments of the proto file are not
-  in the descriptors the process holds. `idempotency_key` is not read.
+  in the descriptors the process holds.
 
 ## Multiple connections
 
