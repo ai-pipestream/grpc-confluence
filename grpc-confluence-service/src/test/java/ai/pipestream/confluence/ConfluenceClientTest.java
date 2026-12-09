@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Timeout;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -143,8 +144,7 @@ class ConfluenceClientTest {
     @Test
     void retriesTheConflictOfConfluencesOwnStorageOnAPut() throws Exception {
         fake.stubOnce("/wiki/api/v2/pages/7/title", new FakeConfluenceServer.Stub(409,
-                "{\"errors\":[{\"status\":409,\"code\":\"CONFLICT\",\"title\":\"Batch update returned unexpected"
-                        + " row count from update [0]; actual row count: 0; expected: 1\"}]}", Map.of()));
+                capture("v2-page-put-storage-conflict-409.json"), Map.of()));
         fake.stub("/wiki/api/v2/pages/7/title", "{\"id\":\"7\"}");
 
         assertThat(client.put("/api/v2/pages/7/title", Map.of(),
@@ -668,5 +668,15 @@ class ConfluenceClientTest {
         assertThatThrownBy(() -> ConfluenceClient.ForgeApp.fromEnvironment(
                 Map.of(ConfluenceClient.ForgeApp.ENV_URL, "https://example.com/t")))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /** Reads an answer the real site gave, kept under {@code src/test/resources/live-captures/}. */
+    private static String capture(String name) throws IOException {
+        try (InputStream in = ConfluenceClientTest.class.getResourceAsStream("/live-captures/" + name)) {
+            if (in == null) {
+                throw new IllegalStateException("missing live capture: " + name);
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
+        }
     }
 }
