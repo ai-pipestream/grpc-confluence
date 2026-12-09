@@ -75,6 +75,7 @@ import tools.jackson.databind.node.ObjectNode;
 public final class ConfluenceConnectorGrpcService
         implements ConnectorServiceGrpc.AsyncService, io.grpc.BindableService, AutoCloseable {
 
+    private static final System.Logger LOG = System.getLogger(ConfluenceConnectorGrpcService.class.getName());
     private static final int DEFAULT_EVIDENCE = 5;
     private static final ConfluenceValidator VALIDATOR = ConfluenceValidator.create();
 
@@ -392,6 +393,9 @@ public final class ConfluenceConnectorGrpcService
                 read = access(site, connectionId, owner);
             }
             Map<EntityRef, Entity> after = read;
+            LOG.log(System.Logger.Level.INFO, "{0}: {1} access control entities before, {2} after, {3}",
+                    ConfluenceActions.id(rpc), before.size(), after.size(),
+                    sameAccess(before, after) ? "none changed" : "some changed");
             java.time.Instant now = clock.instant();
             Timestamp at = Timestamp.newBuilder().setSeconds(now.getEpochSecond()).setNanos(now.getNano()).build();
             before.keySet().stream().filter(ref -> !after.containsKey(ref))

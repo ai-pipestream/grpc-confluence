@@ -7,6 +7,7 @@ import ai.pipestream.confluence.v1.AddWatcherRequest;
 import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ContentBody;
+import ai.pipestream.confluence.v1.ContentPermission;
 import ai.pipestream.confluence.v1.ContentPermissionGrant;
 import ai.pipestream.confluence.v1.ContentPermissionOperation;
 import ai.pipestream.confluence.v1.ContentPermissionPrincipal;
@@ -58,6 +59,8 @@ import ai.pipestream.confluence.v1.GetUserPropertyRequest;
 import ai.pipestream.confluence.v1.GetUserPropertyResponse;
 import ai.pipestream.confluence.v1.InlineCommentSelection;
 import ai.pipestream.confluence.v1.LabelInput;
+import ai.pipestream.confluence.v1.ListContentPermissionsRequest;
+import ai.pipestream.confluence.v1.ListContentPermissionsResponse;
 import ai.pipestream.confluence.v1.MovePagePosition;
 import ai.pipestream.confluence.v1.MovePageRequest;
 import ai.pipestream.confluence.v1.PropertyEntry;
@@ -578,19 +581,39 @@ final class LiveActionProof {
 
         // The access control of the page: each action sends the receipt of every access entity it changed.
         ContentRef restricted = ContentRef.newBuilder().setType(ContentType.CONTENT_TYPE_PAGE).setId(pageId).build();
+        // The grant must be one the page does not carry yet, or the action has nothing to send.
+        List<ContentPermission> carried = listed(restricted);
+        notes.add("before the grant the page lists " + described(carried, me));
+        ContentPermissionOperation operation = null;
+        for (ContentPermissionOperation candidate : List.of(
+                ContentPermissionOperation.CONTENT_PERMISSION_OPERATION_UPDATE,
+                ContentPermissionOperation.CONTENT_PERMISSION_OPERATION_READ)) {
+            if (operation == null && carried.stream().noneMatch(permission -> permission.getOperation() == candidate
+                    && permission.getPrincipal().getPrincipalId().equals(me))) {
+                operation = candidate;
+            }
+        }
+        String grants = "add_content_permissions sends the receipt of the permission it grants";
         ContentPermissionGrant grant = ContentPermissionGrant.newBuilder()
-                .setOperation(ContentPermissionOperation.CONTENT_PERMISSION_OPERATION_UPDATE)
+                .setOperation(operation == null ? ContentPermissionOperation.CONTENT_PERMISSION_OPERATION_UPDATE
+                        : operation)
                 .addPrincipals(ContentPermissionPrincipal.newBuilder()
                         .setPrincipalType(ContentPermissionPrincipalType.CONTENT_PERMISSION_PRINCIPAL_TYPE_USER)
                         .setPrincipalId(me)).build();
         Map<EntityRef, String> access = new HashMap<>();
-        boolean granted = accessWritten("add_content_permissions sends the receipt of the permission it grants",
-                act("add_content_permissions", AddContentPermissionsRequest.newBuilder().setContent(restricted)
-                        .addPermissions(grant).build(), ""), access, "content_permission");
-        if (!granted) {
+        boolean granted = false;
+        if (operation == null) {
+            outcomes.put(grants, "NOTHING_TO_GRANT");
+        } else {
+            granted = accessWritten(grants, act("add_content_permissions", AddContentPermissionsRequest.newBuilder()
+                    .setContent(restricted).addPermissions(grant).build(), ""), access, "content_permission");
+            notes.add("after the grant the page lists " + described(listed(restricted), me));
+        }
+        if (operation != null && !granted) {
             // How long Confluence takes to serve the grant: Fetch of the permission, once a second.
-            EntityRef permission = space.toBuilder().setKind("content_permission")
-                    .setNativeId("page:" + pageId + "/permission/update/user/" + me).build();
+            EntityRef permission = space.toBuilder().setKind("content_permission").setNativeId("page:" + pageId
+                    + "/permission/" + operation.name().substring("CONTENT_PERMISSION_OPERATION_".length())
+                            .toLowerCase(Locale.ROOT) + "/user/" + me).build();
             String served = "not within 30 s";
             for (int waited = 0; waited <= 30 && served.startsWith("not"); waited++) {
                 try {
@@ -615,7 +638,9 @@ final class LiveActionProof {
                             ""), access, "restriction_state");
             accessWritten("set_content_permissions sends a receipt for each access entity it changed",
                     act("set_content_permissions", SetContentPermissionsRequest.newBuilder().setContent(restricted)
-                            .addPermissions(grant).build(), ""), access, null);
+                            .addPermissions(grant.toBuilder().setOperation(
+                                    ContentPermissionOperation.CONTENT_PERMISSION_OPERATION_UPDATE)).build(), ""),
+                    access, null);
             outcomes.put("one pass with security sends each access entity with the revision of its receipt",
                     securedPass(access));
             accessWritten("set_restriction_state back to open sends the receipt of the state",
@@ -883,6 +908,36 @@ final class LiveActionProof {
         notes.add(label.substring(0, label.indexOf(' ')) + " sent the receipts of " + new TreeSet<>(kinds));
         outcomes.put(label, outcome);
         return outcome.equals(OK);
+    }
+
+    /** The direct permissions of an item, read through the action of the rpc that lists them. */
+    private List<ContentPermission> listed(ContentRef content) {
+        List<ContentPermission> permissions = new ArrayList<>();
+        try {
+            platform.connector().withDeadlineAfter(2, TimeUnit.MINUTES).invokeAction(request(
+                    "list_content_permissions",
+                    ListContentPermissionsRequest.newBuilder().setContent(content).build(), ""))
+                    .forEachRemaining(frame -> {
+                        try {
+                            permissions.add(frame.getResult().unpack(ListContentPermissionsResponse.class)
+                                    .getPermission());
+                        } catch (InvalidProtocolBufferException e) {
+                            throw new IllegalStateException(e);
+                        }
+                    });
+        } catch (StatusRuntimeException e) {
+            notes.add("list_content_permissions ended " + e.getStatus().getCode().name());
+        }
+        return permissions;
+    }
+
+    /** Permissions as their operation and kind of principal, the caller's marked; no ids. */
+    private static List<String> described(List<ContentPermission> permissions, String caller) {
+        return permissions.stream().map(permission -> permission.getOperation().name()
+                .substring("CONTENT_PERMISSION_OPERATION_".length()).toLowerCase(Locale.ROOT) + "/"
+                + permission.getPrincipal().getPrincipalType().name()
+                        .substring("CONTENT_PERMISSION_PRINCIPAL_TYPE_".length()).toLowerCase(Locale.ROOT)
+                + (permission.getPrincipal().getPrincipalId().equals(caller) ? "/caller" : "")).sorted().toList();
     }
 
     /** One pass of the space with security: the revision each access entity is sent with against its receipt's. */
