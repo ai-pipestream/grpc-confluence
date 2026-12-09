@@ -384,7 +384,14 @@ public final class ConfluenceConnectorGrpcService
         frames.add(outcome.result());
         if (owner != null) {
             String rpc = method.getBareMethodName();
-            Map<EntityRef, Entity> after = access(site, connectionId, owner);
+            Map<EntityRef, Entity> read = access(site, connectionId, owner);
+            // Confluence can serve the access control as it was for a moment after the write.
+            for (int attempt = 0; attempt < ConfluenceWrite.READ_BACK_WAITS.size() && sameAccess(before, read);
+                    attempt++) {
+                Thread.sleep(ConfluenceWrite.READ_BACK_WAITS.get(attempt));
+                read = access(site, connectionId, owner);
+            }
+            Map<EntityRef, Entity> after = read;
             java.time.Instant now = clock.instant();
             Timestamp at = Timestamp.newBuilder().setSeconds(now.getEpochSecond()).setNanos(now.getNano()).build();
             before.keySet().stream().filter(ref -> !after.containsKey(ref))
@@ -408,6 +415,12 @@ public final class ConfluenceConnectorGrpcService
                             : "wrote ") + written.kind() + " " + written.id())).build());
         }
         return List.copyOf(frames);
+    }
+
+    /** Whether two reads of an owner's access control hold the same entities at the same revisions. */
+    private static boolean sameAccess(Map<EntityRef, Entity> one, Map<EntityRef, Entity> other) {
+        return one.keySet().equals(other.keySet()) && one.entrySet().stream().allMatch(
+                entry -> entry.getValue().getRevisionId().equals(other.get(entry.getKey()).getRevisionId()));
     }
 
     /** The access control entities of an item or space, as a pass with security sends them. */

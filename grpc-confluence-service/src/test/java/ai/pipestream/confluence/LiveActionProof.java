@@ -587,6 +587,27 @@ final class LiveActionProof {
         boolean granted = accessWritten("add_content_permissions sends the receipt of the permission it grants",
                 act("add_content_permissions", AddContentPermissionsRequest.newBuilder().setContent(restricted)
                         .addPermissions(grant).build(), ""), access, "content_permission");
+        if (!granted) {
+            // How long Confluence takes to serve the grant: Fetch of the permission, once a second.
+            EntityRef permission = space.toBuilder().setKind("content_permission")
+                    .setNativeId("page:" + pageId + "/permission/update/user/" + me).build();
+            String served = "not within 30 s";
+            for (int waited = 0; waited <= 30 && served.startsWith("not"); waited++) {
+                try {
+                    read(permission);
+                    served = "after " + waited + " s";
+                } catch (StatusRuntimeException e) {
+                    if (e.getStatus().getCode() != Status.Code.NOT_FOUND) {
+                        served = "never: READ_" + e.getStatus().getCode().name();
+                    } else {
+                        TimeUnit.SECONDS.sleep(1);
+                    }
+                }
+            }
+            notes.add("Fetch served the granted permission " + served);
+            act("delete_content_permissions", DeleteContentPermissionsRequest.newBuilder().setContent(restricted)
+                    .setAllowSelfLockout(true).build(), "");
+        }
         if (granted) {
             accessWritten("set_restriction_state sends the receipt of the state it sets",
                     act("set_restriction_state", SetRestrictionStateRequest.newBuilder().setContent(restricted)

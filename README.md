@@ -740,7 +740,10 @@ revision than the full envelope of the same state.
   another revision and, with no revision, of each one that is gone: the
   `content_permission` entries, the `restriction_state` and the
   `access_chain` of an item, or the assignments and the `space_access` of
-  a space. A write that changes none sends its result alone. An item that
+  a space. A write that changes none sends its result alone; when the
+  read after the rpc shows what the read before it showed, it is made
+  again up to three times within a few seconds, because Confluence can
+  serve the access control as it was for a moment after a write. An item that
   is not a page, blog post, whiteboard, database or folder is
   `FAILED_PRECONDITION` and Confluence is not written; a space key
   Confluence does not know is `NOT_FOUND`. The `access_chain` of what
