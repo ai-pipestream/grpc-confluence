@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/spaces/41386201/permissions",
+    "path" : "/wiki/api/v2/spaces/47906917/permissions",
     "query" : [ {
       "name" : "cursor",
       "value" : "opaque-8"
@@ -25,37 +25,7 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "id" : "41386351",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-3"
-          },
-          "operation" : {
-            "key" : "update",
-            "targetType" : "page"
-          }
-        }, {
-          "id" : "41386352",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-3"
-          },
-          "operation" : {
-            "key" : "export",
-            "targetType" : "space"
-          }
-        }, {
-          "id" : "41386353",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-3"
-          },
-          "operation" : {
-            "key" : "manage_templates",
-            "targetType" : "space"
-          }
-        }, {
-          "id" : "41386354",
+          "id" : "47907068",
           "principal" : {
             "type" : "user",
             "id" : "account-3"
@@ -65,7 +35,27 @@
             "targetType" : "page"
           }
         }, {
-          "id" : "41386355",
+          "id" : "47907069",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "manage_users",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "47907070",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "export",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "47907071",
           "principal" : {
             "type" : "user",
             "id" : "account-3"
@@ -75,27 +65,27 @@
             "targetType" : "page"
           }
         }, {
-          "id" : "41386356",
+          "id" : "47907072",
           "principal" : {
             "type" : "user",
             "id" : "account-3"
           },
           "operation" : {
             "key" : "delete",
+            "targetType" : "blogpost"
+          }
+        }, {
+          "id" : "47907073",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "manage_templates",
             "targetType" : "space"
           }
         }, {
-          "id" : "41386357",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-3"
-          },
-          "operation" : {
-            "key" : "delete",
-            "targetType" : "comment"
-          }
-        }, {
-          "id" : "41386358",
+          "id" : "47907074",
           "principal" : {
             "type" : "user",
             "id" : "account-3"
@@ -105,37 +95,7 @@
             "targetType" : "space"
           }
         }, {
-          "id" : "41386359",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-3"
-          },
-          "operation" : {
-            "key" : "manage_guest_users",
-            "targetType" : "space"
-          }
-        }, {
-          "id" : "41386360",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-3"
-          },
-          "operation" : {
-            "key" : "restrict_content",
-            "targetType" : "space"
-          }
-        }, {
-          "id" : "41386361",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-3"
-          },
-          "operation" : {
-            "key" : "manage_nonlicensed_users",
-            "targetType" : "space"
-          }
-        }, {
-          "id" : "41386362",
+          "id" : "47907075",
           "principal" : {
             "type" : "user",
             "id" : "account-3"
@@ -145,57 +105,17 @@
             "targetType" : "space"
           }
         }, {
-          "id" : "41386363",
+          "id" : "47907076",
           "principal" : {
             "type" : "user",
             "id" : "account-3"
           },
           "operation" : {
-            "key" : "read",
+            "key" : "restrict_content",
             "targetType" : "space"
           }
         }, {
-          "id" : "41386364",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-3"
-          },
-          "operation" : {
-            "key" : "update",
-            "targetType" : "blogpost"
-          }
-        }, {
-          "id" : "41386365",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-3"
-          },
-          "operation" : {
-            "key" : "manage_content",
-            "targetType" : "space"
-          }
-        }, {
-          "id" : "41386366",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-3"
-          },
-          "operation" : {
-            "key" : "archive_space",
-            "targetType" : "space"
-          }
-        }, {
-          "id" : "41386367",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-3"
-          },
-          "operation" : {
-            "key" : "create",
-            "targetType" : "comment"
-          }
-        }, {
-          "id" : "41386368",
+          "id" : "47907077",
           "principal" : {
             "type" : "user",
             "id" : "account-3"
@@ -205,17 +125,27 @@
             "targetType" : "comment"
           }
         }, {
-          "id" : "41386369",
+          "id" : "47907078",
           "principal" : {
             "type" : "user",
             "id" : "account-3"
           },
           "operation" : {
-            "key" : "create",
+            "key" : "manage_guest_users",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "47907079",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "update",
             "targetType" : "blogpost"
           }
         }, {
-          "id" : "41386370",
+          "id" : "47907080",
           "principal" : {
             "type" : "user",
             "id" : "account-3"
@@ -225,58 +155,128 @@
             "targetType" : "space"
           }
         }, {
-          "id" : "41386397",
+          "id" : "47907081",
           "principal" : {
             "type" : "user",
-            "id" : "account-4"
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "archive_space",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "47907082",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "manage_nonlicensed_users",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "47907083",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-3"
           },
           "operation" : {
             "key" : "read",
             "targetType" : "space"
           }
         }, {
-          "id" : "41386398",
+          "id" : "47907084",
           "principal" : {
             "type" : "user",
-            "id" : "account-4"
-          },
-          "operation" : {
-            "key" : "manage_content",
-            "targetType" : "space"
-          }
-        }, {
-          "id" : "41386399",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-4"
-          },
-          "operation" : {
-            "key" : "create",
-            "targetType" : "blogpost"
-          }
-        }, {
-          "id" : "41386400",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-4"
+            "id" : "account-3"
           },
           "operation" : {
             "key" : "create",
             "targetType" : "comment"
           }
         }, {
-          "id" : "41386401",
+          "id" : "47907085",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "manage_content",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "47907086",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "delete",
+            "targetType" : "attachment"
+          }
+        }, {
+          "id" : "47907087",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "delete",
+            "targetType" : "comment"
+          }
+        }, {
+          "id" : "47907093",
           "principal" : {
             "type" : "user",
             "id" : "account-4"
           },
           "operation" : {
-            "key" : "manage_nonlicensed_users",
+            "key" : "archive_space",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "47907094",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "export",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "47907095",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "administer",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "47907096",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "manage_users",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "47907097",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "manage_look_and_feel",
             "targetType" : "space"
           }
         } ],
         "_links" : {
-          "next" : "/wiki/api/v2/spaces/41386201/permissions?cursor=opaque-9&limit=25",
+          "next" : "/wiki/api/v2/spaces/47906917/permissions?cursor=opaque-9&limit=25",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

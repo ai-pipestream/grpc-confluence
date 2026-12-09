@@ -1,7 +1,7 @@
 {
   "scenario" : "45g-absence-repair",
   "sequence" : 54,
-  "unordered" : 5,
+  "unordered" : 12,
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",

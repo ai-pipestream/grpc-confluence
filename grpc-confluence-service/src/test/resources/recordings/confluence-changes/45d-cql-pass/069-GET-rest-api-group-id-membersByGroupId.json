@@ -27,7 +27,7 @@
       "json" : {
         "results" : [ {
           "type" : "known",
-          "accountId" : "account-5",
+          "accountId" : "account-3",
           "accountType" : "app",
           "email" : "",
           "publicName" : "User 4",
@@ -46,7 +46,7 @@
             "personalSpace" : ""
           },
           "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
           }
         }, {
           "type" : "known",
@@ -123,7 +123,7 @@
           }
         }, {
           "type" : "known",
-          "accountId" : "account-4",
+          "accountId" : "account-2",
           "accountType" : "app",
           "email" : "",
           "publicName" : "User 5",
@@ -142,7 +142,7 @@
             "personalSpace" : ""
           },
           "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
           }
         }, {
           "type" : "known",
@@ -192,7 +192,7 @@
           }
         }, {
           "type" : "known",
-          "accountId" : "account-2",
+          "accountId" : "account-4",
           "accountType" : "app",
           "email" : "",
           "publicName" : "User 7",
@@ -211,11 +211,11 @@
             "personalSpace" : ""
           },
           "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
           }
         }, {
           "type" : "known",
-          "accountId" : "account-3",
+          "accountId" : "account-5",
           "accountType" : "app",
           "email" : "",
           "publicName" : "User 7",
@@ -234,7 +234,7 @@
             "personalSpace" : ""
           },
           "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+            "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
           }
         } ],
         "start" : 0,

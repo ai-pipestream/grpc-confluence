@@ -13,11 +13,11 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "spaceId" : "41386201",
-        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 purged",
+        "spaceId" : "47906917",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 purged",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>The purged page of pipestream-live-change-20261207T143829Z-281c81d7.</p>"
+          "value" : "<p>The purged page of pipestream-live-change-20261209T015815Z-5c545e79.</p>"
         }
       }
     }
@@ -29,36 +29,36 @@
     },
     "body" : {
       "json" : {
-        "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "41386377",
+        "parentType" : "page",
+        "parentId" : "47907152",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T14:58:25.201Z",
-        "position" : 614,
+        "createdAt" : "2026-12-09T02:18:04.035Z",
+        "position" : 1290,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:58:25.201Z",
+          "createdAt" : "2026-12-09T02:18:04.035Z",
           "ncsStepVersion" : "1"
         },
-        "id" : "41877651",
-        "spaceId" : "41386201",
+        "id" : "48332888",
+        "spaceId" : "47906917",
+        "status" : "current",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>The purged page of pipestream-live-change-20261207T143829Z-281c81d7.</p>"
+            "value" : "<p>The purged page of pipestream-live-change-20261209T015815Z-5c545e79.</p>"
           }
         },
-        "status" : "current",
-        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 purged",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 purged",
         "_links" : {
-          "editui" : "/spaces/LC281C81D7/pages/edit-v2/41877651",
-          "webui" : "/spaces/LC281C81D7/pages/41877651/pipestream-live-change-20261207T143829Z-281c81d7+purged",
-          "edituiv2" : "/spaces/LC281C81D7/pages/edit-v2/41877651",
-          "tinyui" : "/x/kwB-Ag",
+          "editui" : "/spaces/LC5C545E79/pages/edit-v2/48332888",
+          "webui" : "/spaces/LC5C545E79/pages/48332888/pipestream-live-change-20261209T015815Z-5c545e79+purged",
+          "edituiv2" : "/spaces/LC5C545E79/pages/edit-v2/48332888",
+          "tinyui" : "/x/WIDhAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/folders/42467416",
+    "path" : "/wiki/api/v2/folders/48234543",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -21,7 +21,7 @@
         "errors" : [ {
           "status" : 404,
           "code" : "NOT_FOUND",
-          "title" : "Content with id: [42467416] not found",
+          "title" : "Content with id: [48234543] not found",
           "detail" : null
         } ]
       }

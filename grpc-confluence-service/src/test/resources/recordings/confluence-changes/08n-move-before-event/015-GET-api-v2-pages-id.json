@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/41975884",
+    "path" : "/wiki/api/v2/pages/48070657",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -21,36 +21,36 @@
     },
     "body" : {
       "json" : {
-        "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "41615525",
+        "parentType" : "page",
+        "parentId" : "47874049",
+        "spaceId" : "7798786",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T14:40:07.424Z",
-        "position" : 314068841,
+        "createdAt" : "2026-12-09T02:00:05.606Z",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:40:07.424Z",
+          "createdAt" : "2026-12-09T02:00:05.606Z",
           "ncsStepVersion" : "1"
         },
-        "spaceId" : "7798786",
+        "position" : 201404227,
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Moved by pipestream-live-change-20261207T143829Z-281c81d7.</p>"
+            "value" : "<p>Moved by pipestream-live-change-20261209T015815Z-5c545e79.</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 sibling",
-        "id" : "41975884",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 sibling",
+        "id" : "48070657",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/41975884",
-          "webui" : "/spaces/CLAUDEGRPC/pages/41975884/pipestream-live-change-20261207T143829Z-281c81d7+sibling",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/41975884",
-          "tinyui" : "/x/TICAAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/48070657",
+          "webui" : "/spaces/CLAUDEGRPC/pages/48070657/pipestream-live-change-20261209T015815Z-5c545e79+sibling",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/48070657",
+          "tinyui" : "/x/AYDdAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

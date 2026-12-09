@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/42663937",
+    "path" : "/wiki/api/v2/pages/48168961",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -21,36 +21,36 @@
     },
     "body" : {
       "json" : {
-        "parentType" : "page",
         "authorId" : "account-1",
+        "parentType" : "page",
         "spaceId" : "7798786",
-        "parentId" : "41615525",
+        "parentId" : "47874049",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-07T14:41:09.583Z",
-        "position" : 671984622,
+        "createdAt" : "2026-12-09T02:01:10.972Z",
+        "position" : 559318835,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T14:41:09.583Z",
-          "ncsStepVersion" : "1"
+          "createdAt" : "2026-12-09T02:01:10.972Z",
+          "ncsStepVersion" : null
         },
-        "id" : "42663937",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Tree of pipestream-live-change-20261207T143829Z-281c81d7.</p>"
+            "value" : "<p>Tree of pipestream-live-change-20261209T015815Z-5c545e79.</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-change-20261207T143829Z-281c81d7 tree",
+        "title" : "Copy of pipestream-live-change-20261209T015815Z-5c545e79 tree",
+        "id" : "48168961",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/42663937",
-          "webui" : "/spaces/CLAUDEGRPC/pages/42663937/pipestream-live-change-20261207T143829Z-281c81d7+tree",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/42663937",
-          "tinyui" : "/x/AQCLAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/48168961",
+          "webui" : "/spaces/CLAUDEGRPC/pages/48168961/Copy+of+pipestream-live-change-20261209T015815Z-5c545e79+tree",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/48168961",
+          "tinyui" : "/x/AQDfAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

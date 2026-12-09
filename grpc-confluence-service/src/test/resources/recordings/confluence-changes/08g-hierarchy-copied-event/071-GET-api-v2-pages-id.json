@@ -1,0 +1,59 @@
+{
+  "scenario" : "08g-hierarchy-copied-event",
+  "sequence" : 71,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages/48168978",
+    "query" : [ {
+      "name" : "body-format",
+      "value" : "storage"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "authorId" : "account-1",
+        "parentType" : "page",
+        "parentId" : "48168961",
+        "ownerId" : "account-1",
+        "lastOwnerId" : null,
+        "createdAt" : "2026-12-09T02:01:11.282Z",
+        "position" : 957,
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-09T02:01:11.282Z",
+          "ncsStepVersion" : null
+        },
+        "id" : "48168978",
+        "spaceId" : "7798786",
+        "status" : "current",
+        "body" : {
+          "storage" : {
+            "representation" : "storage",
+            "value" : "<p>Leaf of pipestream-live-change-20261209T015815Z-5c545e79.</p>"
+          }
+        },
+        "title" : "Copy of pipestream-live-change-20261209T015815Z-5c545e79 tree leaf",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/48168978",
+          "webui" : "/spaces/CLAUDEGRPC/pages/48168978/Copy+of+pipestream-live-change-20261209T015815Z-5c545e79+tree+leaf",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/48168978",
+          "tinyui" : "/x/EgDfAg",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

@@ -2,7 +2,7 @@
   "baseUrl" : "https://site-1.example.invalid/wiki",
   "queueUrl" : "https://site-2.example.invalid/x1/token-1",
   "spaceKey" : "CLAUDEGRPC",
-  "run" : "pipestream-live-change-20261207T143829Z-281c81d7",
+  "run" : "pipestream-live-change-20261209T015815Z-5c545e79",
   "groupMembers" : true,
   "outcomes" : [ {
     "step" : "01-watch-start",

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Timeout;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -138,6 +139,30 @@ class ConfluenceClientTest {
         client.delete("/api/v2/pages/7", Map.of());
 
         assertThat(fake.requestsTo("/wiki/api/v2/pages/7")).hasSize(2);
+    }
+
+    @Test
+    void retriesTheConflictOfConfluencesOwnStorageOnAPut() throws Exception {
+        fake.stubOnce("/wiki/api/v2/pages/7/title", new FakeConfluenceServer.Stub(409,
+                capture("v2-page-put-storage-conflict-409.json"), Map.of()));
+        fake.stub("/wiki/api/v2/pages/7/title", "{\"id\":\"7\"}");
+
+        assertThat(client.put("/api/v2/pages/7/title", Map.of(),
+                ConfluenceClient.responseJson().createObjectNode().put("title", "t")).path("id").asString())
+                .isEqualTo("7");
+        assertThat(fake.requestsTo("/wiki/api/v2/pages/7/title")).hasSize(2);
+    }
+
+    @Test
+    void doesNotRetryAConflictOfVersions() {
+        fake.stub("/wiki/api/v2/pages/7", new FakeConfluenceServer.Stub(409,
+                "{\"errors\":[{\"status\":409,\"code\":\"CONFLICT\",\"title\":\"Version must be incremented when"
+                        + " updating a page. Current Version: [2]. Provided version: [2]\"}]}", Map.of()));
+
+        assertThatThrownBy(() -> client.put("/api/v2/pages/7", Map.of(),
+                ConfluenceClient.responseJson().createObjectNode().put("title", "t")))
+                .isInstanceOf(ConfluenceClient.ConfluenceApiException.class).hasMessageContaining("409");
+        assertThat(fake.requestsTo("/wiki/api/v2/pages/7")).hasSize(1);
     }
 
     @Test
@@ -643,5 +668,15 @@ class ConfluenceClientTest {
         assertThatThrownBy(() -> ConfluenceClient.ForgeApp.fromEnvironment(
                 Map.of(ConfluenceClient.ForgeApp.ENV_URL, "https://example.com/t")))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /** Reads an answer the real site gave, kept under {@code src/test/resources/live-captures/}. */
+    private static String capture(String name) throws IOException {
+        try (InputStream in = ConfluenceClientTest.class.getResourceAsStream("/live-captures/" + name)) {
+            if (in == null) {
+                throw new IllegalStateException("missing live capture: " + name);
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
+        }
     }
 }

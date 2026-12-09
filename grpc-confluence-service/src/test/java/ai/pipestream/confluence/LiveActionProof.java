@@ -400,28 +400,28 @@ final class LiveActionProof {
                     keyedPage);
             String unrestored = revisions.get(keyedPage);
             written("restore_content_version restores version 1 and sends the page's receipt",
-                    settled("restore_content_version", RestoreContentVersionRequest.newBuilder()
-                            .setContentId(keyedId).setVersionNumber(1).setMessage("restored by " + run).build()),
+                    act("restore_content_version", RestoreContentVersionRequest.newBuilder()
+                            .setContentId(keyedId).setVersionNumber(1).setMessage("restored by " + run).build(), ""),
                     keyedPage);
             notes.add("a version restore " + (unrestored.equals(revisions.get(keyedPage)) ? "left" : "changed")
                     + " the page's revision");
             outcomes.put("delete_content_version answers its result and no receipt",
-                    resultOnly(settled("delete_content_version", DeleteContentVersionRequest.newBuilder()
-                            .setContentId(keyedId).setVersionNumber(2).build())));
+                    resultOnly(act("delete_content_version", DeleteContentVersionRequest.newBuilder()
+                            .setContentId(keyedId).setVersionNumber(2).build(), "")));
         }
 
         // Content states: each changes the page, so each sends the page's receipt.
         String stated = "set_content_state sets a state and sends the page's receipt";
         String unstated = revisions.get(page);
-        written(stated, settled("set_content_state", SetContentStateRequest.newBuilder().setContentId(pageId)
+        written(stated, act("set_content_state", SetContentStateRequest.newBuilder().setContentId(pageId)
                 .setTarget(ContentStateTarget.CONTENT_STATE_TARGET_CURRENT)
                 .setNewState(ContentStateInput.newBuilder().setName(STATE_NAME).setColor("#2684ff"))
-                .build()), page);
+                .build(), ""), page);
         another(stated, unstated, page);
         String withState = revisions.get(page);
         written("remove_content_state removes the state and sends the page's receipt",
-                settled("remove_content_state", RemoveContentStateRequest.newBuilder().setContentId(pageId)
-                        .setTarget(ContentStateTarget.CONTENT_STATE_TARGET_CURRENT).build()), page);
+                act("remove_content_state", RemoveContentStateRequest.newBuilder().setContentId(pageId)
+                        .setTarget(ContentStateTarget.CONTENT_STATE_TARGET_CURRENT).build(), ""), page);
         notes.add("the removal of a content state " + (withState.equals(revisions.get(page)) ? "left" : "changed")
                 + " the page's revision");
 
@@ -771,20 +771,6 @@ final class LiveActionProof {
 
     private Acted act(String actionId, Message request, String key) {
         return act(request(actionId, request, key));
-    }
-
-    /**
-     * An action sent again, up to four times two seconds apart, while it
-     * ends ABORTED: Confluence answers 409 to a write of an item while it
-     * still writes the change before it.
-     */
-    private Acted settled(String actionId, Message request) throws InterruptedException {
-        Acted acted = act(actionId, request, "");
-        for (int again = 0; again < 4 && "ABORTED".equals(acted.failure()); again++) {
-            TimeUnit.SECONDS.sleep(2);
-            acted = act(actionId, request, "");
-        }
-        return acted;
     }
 
     private Acted act(InvokeActionRequest request) {
