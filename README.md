@@ -422,7 +422,7 @@ a `ConnectionContext` with the site's `ConnectorSettings` and
 | `Fetch` | One entity by id, read the way a pass reads it, then the bytes of an attachment when asked for. See below. |
 | `Write` | Creates, changes and deletes pages, blog posts, comments and attachments, and creates and deletes whiteboards, databases, folders and Smart Links, through the calls `ConfluenceService` makes. See below. |
 | `WatchChanges` | Passes of `Extract` on a timer and, when the connection names the Forge app's event queue, the changes its events stand for, removed from the queue once the caller acknowledges their frames. See below. |
-| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 46 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
+| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 52 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
 
 A failed call ends with the status the connector's own service would answer,
 with the contract's `google.rpc.ErrorInfo` reason where it names one:
@@ -647,7 +647,7 @@ revision than the full envelope of the same state.
 ### InvokeAction
 
 - Actions: `Describe` declares one custom action for each rpc of
-  `ConfluenceService` that reads Confluence, 107 of them, and for 46 of the
+  `ConfluenceService` that reads Confluence, 107 of them, and for 52 of the
   96 rpcs that change it (`mutating` is true for those; the list is below).
   The id is the rpc's name in snake case (`GetPage` is `get_page`), and
   `request_type` and `response_type` are the rpc's own messages. A rpc that
@@ -687,7 +687,7 @@ revision than the full envelope of the same state.
   served yet; then a receipt with a warning and no revision). The receipt
   of a delete has no revision. A rpc that fails sends no frame. No `change`
   frame is sent.
-- With a receipt, 30 actions: the creates of a page, a blog post, a footer
+- With a receipt, 34 actions: the creates of a page, a blog post, a footer
   and an inline comment, a database, a folder, a whiteboard, a Smart Link
   and a space; `copy_page` and `publish_blueprint_draft` (the page made);
   `update_page`, `update_page_title`, `move_page`, `redact_page`,
@@ -697,29 +697,34 @@ revision than the full envelope of the same state.
   inline comment, a database, a folder, a whiteboard, a Smart Link and an
   attachment. `create_inline_comment` on a selection sends a second
   receipt, for the page or blog post it marks: Confluence changes that
-  entity too. What `copy_page` copies along with the page (attachments,
-  labels, properties) has no receipt.
-- With a result and no receipt, 16 actions that write nothing an entity of
+  entity too. `set_content_state`, `remove_content_state`,
+  `restore_content_version` and `delete_content_version` (the delete of an
+  old version gives the item another version number) name a content item
+  by id alone: the action
+  asks Confluence for the item's kind before it runs the rpc, and is
+  `NOT_FOUND` for an id Confluence does not know and `FAILED_PRECONDITION`
+  for a kind `Fetch` does not read by id (custom content). What `copy_page`
+  copies along with the page (attachments, labels, properties) has no
+  receipt.
+- With a result and no receipt, 18 actions that write nothing an entity of
   the connector carries: `add_watcher`, `remove_watcher`, the creates,
   updates and deletes of a content template and of a user property,
   `set_audit_retention_period`, `create_audit_record`,
   `select_look_and_feel`, `update_custom_look_and_feel`,
-  `reset_custom_look_and_feel`, `set_space_theme`, `reset_space_theme` and
-  `update_space_settings`.
+  `reset_custom_look_and_feel`, `set_space_theme`, `reset_space_theme`,
+  `update_space_settings`, `create_relation` and `delete_relation`.
 - `idempotency_key` of an action that changes Confluence: a second call of
   the same connection with the same key and the same request runs nothing
   and answers the frames of the first, its receipt with `replayed` set;
   another action or request under the key is `INVALID_ARGUMENT`. A call
   that failed keeps no key. The keys are held in memory, 10,000 of them,
   and are lost at a restart. An action that reads does not read the key.
-- Not there yet: 50 rpcs that change Confluence are not declared, so they
+- Not there yet: 44 rpcs that change Confluence are not declared, so they
   run through `ConfluenceService` alone. The writes of labels, content,
   space and app properties, custom content, tasks, content restrictions
   and their state, classification levels, space permissions, space roles
-  and their assignments, groups and their members, and relations wait for
-  a read by id of what they write. `restore_content_version`,
-  `delete_content_version`, `set_content_state` and `remove_content_state`
-  wait for a live check of what they leave of the page. `copy_page_hierarchy`,
+  and their assignments, and groups and their members wait for a read by
+  id of what they write. `copy_page_hierarchy`,
   `archive_pages`, `delete_page_tree` and `delete_space` start a task that
   writes after the rpc answered, so the rpc cannot name what was written.
   `invite_by_email` can add users to the site, and `enable_admin_key` and

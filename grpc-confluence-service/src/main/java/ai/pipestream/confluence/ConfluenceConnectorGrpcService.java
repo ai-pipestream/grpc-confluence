@@ -63,6 +63,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The connector platform's {@code ConnectorService} for Confluence Cloud.
@@ -358,7 +360,10 @@ public final class ConfluenceConnectorGrpcService
     /** Runs an action that changes Confluence: its result, then the receipt of each entity it wrote. */
     private List<InvokeActionResponse> change(Site site, String connectionId, io.grpc.MethodDescriptor<?, ?> method,
             Message asked, String key) throws InterruptedException {
-        ConfluenceActions.Outcome outcome = ConfluenceActions.change(site.vendor, method, asked);
+        // The kind is read before the rpc runs: nothing is written that no receipt could name.
+        String contentId = ConfluenceActions.contentId(method, asked);
+        ConfluenceActions.Outcome outcome = ConfluenceActions.change(site.vendor, method, asked,
+                contentId == null ? null : contentKind(site, contentId));
         List<InvokeActionResponse> frames = new ArrayList<>();
         frames.add(outcome.result());
         ConfluenceWrite write = new ConfluenceWrite(connectionId, site.config, site.client, site.mapper, clock);
@@ -368,6 +373,39 @@ public final class ConfluenceConnectorGrpcService
                             : "wrote ") + written.kind() + " " + written.id())).build());
         }
         return List.copyOf(frames);
+    }
+
+    /** The kind of a content item an action names by id alone, as Confluence answers it. */
+    private static String contentKind(Site site, String contentId) throws InterruptedException {
+        if (contentId.isBlank()) {
+            throw invalid("the request names no content item");
+        }
+        String wire;
+        try {
+            ObjectNode body = JsonNodeFactory.instance.objectNode();
+            body.putArray("contentIds").add(contentId);
+            wire = site.client.post("/api/v2/content/convert-ids-to-types", body).path("results")
+                    .path(contentId).asString("");
+        } catch (IOException e) {
+            throw ConnectorErrors.of(e);
+        }
+        if (wire.isEmpty()) {
+            throw Status.NOT_FOUND.withDescription("Confluence knows no content item " + contentId)
+                    .asRuntimeException();
+        }
+        return switch (ConfluenceMapper.contentType(wire)) {
+            case CONTENT_TYPE_PAGE -> "page";
+            case CONTENT_TYPE_BLOG_POST -> "blog_post";
+            case CONTENT_TYPE_ATTACHMENT -> "attachment";
+            case CONTENT_TYPE_FOOTER_COMMENT, CONTENT_TYPE_INLINE_COMMENT -> "comment";
+            case CONTENT_TYPE_WHITEBOARD -> "whiteboard";
+            case CONTENT_TYPE_DATABASE -> "database";
+            case CONTENT_TYPE_FOLDER -> "folder";
+            case CONTENT_TYPE_SMART_LINK -> "smart_link";
+            default -> throw Status.FAILED_PRECONDITION.withDescription("content item " + contentId + " is a "
+                    + wire + ", which this connector does not read by id, so the action could send no receipt"
+                    + " for it").asRuntimeException();
+        };
     }
 
     /** The frames of an earlier run of an action, each receipt marked as replayed. */

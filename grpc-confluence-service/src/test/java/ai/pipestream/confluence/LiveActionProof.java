@@ -1,9 +1,14 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.AddWatcherRequest;
+import ai.pipestream.confluence.v1.ContentStateInput;
+import ai.pipestream.confluence.v1.ContentStateTarget;
 import ai.pipestream.confluence.v1.ContentStatus;
 import ai.pipestream.confluence.v1.CreateInlineCommentResponse;
+import ai.pipestream.confluence.v1.CreateRelationRequest;
 import ai.pipestream.confluence.v1.CreateUserPropertyRequest;
+import ai.pipestream.confluence.v1.DeleteContentVersionRequest;
+import ai.pipestream.confluence.v1.DeleteRelationRequest;
 import ai.pipestream.confluence.v1.DeleteUserPropertyRequest;
 import ai.pipestream.confluence.v1.GetUserPropertyRequest;
 import ai.pipestream.confluence.v1.GetUserPropertyResponse;
@@ -11,6 +16,11 @@ import ai.pipestream.confluence.v1.PropertyEntry;
 import ai.pipestream.confluence.v1.PropertyObject;
 import ai.pipestream.confluence.v1.PropertyValue;
 import ai.pipestream.confluence.v1.PublishBlueprintDraftRequest;
+import ai.pipestream.confluence.v1.RelationEntity;
+import ai.pipestream.confluence.v1.RelationEntityType;
+import ai.pipestream.confluence.v1.RemoveContentStateRequest;
+import ai.pipestream.confluence.v1.RestoreContentVersionRequest;
+import ai.pipestream.confluence.v1.SetContentStateRequest;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.UpdateInlineCommentRequest;
 import ai.pipestream.confluence.v1.UpdateUserPropertyRequest;
@@ -102,6 +112,8 @@ import java.util.concurrent.TimeUnit;
 final class LiveActionProof {
 
     private static final String OK = "OK";
+    /** The custom content state of the live write suite: the run adds no state of its own to the site. */
+    private static final String STATE_NAME = "pipestream-live";
 
     private final PlatformStack platform;
     private final String connectionId;
@@ -381,7 +393,52 @@ final class LiveActionProof {
                             : !second2.getPage().getId().equals(keyedId) ? "ANOTHER_PAGE"
                             : !again.getReplayed() ? "NOT_REPLAYED"
                             : !again.getRevisionId().equals(once.receipt().getRevisionId()) ? "OTHER_REVISION" : OK);
+
+            // Versions of that page: a restore changes the page, and so does the delete of an old version.
+            written("update_page_title gives the keyed page a second version", act("update_page_title",
+                    UpdatePageTitleRequest.newBuilder().setId(keyedId).setTitle(run + " keyed v2").build(), ""),
+                    keyedPage);
+            String unrestored = revisions.get(keyedPage);
+            written("restore_content_version restores version 1 and sends the page's receipt",
+                    act("restore_content_version", RestoreContentVersionRequest.newBuilder()
+                            .setContentId(keyedId).setVersionNumber(1).setMessage("restored by " + run).build(), ""),
+                    keyedPage);
+            notes.add("a version restore " + (unrestored.equals(revisions.get(keyedPage)) ? "left" : "changed")
+                    + " the page's revision");
+            String unpruned = revisions.get(keyedPage);
+            written("delete_content_version deletes version 2 and sends the page's receipt",
+                    act("delete_content_version", DeleteContentVersionRequest.newBuilder()
+                            .setContentId(keyedId).setVersionNumber(2).build(), ""), keyedPage);
+            notes.add("the delete of an old version " + (unpruned.equals(revisions.get(keyedPage)) ? "left"
+                    : "changed") + " the page's revision");
         }
+
+        // Content states: each changes the page, so each sends the page's receipt.
+        String stated = "set_content_state sets a state and sends the page's receipt";
+        String unstated = revisions.get(page);
+        written(stated, act("set_content_state", SetContentStateRequest.newBuilder().setContentId(pageId)
+                .setTarget(ContentStateTarget.CONTENT_STATE_TARGET_CURRENT)
+                .setNewState(ContentStateInput.newBuilder().setName(STATE_NAME).setColor("#2684ff"))
+                .build(), ""), page);
+        another(stated, unstated, page);
+        String withState = revisions.get(page);
+        written("remove_content_state removes the state and sends the page's receipt",
+                act("remove_content_state", RemoveContentStateRequest.newBuilder().setContentId(pageId)
+                        .setTarget(ContentStateTarget.CONTENT_STATE_TARGET_CURRENT).build(), ""), page);
+        notes.add("the removal of a content state " + (withState.equals(revisions.get(page)) ? "left" : "changed")
+                + " the page's revision");
+
+        // A favourite of the caller: a result and no receipt.
+        RelationEntity caller = RelationEntity.newBuilder().setType(RelationEntityType.RELATION_ENTITY_TYPE_USER)
+                .setKey("current").build();
+        RelationEntity favourite = RelationEntity.newBuilder()
+                .setType(RelationEntityType.RELATION_ENTITY_TYPE_CONTENT).setKey(pageId).build();
+        outcomes.put("create_relation answers its result and no receipt", resultOnly(act("create_relation",
+                CreateRelationRequest.newBuilder().setRelationName("favourite").setSource(caller)
+                        .setTarget(favourite).build(), "")));
+        outcomes.put("delete_relation answers its result and no receipt", resultOnly(act("delete_relation",
+                DeleteRelationRequest.newBuilder().setRelationName("favourite").setSource(caller)
+                        .setTarget(favourite).build(), "")));
 
         // Actions that write nothing the platform keeps: a result and no receipt.
         outcomes.put("add_watcher answers its result and no receipt", resultOnly(act("add_watcher",
