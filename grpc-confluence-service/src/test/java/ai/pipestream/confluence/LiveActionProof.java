@@ -1,13 +1,19 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.AddContentPermissionsRequest;
 import ai.pipestream.confluence.v1.AddLabelsRequest;
 import ai.pipestream.confluence.v1.AddSpaceLabelsRequest;
 import ai.pipestream.confluence.v1.AddWatcherRequest;
 import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ContentBody;
+import ai.pipestream.confluence.v1.ContentPermissionGrant;
+import ai.pipestream.confluence.v1.ContentPermissionOperation;
+import ai.pipestream.confluence.v1.ContentPermissionPrincipal;
+import ai.pipestream.confluence.v1.ContentPermissionPrincipalType;
 import ai.pipestream.confluence.v1.ContentProperty;
 import ai.pipestream.confluence.v1.ContentRef;
+import ai.pipestream.confluence.v1.ContentRestrictionState;
 import ai.pipestream.confluence.v1.ContentStateInput;
 import ai.pipestream.confluence.v1.ContentStateTarget;
 import ai.pipestream.confluence.v1.ContentStatus;
@@ -35,6 +41,7 @@ import ai.pipestream.confluence.v1.CreateUserPropertyRequest;
 import ai.pipestream.confluence.v1.CreateWhiteboardRequest;
 import ai.pipestream.confluence.v1.DeleteAttachmentRequest;
 import ai.pipestream.confluence.v1.DeleteBlogPostRequest;
+import ai.pipestream.confluence.v1.DeleteContentPermissionsRequest;
 import ai.pipestream.confluence.v1.DeleteContentPropertyRequest;
 import ai.pipestream.confluence.v1.DeleteContentVersionRequest;
 import ai.pipestream.confluence.v1.DeleteDatabaseRequest;
@@ -65,7 +72,9 @@ import ai.pipestream.confluence.v1.RemoveLabelRequest;
 import ai.pipestream.confluence.v1.RemoveSpaceLabelRequest;
 import ai.pipestream.confluence.v1.RemoveWatcherRequest;
 import ai.pipestream.confluence.v1.RestoreContentVersionRequest;
+import ai.pipestream.confluence.v1.SetContentPermissionsRequest;
 import ai.pipestream.confluence.v1.SetContentStateRequest;
+import ai.pipestream.confluence.v1.SetRestrictionStateRequest;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.SpaceProperty;
 import ai.pipestream.confluence.v1.StorageBody;
@@ -101,6 +110,7 @@ import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.DynamicMessage;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.Message;
+import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 
 import java.security.MessageDigest;
@@ -566,6 +576,37 @@ final class LiveActionProof {
             }
         }
 
+        // The access control of the page: each action sends the receipt of every access entity it changed.
+        ContentRef restricted = ContentRef.newBuilder().setType(ContentType.CONTENT_TYPE_PAGE).setId(pageId).build();
+        ContentPermissionGrant grant = ContentPermissionGrant.newBuilder()
+                .setOperation(ContentPermissionOperation.CONTENT_PERMISSION_OPERATION_UPDATE)
+                .addPrincipals(ContentPermissionPrincipal.newBuilder()
+                        .setPrincipalType(ContentPermissionPrincipalType.CONTENT_PERMISSION_PRINCIPAL_TYPE_USER)
+                        .setPrincipalId(me)).build();
+        Map<EntityRef, String> access = new HashMap<>();
+        boolean granted = accessWritten("add_content_permissions sends the receipt of the permission it grants",
+                act("add_content_permissions", AddContentPermissionsRequest.newBuilder().setContent(restricted)
+                        .addPermissions(grant).build(), ""), access, "content_permission");
+        if (granted) {
+            accessWritten("set_restriction_state sends the receipt of the state it sets",
+                    act("set_restriction_state", SetRestrictionStateRequest.newBuilder().setContent(restricted)
+                            .setState(ContentRestrictionState.CONTENT_RESTRICTION_STATE_EDIT_RESTRICTED).build(),
+                            ""), access, "restriction_state");
+            accessWritten("set_content_permissions sends a receipt for each access entity it changed",
+                    act("set_content_permissions", SetContentPermissionsRequest.newBuilder().setContent(restricted)
+                            .addPermissions(grant).build(), ""), access, null);
+            outcomes.put("one pass with security sends each access entity with the revision of its receipt",
+                    securedPass(access));
+            accessWritten("set_restriction_state back to open sends the receipt of the state",
+                    act("set_restriction_state", SetRestrictionStateRequest.newBuilder().setContent(restricted)
+                            .setState(ContentRestrictionState.CONTENT_RESTRICTION_STATE_OPEN).build(), ""),
+                    access, "restriction_state");
+            accessWritten("delete_content_permissions sends the receipt of each permission it deleted",
+                    act("delete_content_permissions", DeleteContentPermissionsRequest.newBuilder()
+                            .setContent(restricted).setAllowSelfLockout(true).build(), ""),
+                    access, "-content_permission");
+        }
+
         // A draft, published through the blueprint route: the page it becomes has the receipt.
         String draftMade = "create_page makes a draft";
         Acted drafted = act("create_page", CreatePageRequest.newBuilder().setSpaceId(spaceId).setParentId(pageId)
@@ -769,6 +810,85 @@ final class LiveActionProof {
             names.add("payload");
         }
         return names;
+    }
+
+    /**
+     * The step of an action that rewrites access control: a result, then
+     * the receipt of each access entity it changed. A receipt of an entity
+     * that exists must hold the revision Fetch sends for it; one of a
+     * delete holds none, and Fetch must not find its entity.
+     *
+     * @param held the access entities the run's receipts named so far, with their revisions
+     * @param expected a kind one receipt must name, with {@code -} before it
+     *        for the receipt of a delete; null when the action may change nothing
+     * @return whether the step passed
+     */
+    private boolean accessWritten(String label, Acted acted, Map<EntityRef, String> held, String expected) {
+        String outcome = OK;
+        List<String> kinds = new ArrayList<>();
+        if (acted.failure() != null) {
+            outcome = "FAILED_" + acted.failure();
+        } else if (acted.frames().isEmpty() || !acted.frames().getFirst().hasResult()
+                || !acted.frames().stream().skip(1).allMatch(InvokeActionResponse::hasReceipt)) {
+            outcome = "FRAMES_" + acted.frames().size();
+        } else {
+            for (InvokeActionResponse frame : acted.frames().subList(1, acted.frames().size())) {
+                WriteReceipt receipt = frame.getReceipt();
+                String kind = receipt.getEntity().getKind();
+                String read;
+                if (receipt.getRevisionId().isEmpty()) {
+                    kinds.add("-" + kind);
+                    held.remove(receipt.getEntity());
+                    try {
+                        read(receipt.getEntity());
+                        read = "STILL_READ";
+                    } catch (StatusRuntimeException e) {
+                        read = e.getStatus().getCode() == Status.Code.NOT_FOUND ? OK
+                                : "READ_" + e.getStatus().getCode().name();
+                    }
+                } else {
+                    kinds.add(kind);
+                    held.put(receipt.getEntity(), receipt.getRevisionId());
+                    read = fetched(receipt);
+                }
+                if (outcome.equals(OK) && !read.equals(OK)) {
+                    outcome = read + "_OF_" + kind.toUpperCase(Locale.ROOT);
+                }
+            }
+            if (outcome.equals(OK) && expected != null && !kinds.contains(expected)) {
+                outcome = "RECEIPTS " + new TreeSet<>(kinds);
+            }
+        }
+        notes.add(label.substring(0, label.indexOf(' ')) + " sent the receipts of " + new TreeSet<>(kinds));
+        outcomes.put(label, outcome);
+        return outcome.equals(OK);
+    }
+
+    /** One pass of the space with security: the revision each access entity is sent with against its receipt's. */
+    private String securedPass(Map<EntityRef, String> held) {
+        Map<EntityRef, String> sent = new HashMap<>();
+        Set<String> kinds = new TreeSet<>();
+        held.keySet().forEach(ref -> kinds.add(ref.getKind()));
+        try {
+            platform.connector().withDeadlineAfter(30, TimeUnit.MINUTES).extract(ExtractRequest.newBuilder()
+                    .setConnection(platform.context(connectionId)).setIncludeSecurity(true).addAllKinds(kinds)
+                    .build()).forEachRemaining(response -> {
+                        if (response.getEvent().hasChange()) {
+                            Entity entity = response.getEvent().getChange().getEntity();
+                            sent.put(entity.getRef(), entity.getRevisionId());
+                        }
+                    });
+        } catch (StatusRuntimeException e) {
+            return "PASS_" + e.getStatus().getCode().name();
+        }
+        Set<String> other = new TreeSet<>();
+        held.forEach((ref, revision) -> {
+            if (!revision.equals(sent.get(ref))) {
+                other.add((sent.containsKey(ref) ? "OTHER_REVISION_OF_" : "NOT_SENT_")
+                        + ref.getKind().toUpperCase(Locale.ROOT));
+            }
+        });
+        return held.isEmpty() ? "NOTHING_HELD" : other.isEmpty() ? OK : String.join(" ", other);
     }
 
     /** A receipt's entity must be of a kind and have a native id that starts with its owner. */

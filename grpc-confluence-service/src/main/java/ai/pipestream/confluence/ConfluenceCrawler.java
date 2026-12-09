@@ -1258,7 +1258,8 @@ public final class ConfluenceCrawler {
      * database, folder or Smart Link the way a pass reads it and emits its
      * record, after the security records of an item that has its own, and
      * nothing of what hangs on it. Also one label or property of a page or
-     * blog post, and one property of a space.
+     * blog post, one property of a space, and one access control record of
+     * the item or space its id starts with.
      *
      * @param kind the kind, as the connector platform names it
      * @param id the item's id; for a label {@code <owner>/label/<id>} and
@@ -1348,8 +1349,58 @@ public final class ConfluenceCrawler {
                 within(ChangeSink.Origin.ofSpace(named.ownerId()),
                         () -> emit(entity(property.getId()).setSpaceProperty(property).build(), source, cursor));
             }
+            case "content_permission", "restriction_state", "access_chain", "space_access",
+                    "space_permission_assignment", "space_role_assignment" -> {
+                int colon = id.indexOf(':');
+                int slash = id.indexOf('/');
+                if (colon < 1 || slash < colon + 2) {
+                    throw new IllegalArgumentException("the native id of a " + kind
+                            + " starts with <owner kind>:<owner id>/, got " + id);
+                }
+                String ownerKind = id.substring(0, colon);
+                if (kind.startsWith("space_") != ownerKind.equals("space")) {
+                    throw new IllegalArgumentException("a " + kind + " is not read on a " + ownerKind);
+                }
+                readAccess(ownerKind, id.substring(colon + 1, slash));
+            }
             default -> throw new IllegalArgumentException("not a kind read by id: " + kind);
         }
+    }
+
+    /**
+     * Reads the access control of one owner and emits its records as a pass
+     * with security does: the direct permissions, the restriction state and
+     * the access chain of a content item, or the permission and role
+     * assignments and the access of a space.
+     *
+     * @param ownerKind {@code page}, {@code blogpost}, {@code whiteboard},
+     *        {@code database}, {@code folder} or {@code space}
+     * @param ownerId the id of that item or space
+     * @throws IOException if a REST call fails (404 when the owner is gone)
+     * @throws InterruptedException if the calling thread is interrupted while waiting
+     * @throws IllegalArgumentException for an owner whose access control no pass reads
+     */
+    void readAccess(String ownerKind, String ownerId) throws IOException, InterruptedException {
+        ChangeSource source = ChangeSource.CHANGE_SOURCE_CRAWL;
+        String cursor = UUID.randomUUID().toString();
+        Map<String, Long> counts = new java.util.HashMap<>();
+        if (ownerKind.equals("space")) {
+            Space space = mapper.toSpace(client.get("/api/v2/spaces/" + ownerId, Map.of()));
+            readWithin(ChangeSink.Origin.ofSpace(space.getId()),
+                    () -> readSpaceSecurity(space, source, cursor, counts));
+            return;
+        }
+        String segment = switch (ownerKind) {
+            case "page" -> "pages";
+            case "blogpost" -> "blogposts";
+            case "whiteboard" -> "whiteboards";
+            case "database" -> "databases";
+            case "folder" -> "folders";
+            default -> throw new IllegalArgumentException("no access control is read on a " + ownerKind);
+        };
+        String spaceId = client.get("/api/v2/" + segment + "/" + ownerId, Map.of()).path("spaceId").asString("");
+        readWithin(ChangeSink.Origin.ofSpace(spaceId).on(ownerKind, ownerId),
+                () -> readSecurity(segment, ownerKind, ownerId, spaceId, source, cursor, counts));
     }
 
     /**

@@ -360,21 +360,47 @@ public final class ConfluenceConnectorGrpcService
     /** Runs an action that changes Confluence: its result, then the receipt of each entity it wrote. */
     private List<InvokeActionResponse> change(Site site, String connectionId, io.grpc.MethodDescriptor<?, ?> method,
             Message asked, String key) throws InterruptedException {
-        ConfluenceActions.Outcome outcome = ConfluenceActions.change(site.vendor, method, asked,
-                ConfluenceActions.named(method, asked, new ConfluenceActions.Lookup() {
-                    @Override
-                    public String contentKind(String contentId) throws InterruptedException {
-                        return ConfluenceConnectorGrpcService.contentKind(site, contentId);
-                    }
+        ConfluenceActions.Lookup lookup = new ConfluenceActions.Lookup() {
+            @Override
+            public String contentKind(String contentId) throws InterruptedException {
+                return ConfluenceConnectorGrpcService.contentKind(site, contentId);
+            }
 
-                    @Override
-                    public String labelId(String ownerKind, String contentId, String name)
-                            throws InterruptedException {
-                        return ConfluenceConnectorGrpcService.this.labelId(site, ownerKind, contentId, name);
-                    }
-                }));
+            @Override
+            public String spaceId(String spaceKey) throws InterruptedException {
+                return ConfluenceConnectorGrpcService.spaceId(site, spaceKey);
+            }
+
+            @Override
+            public String labelId(String ownerKind, String contentId, String name) throws InterruptedException {
+                return ConfluenceConnectorGrpcService.this.labelId(site, ownerKind, contentId, name);
+            }
+        };
+        ConfluenceActions.Owner owner = ConfluenceActions.accessOwner(method, asked, lookup);
+        Map<EntityRef, Entity> before = owner == null ? Map.of() : access(site, connectionId, owner);
+        ConfluenceActions.Outcome outcome = ConfluenceActions.change(site.vendor, method, asked,
+                ConfluenceActions.named(method, asked, lookup));
         List<InvokeActionResponse> frames = new ArrayList<>();
         frames.add(outcome.result());
+        if (owner != null) {
+            String rpc = method.getBareMethodName();
+            Map<EntityRef, Entity> after = access(site, connectionId, owner);
+            java.time.Instant now = clock.instant();
+            Timestamp at = Timestamp.newBuilder().setSeconds(now.getEpochSecond()).setNanos(now.getNano()).build();
+            before.keySet().stream().filter(ref -> !after.containsKey(ref))
+                    .forEach(ref -> frames.add(InvokeActionResponse.newBuilder().setReceipt(WriteReceipt.newBuilder()
+                            .setIdempotencyKey(key).setEntity(ref).setWrittenAt(at)
+                            .setReceipt(rpc + " deleted " + ref.getKind() + " " + ref.getNativeId())).build()));
+            after.forEach((ref, entity) -> {
+                Entity was = before.get(ref);
+                if (was == null || !was.getRevisionId().equals(entity.getRevisionId())) {
+                    frames.add(InvokeActionResponse.newBuilder().setReceipt(WriteReceipt.newBuilder()
+                            .setIdempotencyKey(key).setEntity(ref).setWrittenAt(at)
+                            .setRevisionId(entity.getRevisionId())
+                            .setReceipt(rpc + " wrote " + ref.getKind() + " " + ref.getNativeId())).build());
+                }
+            });
+        }
         ConfluenceWrite write = new ConfluenceWrite(connectionId, site.config, site.client, site.mapper, clock);
         for (ConfluenceActions.Written written : outcome.written()) {
             frames.add(InvokeActionResponse.newBuilder().setReceipt(write.receiptOf(written.kind(), written.id(),
@@ -382,6 +408,30 @@ public final class ConfluenceConnectorGrpcService
                             : "wrote ") + written.kind() + " " + written.id())).build());
         }
         return List.copyOf(frames);
+    }
+
+    /** The access control entities of an item or space, as a pass with security sends them. */
+    private Map<EntityRef, Entity> access(Site site, String connectionId, ConfluenceActions.Owner owner)
+            throws InterruptedException {
+        try {
+            return new ConfluenceFetch(site.config, site.client, clock).access(connectionId, owner.kind(), owner.id());
+        } catch (IOException e) {
+            throw ConnectorErrors.of(e);
+        }
+    }
+
+    /** The id of the space of a key. */
+    private static String spaceId(Site site, String spaceKey) throws InterruptedException {
+        try {
+            String id = site.client.get("/api/v2/spaces", Map.of("keys", spaceKey)).path("results").path(0)
+                    .path("id").asString("");
+            if (id.isEmpty()) {
+                throw Status.NOT_FOUND.withDescription("Confluence knows no space " + spaceKey).asRuntimeException();
+            }
+            return id;
+        } catch (IOException e) {
+            throw ConnectorErrors.of(e);
+        }
     }
 
     /** The kind of a content item an action names by id alone, as Confluence answers it. */

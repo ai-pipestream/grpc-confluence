@@ -13,8 +13,8 @@ change stream (`ConfluenceChangeService` and the `grpc-confluence-forge`
 app). It also serves the first calls of the connector platform's
 `ai.pipestream.integration.v1.ConnectorService` (`Describe`, `Probe`,
 `Discover`, `Extract`, `Fetch`, `Write`, `WatchChanges`, and `InvokeAction`
-for the rpcs of `ConfluenceService` that read and for 64 of the 96 that
-change Confluence); the other 32 are not custom actions yet (issue #20;
+for the rpcs of `ConfluenceService` that read and for 72 of the 96 that
+change Confluence); the other 24 are not custom actions yet (issue #20;
 the README's InvokeAction section lists them).
 
 ## Build
@@ -217,6 +217,11 @@ on the test site and both receive its events, so run one change run at a time.
   owner. A label or content property action looks its item's kind up
   before the rpc (`ConfluenceActions.named`) and is refused for a kind
   whose labels and properties no pass reads.
+  An rpc of `ConfluenceActions.ACCESS` rewrites access control: its
+  receipts are the difference between two reads of the owner's access
+  entities (`ConfluenceFetch.access`, which runs
+  `ConfluenceCrawler.readAccess`), one before the rpc and one after, so
+  the request must name its owner (`ConfluenceActions.accessOwner`).
   The client of a connection is set with `forgeAppOnly`: it sends app
   property calls through the Forge app the connection names and refuses
   them without one, and never takes the app of the process environment,

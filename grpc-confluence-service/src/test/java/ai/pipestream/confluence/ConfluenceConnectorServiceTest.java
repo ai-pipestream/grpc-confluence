@@ -183,6 +183,12 @@ class ConfluenceConnectorServiceTest {
             assertThat(kinds.get(onAnOwner).getActionsList()).as(onAnOwner).extracting(action -> action.getAction())
                     .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_WATCH, Action.ACTION_FETCH);
         }
+        // An access control entity is read by id through the item or space its native id starts with.
+        for (String access : List.of("content_permission", "restriction_state", "access_chain", "space_access",
+                "space_permission_assignment", "space_role_assignment")) {
+            assertThat(kinds.get(access).getActionsList()).as(access).extracting(action -> action.getAction())
+                    .contains(Action.ACTION_FETCH);
+        }
         // The rows of a database are read with a pass, not by id.
         assertThat(kinds.get("database_entry").getActionsList()).extracting(action -> action.getAction())
                 .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_WATCH);
