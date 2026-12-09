@@ -77,7 +77,7 @@ import tools.jackson.databind.JsonNode;
 final class ConfluenceWrite {
 
     /** The waits before each further attempt to read an entity back that Confluence does not serve yet. */
-    static final List<Duration> READ_BACK_WAITS =
+    private static final List<Duration> READ_BACK_WAITS =
             List.of(Duration.ofMillis(300), Duration.ofSeconds(1), Duration.ofSeconds(2));
 
     /** The field of a comment's create request that names a parent of each kind. */

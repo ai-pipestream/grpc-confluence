@@ -385,14 +385,7 @@ public final class ConfluenceConnectorGrpcService
         frames.add(outcome.result());
         if (owner != null) {
             String rpc = method.getBareMethodName();
-            Map<EntityRef, Entity> read = access(site, connectionId, owner);
-            // Confluence can serve the access control as it was for a moment after the write.
-            for (int attempt = 0; attempt < ConfluenceWrite.READ_BACK_WAITS.size() && sameAccess(before, read);
-                    attempt++) {
-                Thread.sleep(ConfluenceWrite.READ_BACK_WAITS.get(attempt));
-                read = access(site, connectionId, owner);
-            }
-            Map<EntityRef, Entity> after = read;
+            Map<EntityRef, Entity> after = access(site, connectionId, owner);
             LOG.log(System.Logger.Level.INFO, "{0}: {1} access control entities before, {2} after, {3}",
                     ConfluenceActions.id(rpc), before.size(), after.size(),
                     sameAccess(before, after) ? "none changed" : "some changed");

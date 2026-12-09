@@ -139,7 +139,12 @@ on the test site and both receive its events, so run one change run at a time.
   changes the page it marks (the page has another revision after it), and
   the comment's delete left the page as it was; the delete of an old
   version gives the page another version number, so its action sends the
-  page's receipt; `Fetch` serves a draft page by id; Confluence
+  page's receipt; a page carries a direct update permission for the account
+  that made it, with its state open; a grant of another operation to a
+  principal that holds one replaces the one it held (after a read grant to
+  the page's maker the page lists read alone), and a state that restricts
+  edits is `INVALID_ARGUMENT` while the caller holds no update permission;
+  `Fetch` serves a draft page by id; Confluence
   Cloud answers 501 (`UNIMPLEMENTED`) for the lists of favourite relations
   and serves a single one; a draft page made through v2 publishes through
   both blueprint routes; the bulk conversion read takes `ids` once for each

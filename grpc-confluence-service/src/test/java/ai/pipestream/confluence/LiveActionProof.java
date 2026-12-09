@@ -632,15 +632,17 @@ final class LiveActionProof {
                     .setAllowSelfLockout(true).build(), "");
         }
         if (granted) {
-            accessWritten("set_restriction_state sends the receipt of the state it sets",
-                    act("set_restriction_state", SetRestrictionStateRequest.newBuilder().setContent(restricted)
-                            .setState(ContentRestrictionState.CONTENT_RESTRICTION_STATE_EDIT_RESTRICTED).build(),
-                            ""), access, "restriction_state");
+            // The caller holds the update permission again before edits are restricted:
+            // Confluence refuses a state that would take the caller's own edit access.
             accessWritten("set_content_permissions sends a receipt for each access entity it changed",
                     act("set_content_permissions", SetContentPermissionsRequest.newBuilder().setContent(restricted)
                             .addPermissions(grant.toBuilder().setOperation(
                                     ContentPermissionOperation.CONTENT_PERMISSION_OPERATION_UPDATE)).build(), ""),
                     access, null);
+            accessWritten("set_restriction_state sends the receipt of the state it sets",
+                    act("set_restriction_state", SetRestrictionStateRequest.newBuilder().setContent(restricted)
+                            .setState(ContentRestrictionState.CONTENT_RESTRICTION_STATE_EDIT_RESTRICTED).build(),
+                            ""), access, "restriction_state");
             outcomes.put("one pass with security sends each access entity with the revision of its receipt",
                     securedPass(access));
             accessWritten("set_restriction_state back to open sends the receipt of the state",
