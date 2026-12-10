@@ -2,6 +2,7 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.AddContentPermissionsRequest;
 import ai.pipestream.confluence.v1.AddContentPermissionsResponse;
+import ai.pipestream.confluence.v1.AddGroupMemberRequest;
 import ai.pipestream.confluence.v1.AddLabelsRequest;
 import ai.pipestream.confluence.v1.AddLabelsResponse;
 import ai.pipestream.confluence.v1.AddSpacePermissionRequest;
@@ -19,6 +20,7 @@ import ai.pipestream.confluence.v1.ContentStateTarget;
 import ai.pipestream.confluence.v1.ContentType;
 import ai.pipestream.confluence.v1.CreateContentPropertyRequest;
 import ai.pipestream.confluence.v1.CreateContentPropertyResponse;
+import ai.pipestream.confluence.v1.CreateGroupRequest;
 import ai.pipestream.confluence.v1.CreateInlineCommentRequest;
 import ai.pipestream.confluence.v1.CreatePageRequest;
 import ai.pipestream.confluence.v1.CreatePageResponse;
@@ -31,9 +33,14 @@ import ai.pipestream.confluence.v1.DeleteContentTemplateRequest;
 import ai.pipestream.confluence.v1.DeleteContentTemplateResponse;
 import ai.pipestream.confluence.v1.DeleteContentVersionRequest;
 import ai.pipestream.confluence.v1.DeleteContentVersionResponse;
+import ai.pipestream.confluence.v1.DeleteCustomContentRequest;
+import ai.pipestream.confluence.v1.DeleteCustomContentResponse;
+import ai.pipestream.confluence.v1.DeleteGroupRequest;
 import ai.pipestream.confluence.v1.DeletePageRequest;
 import ai.pipestream.confluence.v1.DeletePageResponse;
 import ai.pipestream.confluence.v1.DeleteSpacePropertyRequest;
+import ai.pipestream.confluence.v1.DeleteSpaceRoleRequest;
+import ai.pipestream.confluence.v1.DeleteSpaceRoleResponse;
 import ai.pipestream.confluence.v1.GetAppPropertyRequest;
 import ai.pipestream.confluence.v1.GetPageRequest;
 import ai.pipestream.confluence.v1.GetPageResponse;
@@ -51,6 +58,7 @@ import ai.pipestream.confluence.v1.PropertyKey;
 import ai.pipestream.confluence.v1.PropertyObject;
 import ai.pipestream.confluence.v1.PropertyValue;
 import ai.pipestream.confluence.v1.RemoveContentStateRequest;
+import ai.pipestream.confluence.v1.RemoveGroupMemberRequest;
 import ai.pipestream.confluence.v1.RemoveLabelRequest;
 import ai.pipestream.confluence.v1.SetAppPropertyRequest;
 import ai.pipestream.confluence.v1.SetAppPropertyResponse;
@@ -59,8 +67,11 @@ import ai.pipestream.confluence.v1.SetContentStateResponse;
 import ai.pipestream.confluence.v1.SetRestrictionStateRequest;
 import ai.pipestream.confluence.v1.SetSpaceRoleAssignmentsRequest;
 import ai.pipestream.confluence.v1.SpaceRoleAssignment;
+import ai.pipestream.confluence.v1.TaskStatus;
 import ai.pipestream.confluence.v1.UpdateContentPropertyRequest;
 import ai.pipestream.confluence.v1.UpdatePageTitleRequest;
+import ai.pipestream.confluence.v1.UpdateTaskRequest;
+import ai.pipestream.confluence.v1.UpdateTaskResponse;
 import ai.pipestream.integration.v1.ConnectionContext;
 import ai.pipestream.integration.v1.ConnectorDescriptor;
 import ai.pipestream.integration.v1.CustomAction;
@@ -156,12 +167,12 @@ class ConfluenceActionTest {
         }
         assertThat(reading).hasSize(107);
         // A changing rpc is an action once what it writes is known: one entity Fetch reads, or none.
-        assertThat(ConfluenceActions.receipted()).hasSize(50).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
-        assertThat(ConfluenceActions.NO_ENTITY).hasSize(22);
+        assertThat(ConfluenceActions.receipted()).hasSize(55).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
+        assertThat(ConfluenceActions.NO_ENTITY).hasSize(28);
         Set<String> known = new TreeSet<>(ConfluenceActions.receipted());
         known.addAll(ConfluenceActions.NO_ENTITY);
         assertThat(changing).isEqualTo(known);
-        assertThat(declared).hasSize(179);
+        assertThat(declared).hasSize(190);
         Set<String> writes = new TreeSet<>(ConfluenceWriteRoutes.rpcs());
         writes.removeAll(ConfluenceWriteRoutes.STREAMING);
         assertThat(ConfluenceActions.MUTATING).as("the rpcs that change Confluence are the write rpcs")
@@ -188,7 +199,7 @@ class ConfluenceActionTest {
         CustomAction getPage = descriptor.getCustomActionsList().stream()
                 .filter(action -> action.getCustomActionId().equals("get_page")).findFirst().orElseThrow();
         assertThat(getPage.getMutating()).isFalse();
-        assertThat(descriptor.getCustomActionsList().stream().filter(CustomAction::getMutating)).hasSize(72)
+        assertThat(descriptor.getCustomActionsList().stream().filter(CustomAction::getMutating)).hasSize(83)
                 .anyMatch(action -> action.getCustomActionId().equals("create_page"));
         assertThat(getPage.getDisplayName()).isEqualTo("Get page");
         assertThat(getPage.getRequestType()).isEqualTo("ai.pipestream.confluence.v1.GetPageRequest");
@@ -517,6 +528,52 @@ class ConfluenceActionTest {
     }
 
     @Test
+    void aGroupActionSendsTheReceiptOfTheGroupOrMemberItWrote() throws Exception {
+        String group = "{\"type\":\"group\",\"name\":\"writers\",\"id\":\"g9\"}";
+        String members = "/wiki/rest/api/group/g9/membersByGroupId";
+        String member = "{\"accountId\":\"acc-1\",\"accountType\":\"atlassian\",\"displayName\":\"A\"}";
+        fake.stub("POST", "/wiki/rest/api/group", 201, group);
+        fake.stub("/wiki/rest/api/group/by-id", group);
+        fake.stub(members, "{\"results\":[]}");
+        fake.stub("POST", "/wiki/rest/api/group/userByGroupId", 201, "");
+        fake.when("POST", "/wiki/rest/api/group/userByGroupId",
+                () -> fake.stub(members, "{\"results\":[" + member + "]}"));
+        fake.stub("DELETE", "/wiki/rest/api/group/userByGroupId", 204, "");
+        fake.stub("DELETE", "/wiki/rest/api/group/by-id", 204, "");
+
+        List<InvokeActionResponse> created = invoke("create_group",
+                CreateGroupRequest.newBuilder().setName("writers").build());
+        List<InvokeActionResponse> added = invoke("add_group_member",
+                AddGroupMemberRequest.newBuilder().setGroupId("g9").setAccountId("acc-1").build());
+
+        assertThat(receipts(created)).containsExactly("group g9");
+        assertThat(created.get(1).getReceipt().getRevisionId()).isEqualTo(fetch("group", "g9").getRevisionId());
+        assertThat(receipts(added)).containsExactly("group_member group:g9/member/acc-1");
+        assertThat(added.get(1).getReceipt().getRevisionId())
+                .isEqualTo(fetch("group_member", "group:g9/member/acc-1").getRevisionId());
+
+        // The delete of a group names the group and each member it had, read before the rpc.
+        List<InvokeActionResponse> deleted = invoke("delete_group",
+                DeleteGroupRequest.newBuilder().setGroupId("g9").build());
+        List<InvokeActionResponse> removed = invoke("remove_group_member",
+                RemoveGroupMemberRequest.newBuilder().setGroupId("g9").setAccountId("acc-1").build());
+
+        assertThat(receipts(deleted)).containsExactly("group g9", "group_member group:g9/member/acc-1");
+        assertThat(receipts(removed)).containsExactly("group_member group:g9/member/acc-1");
+        assertThat(deleted.stream().skip(1)).allSatisfy(
+                frame -> assertThat(frame.getReceipt().getRevisionId()).isEmpty());
+        assertThat(removed.get(1).getReceipt().getRevisionId()).isEmpty();
+
+        // A group Confluence does not know: refused before the delete is sent.
+        fake.stub("/wiki/rest/api/group/by-id", new FakeConfluenceServer.Stub(404, "{\"message\":\"no\"}", Map.of()));
+        int before = fake.requests().size();
+        assertThat(code(() -> invoke("delete_group", DeleteGroupRequest.newBuilder().setGroupId("g9").build())))
+                .isEqualTo(Status.Code.NOT_FOUND);
+        assertThat(fake.requests().subList(before, fake.requests().size()))
+                .extracting(FakeConfluenceServer.RecordedRequest::method).doesNotContain("DELETE");
+    }
+
+    @Test
     void aPropertyActionSendsTheReceiptOfThePropertyUnderItsPageOrSpace() throws Exception {
         String made = ConfluenceFixtures.propertyJson("p7", "reviewer", "\"sam\"");
         fake.stub("POST", V2 + "pages/200/properties", FakeConfluenceServer.Stub.json(made));
@@ -597,6 +654,35 @@ class ConfluenceActionTest {
 
         assertThat(frames).hasSize(1);
         assertThat(frames.getFirst().getResult().is(DeleteContentTemplateResponse.class)).isTrue();
+    }
+
+    @Test
+    void aTaskUpdateSendsTheReceiptOfThePageTheTaskIsOn() throws Exception {
+        fake.stub("PUT", V2 + "tasks/t1", FakeConfluenceServer.Stub.json(
+                "{\"id\":\"t1\",\"localId\":\"1\",\"spaceId\":\"100\",\"pageId\":\"200\",\"status\":\"complete\"}"));
+
+        List<InvokeActionResponse> frames = invoke("update_task", UpdateTaskRequest.newBuilder().setId("t1")
+                .setStatus(TaskStatus.TASK_STATUS_COMPLETE).build());
+
+        assertThat(frames.getFirst().getResult().unpack(UpdateTaskResponse.class).getTask().getId()).isEqualTo("t1");
+        assertThat(receipts(frames)).containsExactly("page 200");
+        assertThat(frames.get(1).getReceipt().getRevisionId()).isEqualTo(fetch("page", "200").getRevisionId());
+    }
+
+    @Test
+    void aSpaceRoleOrCustomContentWriteSendsItsResultAlone() throws Exception {
+        fake.stub("DELETE", V2 + "custom-content/c1", 204, "");
+        fake.stub("DELETE", V2 + "space-roles/r9", FakeConfluenceServer.Stub.json("{\"taskId\":\"task-1\"}"));
+
+        List<InvokeActionResponse> content = invoke("delete_custom_content",
+                DeleteCustomContentRequest.newBuilder().setId("c1").build());
+        List<InvokeActionResponse> role = invoke("delete_space_role",
+                DeleteSpaceRoleRequest.newBuilder().setId("r9").build());
+
+        assertThat(content).hasSize(1);
+        assertThat(content.getFirst().getResult().is(DeleteCustomContentResponse.class)).isTrue();
+        assertThat(role).hasSize(1);
+        assertThat(role.getFirst().getResult().unpack(DeleteSpaceRoleResponse.class).getTaskId()).isEqualTo("task-1");
     }
 
     @Test
@@ -758,7 +844,7 @@ class ConfluenceActionTest {
 
     @Test
     void anActionTheConnectorDoesNotDeclareIsUnimplementedWithTheContractsReason() throws Exception {
-        for (String id : List.of("", "no_such_action", "add_group_member", "copy_page_hierarchy", "sync", "mutate",
+        for (String id : List.of("", "no_such_action", "invite_by_email", "copy_page_hierarchy", "sync", "mutate",
                 "get_page:1")) {
             try {
                 invoke(id, GetPageRequest.newBuilder().setId("200").build());

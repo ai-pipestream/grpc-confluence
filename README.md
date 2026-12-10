@@ -422,7 +422,7 @@ a `ConnectionContext` with the site's `ConnectorSettings` and
 | `Fetch` | One entity by id, read the way a pass reads it, then the bytes of an attachment when asked for. See below. |
 | `Write` | Creates, changes and deletes pages, blog posts, comments and attachments, and creates and deletes whiteboards, databases, folders and Smart Links, through the calls `ConfluenceService` makes. See below. |
 | `WatchChanges` | Passes of `Extract` on a timer and, when the connection names the Forge app's event queue, the changes its events stand for, removed from the queue once the caller acknowledges their frames. See below. |
-| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 72 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
+| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 83 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
 
 A failed call ends with the status the connector's own service would answer,
 with the contract's `google.rpc.ErrorInfo` reason where it names one:
@@ -502,10 +502,13 @@ revision than the full envelope of the same state.
   `content_property`, `space_property` and the access controls
   (`content_permission`, `restriction_state`, `access_chain`,
   `space_access`, `space_permission_assignment`,
-  `space_role_assignment`), which declare
+  `space_role_assignment`) and the principals `user`, `group` and
+  `group_member`, which declare
   `ACTION_FETCH` in `Describe`. Any other kind is `INVALID_ARGUMENT`:
-  database records and the principals are read by a
-  pass. An access control entity is read through the page, blog post,
+  database records are read by a
+  pass. A user is read by account id, a group by its id, and a member of a
+  group through its group (`group:<group id>/member/<account id>`). An
+  access control entity is read through the page, blog post,
   whiteboard, database, folder or space its native id starts with, with
   the security routes of that owner, whether or not the fetch asks for
   security. A label and a content property are read through the page or blog
@@ -703,7 +706,7 @@ revision than the full envelope of the same state.
   served yet; then a receipt with a warning and no revision). The receipt
   of a delete has no revision. A rpc that fails sends no frame. No `change`
   frame is sent.
-- With a receipt, 50 actions: the creates of a page, a blog post, a footer
+- With a receipt, 55 actions: the creates of a page, a blog post, a footer
   and an inline comment, a database, a folder, a whiteboard, a Smart Link
   and a space; `copy_page` and `publish_blueprint_draft` (the page made);
   `update_page`, `update_page_title`, `move_page`, `redact_page`,
@@ -729,7 +732,17 @@ revision than the full envelope of the same state.
   action that names an item of another kind is `FAILED_PRECONDITION`
   and Confluence is not written. What `copy_page`
   copies along with the page (attachments, labels, properties) has no
-  receipt.
+  receipt. `update_task` sends the receipt of the page or blog post the
+  task is on: a task is a mark in that body, and no pass sends the task
+  itself.
+- Groups: `create_group` sends the receipt of the group,
+  `add_group_member` the receipt of the `group_member` entity and
+  `remove_group_member` its receipt with no revision. `delete_group` reads
+  the members of the group before the rpc and sends, with no revision, the
+  receipt of the group and of each member it had; a group Confluence does
+  not know is `NOT_FOUND` and nothing is deleted. Confluence can serve a
+  member late: the receipt of `add_group_member` then has a warning and
+  no revision.
 - Access control: `add_content_permissions`, `set_content_permissions`,
   `delete_content_permissions`, `set_restriction_state`,
   `add_space_permission`, `remove_space_permission`,
@@ -745,7 +758,7 @@ revision than the full envelope of the same state.
   `FAILED_PRECONDITION` and Confluence is not written; a space key
   Confluence does not know is `NOT_FOUND`. The `access_chain` of what
   hangs under the item changes with it and has no receipt.
-- With a result and no receipt, 22 actions that write nothing an entity of
+- With a result and no receipt, 28 actions that write nothing an entity of
   the connector carries: `add_watcher`, `remove_watcher`, the creates,
   updates and deletes of a content template and of a user property,
   `set_audit_retention_period`, `create_audit_record`,
@@ -754,17 +767,20 @@ revision than the full envelope of the same state.
   `update_space_settings`, `create_relation`, `delete_relation`,
   `add_space_labels`, `remove_space_label` (a pass reads no label of a
   space), `set_app_property` and `delete_app_property` (no pass reads an
-  app property).
+  app property), the create, update and delete of custom content (no pass
+  reads custom content), and `create_space_role`, `update_space_role` and
+  `delete_space_role` (no pass sends a role; the last two answer the id of
+  a task that writes after the rpc answered, and the permissions of the
+  spaces that use the role change with no receipt).
 - `idempotency_key` of an action that changes Confluence: a second call of
   the same connection with the same key and the same request runs nothing
   and answers the frames of the first, its receipt with `replayed` set;
   another action or request under the key is `INVALID_ARGUMENT`. A call
   that failed keeps no key. The keys are held in memory, 10,000 of them,
   and are lost at a restart. An action that reads does not read the key.
-- Not there yet: 24 rpcs that change Confluence are not declared, so they
-  run through `ConfluenceService` alone. The writes of custom content,
-  tasks, classification levels, space roles, and groups and their members
-  wait for a read by id of what they write. `bulk_assign_space_roles`,
+- Not there yet: 13 rpcs that change Confluence are not declared, so they
+  run through `ConfluenceService` alone: the four writes of classification
+  levels. `bulk_assign_space_roles`,
   `bulk_remove_space_access`, `copy_page_hierarchy`,
   `archive_pages`, `delete_page_tree` and `delete_space` start a task that
   writes after the rpc answered, so the rpc cannot name what was written.

@@ -189,6 +189,11 @@ class ConfluenceConnectorServiceTest {
             assertThat(kinds.get(access).getActionsList()).as(access).extracting(action -> action.getAction())
                     .contains(Action.ACTION_FETCH);
         }
+        // A user, a group and a member of a group are read by id.
+        for (String principal : List.of("user", "group", "group_member")) {
+            assertThat(kinds.get(principal).getActionsList()).as(principal).extracting(action -> action.getAction())
+                    .contains(Action.ACTION_FETCH);
+        }
         // The rows of a database are read with a pass, not by id.
         assertThat(kinds.get("database_entry").getActionsList()).extracting(action -> action.getAction())
                 .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_WATCH);

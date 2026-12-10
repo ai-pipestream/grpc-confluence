@@ -376,6 +376,17 @@ public final class ConfluenceConnectorGrpcService
             public String labelId(String ownerKind, String contentId, String name) throws InterruptedException {
                 return ConfluenceConnectorGrpcService.this.labelId(site, ownerKind, contentId, name);
             }
+
+            @Override
+            public List<String> groupMembers(String groupId) throws InterruptedException {
+                try {
+                    return new ConfluenceFetch(site.config, site.client, clock).group(connectionId, groupId).keySet()
+                            .stream().filter(ref -> ref.getKind().equals("group_member")).map(EntityRef::getNativeId)
+                            .toList();
+                } catch (IOException e) {
+                    throw ConnectorErrors.of(e);
+                }
+            }
         };
         ConfluenceActions.Owner owner = ConfluenceActions.accessOwner(method, asked, lookup);
         Map<EntityRef, Entity> before = owner == null ? Map.of() : access(site, connectionId, owner);

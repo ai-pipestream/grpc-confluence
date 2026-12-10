@@ -1,6 +1,7 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.AddContentPermissionsRequest;
+import ai.pipestream.confluence.v1.AddGroupMemberRequest;
 import ai.pipestream.confluence.v1.AddLabelsRequest;
 import ai.pipestream.confluence.v1.AddLabelsResponse;
 import ai.pipestream.confluence.v1.AddSpacePermissionRequest;
@@ -13,6 +14,7 @@ import ai.pipestream.confluence.v1.CreateContentPropertyResponse;
 import ai.pipestream.confluence.v1.CreateDatabaseResponse;
 import ai.pipestream.confluence.v1.CreateFolderResponse;
 import ai.pipestream.confluence.v1.CreateFooterCommentResponse;
+import ai.pipestream.confluence.v1.CreateGroupResponse;
 import ai.pipestream.confluence.v1.CreateInlineCommentRequest;
 import ai.pipestream.confluence.v1.CreateInlineCommentResponse;
 import ai.pipestream.confluence.v1.CreatePageResponse;
@@ -29,6 +31,7 @@ import ai.pipestream.confluence.v1.DeleteContentVersionRequest;
 import ai.pipestream.confluence.v1.DeleteDatabaseRequest;
 import ai.pipestream.confluence.v1.DeleteFolderRequest;
 import ai.pipestream.confluence.v1.DeleteFooterCommentRequest;
+import ai.pipestream.confluence.v1.DeleteGroupRequest;
 import ai.pipestream.confluence.v1.DeleteInlineCommentRequest;
 import ai.pipestream.confluence.v1.DeletePageRequest;
 import ai.pipestream.confluence.v1.DeleteSmartLinkRequest;
@@ -40,6 +43,7 @@ import ai.pipestream.confluence.v1.PublishBlueprintDraftResponse;
 import ai.pipestream.confluence.v1.RedactBlogPostRequest;
 import ai.pipestream.confluence.v1.RedactPageRequest;
 import ai.pipestream.confluence.v1.RemoveContentStateRequest;
+import ai.pipestream.confluence.v1.RemoveGroupMemberRequest;
 import ai.pipestream.confluence.v1.RemoveLabelRequest;
 import ai.pipestream.confluence.v1.RemoveSpacePermissionRequest;
 import ai.pipestream.confluence.v1.RestoreContentVersionRequest;
@@ -48,6 +52,7 @@ import ai.pipestream.confluence.v1.SetContentStateRequest;
 import ai.pipestream.confluence.v1.SetRestrictionStateRequest;
 import ai.pipestream.confluence.v1.SetSpaceCustomContentPermissionsRequest;
 import ai.pipestream.confluence.v1.SetSpaceRoleAssignmentsRequest;
+import ai.pipestream.confluence.v1.Task;
 import ai.pipestream.confluence.v1.UpdateAttachmentPropertiesRequest;
 import ai.pipestream.confluence.v1.UpdateBlogPostRequest;
 import ai.pipestream.confluence.v1.UpdateContentPropertyRequest;
@@ -57,6 +62,7 @@ import ai.pipestream.confluence.v1.UpdatePageRequest;
 import ai.pipestream.confluence.v1.UpdatePageTitleRequest;
 import ai.pipestream.confluence.v1.UpdateSpacePropertyRequest;
 import ai.pipestream.confluence.v1.UpdateSpaceResponse;
+import ai.pipestream.confluence.v1.UpdateTaskResponse;
 import ai.pipestream.integration.v1.CustomAction;
 import ai.pipestream.integration.v1.InvokeActionResponse;
 import com.google.protobuf.Any;
@@ -180,6 +186,16 @@ final class ConfluenceActions {
          * @throws InterruptedException when the calling thread is interrupted
          */
         String labelId(String ownerKind, String contentId, String name) throws InterruptedException;
+
+        /**
+         * The members of a group.
+         *
+         * @param groupId the group's id
+         * @return the native id of the {@code group_member} entity of each member
+         * @throws InterruptedException when the calling thread is interrupted
+         * @throws io.grpc.StatusRuntimeException NOT_FOUND for a group Confluence does not know
+         */
+        List<String> groupMembers(String groupId) throws InterruptedException;
     }
 
     /**
@@ -188,11 +204,22 @@ final class ConfluenceActions {
      * @param contentKind the kind of the content item the request names by id alone; empty when it names none
      * @param labelId the id of the label the request names by its name; empty when it names none
      *        or the item has no such label
+     * @param members the native ids of the members of the group the request deletes; empty when it deletes none
      */
-    record Named(String contentKind, String labelId) {
+    record Named(String contentKind, String labelId, List<String> members) {
 
         /** A request whose entities the write table names without a read. */
         static final Named NOTHING = new Named("", "");
+
+        /**
+         * What a request names that is no group.
+         *
+         * @param contentKind the kind of the content item the request names by id alone
+         * @param labelId the id of the label the request names by its name
+         */
+        Named(String contentKind, String labelId) {
+            this(contentKind, labelId, List.of());
+        }
     }
 
     /**
@@ -223,7 +250,8 @@ final class ConfluenceActions {
             "SetAuditRetentionPeriod", "CreateAuditRecord", "SelectLookAndFeel", "UpdateCustomLookAndFeel",
             "ResetCustomLookAndFeel", "SetSpaceTheme", "ResetSpaceTheme", "UpdateSpaceSettings",
             "CreateRelation", "DeleteRelation", "AddSpaceLabels", "RemoveSpaceLabel", "SetAppProperty",
-            "DeleteAppProperty");
+            "DeleteAppProperty", "CreateCustomContent", "UpdateCustomContent", "DeleteCustomContent",
+            "CreateSpaceRole", "UpdateSpaceRole", "DeleteSpaceRole");
 
     /**
      * The changing rpcs that rewrite the access control of the item or
@@ -300,6 +328,27 @@ final class ConfluenceActions {
         created(writes, "CreateSmartLink", "smart_link", CreateSmartLinkResponse.class,
                 r -> r.getSmartLink().getId());
         created(writes, "CreateSpace", ConfluenceKinds.SPACE, CreateSpaceResponse.class, r -> r.getSpace().getId());
+        created(writes, "CreateGroup", "group", CreateGroupResponse.class, r -> r.getGroup().getId());
+        // A task is a mark in the body of its page or blog post; no pass sends the task itself.
+        writes.put("UpdateTask", (asked, answered, named) -> {
+            Task task = ((UpdateTaskResponse) answered).getTask();
+            if (!task.getPageId().isEmpty()) {
+                return List.of(new Written("page", task.getPageId(), false));
+            }
+            return task.getBlogPostId().isEmpty() ? List.of()
+                    : List.of(new Written("blog_post", task.getBlogPostId(), false));
+        });
+        // The members of a group go with it: each was an entity of its own.
+        writes.put("DeleteGroup", (asked, answered, named) -> {
+            List<Written> written = new ArrayList<>();
+            written.add(new Written("group", ((DeleteGroupRequest) asked).getGroupId(), true));
+            named.members().forEach(member -> written.add(new Written("group_member", member, true)));
+            return List.copyOf(written);
+        });
+        named(writes, "AddGroupMember", "group_member", AddGroupMemberRequest.class,
+                request -> member(request.getGroupId(), request.getAccountId()), false);
+        named(writes, "RemoveGroupMember", "group_member", RemoveGroupMemberRequest.class,
+                request -> member(request.getGroupId(), request.getAccountId()), true);
         created(writes, "UpdateSpace", ConfluenceKinds.SPACE, UpdateSpaceResponse.class, r -> r.getSpace().getId());
         named(writes, "UpdatePage", "page", UpdatePageRequest.class, UpdatePageRequest::getId, false);
         named(writes, "UpdatePageTitle", "page", UpdatePageTitleRequest.class, UpdatePageTitleRequest::getId, false);
@@ -626,6 +675,8 @@ final class ConfluenceActions {
             case CreateContentPropertyRequest create -> new Named(carrier(rpc, create.getContent()), "");
             case UpdateContentPropertyRequest update -> new Named(carrier(rpc, update.getContent()), "");
             case DeleteContentPropertyRequest delete -> new Named(carrier(rpc, delete.getContent()), "");
+            case DeleteGroupRequest delete -> delete.getGroupId().isBlank() ? Named.NOTHING
+                    : new Named("", "", lookup.groupMembers(delete.getGroupId()));
             default -> Named.NOTHING;
         };
     }
@@ -673,6 +724,11 @@ final class ConfluenceActions {
                     set.getSpaceId().isBlank() ? null : new Owner("space", set.getSpaceId());
             default -> throw new IllegalStateException("no owner is read from the request of " + rpc);
         };
+    }
+
+    /** The native id of the entity a pass sends for a member of a group. */
+    private static String member(String groupId, String accountId) {
+        return "group:" + groupId + "/member/" + accountId;
     }
 
     private static Owner ofSpaceKey(String spaceKey, Lookup lookup) throws InterruptedException {
