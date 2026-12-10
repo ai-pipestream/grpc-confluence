@@ -7,9 +7,13 @@ import ai.pipestream.confluence.v1.FetchOptions;
 import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.FetchRequest;
+import ai.pipestream.integration.v1.KindRole;
 import io.grpc.Status;
 import java.io.IOException;
 import java.time.InstantSource;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -94,6 +98,46 @@ final class ConfluenceFetch {
                     + "; this connector reads the current revision only");
         }
         return entity;
+    }
+
+    /**
+     * Reads the access control entities of one item or space, as a pass with
+     * security sends them.
+     *
+     * @param connectionId the catalog connection
+     * @param ownerKind {@code page}, {@code blogpost}, {@code whiteboard},
+     *        {@code database}, {@code folder} or {@code space}
+     * @param ownerId the id of that item or space
+     * @return the entities by their ref
+     * @throws IOException when Confluence cannot be read (404 when the owner is gone)
+     * @throws InterruptedException when the calling thread is interrupted
+     * @throws IllegalArgumentException for an owner whose access control no pass reads
+     */
+    Map<EntityRef, Entity> access(String connectionId, String ownerKind, String ownerId)
+            throws IOException, InterruptedException {
+        Map<EntityRef, Entity> read = Collections.synchronizedMap(new LinkedHashMap<>());
+        ChangeSink sink = new ChangeSink() {
+            @Override
+            public void emit(ConfluenceChange change) {
+                emit(change, Origin.NONE);
+            }
+
+            @Override
+            public void emit(ConfluenceChange change, Origin origin) {
+                ConfluenceEntity record = change.getEntity();
+                if (ConfluenceKinds.role(ConfluenceEntities.kind(record)) == KindRole.KIND_ROLE_ACCESS_CONTROL) {
+                    Entity entity = ConfluenceEntities.toEntity(connectionId, record, origin, false, false);
+                    read.put(entity.getRef(), entity);
+                }
+            }
+
+            @Override
+            public void snapshot(ConfluenceSnapshot snapshot) {
+                throw new IllegalStateException("a read of access control sweeps no space");
+            }
+        };
+        new ConfluenceCrawler(config, client, sink, clock).readAccess(ownerKind, ownerId);
+        return new LinkedHashMap<>(read);
     }
 
     private static io.grpc.StatusRuntimeException invalid(String message) {

@@ -133,6 +133,29 @@ class ConfluenceFetchTest {
     }
 
     @Test
+    void anAccessControlEntityIsReadThroughTheItemOrSpaceItsNativeIdStartsWith() {
+        Map<String, Entity> sent = pass(true);
+
+        for (String label : List.of("content_permission page:200/permission/read/user/abc",
+                "restriction_state page:200/restriction-state", "access_chain page:200/access",
+                "restriction_state folder:f1/restriction-state", "access_chain whiteboard:w1/access",
+                "space_permission_assignment space:100/permission/sp-1", "space_access space:100/access")) {
+            assertThat(sent).containsKey(label);
+            Fetched fetched = fetch(request(label).setIncludeSecurity(true));
+
+            assertThat(fetched.entity().toBuilder().clearObservedAt().build()).as(label)
+                    .isEqualTo(sent.get(label).toBuilder().clearObservedAt().build());
+            assertThat(recorder.recordOne(fetched.entity()).getWritten()).as(label + " is a replay").isFalse();
+            // The access control is read whether or not the fetch asks for security.
+            assertThat(fetch(request(label)).entity().getRevisionId()).as(label)
+                    .isEqualTo(fetched.entity().getRevisionId());
+        }
+        // A permission the page does not carry.
+        assertThat(failure(request("content_permission page:200/permission/update/user/abc")).getStatus().getCode())
+                .isEqualTo(Status.Code.NOT_FOUND);
+    }
+
+    @Test
     void aFetchWithoutSecurityReadsNoSecurityRouteAndSendsTheSamePayloadWithoutAccess() {
         for (String label : List.of("space 100", "page 200", "blog_post 300", "whiteboard w1")) {
             Entity secured = fetch(request(label).setIncludeSecurity(true)).entity();
@@ -325,7 +348,10 @@ class ConfluenceFetchTest {
                 request().setRef(page.toBuilder().clearNativeId()),
                 request(),
                 request().setRef(ref("database_entry", "database:d1/entry/row1")),
-                request().setRef(ref("access_chain", "page:200/access")),
+                request().setRef(ref("access_chain", "200")),
+                request().setRef(ref("space_access", "page:200/access")),
+                request().setRef(ref("restriction_state", "space:100/restriction-state")),
+                request().setRef(ref("content_permission", "attachment:a1/permission/read/user/abc")),
                 request().setRef(ref("label", "l1")),
                 request().setRef(ref("label", "attachment:a1/label/l1")),
                 request().setRef(ref("content_property", "p1")),

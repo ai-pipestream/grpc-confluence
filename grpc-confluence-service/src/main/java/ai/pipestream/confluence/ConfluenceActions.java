@@ -1,7 +1,9 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.AddContentPermissionsRequest;
 import ai.pipestream.confluence.v1.AddLabelsRequest;
 import ai.pipestream.confluence.v1.AddLabelsResponse;
+import ai.pipestream.confluence.v1.AddSpacePermissionRequest;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
 import ai.pipestream.confluence.v1.ContentRef;
 import ai.pipestream.confluence.v1.CopyPageResponse;
@@ -21,6 +23,7 @@ import ai.pipestream.confluence.v1.CreateSpaceResponse;
 import ai.pipestream.confluence.v1.CreateWhiteboardResponse;
 import ai.pipestream.confluence.v1.DeleteAttachmentRequest;
 import ai.pipestream.confluence.v1.DeleteBlogPostRequest;
+import ai.pipestream.confluence.v1.DeleteContentPermissionsRequest;
 import ai.pipestream.confluence.v1.DeleteContentPropertyRequest;
 import ai.pipestream.confluence.v1.DeleteContentVersionRequest;
 import ai.pipestream.confluence.v1.DeleteDatabaseRequest;
@@ -38,8 +41,13 @@ import ai.pipestream.confluence.v1.RedactBlogPostRequest;
 import ai.pipestream.confluence.v1.RedactPageRequest;
 import ai.pipestream.confluence.v1.RemoveContentStateRequest;
 import ai.pipestream.confluence.v1.RemoveLabelRequest;
+import ai.pipestream.confluence.v1.RemoveSpacePermissionRequest;
 import ai.pipestream.confluence.v1.RestoreContentVersionRequest;
+import ai.pipestream.confluence.v1.SetContentPermissionsRequest;
 import ai.pipestream.confluence.v1.SetContentStateRequest;
+import ai.pipestream.confluence.v1.SetRestrictionStateRequest;
+import ai.pipestream.confluence.v1.SetSpaceCustomContentPermissionsRequest;
+import ai.pipestream.confluence.v1.SetSpaceRoleAssignmentsRequest;
 import ai.pipestream.confluence.v1.UpdateAttachmentPropertiesRequest;
 import ai.pipestream.confluence.v1.UpdateBlogPostRequest;
 import ai.pipestream.confluence.v1.UpdateContentPropertyRequest;
@@ -153,6 +161,16 @@ final class ConfluenceActions {
         String contentKind(String contentId) throws InterruptedException;
 
         /**
+         * The id of a space.
+         *
+         * @param spaceKey the space's key
+         * @return the id
+         * @throws InterruptedException when the calling thread is interrupted
+         * @throws io.grpc.StatusRuntimeException NOT_FOUND for a key Confluence does not know
+         */
+        String spaceId(String spaceKey) throws InterruptedException;
+
+        /**
          * The id of the label of a name on a page or blog post.
          *
          * @param ownerKind {@code page} or {@code blog_post}
@@ -207,15 +225,26 @@ final class ConfluenceActions {
             "CreateRelation", "DeleteRelation", "AddSpaceLabels", "RemoveSpaceLabel", "SetAppProperty",
             "DeleteAppProperty");
 
+    /**
+     * The changing rpcs that rewrite the access control of the item or
+     * space their request names. What each wrote is found by reading the
+     * owner's access control before and after the rpc.
+     */
+    static final Set<String> ACCESS = Set.of("AddContentPermissions", "SetContentPermissions",
+            "DeleteContentPermissions", "SetRestrictionState", "AddSpacePermission", "RemoveSpacePermission",
+            "SetSpaceCustomContentPermissions", "SetSpaceRoleAssignments");
+
     private static final Map<String, MethodDescriptor<?, ?>> METHODS = methods();
 
     /**
      * The changing rpcs whose actions send a receipt.
      *
-     * @return the names of the rpcs of the write table
+     * @return the names of the rpcs of the write table and of {@link #ACCESS}
      */
     static Set<String> receipted() {
-        return WRITES.keySet();
+        Set<String> receipted = new HashSet<>(WRITES.keySet());
+        receipted.addAll(ACCESS);
+        return Set.copyOf(receipted);
     }
 
     private ConfluenceActions() {
@@ -225,7 +254,7 @@ final class ConfluenceActions {
         Map<String, MethodDescriptor<?, ?>> methods = new LinkedHashMap<>();
         for (MethodDescriptor<?, ?> method : ConfluenceServiceGrpc.getServiceDescriptor().getMethods()) {
             String rpc = method.getBareMethodName();
-            boolean writes = WRITES.containsKey(rpc) || NO_ENTITY.contains(rpc);
+            boolean writes = WRITES.containsKey(rpc) || NO_ENTITY.contains(rpc) || ACCESS.contains(rpc);
             if (GENERIC.containsKey(rpc) || MUTATING.contains(rpc) && !writes) {
                 continue;
             }
@@ -598,6 +627,75 @@ final class ConfluenceActions {
             case UpdateContentPropertyRequest update -> new Named(carrier(rpc, update.getContent()), "");
             case DeleteContentPropertyRequest delete -> new Named(carrier(rpc, delete.getContent()), "");
             default -> Named.NOTHING;
+        };
+    }
+
+    /**
+     * The item or space whose access control an rpc of {@link #ACCESS} rewrites.
+     *
+     * @param kind the owner as a pass names it in the ids of its access
+     *        control ({@code page}, {@code blogpost}, {@code whiteboard},
+     *        {@code database}, {@code folder} or {@code space})
+     * @param id the id of that item or space
+     */
+    record Owner(String kind, String id) {
+    }
+
+    /**
+     * The owner of the access control a changing rpc rewrites, read from
+     * its request before the rpc runs.
+     *
+     * @param method the rpc of the action
+     * @param request the rpc's request, from {@link #request}
+     * @param lookup the reads of the connection's site
+     * @return the owner; null for an rpc that is not of {@link #ACCESS}, and
+     *         for a request that names no item or space, which the rpc refuses
+     * @throws InterruptedException when the calling thread is interrupted
+     * @throws io.grpc.StatusRuntimeException NOT_FOUND for a space key
+     *         Confluence does not know; FAILED_PRECONDITION for an item
+     *         whose access control no pass reads
+     */
+    static Owner accessOwner(MethodDescriptor<?, ?> method, Message request, Lookup lookup)
+            throws InterruptedException {
+        String rpc = method.getBareMethodName();
+        if (!ACCESS.contains(rpc)) {
+            return null;
+        }
+        return switch (request) {
+            case AddContentPermissionsRequest add -> restricted(rpc, add.getContent());
+            case SetContentPermissionsRequest set -> restricted(rpc, set.getContent());
+            case DeleteContentPermissionsRequest delete -> restricted(rpc, delete.getContent());
+            case SetRestrictionStateRequest state -> restricted(rpc, state.getContent());
+            case AddSpacePermissionRequest add -> ofSpaceKey(add.getSpaceKey(), lookup);
+            case RemoveSpacePermissionRequest remove -> ofSpaceKey(remove.getSpaceKey(), lookup);
+            case SetSpaceCustomContentPermissionsRequest set -> ofSpaceKey(set.getSpaceKey(), lookup);
+            case SetSpaceRoleAssignmentsRequest set ->
+                    set.getSpaceId().isBlank() ? null : new Owner("space", set.getSpaceId());
+            default -> throw new IllegalStateException("no owner is read from the request of " + rpc);
+        };
+    }
+
+    private static Owner ofSpaceKey(String spaceKey, Lookup lookup) throws InterruptedException {
+        return spaceKey.isBlank() ? null : new Owner("space", lookup.spaceId(spaceKey));
+    }
+
+    /** A page, blog post, whiteboard, database or folder: the items whose access control a pass reads. */
+    private static Owner restricted(String rpc, ContentRef content) {
+        if (content.getId().isBlank()) {
+            return null;
+        }
+        return switch (content.getType()) {
+            case CONTENT_TYPE_UNSPECIFIED, UNRECOGNIZED -> null;
+            case CONTENT_TYPE_PAGE -> new Owner("page", content.getId());
+            case CONTENT_TYPE_BLOG_POST -> new Owner("blogpost", content.getId());
+            case CONTENT_TYPE_WHITEBOARD -> new Owner("whiteboard", content.getId());
+            case CONTENT_TYPE_DATABASE -> new Owner("database", content.getId());
+            case CONTENT_TYPE_FOLDER -> new Owner("folder", content.getId());
+            default -> throw Status.FAILED_PRECONDITION.withDescription("the " + id(rpc)
+                    + " action names an item of kind " + content.getType().name()
+                            .substring("CONTENT_TYPE_".length()).toLowerCase(Locale.ROOT)
+                    + ": a pass of this connector reads the access control of pages, blog posts, whiteboards,"
+                    + " databases and folders only, so the action could send no receipt").asRuntimeException();
         };
     }
 

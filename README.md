@@ -422,7 +422,7 @@ a `ConnectionContext` with the site's `ConnectorSettings` and
 | `Fetch` | One entity by id, read the way a pass reads it, then the bytes of an attachment when asked for. See below. |
 | `Write` | Creates, changes and deletes pages, blog posts, comments and attachments, and creates and deletes whiteboards, databases, folders and Smart Links, through the calls `ConfluenceService` makes. See below. |
 | `WatchChanges` | Passes of `Extract` on a timer and, when the connection names the Forge app's event queue, the changes its events stand for, removed from the queue once the caller acknowledges their frames. See below. |
-| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 64 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
+| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 72 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
 
 A failed call ends with the status the connector's own service would answer,
 with the contract's `google.rpc.ErrorInfo` reason where it names one:
@@ -499,10 +499,16 @@ revision than the full envelope of the same state.
 
 - Kinds: `space`, `page`, `blog_post`, `comment`, `attachment`,
   `whiteboard`, `database`, `folder`, `smart_link`, `label`,
-  `content_property` and `space_property`, which declare
+  `content_property`, `space_property` and the access controls
+  (`content_permission`, `restriction_state`, `access_chain`,
+  `space_access`, `space_permission_assignment`,
+  `space_role_assignment`), which declare
   `ACTION_FETCH` in `Describe`. Any other kind is `INVALID_ARGUMENT`:
-  database records, the access controls and the principals are read by a
-  pass. A label and a content property are read through the page or blog
+  database records and the principals are read by a
+  pass. An access control entity is read through the page, blog post,
+  whiteboard, database, folder or space its native id starts with, with
+  the security routes of that owner, whether or not the fetch asks for
+  security. A label and a content property are read through the page or blog
   post their native id names, a space property through its space; a native
   id that names no owner, or an owner of another kind, is
   `INVALID_ARGUMENT`.
@@ -656,7 +662,7 @@ revision than the full envelope of the same state.
 ### InvokeAction
 
 - Actions: `Describe` declares one custom action for each rpc of
-  `ConfluenceService` that reads Confluence, 107 of them, and for 64 of the
+  `ConfluenceService` that reads Confluence, 107 of them, and for 72 of the
   96 rpcs that change it (`mutating` is true for those; the list is below).
   The id is the rpc's name in snake case (`GetPage` is `get_page`), and
   `request_type` and `response_type` are the rpc's own messages. A rpc that
@@ -697,7 +703,7 @@ revision than the full envelope of the same state.
   served yet; then a receipt with a warning and no revision). The receipt
   of a delete has no revision. A rpc that fails sends no frame. No `change`
   frame is sent.
-- With a receipt, 42 actions: the creates of a page, a blog post, a footer
+- With a receipt, 50 actions: the creates of a page, a blog post, a footer
   and an inline comment, a database, a folder, a whiteboard, a Smart Link
   and a space; `copy_page` and `publish_blueprint_draft` (the page made);
   `update_page`, `update_page_title`, `move_page`, `redact_page`,
@@ -724,6 +730,21 @@ revision than the full envelope of the same state.
   and Confluence is not written. What `copy_page`
   copies along with the page (attachments, labels, properties) has no
   receipt.
+- Access control: `add_content_permissions`, `set_content_permissions`,
+  `delete_content_permissions`, `set_restriction_state`,
+  `add_space_permission`, `remove_space_permission`,
+  `set_space_custom_content_permissions` and `set_space_role_assignments`
+  rewrite the access control of the item or space the request names. The
+  action reads the access control entities of that owner before the rpc
+  and after it, and sends the receipt of each one that is new or has
+  another revision and, with no revision, of each one that is gone: the
+  `content_permission` entries, the `restriction_state` and the
+  `access_chain` of an item, or the assignments and the `space_access` of
+  a space. A write that changes none sends its result alone. An item that
+  is not a page, blog post, whiteboard, database or folder is
+  `FAILED_PRECONDITION` and Confluence is not written; a space key
+  Confluence does not know is `NOT_FOUND`. The `access_chain` of what
+  hangs under the item changes with it and has no receipt.
 - With a result and no receipt, 22 actions that write nothing an entity of
   the connector carries: `add_watcher`, `remove_watcher`, the creates,
   updates and deletes of a content template and of a user property,
@@ -740,12 +761,11 @@ revision than the full envelope of the same state.
   another action or request under the key is `INVALID_ARGUMENT`. A call
   that failed keeps no key. The keys are held in memory, 10,000 of them,
   and are lost at a restart. An action that reads does not read the key.
-- Not there yet: 32 rpcs that change Confluence are not declared, so they
+- Not there yet: 24 rpcs that change Confluence are not declared, so they
   run through `ConfluenceService` alone. The writes of custom content,
-  tasks, content restrictions
-  and their state, classification levels, space permissions, space roles
-  and their assignments, and groups and their members wait for a read by
-  id of what they write. `copy_page_hierarchy`,
+  tasks, classification levels, space roles, and groups and their members
+  wait for a read by id of what they write. `bulk_assign_space_roles`,
+  `bulk_remove_space_access`, `copy_page_hierarchy`,
   `archive_pages`, `delete_page_tree` and `delete_space` start a task that
   writes after the rpc answered, so the rpc cannot name what was written.
   `invite_by_email` can add users to the site, and `enable_admin_key` and

@@ -13,8 +13,8 @@ change stream (`ConfluenceChangeService` and the `grpc-confluence-forge`
 app). It also serves the first calls of the connector platform's
 `ai.pipestream.integration.v1.ConnectorService` (`Describe`, `Probe`,
 `Discover`, `Extract`, `Fetch`, `Write`, `WatchChanges`, and `InvokeAction`
-for the rpcs of `ConfluenceService` that read and for 64 of the 96 that
-change Confluence); the other 32 are not custom actions yet (issue #20;
+for the rpcs of `ConfluenceService` that read and for 72 of the 96 that
+change Confluence); the other 24 are not custom actions yet (issue #20;
 the README's InvokeAction section lists them).
 
 ## Build
@@ -139,7 +139,12 @@ on the test site and both receive its events, so run one change run at a time.
   changes the page it marks (the page has another revision after it), and
   the comment's delete left the page as it was; the delete of an old
   version gives the page another version number, so its action sends the
-  page's receipt; `Fetch` serves a draft page by id; Confluence
+  page's receipt; a page carries a direct update permission for the account
+  that made it, with its state open; a grant of another operation to a
+  principal that holds one replaces the one it held (after a read grant to
+  the page's maker the page lists read alone), and a state that restricts
+  edits is `INVALID_ARGUMENT` while the caller holds no update permission;
+  `Fetch` serves a draft page by id; Confluence
   Cloud answers 501 (`UNIMPLEMENTED`) for the lists of favourite relations
   and serves a single one; a draft page made through v2 publishes through
   both blueprint routes; the bulk conversion read takes `ids` once for each
@@ -217,6 +222,11 @@ on the test site and both receive its events, so run one change run at a time.
   owner. A label or content property action looks its item's kind up
   before the rpc (`ConfluenceActions.named`) and is refused for a kind
   whose labels and properties no pass reads.
+  An rpc of `ConfluenceActions.ACCESS` rewrites access control: its
+  receipts are the difference between two reads of the owner's access
+  entities (`ConfluenceFetch.access`, which runs
+  `ConfluenceCrawler.readAccess`), one before the rpc and one after, so
+  the request must name its owner (`ConfluenceActions.accessOwner`).
   The client of a connection is set with `forgeAppOnly`: it sends app
   property calls through the Forge app the connection names and refuses
   them without one, and never takes the app of the process environment,

@@ -1,11 +1,19 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.AddContentPermissionsRequest;
+import ai.pipestream.confluence.v1.AddContentPermissionsResponse;
 import ai.pipestream.confluence.v1.AddLabelsRequest;
 import ai.pipestream.confluence.v1.AddLabelsResponse;
+import ai.pipestream.confluence.v1.AddSpacePermissionRequest;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
 import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
+import ai.pipestream.confluence.v1.ContentPermissionGrant;
+import ai.pipestream.confluence.v1.ContentPermissionOperation;
+import ai.pipestream.confluence.v1.ContentPermissionPrincipal;
+import ai.pipestream.confluence.v1.ContentPermissionPrincipalType;
 import ai.pipestream.confluence.v1.ContentRef;
+import ai.pipestream.confluence.v1.ContentRestrictionState;
 import ai.pipestream.confluence.v1.ContentStateInput;
 import ai.pipestream.confluence.v1.ContentStateTarget;
 import ai.pipestream.confluence.v1.ContentType;
@@ -17,6 +25,7 @@ import ai.pipestream.confluence.v1.CreatePageResponse;
 import ai.pipestream.confluence.v1.CreateSpacePropertyRequest;
 import ai.pipestream.confluence.v1.DeleteAppPropertyRequest;
 import ai.pipestream.confluence.v1.DeleteAppPropertyResponse;
+import ai.pipestream.confluence.v1.DeleteContentPermissionsRequest;
 import ai.pipestream.confluence.v1.DeleteContentPropertyRequest;
 import ai.pipestream.confluence.v1.DeleteContentTemplateRequest;
 import ai.pipestream.confluence.v1.DeleteContentTemplateResponse;
@@ -35,6 +44,8 @@ import ai.pipestream.confluence.v1.ListAppPropertiesRequest;
 import ai.pipestream.confluence.v1.ListAppPropertiesResponse;
 import ai.pipestream.confluence.v1.ListPagesRequest;
 import ai.pipestream.confluence.v1.ListPagesResponse;
+import ai.pipestream.confluence.v1.Principal;
+import ai.pipestream.confluence.v1.PrincipalType;
 import ai.pipestream.confluence.v1.PropertyEntry;
 import ai.pipestream.confluence.v1.PropertyKey;
 import ai.pipestream.confluence.v1.PropertyObject;
@@ -45,6 +56,9 @@ import ai.pipestream.confluence.v1.SetAppPropertyRequest;
 import ai.pipestream.confluence.v1.SetAppPropertyResponse;
 import ai.pipestream.confluence.v1.SetContentStateRequest;
 import ai.pipestream.confluence.v1.SetContentStateResponse;
+import ai.pipestream.confluence.v1.SetRestrictionStateRequest;
+import ai.pipestream.confluence.v1.SetSpaceRoleAssignmentsRequest;
+import ai.pipestream.confluence.v1.SpaceRoleAssignment;
 import ai.pipestream.confluence.v1.UpdateContentPropertyRequest;
 import ai.pipestream.confluence.v1.UpdatePageTitleRequest;
 import ai.pipestream.integration.v1.ConnectionContext;
@@ -142,12 +156,12 @@ class ConfluenceActionTest {
         }
         assertThat(reading).hasSize(107);
         // A changing rpc is an action once what it writes is known: one entity Fetch reads, or none.
-        assertThat(ConfluenceActions.receipted()).hasSize(42).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
+        assertThat(ConfluenceActions.receipted()).hasSize(50).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
         assertThat(ConfluenceActions.NO_ENTITY).hasSize(22);
         Set<String> known = new TreeSet<>(ConfluenceActions.receipted());
         known.addAll(ConfluenceActions.NO_ENTITY);
         assertThat(changing).isEqualTo(known);
-        assertThat(declared).hasSize(171);
+        assertThat(declared).hasSize(179);
         Set<String> writes = new TreeSet<>(ConfluenceWriteRoutes.rpcs());
         writes.removeAll(ConfluenceWriteRoutes.STREAMING);
         assertThat(ConfluenceActions.MUTATING).as("the rpcs that change Confluence are the write rpcs")
@@ -174,7 +188,7 @@ class ConfluenceActionTest {
         CustomAction getPage = descriptor.getCustomActionsList().stream()
                 .filter(action -> action.getCustomActionId().equals("get_page")).findFirst().orElseThrow();
         assertThat(getPage.getMutating()).isFalse();
-        assertThat(descriptor.getCustomActionsList().stream().filter(CustomAction::getMutating)).hasSize(64)
+        assertThat(descriptor.getCustomActionsList().stream().filter(CustomAction::getMutating)).hasSize(72)
                 .anyMatch(action -> action.getCustomActionId().equals("create_page"));
         assertThat(getPage.getDisplayName()).isEqualTo("Get page");
         assertThat(getPage.getRequestType()).isEqualTo("ai.pipestream.confluence.v1.GetPageRequest");
@@ -409,6 +423,97 @@ class ConfluenceActionTest {
                 .addLabels(LabelInput.newBuilder().setName("reviewed")).build())))
                 .isEqualTo(Status.Code.FAILED_PRECONDITION);
         assertThat(fake.requestsTo("/wiki/rest/api/content/a1/label")).isEmpty();
+    }
+
+    @Test
+    void anAccessControlActionSendsTheReceiptOfEachAccessEntityItChanged() throws Exception {
+        String permissions = V2 + "pages/200/permissions";
+        String had = "{\"operation\":\"read\",\"principal\":{\"principalType\":\"user\",\"principalId\":\"abc\"}}";
+        String granted = "{\"operation\":\"update\",\"principal\":{\"principalType\":\"group\","
+                + "\"principalId\":\"g1\"}}";
+        ContentRef page = ContentRef.newBuilder().setType(ContentType.CONTENT_TYPE_PAGE).setId("200").build();
+        ContentPermissionPrincipal group = ContentPermissionPrincipal.newBuilder()
+                .setPrincipalType(ContentPermissionPrincipalType.CONTENT_PERMISSION_PRINCIPAL_TYPE_GROUP)
+                .setPrincipalId("g1").build();
+
+        // A grant: the new permission and the chain that lists it; the state is as it was.
+        fake.stub("POST", permissions, FakeConfluenceServer.Stub.json(ConfluenceFixtures.listJson(null, "", granted)));
+        fake.when("POST", permissions,
+                () -> fake.stub(permissions, ConfluenceFixtures.listJson(null, "", had, granted)));
+        List<InvokeActionResponse> added = invoke("add_content_permissions", AddContentPermissionsRequest
+                .newBuilder().setContent(page).addPermissions(ContentPermissionGrant.newBuilder()
+                        .setOperation(ContentPermissionOperation.CONTENT_PERMISSION_OPERATION_UPDATE)
+                        .addPrincipals(group)).build());
+        assertThat(added.getFirst().getResult().is(AddContentPermissionsResponse.class)).isTrue();
+        assertThat(receipts(added)).containsExactlyInAnyOrder(
+                "content_permission page:200/permission/update/group/g1", "access_chain page:200/access");
+        for (InvokeActionResponse frame : added.subList(1, added.size())) {
+            EntityRef written = frame.getReceipt().getEntity();
+            assertThat(frame.getReceipt().getRevisionId())
+                    .isEqualTo(fetch(written.getKind(), written.getNativeId()).getRevisionId());
+        }
+
+        // Another state: the state and the chain.
+        fake.stub("PUT", V2 + "pages/200/restriction-state", 200, "{\"state\":\"OPEN\"}");
+        fake.when("PUT", V2 + "pages/200/restriction-state",
+                () -> fake.stub(V2 + "pages/200/restriction-state", "{\"state\":\"OPEN\"}"));
+        assertThat(receipts(invoke("set_restriction_state", SetRestrictionStateRequest.newBuilder()
+                .setContent(page).setState(ContentRestrictionState.CONTENT_RESTRICTION_STATE_OPEN).build())))
+                .containsExactlyInAnyOrder("restriction_state page:200/restriction-state",
+                        "access_chain page:200/access");
+
+        // A permission removed: its receipt has no revision.
+        fake.stub("DELETE", permissions, 204, "");
+        fake.when("DELETE", permissions, () -> fake.stub(permissions, ConfluenceFixtures.listJson(null, "", granted)));
+        List<InvokeActionResponse> removed = invoke("delete_content_permissions", DeleteContentPermissionsRequest
+                .newBuilder().setContent(page)
+                .setOperation(ContentPermissionOperation.CONTENT_PERMISSION_OPERATION_READ)
+                .setPrincipal(ContentPermissionPrincipal.newBuilder()
+                        .setPrincipalType(ContentPermissionPrincipalType.CONTENT_PERMISSION_PRINCIPAL_TYPE_USER)
+                        .setPrincipalId("abc")).build());
+        assertThat(receipts(removed)).containsExactlyInAnyOrder(
+                "content_permission page:200/permission/read/user/abc", "access_chain page:200/access");
+        assertThat(removed.stream().map(InvokeActionResponse::getReceipt)
+                .filter(receipt -> receipt.getEntity().getKind().equals("content_permission")).findFirst()
+                .orElseThrow().getRevisionId()).isEmpty();
+
+        // A write that changes nothing sends its result alone.
+        assertThat(invoke("set_restriction_state", SetRestrictionStateRequest.newBuilder().setContent(page)
+                .setState(ContentRestrictionState.CONTENT_RESTRICTION_STATE_OPEN).build())).hasSize(1);
+
+        // A pass reads no access control of an attachment: refused before anything is written.
+        assertThat(code(() -> invoke("set_restriction_state", SetRestrictionStateRequest.newBuilder()
+                .setContent(ContentRef.newBuilder().setType(ContentType.CONTENT_TYPE_ATTACHMENT).setId("a1"))
+                .setState(ContentRestrictionState.CONTENT_RESTRICTION_STATE_OPEN).build())))
+                .isEqualTo(Status.Code.FAILED_PRECONDITION);
+        assertThat(fake.requestsTo(V2 + "attachments/a1/restriction-state")).isEmpty();
+    }
+
+    @Test
+    void aSpaceAccessActionSendsTheReceiptOfEachAssignmentItChanged() throws Exception {
+        String assignments = V2 + "spaces/100/role-assignments";
+        String assigned = "{\"principal\":{\"principalType\":\"USER\",\"principalId\":\"acc-1\"},\"roleId\":\"r1\"}";
+        fake.stub(assignments, ConfluenceFixtures.emptyListJson());
+        fake.stub("POST", assignments, 200, "{\"results\":[" + assigned + "],\"_links\":{}}");
+        fake.when("POST", assignments, () -> fake.stub(assignments, ConfluenceFixtures.listJson(null, "", assigned)));
+
+        List<InvokeActionResponse> set = invoke("set_space_role_assignments", SetSpaceRoleAssignmentsRequest
+                .newBuilder().setSpaceId("100").addAssignments(SpaceRoleAssignment.newBuilder().setRoleId("r1")
+                        .setPrincipal(Principal.newBuilder().setPrincipalType(PrincipalType.PRINCIPAL_TYPE_USER)
+                                .setPrincipalId("acc-1"))).build());
+
+        assertThat(receipts(set)).containsExactlyInAnyOrder(
+                "space_role_assignment space:100/role-assignment/r1/user/acc-1", "space_access space:100/access");
+        WriteReceipt access = set.stream().map(InvokeActionResponse::getReceipt)
+                .filter(receipt -> receipt.getEntity().getKind().equals("space_access")).findFirst().orElseThrow();
+        assertThat(access.getRevisionId()).isEqualTo(fetch("space_access", "space:100/access").getRevisionId());
+
+        // A space named by its key: the id is read before the rpc; the site refuses the write, so no frame.
+        fake.stub("POST", "/wiki/rest/api/space/ENG/permission", 400, "{\"message\":\"no\"}");
+        assertThat(code(() -> invoke("add_space_permission", AddSpacePermissionRequest.newBuilder()
+                .setSpaceKey("ENG").build()))).isNotEqualTo(Status.Code.OK);
+        assertThat(code(() -> invoke("add_space_permission", AddSpacePermissionRequest.newBuilder()
+                .setSpaceKey("NOPE").build()))).isEqualTo(Status.Code.NOT_FOUND);
     }
 
     @Test
@@ -653,7 +758,7 @@ class ConfluenceActionTest {
 
     @Test
     void anActionTheConnectorDoesNotDeclareIsUnimplementedWithTheContractsReason() throws Exception {
-        for (String id : List.of("", "no_such_action", "add_content_permissions", "copy_page_hierarchy", "sync", "mutate",
+        for (String id : List.of("", "no_such_action", "add_group_member", "copy_page_hierarchy", "sync", "mutate",
                 "get_page:1")) {
             try {
                 invoke(id, GetPageRequest.newBuilder().setId("200").build());
@@ -730,6 +835,12 @@ class ConfluenceActionTest {
     private EntityRef ref(String kind, String nativeId) {
         return EntityRef.newBuilder().setConnectorId(ConfluenceKinds.CONNECTOR_ID).setConnectionId(connectionId)
                 .setKind(kind).setNativeId(nativeId).build();
+    }
+
+    /** The entities of the receipts of an action's frames, as {@code <kind> <native id>}. */
+    private static List<String> receipts(List<InvokeActionResponse> frames) {
+        return frames.stream().filter(InvokeActionResponse::hasReceipt).map(InvokeActionResponse::getReceipt)
+                .map(receipt -> receipt.getEntity().getKind() + " " + receipt.getEntity().getNativeId()).toList();
     }
 
     /** The entity as Fetch reads it now. */
