@@ -143,7 +143,7 @@ class ConfluenceExtractTest {
         });
         assertThat(pass.entities()).extracting(ConfluenceExtractTest::withParents).containsExactlyInAnyOrder(
                 "space 100 <- []",
-                "space_property sp1 <- [space 100]",
+                "space_property space:100/property/sp1 <- [space 100]",
                 "space_permission_assignment space:100/permission/sp-1 <- [space 100]",
                 "space_access space:100/access <- [space 100]",
                 "page 200 <- [space 100]",
@@ -153,7 +153,7 @@ class ConfluenceExtractTest {
                 "comment c2 <- [page 200]",
                 "attachment a1 <- [page 200]",
                 "label page:200/label/l1 <- [page 200]",
-                "content_property p1 <- [page 200]",
+                "content_property page:200/property/p1 <- [page 200]",
                 "folder f1 <- [page 200]",
                 "whiteboard w1 <- [folder f1]",
                 "smart_link e1 <- [folder f1]",
@@ -205,7 +205,7 @@ class ConfluenceExtractTest {
         Map<String, Entity> sent = byLabel(pass);
         String spaceAccess = "space_access space:100/access";
         for (String onThePage : List.of("page 200", "comment c1", "comment c2", "attachment a1",
-                "label page:200/label/l1", "content_property p1")) {
+                "label page:200/label/l1", "content_property page:200/property/p1")) {
             assertThat(access(sent.get(onThePage))).as(onThePage)
                     .isEqualTo("COMPLETE [access_chain page:200/access, " + spaceAccess + "]");
         }
@@ -221,7 +221,7 @@ class ConfluenceExtractTest {
                     .isEqualTo("COMPLETE [access_chain database:d1/access, " + spaceAccess + "]");
         }
         assertThat(access(sent.get("space 100"))).isEqualTo("COMPLETE [" + spaceAccess + "]");
-        assertThat(access(sent.get("space_property sp1"))).isEqualTo("COMPLETE [" + spaceAccess + "]");
+        assertThat(access(sent.get("space_property space:100/property/sp1"))).isEqualTo("COMPLETE [" + spaceAccess + "]");
         // A Smart Link has no restriction routes: what guards it beside the space is not known.
         assertThat(access(sent.get("smart_link e1"))).isEqualTo("UNAVAILABLE [" + spaceAccess + "]");
 
@@ -611,7 +611,7 @@ class ConfluenceExtractTest {
                 .setAccessControl(ref("access_chain", "page:200/access")).setPageSize(100).build())
                 .getAssetsList()).extracting(asset -> asset.getRef().getKind() + " " + asset.getRef().getNativeId())
                 .containsExactlyInAnyOrder("page 200", "comment c1", "comment c2", "attachment a1",
-                        "label page:200/label/l1", "content_property p1");
+                        "label page:200/label/l1", "content_property page:200/property/p1");
         assertThat(checkpoint()).containsExactly(cursor("100", PASS_CURSOR));
 
         now.set(PASS_START.plus(Duration.ofHours(1)));

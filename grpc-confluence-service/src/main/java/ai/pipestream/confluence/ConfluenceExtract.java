@@ -229,7 +229,7 @@ final class ConfluenceExtract {
                 .setOccurredAt(change.getOccurredAt());
         if (change.getOperation() == ChangeOperation.CHANGE_OPERATION_DELETE) {
             return sent.setOperation(ai.pipestream.integration.v1.ChangeOperation.CHANGE_OPERATION_DELETE)
-                    .setEntity(Entity.newBuilder().setRef(ConfluenceEntities.ref(connectionId, record)));
+                    .setEntity(Entity.newBuilder().setRef(ConfluenceEntities.ref(connectionId, record, origin)));
         }
         boolean partial = metadataOnly || otherFormat && ConfluenceEntities.hasBody(record);
         return sent.setOperation(ai.pipestream.integration.v1.ChangeOperation.CHANGE_OPERATION_UPSERT)

@@ -1,31 +1,51 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.AddLabelsRequest;
+import ai.pipestream.confluence.v1.AddLabelsResponse;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
 import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
+import ai.pipestream.confluence.v1.ContentRef;
 import ai.pipestream.confluence.v1.ContentStateInput;
 import ai.pipestream.confluence.v1.ContentStateTarget;
+import ai.pipestream.confluence.v1.ContentType;
+import ai.pipestream.confluence.v1.CreateContentPropertyRequest;
+import ai.pipestream.confluence.v1.CreateContentPropertyResponse;
 import ai.pipestream.confluence.v1.CreateInlineCommentRequest;
 import ai.pipestream.confluence.v1.CreatePageRequest;
 import ai.pipestream.confluence.v1.CreatePageResponse;
+import ai.pipestream.confluence.v1.CreateSpacePropertyRequest;
+import ai.pipestream.confluence.v1.DeleteAppPropertyRequest;
+import ai.pipestream.confluence.v1.DeleteAppPropertyResponse;
+import ai.pipestream.confluence.v1.DeleteContentPropertyRequest;
 import ai.pipestream.confluence.v1.DeleteContentTemplateRequest;
 import ai.pipestream.confluence.v1.DeleteContentTemplateResponse;
 import ai.pipestream.confluence.v1.DeleteContentVersionRequest;
 import ai.pipestream.confluence.v1.DeleteContentVersionResponse;
 import ai.pipestream.confluence.v1.DeletePageRequest;
 import ai.pipestream.confluence.v1.DeletePageResponse;
+import ai.pipestream.confluence.v1.DeleteSpacePropertyRequest;
 import ai.pipestream.confluence.v1.GetAppPropertyRequest;
 import ai.pipestream.confluence.v1.GetPageRequest;
 import ai.pipestream.confluence.v1.GetPageResponse;
 import ai.pipestream.confluence.v1.GetSpaceRequest;
 import ai.pipestream.confluence.v1.InlineCommentSelection;
+import ai.pipestream.confluence.v1.LabelInput;
 import ai.pipestream.confluence.v1.ListAppPropertiesRequest;
 import ai.pipestream.confluence.v1.ListAppPropertiesResponse;
 import ai.pipestream.confluence.v1.ListPagesRequest;
 import ai.pipestream.confluence.v1.ListPagesResponse;
+import ai.pipestream.confluence.v1.PropertyEntry;
+import ai.pipestream.confluence.v1.PropertyKey;
+import ai.pipestream.confluence.v1.PropertyObject;
+import ai.pipestream.confluence.v1.PropertyValue;
 import ai.pipestream.confluence.v1.RemoveContentStateRequest;
+import ai.pipestream.confluence.v1.RemoveLabelRequest;
+import ai.pipestream.confluence.v1.SetAppPropertyRequest;
+import ai.pipestream.confluence.v1.SetAppPropertyResponse;
 import ai.pipestream.confluence.v1.SetContentStateRequest;
 import ai.pipestream.confluence.v1.SetContentStateResponse;
+import ai.pipestream.confluence.v1.UpdateContentPropertyRequest;
 import ai.pipestream.confluence.v1.UpdatePageTitleRequest;
 import ai.pipestream.integration.v1.ConnectionContext;
 import ai.pipestream.integration.v1.ConnectorDescriptor;
@@ -122,12 +142,12 @@ class ConfluenceActionTest {
         }
         assertThat(reading).hasSize(107);
         // A changing rpc is an action once what it writes is known: one entity Fetch reads, or none.
-        assertThat(ConfluenceActions.receipted()).hasSize(34).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
-        assertThat(ConfluenceActions.NO_ENTITY).hasSize(18);
+        assertThat(ConfluenceActions.receipted()).hasSize(42).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
+        assertThat(ConfluenceActions.NO_ENTITY).hasSize(22);
         Set<String> known = new TreeSet<>(ConfluenceActions.receipted());
         known.addAll(ConfluenceActions.NO_ENTITY);
         assertThat(changing).isEqualTo(known);
-        assertThat(declared).hasSize(159);
+        assertThat(declared).hasSize(171);
         Set<String> writes = new TreeSet<>(ConfluenceWriteRoutes.rpcs());
         writes.removeAll(ConfluenceWriteRoutes.STREAMING);
         assertThat(ConfluenceActions.MUTATING).as("the rpcs that change Confluence are the write rpcs")
@@ -154,7 +174,7 @@ class ConfluenceActionTest {
         CustomAction getPage = descriptor.getCustomActionsList().stream()
                 .filter(action -> action.getCustomActionId().equals("get_page")).findFirst().orElseThrow();
         assertThat(getPage.getMutating()).isFalse();
-        assertThat(descriptor.getCustomActionsList().stream().filter(CustomAction::getMutating)).hasSize(52)
+        assertThat(descriptor.getCustomActionsList().stream().filter(CustomAction::getMutating)).hasSize(64)
                 .anyMatch(action -> action.getCustomActionId().equals("create_page"));
         assertThat(getPage.getDisplayName()).isEqualTo("Get page");
         assertThat(getPage.getRequestType()).isEqualTo("ai.pipestream.confluence.v1.GetPageRequest");
@@ -353,6 +373,100 @@ class ConfluenceActionTest {
     }
 
     @Test
+    void aLabelActionSendsTheReceiptOfEachLabelItWroteOnAPageOrBlogPost() throws Exception {
+        fake.stub("POST", V2 + "content/convert-ids-to-types",
+                FakeConfluenceServer.Stub.json("{\"results\":{\"200\":\"page\",\"a1\":\"attachment\"}}"));
+        // Confluence answers every label of the page, the one it already had too.
+        fake.stub("POST", "/wiki/rest/api/content/200/label", FakeConfluenceServer.Stub.json(
+                "{\"results\":[{\"prefix\":\"global\",\"name\":\"design\",\"id\":\"l1\"},"
+                        + "{\"prefix\":\"global\",\"name\":\"reviewed\",\"id\":\"l2\"}],\"size\":2}"));
+        fake.stub(V2 + "pages/200/labels", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.labelJson("l1", "design"), ConfluenceFixtures.labelJson("l2", "reviewed")));
+
+        List<InvokeActionResponse> added = invoke("add_labels", AddLabelsRequest.newBuilder().setContentId("200")
+                .addLabels(LabelInput.newBuilder().setName("reviewed")).build());
+
+        assertThat(added).hasSize(2);
+        assertThat(added.get(0).getResult().unpack(AddLabelsResponse.class).getLabelsCount()).isEqualTo(2);
+        WriteReceipt receipt = added.get(1).getReceipt();
+        assertThat(receipt.getEntity()).isEqualTo(ref("label", "page:200/label/l2"));
+        assertThat(receipt.getRevisionId()).isEqualTo(fetch("label", "page:200/label/l2").getRevisionId());
+
+        // The label's id is read before the delete, which names it by its name alone.
+        fake.stub("DELETE", "/wiki/rest/api/content/200/label", 204, "");
+        List<InvokeActionResponse> removed = invoke("remove_label",
+                RemoveLabelRequest.newBuilder().setContentId("200").setName("reviewed").build());
+        assertThat(removed).hasSize(2);
+        assertThat(removed.get(1).getReceipt().getEntity()).isEqualTo(ref("label", "page:200/label/l2"));
+        assertThat(removed.get(1).getReceipt().getRevisionId()).isEmpty();
+
+        // A name the page does not carry: the rpc runs and no label is named.
+        assertThat(invoke("remove_label", RemoveLabelRequest.newBuilder().setContentId("200").setName("absent")
+                .build())).hasSize(1);
+
+        // A pass reads the labels of pages and blog posts only: refused before anything is written.
+        assertThat(code(() -> invoke("add_labels", AddLabelsRequest.newBuilder().setContentId("a1")
+                .addLabels(LabelInput.newBuilder().setName("reviewed")).build())))
+                .isEqualTo(Status.Code.FAILED_PRECONDITION);
+        assertThat(fake.requestsTo("/wiki/rest/api/content/a1/label")).isEmpty();
+    }
+
+    @Test
+    void aPropertyActionSendsTheReceiptOfThePropertyUnderItsPageOrSpace() throws Exception {
+        String made = ConfluenceFixtures.propertyJson("p7", "reviewer", "\"sam\"");
+        fake.stub("POST", V2 + "pages/200/properties", FakeConfluenceServer.Stub.json(made));
+        fake.stub("PUT", V2 + "pages/200/properties/p7", FakeConfluenceServer.Stub.json(made));
+        fake.stub("DELETE", V2 + "pages/200/properties/p7", 204, "");
+        fake.stub(V2 + "pages/200/properties/p7", made);
+        ContentRef page = ContentRef.newBuilder().setType(ContentType.CONTENT_TYPE_PAGE).setId("200").build();
+        PropertyValue value = PropertyValue.newBuilder().setStringValue("sam").build();
+
+        List<InvokeActionResponse> created = invoke("create_content_property", CreateContentPropertyRequest
+                .newBuilder().setContent(page).setKey(PropertyKey.PROPERTY_KEY_CUSTOM).setCustomKey("reviewer").setValue(value).build());
+        List<InvokeActionResponse> updated = invoke("update_content_property", UpdateContentPropertyRequest
+                .newBuilder().setContent(page).setPropertyId("p7").setKey(PropertyKey.PROPERTY_KEY_CUSTOM).setCustomKey("reviewer").setValue(value)
+                .setExpectedVersion(2).build());
+        List<InvokeActionResponse> deleted = invoke("delete_content_property", DeleteContentPropertyRequest
+                .newBuilder().setContent(page).setPropertyId("p7").build());
+
+        EntityRef property = ref("content_property", "page:200/property/p7");
+        String revision = fetch("content_property", "page:200/property/p7").getRevisionId();
+        assertThat(created).hasSize(2);
+        assertThat(created.get(0).getResult().unpack(CreateContentPropertyResponse.class).getProperty().getId())
+                .isEqualTo("p7");
+        assertThat(created.get(1).getReceipt().getEntity()).isEqualTo(property);
+        assertThat(created.get(1).getReceipt().getRevisionId()).isEqualTo(revision);
+        assertThat(updated.get(1).getReceipt().getEntity()).isEqualTo(property);
+        assertThat(updated.get(1).getReceipt().getRevisionId()).isEqualTo(revision);
+        assertThat(deleted.get(1).getReceipt().getEntity()).isEqualTo(property);
+        assertThat(deleted.get(1).getReceipt().getRevisionId()).isEmpty();
+
+        // A property of a space.
+        String ofSpace = ConfluenceFixtures.spacePropertyJson("sp7", "owner", "\"docs\"");
+        fake.stub("POST", V2 + "spaces/100/properties", FakeConfluenceServer.Stub.json(ofSpace));
+        fake.stub("DELETE", V2 + "spaces/100/properties/sp7", 204, "");
+        fake.stub(V2 + "spaces/100/properties/sp7", ofSpace);
+        List<InvokeActionResponse> onSpace = invoke("create_space_property", CreateSpacePropertyRequest.newBuilder()
+                .setSpaceId("100").setKey(PropertyKey.PROPERTY_KEY_CUSTOM).setCustomKey("owner").setValue(PropertyValue.newBuilder().setStringValue("docs"))
+                .build());
+        assertThat(onSpace.get(1).getReceipt().getEntity())
+                .isEqualTo(ref("space_property", "space:100/property/sp7"));
+        assertThat(onSpace.get(1).getReceipt().getRevisionId())
+                .isEqualTo(fetch("space_property", "space:100/property/sp7").getRevisionId());
+        List<InvokeActionResponse> offSpace = invoke("delete_space_property",
+                DeleteSpacePropertyRequest.newBuilder().setSpaceId("100").setPropertyId("sp7").build());
+        assertThat(offSpace.get(1).getReceipt().getEntity())
+                .isEqualTo(ref("space_property", "space:100/property/sp7"));
+        assertThat(offSpace.get(1).getReceipt().getRevisionId()).isEmpty();
+
+        // A pass reads the properties of pages and blog posts only: refused before anything is written.
+        assertThat(code(() -> invoke("create_content_property", CreateContentPropertyRequest.newBuilder()
+                .setContent(ContentRef.newBuilder().setType(ContentType.CONTENT_TYPE_ATTACHMENT).setId("a1"))
+                .setKey(PropertyKey.PROPERTY_KEY_CUSTOM).setCustomKey("reviewer").setValue(value).build()))).isEqualTo(Status.Code.FAILED_PRECONDITION);
+        assertThat(fake.requestsTo(V2 + "attachments/a1/properties")).isEmpty();
+    }
+
+    @Test
     void anActionThatDeletesSendsAReceiptWithNoRevision() throws Exception {
         fake.stub("DELETE", V2 + "pages/200", 204, "");
 
@@ -473,10 +587,45 @@ class ConfluenceActionTest {
     }
 
     @Test
+    void anAppPropertyWriteGoesThroughTheForgeAppAndSendsItsResultOnly() throws Exception {
+        String trigger = fake.baseUrl().replace("/wiki", "") + "/trigger";
+        String withApp = platform.connect(settings().setForgeAppUrl(trigger).build(), ConnectorSecrets.newBuilder()
+                .setApiToken("token-123").setForgeAppSecret("trigger-secret").build()).getConnectionId();
+        PropertyValue value = PropertyValue.newBuilder().setObjectValue(PropertyObject.newBuilder()
+                .addEntries(PropertyEntry.newBuilder().setKey("on")
+                        .setValue(PropertyValue.newBuilder().setBoolValue(true)))).build();
+
+        fake.stub("POST", "/trigger", 200, "{\"status\":201,\"body\":null}");
+        List<InvokeActionResponse> set = new ArrayList<>();
+        platform.connector().invokeAction(InvokeActionRequest.newBuilder()
+                .setConnection(platform.context(withApp)).setCustomActionId("set_app_property")
+                .setRequest(Any.pack(SetAppPropertyRequest.newBuilder().setKey("k").setValue(value).build()))
+                .build()).forEachRemaining(set::add);
+        fake.stub("POST", "/trigger", 200, "{\"status\":204,\"body\":null}");
+        List<InvokeActionResponse> deleted = new ArrayList<>();
+        platform.connector().invokeAction(InvokeActionRequest.newBuilder()
+                .setConnection(platform.context(withApp)).setCustomActionId("delete_app_property")
+                .setRequest(Any.pack(DeleteAppPropertyRequest.newBuilder().setKey("k").build())).build())
+                .forEachRemaining(deleted::add);
+
+        assertThat(set).hasSize(1);
+        assertThat(set.getFirst().getResult().unpack(SetAppPropertyResponse.class).getCreated()).isTrue();
+        assertThat(deleted).hasSize(1);
+        assertThat(deleted.getFirst().getResult().is(DeleteAppPropertyResponse.class)).isTrue();
+        assertThat(fake.requestsTo("/wiki/api/v2/app/properties/k")).isEmpty();
+    }
+
+    @Test
     void anAppPropertyActionOfAConnectionWithNoForgeAppIsRefusedBeforeConfluenceIsCalled() {
         assertThat(code(() -> invoke("list_app_properties", ListAppPropertiesRequest.getDefaultInstance())))
                 .isEqualTo(Status.Code.FAILED_PRECONDITION);
         assertThat(code(() -> invoke("get_app_property", GetAppPropertyRequest.newBuilder().setKey("k").build())))
+                .isEqualTo(Status.Code.FAILED_PRECONDITION);
+        assertThat(code(() -> invoke("set_app_property", SetAppPropertyRequest.newBuilder().setKey("k")
+                .setValue(PropertyValue.newBuilder().setObjectValue(PropertyObject.getDefaultInstance())).build())))
+                .isEqualTo(Status.Code.FAILED_PRECONDITION);
+        assertThat(code(() -> invoke("delete_app_property",
+                DeleteAppPropertyRequest.newBuilder().setKey("k").build())))
                 .isEqualTo(Status.Code.FAILED_PRECONDITION);
         assertThat(fake.requests()).isEmpty();
     }
@@ -504,7 +653,7 @@ class ConfluenceActionTest {
 
     @Test
     void anActionTheConnectorDoesNotDeclareIsUnimplementedWithTheContractsReason() throws Exception {
-        for (String id : List.of("", "no_such_action", "add_labels", "copy_page_hierarchy", "sync", "mutate",
+        for (String id : List.of("", "no_such_action", "add_content_permissions", "copy_page_hierarchy", "sync", "mutate",
                 "get_page:1")) {
             try {
                 invoke(id, GetPageRequest.newBuilder().setId("200").build());

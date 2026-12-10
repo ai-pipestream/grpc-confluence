@@ -63,6 +63,9 @@ final class EngSite {
                 ConfluenceFixtures.labelJson("l1", "design")));
         fake.stub(PAGES + "/200/properties", ConfluenceFixtures.listJson(null, "",
                 ConfluenceFixtures.propertyJson("p1", "editor", "\"v2\"")));
+        fake.stub(PAGES + "/200/properties/p1", ConfluenceFixtures.propertyJson("p1", "editor", "\"v2\""));
+        fake.stub(SPACES + "/100/properties/sp1",
+                ConfluenceFixtures.spacePropertyJson("sp1", "custom-theme", "\"blue\""));
         fake.stub(PAGES + "/200/restriction-state", "{\"state\":\"VIEW_RESTRICTED\"}");
         fake.stub(PAGES + "/200/permissions", ConfluenceFixtures.listJson(null, "",
                 "{\"operation\":\"read\",\"principal\":{\"principalType\":\"user\",\"principalId\":\"abc\"}}"));

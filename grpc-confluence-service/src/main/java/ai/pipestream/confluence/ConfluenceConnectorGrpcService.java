@@ -360,10 +360,19 @@ public final class ConfluenceConnectorGrpcService
     /** Runs an action that changes Confluence: its result, then the receipt of each entity it wrote. */
     private List<InvokeActionResponse> change(Site site, String connectionId, io.grpc.MethodDescriptor<?, ?> method,
             Message asked, String key) throws InterruptedException {
-        // The kind is read before the rpc runs: nothing is written that no receipt could name.
-        String contentId = ConfluenceActions.contentId(method, asked);
         ConfluenceActions.Outcome outcome = ConfluenceActions.change(site.vendor, method, asked,
-                contentId == null ? null : contentKind(site, contentId));
+                ConfluenceActions.named(method, asked, new ConfluenceActions.Lookup() {
+                    @Override
+                    public String contentKind(String contentId) throws InterruptedException {
+                        return ConfluenceConnectorGrpcService.contentKind(site, contentId);
+                    }
+
+                    @Override
+                    public String labelId(String ownerKind, String contentId, String name)
+                            throws InterruptedException {
+                        return ConfluenceConnectorGrpcService.this.labelId(site, ownerKind, contentId, name);
+                    }
+                }));
         List<InvokeActionResponse> frames = new ArrayList<>();
         frames.add(outcome.result());
         ConfluenceWrite write = new ConfluenceWrite(connectionId, site.config, site.client, site.mapper, clock);
@@ -406,6 +415,17 @@ public final class ConfluenceConnectorGrpcService
                     + wire + ", which this connector does not read by id, so the action could send no receipt"
                     + " for it").asRuntimeException();
         };
+    }
+
+    /** The id of the label of a name on a page or blog post; empty when the item has none. */
+    private String labelId(Site site, String ownerKind, String contentId, String name)
+            throws InterruptedException {
+        try {
+            return new ConfluenceCrawler(site.config, site.client, new InMemoryChangeSink(), clock)
+                    .labelId(ownerKind, contentId, name);
+        } catch (IOException e) {
+            throw ConnectorErrors.of(e);
+        }
     }
 
     /** The frames of an earlier run of an action, each receipt marked as replayed. */

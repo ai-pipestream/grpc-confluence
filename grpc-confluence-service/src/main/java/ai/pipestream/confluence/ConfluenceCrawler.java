@@ -1257,10 +1257,13 @@ public final class ConfluenceCrawler {
      * Reads one space, page, blog post, comment, attachment, whiteboard,
      * database, folder or Smart Link the way a pass reads it and emits its
      * record, after the security records of an item that has its own, and
-     * nothing of what hangs on it.
+     * nothing of what hangs on it. Also one label or property of a page or
+     * blog post, and one property of a space.
      *
      * @param kind the kind, as the connector platform names it
-     * @param id the item's id
+     * @param id the item's id; for a label {@code <owner>/label/<id>} and
+     *        for a property {@code <owner>/property/<id>}, the owner as
+     *        {@code page:<id>}, {@code blogpost:<id>} or {@code space:<id>}
      * @throws IOException if a REST call fails (404 when the item is gone)
      * @throws InterruptedException if the calling thread is interrupted while waiting
      * @throws IllegalArgumentException for a kind that is not read by id
@@ -1311,7 +1314,102 @@ public final class ConfluenceCrawler {
             }
             case "whiteboard", "database", "folder" -> rereadTreeItem(kind, id, source, cursor);
             case "smart_link" -> rereadTreeItem("embed", id, source, cursor);
+            case "label" -> {
+                Under named = Under.parse(kind, "label", id);
+                String path = named.contentPath(kind);
+                within(ChangeSink.Origin.ofSpace(spaceOf(named)).on(named.ownerKind(), named.ownerId()), () -> {
+                    for (JsonNode node : listAll(path + "/labels",
+                            Map.of("limit", String.valueOf(config.pageSize())))) {
+                        Label label = mapper.toLabel(node);
+                        if (label.getId().equals(named.id())) {
+                            emit(entity(id).setLabel(label).build(), source, cursor);
+                            return;
+                        }
+                    }
+                    throw new ConfluenceClient.ConfluenceApiException(404, named.ownerKind() + " "
+                            + named.ownerId() + " has no label " + named.id());
+                });
+            }
+            case "content_property" -> {
+                Under named = Under.parse(kind, "property", id);
+                ContentProperty property = mapper.toContentProperty(
+                        client.get(named.contentPath(kind) + "/properties/" + named.id(), Map.of()));
+                within(ChangeSink.Origin.ofSpace(spaceOf(named)).on(named.ownerKind(), named.ownerId()),
+                        () -> emit(entity(property.getId()).setContentProperty(property).build(), source, cursor));
+            }
+            case "space_property" -> {
+                Under named = Under.parse(kind, "property", id);
+                if (!named.ownerKind().equals("space")) {
+                    throw new IllegalArgumentException("a space_property is set on a space, not on a "
+                            + named.ownerKind());
+                }
+                SpaceProperty property = mapper.toSpaceProperty(client.get(
+                        "/api/v2/spaces/" + named.ownerId() + "/properties/" + named.id(), Map.of()));
+                within(ChangeSink.Origin.ofSpace(named.ownerId()),
+                        () -> emit(entity(property.getId()).setSpaceProperty(property).build(), source, cursor));
+            }
             default -> throw new IllegalArgumentException("not a kind read by id: " + kind);
+        }
+    }
+
+    /**
+     * The id of the label of a name on a page or blog post.
+     *
+     * @param ownerKind {@code page} or {@code blog_post}
+     * @param ownerId the item's id
+     * @param name the label's name
+     * @return the id of the label of that name, the global one before another
+     *         prefix's; empty when the item has no label of that name
+     * @throws IOException if a REST call fails (404 when the item is gone)
+     * @throws InterruptedException if the calling thread is interrupted while waiting
+     */
+    String labelId(String ownerKind, String ownerId, String name) throws IOException, InterruptedException {
+        String found = "";
+        for (JsonNode node : listAll((ownerKind.equals("page") ? "/api/v2/pages/" : "/api/v2/blogposts/") + ownerId
+                + "/labels", Map.of("limit", String.valueOf(config.pageSize())))) {
+            Label label = mapper.toLabel(node);
+            if (label.getName().equals(name) && (found.isEmpty() || label.getPrefix().equals("global"))) {
+                found = label.getId();
+            }
+        }
+        return found;
+    }
+
+    /** The space of the page or blog post a label or a property is on. */
+    private String spaceOf(Under named) throws IOException, InterruptedException {
+        boolean page = named.ownerKind().equals("page");
+        return spaceOf(page ? named.ownerId() : "", page ? "" : named.ownerId(), "", "");
+    }
+
+    /**
+     * What a native id of the form {@code <ownerKind>:<ownerId>/<part>/<id>} names.
+     *
+     * @param ownerKind the kind of the item or space, as the crawler names it ({@code blogpost}, not {@code blog_post})
+     * @param ownerId the id of that item or space
+     * @param id the id of the label or property itself
+     */
+    private record Under(String ownerKind, String ownerId, String id) {
+
+        static Under parse(String kind, String part, String nativeId) {
+            int colon = nativeId.indexOf(':');
+            int slash = nativeId.indexOf("/" + part + "/");
+            int id = slash + part.length() + 2;
+            if (colon < 1 || slash < colon + 2 || id >= nativeId.length()) {
+                throw new IllegalArgumentException("the native id of a " + kind + " is <owner kind>:<owner id>/"
+                        + part + "/<id>, got " + nativeId);
+            }
+            return new Under(nativeId.substring(0, colon), nativeId.substring(colon + 1, slash),
+                    nativeId.substring(id));
+        }
+
+        /** The v2 path of the page or blog post; a pass reads the labels and properties of no other item. */
+        String contentPath(String kind) {
+            return switch (ownerKind) {
+                case "page" -> "/api/v2/pages/" + ownerId;
+                case "blogpost" -> "/api/v2/blogposts/" + ownerId;
+                default -> throw new IllegalArgumentException("a " + kind + " is read on a page or a blogpost,"
+                        + " not on a " + ownerKind);
+            };
         }
     }
 

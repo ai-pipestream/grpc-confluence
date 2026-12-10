@@ -68,7 +68,7 @@ final class ConfluenceKinds {
 
     /** The kinds Fetch reads by id. */
     static final Set<String> FETCHED = Set.of(SPACE, "page", "blog_post", "comment", "attachment", "whiteboard",
-            "database", "folder", "smart_link");
+            "database", "folder", "smart_link", "label", "content_property", "space_property");
 
     /**
      * What Write does for a kind.

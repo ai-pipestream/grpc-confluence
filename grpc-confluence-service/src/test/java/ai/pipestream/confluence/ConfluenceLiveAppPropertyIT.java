@@ -11,7 +11,9 @@ import ai.pipestream.confluence.v1.PropertyObject;
 import ai.pipestream.confluence.v1.PropertyValue;
 import ai.pipestream.confluence.v1.SetAppPropertyRequest;
 import ai.pipestream.integration.v1.InvokeActionRequest;
+import ai.pipestream.integration.v1.InvokeActionResponse;
 import com.google.protobuf.Any;
+import com.google.protobuf.Message;
 import tools.jackson.databind.node.ObjectNode;
 import io.grpc.ClientInterceptors;
 import io.grpc.ManagedChannel;
@@ -68,6 +70,11 @@ class ConfluenceLiveAppPropertyIT {
     private static final String GET_ACTION = "InvokeAction [get_app_property] through the connection's Forge app";
     private static final String LIST_ACTION = "InvokeAction [list_app_properties] through the connection's Forge app";
     private static final String REFUSED = "InvokeAction [list_app_properties] of a connection with no Forge app";
+    private static final String SET_ACTION = "InvokeAction [set_app_property] answers its result and no receipt";
+    private static final String SET_READ = "GetAppProperty reads the property the action set";
+    private static final String DELETE_ACTION = "InvokeAction [delete_app_property] answers its result and no receipt";
+    private static final String DELETE_READ = "GetAppProperty of the property the action deleted";
+    private static final String SET_REFUSED = "InvokeAction [set_app_property] of a connection with no Forge app";
     private static final String TEXT = "SetAppProperty with a string value, then its delete";
     private static final String DELETE = "DeleteAppProperty deletes the run's property";
     private static final String GONE = "GetAppProperty of the deleted property";
@@ -168,7 +175,8 @@ class ConfluenceLiveAppPropertyIT {
      * The app property actions of the connector platform for a connection
      * that names the Forge app: the run sets one property, reads it and
      * lists the properties through {@code ConfluenceService}, makes those
-     * reads again through InvokeAction, and deletes the property. A
+     * reads again through InvokeAction, sets and deletes a second property
+     * through the writing actions, and deletes the property. A
      * connection that names no app must refuse the action. Prints one row
      * for each step, outcome codes only, and records nothing.
      */
@@ -243,6 +251,29 @@ class ConfluenceLiveAppPropertyIT {
                                 .setCustomActionId("list_app_properties")
                                 .setRequest(Any.pack(ListAppPropertiesRequest.getDefaultInstance())).build())
                         .forEachRemaining(frame -> { })));
+                // The writing actions: a property of its own, set and deleted through InvokeAction.
+                SetAppPropertyRequest ofAction = SetAppPropertyRequest.newBuilder().setKey(key + "-act")
+                        .setValue(value).build();
+                DeleteAppPropertyRequest deleteOfAction = DeleteAppPropertyRequest.newBuilder()
+                        .setKey(key + "-act").build();
+                rows.put(SET_REFUSED, outcome(() -> platform.connector().withDeadlineAfter(1, TimeUnit.MINUTES)
+                        .invokeAction(InvokeActionRequest.newBuilder()
+                                .setConnection(platform.context(withoutApp))
+                                .setCustomActionId("set_app_property").setRequest(Any.pack(ofAction)).build())
+                        .forEachRemaining(frame -> { })));
+                rows.put(SET_ACTION, resultOnly(platform, withApp, "set_app_property", ofAction));
+                try {
+                    rows.put(SET_READ, outcome(() -> direct.getAppProperty(
+                            GetAppPropertyRequest.newBuilder().setKey(key + "-act").build())));
+                } finally {
+                    String deleted = resultOnly(platform, withApp, "delete_app_property", deleteOfAction);
+                    rows.put(DELETE_ACTION, deleted);
+                    if (!deleted.equals("OK") && "OK".equals(rows.get(SET_ACTION))) {
+                        outcome(() -> direct.deleteAppProperty(deleteOfAction));
+                    }
+                }
+                rows.put(DELETE_READ, outcome(() -> direct.getAppProperty(
+                        GetAppPropertyRequest.newBuilder().setKey(key + "-act").build())));
                 // A value that is a JSON string, not an object.
                 String text = outcome(() -> direct.setAppProperty(SetAppPropertyRequest.newBuilder()
                         .setKey(key + "-text").setValue(PropertyValue.newBuilder().setStringValue("one")).build()));
@@ -274,9 +305,26 @@ class ConfluenceLiveAppPropertyIT {
         expected.put(GET_ACTION, ActionShadow.OK);
         expected.put(LIST_ACTION, ActionShadow.OK);
         expected.put(REFUSED, "FAILED_PRECONDITION");
+        expected.put(SET_REFUSED, "FAILED_PRECONDITION");
+        expected.put(SET_ACTION, "OK");
+        expected.put(SET_READ, "OK");
+        expected.put(DELETE_ACTION, "OK");
+        expected.put(DELETE_READ, "NOT_FOUND_HTTP_404");
         expected.put(DELETE, "OK");
         expected.put(GONE, "NOT_FOUND_HTTP_404");
         assertThat(rows).isEqualTo(expected);
+    }
+
+    /** How an action that must answer one result frame and no receipt ended. */
+    private static String resultOnly(PlatformStack platform, String connectionId, String actionId,
+            Message request) {
+        List<InvokeActionResponse> frames = new ArrayList<>();
+        String ended = outcome(() -> platform.connector().withDeadlineAfter(1, TimeUnit.MINUTES)
+                .invokeAction(InvokeActionRequest.newBuilder().setConnection(platform.context(connectionId))
+                        .setCustomActionId(actionId).setRequest(Any.pack(request)).build())
+                .forEachRemaining(frames::add));
+        return !ended.equals("OK") ? ended
+                : frames.size() == 1 && frames.getFirst().hasResult() ? "OK" : "FRAMES_" + frames.size();
     }
 
     /**
