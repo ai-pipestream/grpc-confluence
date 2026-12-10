@@ -13,8 +13,8 @@ change stream (`ConfluenceChangeService` and the `grpc-confluence-forge`
 app). It also serves the first calls of the connector platform's
 `ai.pipestream.integration.v1.ConnectorService` (`Describe`, `Probe`,
 `Discover`, `Extract`, `Fetch`, `Write`, `WatchChanges`, and `InvokeAction`
-for the rpcs of `ConfluenceService` that read and for 83 of the 96 that
-change Confluence); the other 13 are not custom actions yet (issue #20;
+for the rpcs of `ConfluenceService` that read and for 87 of the 96 that
+change Confluence); the other 9 are not custom actions yet (issue #20;
 the README's InvokeAction section lists them).
 
 ## Build
@@ -35,7 +35,7 @@ build. Do not change how tests are run.
 | Module | What |
 |---|---|
 | `grpc-confluence-api` | `ai.pipestream.confluence.v1`. `confluence_service.proto` is the service; `write.proto` the write messages; `adf.proto` the typed ADF document model; `property.proto` typed property values (no `Struct`); `permission.proto`, `access.proto` (ACL records); `change_feed.proto` and `events.proto` (the change stream); `connector.proto` (the settings, secrets and action options the connector platform carries for this connector). |
-| `grpc-confluence-service` | The process (port 9095). `ConfluenceGrpcService` (rpc handlers), `ConfluenceClient` (REST, retries), `ConfluenceRoutes`, `ConfluenceMapper` (JSON to proto), `ConfluenceWriter` and `AdfCodec` (proto to JSON), `ConfluenceValidator`, `ConfluenceCrawler` (`Sync`), the change sinks (`SyncTableChangeSink`, `KafkaChangeSink`, `OutputChangeSink`, `OkfChangeSink`), `ConfluenceChangeGrpcService`, `ForgeEventQueue`, `ContentInventory` (deletes by absence), `ConfluenceConnectorGrpcService` (the platform's `ConnectorService`), `ConfluenceKinds` (what `Describe` answers: a new `ConfluenceEntity` variant needs a role there), `ConfluenceExtract` (one `Extract` pass over the crawler), `ConfluenceFetch` (one entity by id through the crawler's `readOne`), `ConfluenceWriteStream` (the frames of one `Write` call: uploads, dependencies, how many writes run at a time), `ConfluenceWrite` (one write: its checks, the `ConfluenceWriter` calls it makes and its receipt), `WriteDedupe` (idempotency keys, in memory), `ConfluenceWatch` (one `WatchChanges` call: its passes, the events of the connection's Forge queue and their acks), `EventResolver` (what is read again for one Forge event; `ConfluenceChangeGrpcService` and `ConfluenceWatch` both call it), `ConfluenceActions` (the custom actions `Describe` declares and `InvokeAction` runs: each rpc of `ConfluenceService` that is in neither `GENERIC` nor `MUTATING`, and each rpc of `MUTATING` that is in `WRITES`, which names the entity the rpc wrote for its receipt, or in `NO_ENTITY`; a new rpc that changes Confluence must be added to `MUTATING`, and is an action once it is in one of the two), `ConnectorErrors` (the contract's error reasons) and `ConfluenceEntities` (a crawled record as the platform's `Entity`; `ChangeSink.Origin` tells it the space and owner the crawler read the record under). |
+| `grpc-confluence-service` | The process (port 9095). `ConfluenceGrpcService` (rpc handlers), `ConfluenceClient` (REST, retries), `ConfluenceRoutes`, `ConfluenceMapper` (JSON to proto), `ConfluenceWriter` and `AdfCodec` (proto to JSON), `ConfluenceValidator`, `ConfluenceCrawler` (`Sync`), the change sinks (`SyncTableChangeSink`, `KafkaChangeSink`, `OutputChangeSink`, `OkfChangeSink`), `ConfluenceChangeGrpcService`, `ForgeEventQueue`, `ContentInventory` (deletes by absence), `ConfluenceConnectorGrpcService` (the platform's `ConnectorService`), `ConfluenceKinds` (what `Describe` answers: a new `ConfluenceEntity` variant needs a role there), `ConfluenceExtract` (one `Extract` pass over the crawler), `ConfluenceFetch` (one entity by id through the crawler's `readOne`), `ConfluenceWriteStream` (the frames of one `Write` call: uploads, dependencies, how many writes run at a time), `ConfluenceWrite` (one write: its checks, the `ConfluenceWriter` calls it makes and its receipt), `WriteDedupe` (idempotency keys, in memory), `ConfluenceWatch` (one `WatchChanges` call: its passes, the events of the connection's Forge queue and their acks), `EventResolver` (what is read again for one Forge event; `ConfluenceChangeGrpcService` and `ConfluenceWatch` both call it), `ConfluenceActions` (the custom actions `Describe` declares and `InvokeAction` runs: each rpc of `ConfluenceService` that is in neither `GENERIC` nor `MUTATING`, and each rpc of `MUTATING` that is in `WRITES`, which names the entity the rpc wrote for its receipt, in `NO_ENTITY`, in `ACCESS` or in `TASKS`; a new rpc that changes Confluence must be added to `MUTATING`, and is an action once it is in one of the four), `ConfluenceTaskAction` (the receipts of an action whose rpc starts a background task of Confluence), `ConnectorErrors` (the contract's error reasons) and `ConfluenceEntities` (a crawled record as the platform's `Entity`; `ChangeSink.Origin` tells it the space and owner the crawler read the record under). |
 | `grpc-confluence-forge` | Forge app with no UI: product events into Forge KVS, `event-queue` and `app-api` web triggers behind a shared-secret header. `npm test`. |
 | `grpc-confluence-output` | Store keys and OKF catalog mapping (`OkfCatalogSource`). |
 | `grpc-confluence-mcp` | `confluence_*` tools for the combined MCP server. |
@@ -232,6 +232,13 @@ on the test site and both receive its events, so run one change run at a time.
   a group and its members late after a write (the live change recordings
   show a deleted group read once more, and an added member not listed at
   first), so a read after the rpc cannot tell what changed.
+  An rpc of `ConfluenceActions.TASKS` answers the id of a background
+  task: `ConfluenceTaskAction` reads the pages the request names and
+  lists what is under them before the rpc, waits for the task
+  (`ConfluenceLimits.actionTaskWait`), and then reads each item again:
+  the receipts are what is gone, moved, archived or new. Every frame of
+  such an action is sent after the task has ended, and a task that has
+  not ended in time or ended with errors sends none.
   The client of a connection is set with `forgeAppOnly`: it sends app
   property calls through the Forge app the connection names and refuses
   them without one, and never takes the app of the process environment,

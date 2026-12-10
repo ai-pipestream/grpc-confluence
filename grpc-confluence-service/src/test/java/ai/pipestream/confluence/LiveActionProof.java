@@ -5,6 +5,7 @@ import ai.pipestream.confluence.v1.AddGroupMemberRequest;
 import ai.pipestream.confluence.v1.AddLabelsRequest;
 import ai.pipestream.confluence.v1.AddSpaceLabelsRequest;
 import ai.pipestream.confluence.v1.AddWatcherRequest;
+import ai.pipestream.confluence.v1.ArchivePagesRequest;
 import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ContentBody;
@@ -21,8 +22,11 @@ import ai.pipestream.confluence.v1.ContentStateTarget;
 import ai.pipestream.confluence.v1.ContentStatus;
 import ai.pipestream.confluence.v1.ContentType;
 import ai.pipestream.confluence.v1.CopyPageDestination;
+import ai.pipestream.confluence.v1.CopyPageHierarchyRequest;
+import ai.pipestream.confluence.v1.CopyPageHierarchyResponse;
 import ai.pipestream.confluence.v1.CopyPageRequest;
 import ai.pipestream.confluence.v1.CopyPageResponse;
+import ai.pipestream.confluence.v1.CopyPageTitleOptions;
 import ai.pipestream.confluence.v1.CreateBlogPostRequest;
 import ai.pipestream.confluence.v1.CreateBlogPostResponse;
 import ai.pipestream.confluence.v1.CreateContentPropertyRequest;
@@ -40,9 +44,9 @@ import ai.pipestream.confluence.v1.CreatePageRequest;
 import ai.pipestream.confluence.v1.CreatePageResponse;
 import ai.pipestream.confluence.v1.CreateRelationRequest;
 import ai.pipestream.confluence.v1.CreateSmartLinkRequest;
-import ai.pipestream.confluence.v1.CreateSpaceRequest;
 import ai.pipestream.confluence.v1.CreateSpacePropertyRequest;
 import ai.pipestream.confluence.v1.CreateSpacePropertyResponse;
+import ai.pipestream.confluence.v1.CreateSpaceRequest;
 import ai.pipestream.confluence.v1.CreateSpaceRoleRequest;
 import ai.pipestream.confluence.v1.CreateSpaceRoleResponse;
 import ai.pipestream.confluence.v1.CreateUserPropertyRequest;
@@ -59,14 +63,18 @@ import ai.pipestream.confluence.v1.DeleteFooterCommentRequest;
 import ai.pipestream.confluence.v1.DeleteGroupRequest;
 import ai.pipestream.confluence.v1.DeleteInlineCommentRequest;
 import ai.pipestream.confluence.v1.DeletePageRequest;
+import ai.pipestream.confluence.v1.DeletePageTreeRequest;
 import ai.pipestream.confluence.v1.DeleteRelationRequest;
 import ai.pipestream.confluence.v1.DeleteSmartLinkRequest;
 import ai.pipestream.confluence.v1.DeleteSpacePropertyRequest;
+import ai.pipestream.confluence.v1.DeleteSpaceRequest;
 import ai.pipestream.confluence.v1.DeleteSpaceRoleRequest;
 import ai.pipestream.confluence.v1.DeleteUserPropertyRequest;
 import ai.pipestream.confluence.v1.DeleteWhiteboardRequest;
 import ai.pipestream.confluence.v1.GetCustomContentRequest;
 import ai.pipestream.confluence.v1.GetCustomContentResponse;
+import ai.pipestream.confluence.v1.GetLongRunningTaskRequest;
+import ai.pipestream.confluence.v1.GetLongRunningTaskResponse;
 import ai.pipestream.confluence.v1.GetUserPropertyRequest;
 import ai.pipestream.confluence.v1.GetUserPropertyResponse;
 import ai.pipestream.confluence.v1.InlineCommentSelection;
@@ -85,6 +93,7 @@ import ai.pipestream.confluence.v1.ListTasksRequest;
 import ai.pipestream.confluence.v1.ListTasksResponse;
 import ai.pipestream.confluence.v1.MovePagePosition;
 import ai.pipestream.confluence.v1.MovePageRequest;
+import ai.pipestream.confluence.v1.Page;
 import ai.pipestream.confluence.v1.Principal;
 import ai.pipestream.confluence.v1.PrincipalType;
 import ai.pipestream.confluence.v1.PropertyEntry;
@@ -169,7 +178,9 @@ import java.util.function.BinaryOperator;
  * InvokeAction alone (an attachment is made through Write, which has no
  * action), every receipt is checked against a read of the entity right
  * after, and one pass of the space must send each written entity with the
- * revision of its last receipt. A step never throws: its outcome is a code.
+ * revision of its last receipt. A page tree is copied, archived and deleted
+ * through the actions that wait for a background task. A step never throws:
+ * its outcome is a code.
  * The run deletes what it made.
  */
 final class LiveActionProof {
@@ -721,6 +732,7 @@ final class LiveActionProof {
 
         // A task: the update of one sends the receipt of its page.
         task(spaceId);
+        tree(spaceId);
         // Custom content: results and no receipts.
         if (customContentType.isEmpty()) {
             notes.add("the custom content steps were not run: no custom content type was given");
@@ -1062,9 +1074,23 @@ final class LiveActionProof {
             accessWritten(takes, act("set_space_role_assignments", assignments(spaceId,
                     made.toBuilder().clearRoleId().build()), ""), access, "-space_role_assignment");
         } finally {
+            boolean through = false;
+            if (!spaceId.isEmpty()) {
+                // The action answers once the task has ended: a receipt of the space with no revision.
+                String label = "delete_space waits for its task and sends the receipt of the space";
+                try {
+                    String outcome = gone(act("delete_space", DeleteSpaceRequest.newBuilder().setKey(key).build(),
+                            ""), List.of(space.toBuilder().setNativeId(spaceId).build()));
+                    outcomes.put(label, outcome);
+                    through = outcome.equals(OK);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    outcomes.put(label, "INTERRUPTED");
+                }
+            }
             String deleted = spaceDeleter.apply(key, spaceId);
             outcomes.put("the space the run made is deleted",
-                    spaceId.isEmpty() && deleted.equals("NOT_FOUND") ? OK : deleted);
+                    (spaceId.isEmpty() || through) && deleted.equals("NOT_FOUND") ? OK : deleted);
         }
     }
 
@@ -1099,6 +1125,194 @@ final class LiveActionProof {
                 .setStatus(TaskStatus.TASK_STATUS_COMPLETE).build(), ""), page);
         notes.add("the update of a task " + (before.equals(revisions.get(page)) ? "left" : "changed")
                 + " the page's revision");
+    }
+
+    /**
+     * Makes a page with a page under it and a page under that, copies the
+     * three under another page, archives the top of the copy and deletes
+     * the tree, each through the action of a background task. Then deletes
+     * a page that has a page under it and notes what became of that page.
+     */
+    private void tree(String spaceId) throws InterruptedException {
+        List<EntityRef> mine = new ArrayList<>();
+        try {
+            List<EntityRef> tree = new ArrayList<>();
+            for (String part : List.of("tree", "tree child", "tree leaf")) {
+                CreatePageRequest.Builder request = CreatePageRequest.newBuilder().setSpaceId(spaceId)
+                        .setTitle(run + " " + part).setBody(storage("<p>" + part + " of " + run + "</p>"));
+                if (!tree.isEmpty()) {
+                    request.setParentId(tree.getLast().getNativeId());
+                }
+                EntityRef made = written("create_page makes the " + part + " page",
+                        act("create_page", request.build(), ""), null);
+                if (made == null) {
+                    return;
+                }
+                tree.add(made);
+                mine.add(made);
+            }
+            EntityRef target = written("create_page makes the page a tree is copied under", act("create_page",
+                    CreatePageRequest.newBuilder().setSpaceId(spaceId).setTitle(run + " tree target")
+                            .setBody(storage("<p>target</p>")).build(), ""), null);
+            if (target == null) {
+                return;
+            }
+            mine.add(target);
+
+            // The copy: one receipt for each of the three copies, the top one under the target.
+            String copies = "copy_page_hierarchy waits for its task and sends the receipt of each copy";
+            Acted copied = act("copy_page_hierarchy", CopyPageHierarchyRequest.newBuilder()
+                    .setId(tree.getFirst().getNativeId()).setDestinationPageId(target.getNativeId())
+                    .setTitleOptions(CopyPageTitleOptions.newBuilder().setPrefix("copy of ")).build(), "");
+            List<WriteReceipt> receipts = receipts(copied);
+            EntityRef top = null;
+            String outcome = copied.failure() != null ? "FAILED_" + copied.failure()
+                    : receipts == null ? "FRAMES_" + copied.frames().size()
+                    : receipts.size() != tree.size() ? "RECEIPTS_" + receipts.size() : OK;
+            if (receipts != null) {
+                for (WriteReceipt receipt : receipts) {
+                    EntityRef copy = receipt.getEntity();
+                    mine.add(copy);
+                    String read = !copy.getKind().equals("page") ? "OTHER_KIND"
+                            : receipt.getRevisionId().isEmpty() ? "NO_REVISION" : fetched(receipt);
+                    if (outcome.equals(OK) && !read.equals(OK)) {
+                        outcome = read;
+                    }
+                    if (read.equals(OK)) {
+                        revisions.put(copy, receipt.getRevisionId());
+                        roles.putIfAbsent(copy, copies);
+                        if (envelopes.get(copy).getParentsList().contains(target)) {
+                            top = copy;
+                        }
+                    }
+                }
+                if (outcome.equals(OK) && top == null) {
+                    outcome = "NO_COPY_UNDER_THE_TARGET";
+                }
+                CopyPageHierarchyResponse started = copied.result(CopyPageHierarchyResponse.class);
+                if (started != null) {
+                    results("get_long_running_task", GetLongRunningTaskRequest.newBuilder()
+                            .setTaskId(started.getTaskId()).build(), GetLongRunningTaskResponse.class)
+                            .forEach(read -> notes.add("the copy task named " + read.getTask()
+                                    .getAdditionalDetails().getTotalPageNeedToCopy() + " pages to copy and the"
+                                    + " action sent " + receipts.size() + " receipts"));
+                }
+            }
+            outcomes.put(copies, outcome);
+
+            // The archive of the top copy: its receipt, and one for each page under it that changed.
+            if (top != null) {
+                String archives = "archive_pages waits for its task and sends the receipt of the archived page";
+                Acted archived = act("archive_pages", ArchivePagesRequest.newBuilder()
+                        .addPageIds(top.getNativeId()).build(), "");
+                List<WriteReceipt> sent = receipts(archived);
+                String result = archived.failure() != null ? "FAILED_" + archived.failure()
+                        : sent == null || sent.isEmpty() ? "FRAMES_" + archived.frames().size()
+                        : !sent.getFirst().getEntity().equals(top) ? "OTHER_ENTITY"
+                        : sent.getFirst().getRevisionId().isEmpty() ? "NO_REVISION" : fetched(sent.getFirst());
+                if (result.equals(OK) && envelopes.get(top).getPayload().unpack(Page.class).getStatus()
+                        != ContentStatus.CONTENT_STATUS_ARCHIVED) {
+                    result = "NOT_ARCHIVED";
+                }
+                if (sent != null) {
+                    for (WriteReceipt receipt : sent) {
+                        if (receipt.getRevisionId().isEmpty()) {
+                            revisions.remove(receipt.getEntity());
+                        } else {
+                            String read = fetched(receipt);
+                            if (result.equals(OK) && !read.equals(OK)) {
+                                result = read + "_OF_ANOTHER";
+                            }
+                            revisions.put(receipt.getEntity(), receipt.getRevisionId());
+                        }
+                    }
+                    for (EntityRef copy : mine.subList(tree.size() + 1, mine.size())) {
+                        if (copy.equals(top)) {
+                            continue;
+                        }
+                        boolean named = sent.stream().anyMatch(receipt -> receipt.getEntity().equals(copy));
+                        String now;
+                        try {
+                            Entity read = read(copy);
+                            now = read.getPayload().unpack(Page.class).getStatus().name()
+                                    .substring("CONTENT_STATUS_".length()).toLowerCase(Locale.ROOT)
+                                    + (read.getParentsList().contains(top) ? ", under the archived page"
+                                            : read.getParentsList().contains(target) ? ", under the target"
+                                                    : ", under another page");
+                        } catch (StatusRuntimeException e) {
+                            now = "READ_" + e.getStatus().getCode().name();
+                        }
+                        notes.add("after the archive a page under the archived page is " + now + "; the action "
+                                + (named ? "sent" : "sent no") + " receipt for it");
+                    }
+                }
+                outcomes.put(archives, result);
+            }
+
+            // The delete of the tree: a receipt with no revision for each of its three pages.
+            Acted deleted = act("delete_page_tree", DeletePageTreeRequest.newBuilder()
+                    .setPageId(tree.getFirst().getNativeId()).build(), "");
+            tree.forEach(revisions::remove);
+            outcomes.put("delete_page_tree waits for its task and sends the receipt of each page of the tree",
+                    gone(deleted, tree));
+
+            // A page that has a page under it, deleted on its own.
+            EntityRef upper = written("create_page makes a page to delete with a page under it", act("create_page",
+                    CreatePageRequest.newBuilder().setSpaceId(spaceId).setParentId(target.getNativeId())
+                            .setTitle(run + " upper").setBody(storage("<p>upper</p>")).build(), ""), null);
+            if (upper != null) {
+                mine.add(upper);
+                EntityRef lower = written("create_page makes the page under it", act("create_page",
+                        CreatePageRequest.newBuilder().setSpaceId(spaceId).setParentId(upper.getNativeId())
+                                .setTitle(run + " lower").setBody(storage("<p>lower</p>")).build(), ""), null);
+                if (lower != null) {
+                    mine.add(lower);
+                    String before = revisions.remove(lower);
+                    revisions.remove(upper);
+                    Acted alone = act("delete_page", DeletePageRequest.newBuilder().setId(upper.getNativeId())
+                            .build(), "");
+                    String now;
+                    try {
+                        Entity read = read(lower);
+                        now = (read.getRevisionId().equals(before) ? "unchanged" : "changed") + ", under "
+                                + (read.getParentsList().contains(upper) ? "the deleted page"
+                                        : read.getParentsList().contains(target) ? "the page above it"
+                                                : "another parent");
+                    } catch (StatusRuntimeException e) {
+                        now = "READ_" + e.getStatus().getCode().name();
+                    }
+                    List<WriteReceipt> sent = receipts(alone);
+                    notes.add("after delete_page of a page with a page under it that page is " + now
+                            + "; the action sent " + (sent == null ? "no" : String.valueOf(sent.size()))
+                            + " receipt(s)");
+                }
+            }
+        } catch (InvalidProtocolBufferException e) {
+            outcomes.put("the pages of a tree are read", "UNREADABLE_PAYLOAD");
+        } finally {
+            List<String> left = new ArrayList<>();
+            mine.forEach(revisions::remove);
+            mine.forEach(envelopes::remove);
+            for (EntityRef page : mine.reversed()) {
+                String id = page.getNativeId();
+                act("delete_page", DeletePageRequest.newBuilder().setId(id).build(), "");
+                Acted purged = act("delete_page", DeletePageRequest.newBuilder().setId(id).setPurge(true).build(),
+                        "");
+                if (purged.failure() != null && !purged.failure().equals("NOT_FOUND")) {
+                    left.add(purged.failure());
+                }
+            }
+            outcomes.put("the pages of the tree steps are purged", left.isEmpty() ? OK : "LEFT_BEHIND " + left);
+        }
+    }
+
+    /** The receipts of an action that answered a result and then receipts alone; null for other frames. */
+    private static List<WriteReceipt> receipts(Acted acted) {
+        if (acted.frames().isEmpty() || !acted.frames().getFirst().hasResult()
+                || !acted.frames().stream().skip(1).allMatch(InvokeActionResponse::hasReceipt)) {
+            return null;
+        }
+        return acted.frames().stream().skip(1).map(InvokeActionResponse::getReceipt).toList();
     }
 
     /** Makes, changes and deletes custom content on a page: each action answers its result alone. */

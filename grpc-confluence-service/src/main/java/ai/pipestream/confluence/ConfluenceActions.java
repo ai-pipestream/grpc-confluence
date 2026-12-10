@@ -93,7 +93,7 @@ import java.util.function.Function;
  * The custom actions of the connector platform: one for each rpc of
  * {@code ConfluenceService} that reads and for each rpc that changes
  * Confluence whose written entities are known ({@link #WRITES},
- * {@link #NO_ENTITY}), named after the rpc, with the rpc's request and
+ * {@link #NO_ENTITY}, {@link #ACCESS}, {@link #TASKS}), named after the rpc, with the rpc's request and
  * response messages as its types. An action runs the rpc's own handler for
  * the site of the connection.
  */
@@ -106,7 +106,10 @@ final class ConfluenceActions {
             "UploadAttachment", "Write",
             "Mutate", "Write");
 
-    /** The rpcs that change Confluence. One is a custom action when {@link #WRITES} or {@link #NO_ENTITY} has it. */
+    /**
+     * The rpcs that change Confluence. One is a custom action when
+     * {@link #WRITES}, {@link #NO_ENTITY}, {@link #ACCESS} or {@link #TASKS} has it.
+     */
     static final Set<String> MUTATING = Set.of(
             "CreatePage", "UpdatePage", "DeletePage", "UpdatePageTitle", "CopyPage", "CopyPageHierarchy",
             "ArchivePages", "CreateBlogPost", "UpdateBlogPost", "DeleteBlogPost", "CreateFooterComment",
@@ -262,16 +265,24 @@ final class ConfluenceActions {
             "DeleteContentPermissions", "SetRestrictionState", "AddSpacePermission", "RemoveSpacePermission",
             "SetSpaceCustomContentPermissions", "SetSpaceRoleAssignments");
 
+    /**
+     * The changing rpcs Confluence runs as a background task and answers
+     * with the task's id. Their actions wait for the task to end, and what
+     * each wrote is found in the content tree ({@link ConfluenceTaskAction}).
+     */
+    static final Set<String> TASKS = Set.of("CopyPageHierarchy", "ArchivePages", "DeletePageTree", "DeleteSpace");
+
     private static final Map<String, MethodDescriptor<?, ?>> METHODS = methods();
 
     /**
      * The changing rpcs whose actions send a receipt.
      *
-     * @return the names of the rpcs of the write table and of {@link #ACCESS}
+     * @return the names of the rpcs of the write table, of {@link #ACCESS} and of {@link #TASKS}
      */
     static Set<String> receipted() {
         Set<String> receipted = new HashSet<>(WRITES.keySet());
         receipted.addAll(ACCESS);
+        receipted.addAll(TASKS);
         return Set.copyOf(receipted);
     }
 
@@ -282,7 +293,8 @@ final class ConfluenceActions {
         Map<String, MethodDescriptor<?, ?>> methods = new LinkedHashMap<>();
         for (MethodDescriptor<?, ?> method : ConfluenceServiceGrpc.getServiceDescriptor().getMethods()) {
             String rpc = method.getBareMethodName();
-            boolean writes = WRITES.containsKey(rpc) || NO_ENTITY.contains(rpc) || ACCESS.contains(rpc);
+            boolean writes = WRITES.containsKey(rpc) || NO_ENTITY.contains(rpc) || ACCESS.contains(rpc)
+                    || TASKS.contains(rpc);
             if (GENERIC.containsKey(rpc) || MUTATING.contains(rpc) && !writes) {
                 continue;
             }
@@ -466,7 +478,7 @@ final class ConfluenceActions {
      * The actions the connector declares, in the order of the service.
      *
      * @return one action for each rpc that reads, and one marked mutating
-     *         for each rpc of {@link #WRITES} and {@link #NO_ENTITY}
+     *         for each rpc of {@link #WRITES}, {@link #NO_ENTITY}, {@link #ACCESS} and {@link #TASKS}
      */
     static List<CustomAction> declared() {
         List<CustomAction> actions = new ArrayList<>();

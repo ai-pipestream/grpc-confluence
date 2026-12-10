@@ -6,6 +6,7 @@ import ai.pipestream.confluence.v1.AddGroupMemberRequest;
 import ai.pipestream.confluence.v1.AddLabelsRequest;
 import ai.pipestream.confluence.v1.AddLabelsResponse;
 import ai.pipestream.confluence.v1.AddSpacePermissionRequest;
+import ai.pipestream.confluence.v1.ArchivePagesRequest;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
 import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
@@ -18,6 +19,8 @@ import ai.pipestream.confluence.v1.ContentRestrictionState;
 import ai.pipestream.confluence.v1.ContentStateInput;
 import ai.pipestream.confluence.v1.ContentStateTarget;
 import ai.pipestream.confluence.v1.ContentType;
+import ai.pipestream.confluence.v1.CopyPageHierarchyRequest;
+import ai.pipestream.confluence.v1.CopyPageHierarchyResponse;
 import ai.pipestream.confluence.v1.CreateContentPropertyRequest;
 import ai.pipestream.confluence.v1.CreateContentPropertyResponse;
 import ai.pipestream.confluence.v1.CreateGroupRequest;
@@ -38,7 +41,11 @@ import ai.pipestream.confluence.v1.DeleteCustomContentResponse;
 import ai.pipestream.confluence.v1.DeleteGroupRequest;
 import ai.pipestream.confluence.v1.DeletePageRequest;
 import ai.pipestream.confluence.v1.DeletePageResponse;
+import ai.pipestream.confluence.v1.DeletePageTreeRequest;
+import ai.pipestream.confluence.v1.DeletePageTreeResponse;
 import ai.pipestream.confluence.v1.DeleteSpacePropertyRequest;
+import ai.pipestream.confluence.v1.DeleteSpaceRequest;
+import ai.pipestream.confluence.v1.DeleteSpaceResponse;
 import ai.pipestream.confluence.v1.DeleteSpaceRoleRequest;
 import ai.pipestream.confluence.v1.DeleteSpaceRoleResponse;
 import ai.pipestream.confluence.v1.GetAppPropertyRequest;
@@ -107,6 +114,7 @@ import java.util.TreeSet;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -167,12 +175,12 @@ class ConfluenceActionTest {
         }
         assertThat(reading).hasSize(107);
         // A changing rpc is an action once what it writes is known: one entity Fetch reads, or none.
-        assertThat(ConfluenceActions.receipted()).hasSize(55).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
+        assertThat(ConfluenceActions.receipted()).hasSize(59).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
         assertThat(ConfluenceActions.NO_ENTITY).hasSize(28);
         Set<String> known = new TreeSet<>(ConfluenceActions.receipted());
         known.addAll(ConfluenceActions.NO_ENTITY);
         assertThat(changing).isEqualTo(known);
-        assertThat(declared).hasSize(190);
+        assertThat(declared).hasSize(194);
         Set<String> writes = new TreeSet<>(ConfluenceWriteRoutes.rpcs());
         writes.removeAll(ConfluenceWriteRoutes.STREAMING);
         assertThat(ConfluenceActions.MUTATING).as("the rpcs that change Confluence are the write rpcs")
@@ -199,7 +207,7 @@ class ConfluenceActionTest {
         CustomAction getPage = descriptor.getCustomActionsList().stream()
                 .filter(action -> action.getCustomActionId().equals("get_page")).findFirst().orElseThrow();
         assertThat(getPage.getMutating()).isFalse();
-        assertThat(descriptor.getCustomActionsList().stream().filter(CustomAction::getMutating)).hasSize(83)
+        assertThat(descriptor.getCustomActionsList().stream().filter(CustomAction::getMutating)).hasSize(87)
                 .anyMatch(action -> action.getCustomActionId().equals("create_page"));
         assertThat(getPage.getDisplayName()).isEqualTo("Get page");
         assertThat(getPage.getRequestType()).isEqualTo("ai.pipestream.confluence.v1.GetPageRequest");
@@ -686,6 +694,162 @@ class ConfluenceActionTest {
     }
 
     @Test
+    void aPageTreeDeleteWaitsForItsTaskAndSendsTheReceiptOfEachItemOfTheTree() throws Exception {
+        String tree = V2 + "pages/300/descendants";
+        String task = "/wiki/rest/api/longtask/t1";
+        fake.stub(V2 + "pages/300", ConfluenceFixtures.pageJson("300", "100", "Tree", EngSite.T2.toString()));
+        fake.stub(tree, ConfluenceFixtures.listJson(null, "", descendant("301", "300", 1),
+                descendant("303", "300", 1)));
+        fake.stub("DELETE", "/wiki/rest/api/content/300/pageTree", 202, "{\"id\":\"t1\"}");
+        // The task is still running at its first read and has ended at the second.
+        fake.stub(task, "{\"id\":\"t1\",\"finished\":false,\"percentageComplete\":40}");
+        AtomicInteger reads = new AtomicInteger();
+        fake.when("GET", task, () -> {
+            if (reads.incrementAndGet() == 2) {
+                fake.stub(task, "{\"id\":\"t1\",\"finished\":true,\"successful\":true}");
+            }
+        });
+        // The delete takes the root and one page; the other page is left under another parent.
+        fake.when("DELETE", "/wiki/rest/api/content/300/pageTree", () -> {
+            fake.stub(V2 + "pages/300", new FakeConfluenceServer.Stub(404, "{\"message\":\"gone\"}", Map.of()));
+            fake.stub(V2 + "pages/301", ConfluenceFixtures.pageJson("301", "100", "Leaf", EngSite.T2.toString())
+                    .replace("\"status\": \"current\"", "\"status\": \"trashed\""));
+            fake.stub(V2 + "pages/303", ConfluenceFixtures.pageJson("303", "100", "Kept", EngSite.T2.toString()));
+        });
+
+        List<InvokeActionResponse> frames = invoke("delete_page_tree",
+                DeletePageTreeRequest.newBuilder().setPageId("300").build());
+
+        assertThat(frames.getFirst().getResult().unpack(DeletePageTreeResponse.class).getTaskId()).isEqualTo("t1");
+        assertThat(receipts(frames)).containsExactly("page 300", "page 301", "page 303");
+        assertThat(frames.get(1).getReceipt().getRevisionId()).isEmpty();
+        assertThat(frames.get(2).getReceipt().getRevisionId()).isEmpty();
+        assertThat(frames.get(3).getReceipt().getRevisionId()).isEqualTo(fetch("page", "303").getRevisionId());
+        assertThat(fake.requestsTo(task)).hasSize(2);
+
+        // A page Confluence does not know: refused before the delete is sent.
+        int before = fake.requests().size();
+        assertThat(code(() -> invoke("delete_page_tree", DeletePageTreeRequest.newBuilder().setPageId("300").build())))
+                .isEqualTo(Status.Code.NOT_FOUND);
+        assertThat(fake.requests().subList(before, fake.requests().size()))
+                .extracting(FakeConfluenceServer.RecordedRequest::method).doesNotContain("DELETE");
+    }
+
+    @Test
+    void anArchiveSendsTheReceiptOfEachPageItNamesAndOfWhatChangedUnderThem() throws Exception {
+        String archived = ConfluenceFixtures.pageJson("200", "100", "Design Doc", EngSite.T2.toString())
+                .replace("\"status\": \"current\"", "\"status\": \"archived\"");
+        String under = ConfluenceFixtures.pageJson("201", "100", "Child", EngSite.T2.toString())
+                .replace("\"parentId\": null", "\"parentId\": \"200\"");
+        fake.stub(V2 + "pages/200/descendants", ConfluenceFixtures.listJson(null, "", descendant("201", "200", 1),
+                descendant("202", "200", 1)));
+        fake.stub(V2 + "pages/201", under);
+        fake.stub(V2 + "pages/202", under.replace("\"id\": \"201\"", "\"id\": \"202\""));
+        fake.stub("POST", "/wiki/rest/api/content/archive", 202, "{\"id\":\"t2\"}");
+        fake.stub("/wiki/rest/api/longtask/t2", "{\"id\":\"t2\",\"finished\":true,\"successful\":true}");
+        // The archive takes the named page; one page under it moves up, the other stays where it was.
+        fake.when("POST", "/wiki/rest/api/content/archive", () -> {
+            fake.stub(V2 + "pages/200", archived);
+            fake.stub(V2 + "pages/202", ConfluenceFixtures.pageJson("202", "100", "Child", EngSite.T2.toString()));
+        });
+
+        List<InvokeActionResponse> frames = invoke("archive_pages",
+                ArchivePagesRequest.newBuilder().addPageIds("200").build());
+
+        assertThat(receipts(frames)).containsExactly("page 200", "page 202");
+        assertThat(frames.get(1).getReceipt().getRevisionId()).isEqualTo(fetch("page", "200").getRevisionId());
+        assertThat(frames.get(2).getReceipt().getRevisionId()).isEqualTo(fetch("page", "202").getRevisionId());
+    }
+
+    @Test
+    void aCopyOfAPageTreeSendsTheReceiptOfEachCopyUnderItsDestination() throws Exception {
+        String tree = V2 + "pages/400/descendants";
+        fake.stub(V2 + "pages/400", ConfluenceFixtures.pageJson("400", "100", "Target", EngSite.T2.toString()));
+        fake.stub(tree, ConfluenceFixtures.listJson(null, "", descendant("401", "400", 1)));
+        fake.stub("POST", "/wiki/rest/api/content/200/pagehierarchy/copy", 202, "{\"id\":\"t3\"}");
+        fake.stub("/wiki/rest/api/longtask/t3", "{\"id\":\"t3\",\"finished\":true,\"successful\":true,"
+                + "\"additionalDetails\":{\"destinationId\":\"400\",\"totalPageNeedToCopy\":2}}");
+        fake.when("POST", "/wiki/rest/api/content/200/pagehierarchy/copy", () -> {
+            fake.stub(tree, ConfluenceFixtures.listJson(null, "", descendant("401", "400", 1),
+                    descendant("402", "400", 1), descendant("403", "402", 2)));
+            fake.stub(V2 + "pages/402", ConfluenceFixtures.pageJson("402", "100", "Copy", EngSite.T2.toString()));
+            fake.stub(V2 + "pages/403", ConfluenceFixtures.pageJson("403", "100", "Copy leaf", EngSite.T2.toString()));
+        });
+
+        List<InvokeActionResponse> frames = invoke("copy_page_hierarchy",
+                CopyPageHierarchyRequest.newBuilder().setId("200").setDestinationPageId("400").build());
+
+        assertThat(frames.getFirst().getResult().unpack(CopyPageHierarchyResponse.class).getTaskId())
+                .isEqualTo("t3");
+        assertThat(receipts(frames)).containsExactly("page 402", "page 403");
+        assertThat(frames.get(1).getReceipt().getRevisionId()).isEqualTo(fetch("page", "402").getRevisionId());
+        assertThat(frames.get(2).getReceipt().getRevisionId()).isEqualTo(fetch("page", "403").getRevisionId());
+    }
+
+    @Test
+    void aSpaceDeleteWaitsForItsTaskAndSendsTheReceiptOfTheSpace() throws Exception {
+        fake.stub("DELETE", "/wiki/rest/api/space/ENG", 202, "{\"id\":\"t4\"}");
+        fake.stub("/wiki/rest/api/longtask/t4", "{\"id\":\"t4\",\"finished\":true,\"successful\":true}");
+
+        List<InvokeActionResponse> frames = invoke("delete_space", DeleteSpaceRequest.newBuilder().setKey("ENG").build());
+
+        assertThat(receipts(frames)).containsExactly("space 100");
+        assertThat(frames.get(1).getReceipt().getRevisionId()).isEmpty();
+
+        // A task that ended with errors: no frame, and the status names the task.
+        fake.stub("/wiki/rest/api/longtask/t4", "{\"id\":\"t4\",\"finished\":true,\"successful\":false,"
+                + "\"errors\":[{\"translation\":\"no permission\"}]}");
+        try {
+            invoke("delete_space", DeleteSpaceRequest.newBuilder().setKey("ENG").build());
+            org.assertj.core.api.Assertions.fail("the action answered frames");
+        } catch (StatusRuntimeException e) {
+            assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.ABORTED);
+            assertThat(e.getStatus().getDescription()).contains("task t4", "no permission");
+        }
+    }
+
+    @Test
+    void aTaskThatHasNotEndedInTimeEndsTheActionWithDeadlineExceeded() throws Exception {
+        fake.stub("/wiki/rest/api/longtask/t5", "{\"id\":\"t5\",\"finished\":false,\"percentageComplete\":10}");
+        try (ConfluenceClient client = new ConfluenceClient(fake.baseUrl(), "bot@pipestream.ai", "token-123",
+                ConfluenceLimits.DEFAULTS.withRequestGap(Duration.ZERO))) {
+            ConfluenceTaskAction action = new ConfluenceTaskAction(client, 250, Duration.ZERO);
+            ConfluenceTaskAction.Before before = new ConfluenceTaskAction.Before(List.of(), Map.of(), "100");
+
+            assertThat(code(() -> {
+                try {
+                    action.after("DeleteSpace", DeleteSpaceRequest.newBuilder().setKey("ENG").build(),
+                            Any.pack(DeleteSpaceResponse.newBuilder().setTaskId("t5").build()), before);
+                } catch (java.io.IOException | InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+            })).isEqualTo(Status.Code.DEADLINE_EXCEEDED);
+            assertThat(fake.requestsTo("/wiki/rest/api/longtask/t5")).hasSize(1);
+        }
+    }
+
+    @Test
+    void theTreeUnderAPageIsReadBelowTheDeepestLevelOneReadLists() throws Exception {
+        fake.stub(V2 + "pages/300", ConfluenceFixtures.pageJson("300", "100", "Tree", EngSite.T2.toString()));
+        fake.stub(V2 + "pages/300/descendants", ConfluenceFixtures.listJson(null, "", descendant("301", "300", 1),
+                descendant("310", "309", 10),
+                "{\"id\":\"320\",\"type\":\"embed\",\"status\":\"current\",\"parentId\":\"301\",\"depth\":2}",
+                "{\"id\":\"330\",\"type\":\"slide\",\"status\":\"current\",\"parentId\":\"301\",\"depth\":2}"));
+        fake.stub(V2 + "pages/310/descendants", ConfluenceFixtures.listJson(null, "", descendant("311", "310", 1)));
+        try (ConfluenceClient client = new ConfluenceClient(fake.baseUrl(), "bot@pipestream.ai", "token-123",
+                ConfluenceLimits.DEFAULTS.withRequestGap(Duration.ZERO))) {
+            ConfluenceTaskAction.Before before = new ConfluenceTaskAction(client, 250, Duration.ZERO)
+                    .before(DeletePageTreeRequest.newBuilder().setPageId("300").build(), null);
+
+            assertThat(before.roots()).extracting(ConfluenceTaskAction.Node::id).containsExactly("300");
+            // A Smart Link is listed as an embed; a type the connector has no kind for is left out.
+            assertThat(before.below().values()).extracting(node -> node.kind() + " " + node.id())
+                    .containsExactly("page 301", "page 310", "smart_link 320", "page 311");
+            assertThat(fake.lastTo(V2 + "pages/300/descendants").params()).containsEntry("depth", "10");
+        }
+    }
+
+    @Test
     void anActionUnderAnIdempotencyKeyRunsOnceAndItsReceiptIsReplayed() throws Exception {
         fake.stub("POST", V2 + "pages", FakeConfluenceServer.Stub.json(
                 ConfluenceFixtures.pageJson("900", "100", "Runbook", EngSite.T2.toString())));
@@ -844,7 +1008,7 @@ class ConfluenceActionTest {
 
     @Test
     void anActionTheConnectorDoesNotDeclareIsUnimplementedWithTheContractsReason() throws Exception {
-        for (String id : List.of("", "no_such_action", "invite_by_email", "copy_page_hierarchy", "sync", "mutate",
+        for (String id : List.of("", "no_such_action", "invite_by_email", "bulk_assign_space_roles", "sync", "mutate",
                 "get_page:1")) {
             try {
                 invoke(id, GetPageRequest.newBuilder().setId("200").build());
@@ -933,6 +1097,12 @@ class ConfluenceActionTest {
     private Entity fetch(String kind, String nativeId) {
         return platform.connector().fetch(FetchRequest.newBuilder().setConnection(platform.context(connectionId))
                 .setRef(ref(kind, nativeId)).build()).next().getFrame().getEntity();
+    }
+
+    /** One entry of a descendants list: a page under a parent, at a depth below the item asked for. */
+    private static String descendant(String id, String parentId, int depth) {
+        return "{\"id\":\"" + id + "\",\"type\":\"page\",\"status\":\"current\",\"parentId\":\"" + parentId
+                + "\",\"depth\":" + depth + "}";
     }
 
     private static Status.Code code(Runnable call) {
