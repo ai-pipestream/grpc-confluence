@@ -70,7 +70,7 @@ final class ConfluenceKinds {
     static final Set<String> FETCHED = Set.of(SPACE, "page", "blog_post", "comment", "attachment", "whiteboard",
             "database", "folder", "smart_link", "label", "content_property", "space_property",
             "content_permission", "restriction_state", "access_chain", "space_access",
-            "space_permission_assignment", "space_role_assignment");
+            "space_permission_assignment", "space_role_assignment", "user", "group", "group_member");
 
     /**
      * What Write does for a kind.

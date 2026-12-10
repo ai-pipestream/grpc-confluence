@@ -156,6 +156,28 @@ class ConfluenceFetchTest {
     }
 
     @Test
+    void aUserAGroupAndAMemberOfAGroupAreReadById() {
+        fake.stub("/wiki/rest/api/group/by-id", "{\"type\":\"group\",\"name\":\"staff\",\"id\":\"g1\"}");
+        Map<String, Entity> sent = pass(true);
+
+        for (String label : List.of("group g1", "group_member group:g1/member/m1", "user abc", "user m1")) {
+            assertThat(sent).containsKey(label);
+            Fetched fetched = fetch(request(label).setIncludeSecurity(true));
+
+            assertThat(fetched.entity().toBuilder().clearObservedAt().build()).as(label)
+                    .isEqualTo(sent.get(label).toBuilder().clearObservedAt().build());
+            assertThat(recorder.recordOne(fetched.entity()).getWritten()).as(label + " is a replay").isFalse();
+            assertThat(fetch(request(label)).entity().getRevisionId()).as(label)
+                    .isEqualTo(fetched.entity().getRevisionId());
+        }
+        // A user the group does not hold, and an id that names no group.
+        assertThat(failure(request("group_member group:g1/member/abc")).getStatus().getCode())
+                .isEqualTo(Status.Code.NOT_FOUND);
+        assertThat(failure(request("group_member g1/abc")).getStatus().getCode())
+                .isEqualTo(Status.Code.INVALID_ARGUMENT);
+    }
+
+    @Test
     void aFetchWithoutSecurityReadsNoSecurityRouteAndSendsTheSamePayloadWithoutAccess() {
         for (String label : List.of("space 100", "page 200", "blog_post 300", "whiteboard w1")) {
             Entity secured = fetch(request(label).setIncludeSecurity(true)).entity();

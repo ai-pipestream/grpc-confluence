@@ -13,8 +13,8 @@ change stream (`ConfluenceChangeService` and the `grpc-confluence-forge`
 app). It also serves the first calls of the connector platform's
 `ai.pipestream.integration.v1.ConnectorService` (`Describe`, `Probe`,
 `Discover`, `Extract`, `Fetch`, `Write`, `WatchChanges`, and `InvokeAction`
-for the rpcs of `ConfluenceService` that read and for 72 of the 96 that
-change Confluence); the other 24 are not custom actions yet (issue #20;
+for the rpcs of `ConfluenceService` that read and for 83 of the 96 that
+change Confluence); the other 13 are not custom actions yet (issue #20;
 the README's InvokeAction section lists them).
 
 ## Build
@@ -227,6 +227,11 @@ on the test site and both receive its events, so run one change run at a time.
   entities (`ConfluenceFetch.access`, which runs
   `ConfluenceCrawler.readAccess`), one before the rpc and one after, so
   the request must name its owner (`ConfluenceActions.accessOwner`).
+  `delete_group` reads the members of the group before the rpc
+  (`ConfluenceFetch.group`) and names each in a receipt: Confluence serves
+  a group and its members late after a write (the live change recordings
+  show a deleted group read once more, and an added member not listed at
+  first), so a read after the rpc cannot tell what changed.
   The client of a connection is set with `forgeAppOnly`: it sends app
   property calls through the Forge app the connection names and refuses
   them without one, and never takes the app of the process environment,

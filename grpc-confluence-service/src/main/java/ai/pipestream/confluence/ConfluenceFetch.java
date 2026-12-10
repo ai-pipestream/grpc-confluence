@@ -14,6 +14,7 @@ import java.time.InstantSource;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -115,33 +116,60 @@ final class ConfluenceFetch {
      */
     Map<EntityRef, Entity> access(String connectionId, String ownerKind, String ownerId)
             throws IOException, InterruptedException {
-        Map<EntityRef, Entity> read = Collections.synchronizedMap(new LinkedHashMap<>());
-        ChangeSink sink = new ChangeSink() {
-            @Override
-            public void emit(ConfluenceChange change) {
-                emit(change, Origin.NONE);
-            }
+        Kept kept = new Kept(connectionId, Set.of(KindRole.KIND_ROLE_ACCESS_CONTROL));
+        new ConfluenceCrawler(config, client, kept, clock).readAccess(ownerKind, ownerId);
+        return new LinkedHashMap<>(kept.read);
+    }
 
-            @Override
-            public void emit(ConfluenceChange change, Origin origin) {
-                ConfluenceEntity record = change.getEntity();
-                if (ConfluenceKinds.role(ConfluenceEntities.kind(record)) == KindRole.KIND_ROLE_ACCESS_CONTROL) {
-                    Entity entity = ConfluenceEntities.toEntity(connectionId, record, origin, false, false);
-                    read.put(entity.getRef(), entity);
-                }
-            }
-
-            @Override
-            public void snapshot(ConfluenceSnapshot snapshot) {
-                throw new IllegalStateException("a read of access control sweeps no space");
-            }
-        };
-        new ConfluenceCrawler(config, client, sink, clock).readAccess(ownerKind, ownerId);
-        return new LinkedHashMap<>(read);
+    /**
+     * Reads a group and its members, as a pass sends them.
+     *
+     * @param connectionId the catalog connection
+     * @param groupId the id of the group
+     * @return the group and one entity for each member, by their ref
+     * @throws IOException when Confluence cannot be read (404 when the group is gone)
+     * @throws InterruptedException when the calling thread is interrupted
+     */
+    Map<EntityRef, Entity> group(String connectionId, String groupId) throws IOException, InterruptedException {
+        Kept kept = new Kept(connectionId, Set.of(KindRole.KIND_ROLE_PRINCIPAL, KindRole.KIND_ROLE_MEMBERSHIP));
+        new ConfluenceCrawler(config, client, kept, clock).readOne("group", groupId);
+        return new LinkedHashMap<>(kept.read);
     }
 
     private static io.grpc.StatusRuntimeException invalid(String message) {
         return Status.INVALID_ARGUMENT.withDescription(message).asRuntimeException();
+    }
+
+    /** Keeps every record of the given roles as the entity a pass sends for it. */
+    private static final class Kept implements ChangeSink {
+
+        private final String connectionId;
+        private final Set<KindRole> roles;
+        private final Map<EntityRef, Entity> read = Collections.synchronizedMap(new LinkedHashMap<>());
+
+        Kept(String connectionId, Set<KindRole> roles) {
+            this.connectionId = connectionId;
+            this.roles = roles;
+        }
+
+        @Override
+        public void emit(ConfluenceChange change) {
+            emit(change, Origin.NONE);
+        }
+
+        @Override
+        public void emit(ConfluenceChange change, Origin origin) {
+            ConfluenceEntity record = change.getEntity();
+            if (roles.contains(ConfluenceKinds.role(ConfluenceEntities.kind(record)))) {
+                Entity entity = ConfluenceEntities.toEntity(connectionId, record, origin, false, false);
+                read.put(entity.getRef(), entity);
+            }
+        }
+
+        @Override
+        public void snapshot(ConfluenceSnapshot snapshot) {
+            throw new IllegalStateException("a read of one owner sweeps no space");
+        }
     }
 
     /** A record the crawler emitted and where it read it. */

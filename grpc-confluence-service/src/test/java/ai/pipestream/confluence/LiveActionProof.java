@@ -1,6 +1,7 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.AddContentPermissionsRequest;
+import ai.pipestream.confluence.v1.AddGroupMemberRequest;
 import ai.pipestream.confluence.v1.AddLabelsRequest;
 import ai.pipestream.confluence.v1.AddSpaceLabelsRequest;
 import ai.pipestream.confluence.v1.AddWatcherRequest;
@@ -26,10 +27,13 @@ import ai.pipestream.confluence.v1.CreateBlogPostRequest;
 import ai.pipestream.confluence.v1.CreateBlogPostResponse;
 import ai.pipestream.confluence.v1.CreateContentPropertyRequest;
 import ai.pipestream.confluence.v1.CreateContentPropertyResponse;
+import ai.pipestream.confluence.v1.CreateCustomContentRequest;
+import ai.pipestream.confluence.v1.CreateCustomContentResponse;
 import ai.pipestream.confluence.v1.CreateDatabaseRequest;
 import ai.pipestream.confluence.v1.CreateFolderRequest;
 import ai.pipestream.confluence.v1.CreateFooterCommentRequest;
 import ai.pipestream.confluence.v1.CreateFooterCommentResponse;
+import ai.pipestream.confluence.v1.CreateGroupRequest;
 import ai.pipestream.confluence.v1.CreateInlineCommentRequest;
 import ai.pipestream.confluence.v1.CreateInlineCommentResponse;
 import ai.pipestream.confluence.v1.CreatePageRequest;
@@ -39,6 +43,8 @@ import ai.pipestream.confluence.v1.CreateSmartLinkRequest;
 import ai.pipestream.confluence.v1.CreateSpaceRequest;
 import ai.pipestream.confluence.v1.CreateSpacePropertyRequest;
 import ai.pipestream.confluence.v1.CreateSpacePropertyResponse;
+import ai.pipestream.confluence.v1.CreateSpaceRoleRequest;
+import ai.pipestream.confluence.v1.CreateSpaceRoleResponse;
 import ai.pipestream.confluence.v1.CreateUserPropertyRequest;
 import ai.pipestream.confluence.v1.CreateWhiteboardRequest;
 import ai.pipestream.confluence.v1.DeleteAttachmentRequest;
@@ -46,16 +52,21 @@ import ai.pipestream.confluence.v1.DeleteBlogPostRequest;
 import ai.pipestream.confluence.v1.DeleteContentPermissionsRequest;
 import ai.pipestream.confluence.v1.DeleteContentPropertyRequest;
 import ai.pipestream.confluence.v1.DeleteContentVersionRequest;
+import ai.pipestream.confluence.v1.DeleteCustomContentRequest;
 import ai.pipestream.confluence.v1.DeleteDatabaseRequest;
 import ai.pipestream.confluence.v1.DeleteFolderRequest;
 import ai.pipestream.confluence.v1.DeleteFooterCommentRequest;
+import ai.pipestream.confluence.v1.DeleteGroupRequest;
 import ai.pipestream.confluence.v1.DeleteInlineCommentRequest;
 import ai.pipestream.confluence.v1.DeletePageRequest;
 import ai.pipestream.confluence.v1.DeleteRelationRequest;
 import ai.pipestream.confluence.v1.DeleteSmartLinkRequest;
 import ai.pipestream.confluence.v1.DeleteSpacePropertyRequest;
+import ai.pipestream.confluence.v1.DeleteSpaceRoleRequest;
 import ai.pipestream.confluence.v1.DeleteUserPropertyRequest;
 import ai.pipestream.confluence.v1.DeleteWhiteboardRequest;
+import ai.pipestream.confluence.v1.GetCustomContentRequest;
+import ai.pipestream.confluence.v1.GetCustomContentResponse;
 import ai.pipestream.confluence.v1.GetUserPropertyRequest;
 import ai.pipestream.confluence.v1.GetUserPropertyResponse;
 import ai.pipestream.confluence.v1.InlineCommentSelection;
@@ -64,8 +75,14 @@ import ai.pipestream.confluence.v1.ListContentPermissionsRequest;
 import ai.pipestream.confluence.v1.ListContentPermissionsResponse;
 import ai.pipestream.confluence.v1.ListGroupsRequest;
 import ai.pipestream.confluence.v1.ListGroupsResponse;
+import ai.pipestream.confluence.v1.ListSpacePermissionsRequest;
+import ai.pipestream.confluence.v1.ListSpacePermissionsResponse;
 import ai.pipestream.confluence.v1.ListSpaceRoleAssignmentsRequest;
 import ai.pipestream.confluence.v1.ListSpaceRoleAssignmentsResponse;
+import ai.pipestream.confluence.v1.ListSpaceRolesRequest;
+import ai.pipestream.confluence.v1.ListSpaceRolesResponse;
+import ai.pipestream.confluence.v1.ListTasksRequest;
+import ai.pipestream.confluence.v1.ListTasksResponse;
 import ai.pipestream.confluence.v1.MovePagePosition;
 import ai.pipestream.confluence.v1.MovePageRequest;
 import ai.pipestream.confluence.v1.Principal;
@@ -78,6 +95,7 @@ import ai.pipestream.confluence.v1.PublishBlueprintDraftRequest;
 import ai.pipestream.confluence.v1.RelationEntity;
 import ai.pipestream.confluence.v1.RelationEntityType;
 import ai.pipestream.confluence.v1.RemoveContentStateRequest;
+import ai.pipestream.confluence.v1.RemoveGroupMemberRequest;
 import ai.pipestream.confluence.v1.RemoveLabelRequest;
 import ai.pipestream.confluence.v1.RemoveSpaceLabelRequest;
 import ai.pipestream.confluence.v1.RemoveWatcherRequest;
@@ -90,15 +108,19 @@ import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.SpaceProperty;
 import ai.pipestream.confluence.v1.SpaceRoleAssignment;
 import ai.pipestream.confluence.v1.StorageBody;
+import ai.pipestream.confluence.v1.TaskStatus;
 import ai.pipestream.confluence.v1.UpdateAttachmentPropertiesRequest;
 import ai.pipestream.confluence.v1.UpdateBlogPostRequest;
 import ai.pipestream.confluence.v1.UpdateContentPropertyRequest;
+import ai.pipestream.confluence.v1.UpdateCustomContentRequest;
 import ai.pipestream.confluence.v1.UpdateFooterCommentRequest;
 import ai.pipestream.confluence.v1.UpdateInlineCommentRequest;
 import ai.pipestream.confluence.v1.UpdatePageRequest;
 import ai.pipestream.confluence.v1.UpdatePageTitleRequest;
 import ai.pipestream.confluence.v1.UpdatePageTitleResponse;
 import ai.pipestream.confluence.v1.UpdateSpacePropertyRequest;
+import ai.pipestream.confluence.v1.UpdateSpaceRoleRequest;
+import ai.pipestream.confluence.v1.UpdateTaskRequest;
 import ai.pipestream.confluence.v1.UpdateUserPropertyRequest;
 import ai.pipestream.confluence.v1.UploadAttachmentHeader;
 import ai.pipestream.confluence.v1.WatchTarget;
@@ -162,6 +184,8 @@ final class LiveActionProof {
     private final String run;
     /** Deletes a space the run made, by its key and id, and answers the outcome; null when the run makes none. */
     private final BinaryOperator<String> spaceDeleter;
+    /** The type of the custom content the run makes; empty when it makes none. */
+    private String customContentType = "";
     private final Map<String, String> outcomes = new LinkedHashMap<>();
     /** What the run made and has not deleted, the newest first, with the request that deletes each. */
     private final Deque<Map.Entry<EntityRef, List<Delete>>> made = new ArrayDeque<>();
@@ -238,6 +262,17 @@ final class LiveActionProof {
         this.space = space;
         this.run = run;
         this.spaceDeleter = spaceDeleter;
+    }
+
+    /**
+     * Makes the run create, change and delete custom content.
+     *
+     * @param type the type of custom content the site knows; null or empty leaves the steps out
+     * @return this proof
+     */
+    LiveActionProof withCustomContent(String type) {
+        this.customContentType = type == null ? "" : type;
+        return this;
     }
 
     /**
@@ -684,11 +719,22 @@ final class LiveActionProof {
                     access, "-content_permission");
         }
 
-        // A space of the run's own, for the role assignments of a space.
+        // A task: the update of one sends the receipt of its page.
+        task(spaceId);
+        // Custom content: results and no receipts.
+        if (customContentType.isEmpty()) {
+            notes.add("the custom content steps were not run: no custom content type was given");
+        } else {
+            customContent(pageId);
+        }
+
+        // A space, a group and a space role of the run's own.
         if (spaceDeleter == null) {
-            notes.add("the steps on a space of the run's own were not run: tenant-level");
+            notes.add("the steps on a space, a group and a space role of the run's own were not run: tenant-level");
         } else {
             ownSpace(me);
+            ownGroup(me);
+            ownRole();
         }
 
         // A draft, published through the blueprint route: the page it becomes has the receipt.
@@ -1020,6 +1066,254 @@ final class LiveActionProof {
             outcomes.put("the space the run made is deleted",
                     spaceId.isEmpty() && deleted.equals("NOT_FOUND") ? OK : deleted);
         }
+    }
+
+    /** Makes a page with a task in its body and completes the task through its action. */
+    private void task(String spaceId) throws InterruptedException {
+        EntityRef page = written("create_page makes a page with a task", act("create_page",
+                CreatePageRequest.newBuilder().setSpaceId(spaceId).setTitle(run + " tasks").setBody(storage(
+                        "<ac:task-list><ac:task><ac:task-id>1</ac:task-id><ac:task-status>incomplete</ac:task-status>"
+                                + "<ac:task-body>review "
+                                + run + "</ac:task-body></ac:task></ac:task-list>")).build(), ""), null);
+        if (page == null) {
+            return;
+        }
+        String pageId = page.getNativeId();
+        remember(page, del("delete_page", DeletePageRequest.newBuilder().setId(pageId).build()),
+                del("delete_page", DeletePageRequest.newBuilder().setId(pageId).setPurge(true).build()));
+        String label = "update_task sends the receipt of the page the task is on";
+        String taskId = "";
+        for (int attempt = 0; attempt < 10 && taskId.isEmpty(); attempt++) {
+            taskId = results("list_tasks", ListTasksRequest.newBuilder().addPageIds(pageId).build(),
+                    ListTasksResponse.class).stream().map(listed -> listed.getTask().getId()).findFirst().orElse("");
+            if (taskId.isEmpty()) {
+                TimeUnit.SECONDS.sleep(2);
+            }
+        }
+        if (taskId.isEmpty()) {
+            outcomes.put(label, "NO_TASK");
+            return;
+        }
+        String before = revisions.get(page);
+        written(label, act("update_task", UpdateTaskRequest.newBuilder().setId(taskId)
+                .setStatus(TaskStatus.TASK_STATUS_COMPLETE).build(), ""), page);
+        notes.add("the update of a task " + (before.equals(revisions.get(page)) ? "left" : "changed")
+                + " the page's revision");
+    }
+
+    /** Makes, changes and deletes custom content on a page: each action answers its result alone. */
+    private void customContent(String pageId) {
+        Acted created = act("create_custom_content", CreateCustomContentRequest.newBuilder()
+                .setType(customContentType).setPageId(pageId).setTitle(run + " custom")
+                .setBody(storage("<p>custom " + run + "</p>")).build(), "");
+        outcomes.put("create_custom_content answers its result and no receipt", resultOnly(created));
+        CreateCustomContentResponse made = created.result(CreateCustomContentResponse.class);
+        if (made == null || made.getCustomContent().getId().isEmpty()) {
+            return;
+        }
+        String id = made.getCustomContent().getId();
+        outcomes.put("update_custom_content answers its result and no receipt", resultOnly(act(
+                "update_custom_content", UpdateCustomContentRequest.newBuilder().setId(id).setType(customContentType)
+                        .setPageId(pageId).setTitle(run + " custom edited")
+                        .setBody(storage("<p>custom edited " + run + "</p>"))
+                        .setExpectedVersion(made.getCustomContent().getVersion().getNumber()).build(), "")));
+        String title = results("get_custom_content", GetCustomContentRequest.newBuilder().setId(id).build(),
+                GetCustomContentResponse.class).stream().map(read -> read.getCustomContent().getTitle()).findFirst()
+                .orElse("");
+        outcomes.put("the custom content is read with the title the update set",
+                title.equals(run + " custom edited") ? OK : "OTHER_TITLE");
+        String deleted = resultOnly(act("delete_custom_content",
+                DeleteCustomContentRequest.newBuilder().setId(id).build(), ""));
+        String purged = resultOnly(act("delete_custom_content",
+                DeleteCustomContentRequest.newBuilder().setId(id).setPurge(true).build(), ""));
+        outcomes.put("delete_custom_content answers its result and no receipt",
+                deleted.equals(OK) ? purged : deleted);
+    }
+
+    /**
+     * Makes a group, adds the caller to it, removes the caller, adds the
+     * caller again and deletes the group, each through its action, and
+     * notes how long Confluence takes to serve each change.
+     *
+     * @param me the account id of the caller
+     */
+    private void ownGroup(String me) throws InterruptedException {
+        Acted created = act("create_group", CreateGroupRequest.newBuilder().setName(run + "-group").build(), "");
+        WriteReceipt receipt = created.receipt();
+        String outcome;
+        if (created.failure() != null) {
+            outcome = "FAILED_" + created.failure();
+        } else if (receipt == null) {
+            outcome = "FRAMES_" + created.frames().size();
+        } else if (!receipt.getEntity().getKind().equals("group") || receipt.getEntity().getNativeId().isEmpty()) {
+            outcome = "OTHER_ENTITY";
+        } else if (receipt.getRevisionId().isEmpty()) {
+            outcome = "NO_REVISION";
+        } else {
+            outcome = fetched(receipt);
+        }
+        outcomes.put("create_group makes a group and sends its receipt", outcome);
+        if (receipt == null || receipt.getEntity().getNativeId().isEmpty()) {
+            return;
+        }
+        EntityRef group = receipt.getEntity();
+        String groupId = group.getNativeId();
+        EntityRef member = group.toBuilder().setKind("group_member")
+                .setNativeId("group:" + groupId + "/member/" + me).build();
+        AddGroupMemberRequest add = AddGroupMemberRequest.newBuilder().setGroupId(groupId).setAccountId(me).build();
+        boolean deleted = false;
+        try {
+            outcomes.put("add_group_member sends the receipt of the member", joined(act("add_group_member", add, ""),
+                    member));
+            Map<EntityRef, String> held = new HashMap<>();
+            held.put(group, receipt.getRevisionId());
+            held.put(member, read(member).getRevisionId());
+            notes.add("one pass with security and the group and its member: " + securedPass(held));
+            outcomes.put("remove_group_member sends the receipt of the member with no revision",
+                    gone(act("remove_group_member", RemoveGroupMemberRequest.newBuilder().setGroupId(groupId)
+                            .setAccountId(me).build(), ""), List.of(member)));
+            // The member is served again before the group is deleted: the action reads it before the rpc.
+            String again = joined(act("add_group_member", add, ""), member);
+            Acted dropped = act("delete_group", DeleteGroupRequest.newBuilder().setGroupId(groupId).build(), "");
+            deleted = dropped.failure() == null;
+            outcomes.put("delete_group sends the receipts of the group and of the member it had",
+                    again.equals(OK) ? gone(dropped, List.of(group, member)) : "MEMBER_" + again);
+        } catch (StatusRuntimeException e) {
+            outcomes.put("the group steps", "ABORTED_" + e.getStatus().getCode().name());
+        } finally {
+            if (!deleted) {
+                Acted dropped = act("delete_group", DeleteGroupRequest.newBuilder().setGroupId(groupId).build(), "");
+                outcomes.put("the group the run made is deleted",
+                        dropped.failure() == null ? OK : "LEFT_BEHIND_" + dropped.failure());
+            }
+        }
+    }
+
+    /**
+     * Judges an action that added a member to a group: a result, then one
+     * receipt that names the member, with the revision Fetch sends for it
+     * or, when Confluence did not serve the member in time, with a warning
+     * and no revision. Waits until Fetch serves the member.
+     */
+    private String joined(Acted acted, EntityRef member) throws InterruptedException {
+        if (acted.failure() != null) {
+            return "FAILED_" + acted.failure();
+        }
+        WriteReceipt receipt = acted.receipt();
+        if (receipt == null || acted.frames().size() != 2) {
+            return "FRAMES_" + acted.frames().size();
+        }
+        if (!receipt.getEntity().equals(member)) {
+            return "OTHER_ENTITY";
+        }
+        int waited = served(member, true);
+        notes.add("Fetch served the added member " + (waited < 0 ? "not within 60 s" : "after " + waited + " s"));
+        if (waited < 0) {
+            return "NOT_SERVED";
+        }
+        if (receipt.getRevisionId().isEmpty()) {
+            notes.add("the receipt of add_group_member had no revision and " + receipt.getWarningsCount()
+                    + " warning(s)");
+            return receipt.getWarningsCount() > 0 ? OK : "NO_REVISION";
+        }
+        return receipt.getRevisionId().equals(read(member).getRevisionId()) ? OK : "OTHER_REVISION";
+    }
+
+    /**
+     * Judges an action that deleted entities: a result, then one receipt
+     * with no revision for each of them and for nothing else. Waits until
+     * Fetch finds none of them.
+     */
+    private String gone(Acted acted, List<EntityRef> expected) throws InterruptedException {
+        if (acted.failure() != null) {
+            return "FAILED_" + acted.failure();
+        }
+        List<WriteReceipt> receipts = acted.frames().stream().skip(1).filter(InvokeActionResponse::hasReceipt)
+                .map(InvokeActionResponse::getReceipt).toList();
+        if (acted.frames().isEmpty() || !acted.frames().getFirst().hasResult()
+                || receipts.size() != acted.frames().size() - 1) {
+            return "FRAMES_" + acted.frames().size();
+        }
+        Set<EntityRef> named = new java.util.HashSet<>();
+        receipts.forEach(receipt -> named.add(receipt.getEntity()));
+        if (!named.equals(Set.copyOf(expected)) || receipts.stream().anyMatch(r -> !r.getRevisionId().isEmpty())) {
+            Set<String> kinds = new TreeSet<>();
+            receipts.forEach(r -> kinds.add((r.getRevisionId().isEmpty() ? "-" : "") + r.getEntity().getKind()));
+            return "RECEIPTS " + kinds;
+        }
+        for (EntityRef ref : expected) {
+            int waited = served(ref, false);
+            notes.add("Fetch no longer served the " + ref.getKind() + " "
+                    + (waited < 0 ? "not within 60 s" : "after " + waited + " s"));
+            if (waited < 0) {
+                return "STILL_READ_OF_" + ref.getKind().toUpperCase(Locale.ROOT);
+            }
+        }
+        return OK;
+    }
+
+    /**
+     * Reads an entity once a second until Fetch serves it, or no longer does.
+     *
+     * @param present whether to wait for the entity to be served
+     * @return the seconds waited; -1 when the state did not come within a minute
+     */
+    private int served(EntityRef ref, boolean present) throws InterruptedException {
+        for (int waited = 0; waited <= 60; waited++) {
+            boolean read;
+            try {
+                read(ref);
+                read = true;
+            } catch (StatusRuntimeException e) {
+                if (e.getStatus().getCode() != Status.Code.NOT_FOUND) {
+                    throw e;
+                }
+                read = false;
+            }
+            if (read == present) {
+                return waited;
+            }
+            TimeUnit.SECONDS.sleep(1);
+        }
+        return -1;
+    }
+
+    /** Makes, changes and deletes a space role: each action answers its result alone. */
+    private void ownRole() throws InterruptedException {
+        // Confluence refuses a role name as long as the run's own name.
+        String name = "pa-" + run.substring(run.length() - 6);
+        List<String> permissions = results("list_space_permissions", ListSpacePermissionsRequest.getDefaultInstance(),
+                ListSpacePermissionsResponse.class).stream().map(listed -> listed.getPermission().getId()).limit(1)
+                .toList();
+        Acted created = act("create_space_role", CreateSpaceRoleRequest.newBuilder().setName(name)
+                .setDescription("live action run").addAllSpacePermissions(permissions).build(), "");
+        outcomes.put("create_space_role answers its result and no receipt", resultOnly(created));
+        CreateSpaceRoleResponse made = created.result(CreateSpaceRoleResponse.class);
+        if (made == null || made.getRole().getId().isEmpty()) {
+            return;
+        }
+        String id = made.getRole().getId();
+        outcomes.put("update_space_role answers its result and no receipt", resultOnly(act("update_space_role",
+                UpdateSpaceRoleRequest.newBuilder().setId(id).setName(name).setDescription("live action run, edited")
+                        .addAllSpacePermissions(made.getRole().getSpacePermissionsList()).build(), "")));
+        DeleteSpaceRoleRequest delete = DeleteSpaceRoleRequest.newBuilder().setId(id).build();
+        Acted dropped = act("delete_space_role", delete, "");
+        for (int attempt = 0; attempt < 6 && dropped.failure() != null; attempt++) {
+            // The task of the update may still hold the role.
+            TimeUnit.SECONDS.sleep(5);
+            dropped = act("delete_space_role", delete, "");
+        }
+        outcomes.put("delete_space_role answers its result and no receipt", resultOnly(dropped));
+        String listed = "STILL_LISTED";
+        for (int waited = 0; waited < 30 && !listed.equals(OK); waited++) {
+            listed = results("list_space_roles", ListSpaceRolesRequest.getDefaultInstance(),
+                    ListSpaceRolesResponse.class).stream().anyMatch(role -> role.getRole().getId().equals(id))
+                            ? "STILL_LISTED" : OK;
+            if (!listed.equals(OK)) {
+                TimeUnit.SECONDS.sleep(2);
+            }
+        }
+        outcomes.put("the space role the run made is gone", listed);
     }
 
     private static SetSpaceRoleAssignmentsRequest assignments(String spaceId, SpaceRoleAssignment assignment) {

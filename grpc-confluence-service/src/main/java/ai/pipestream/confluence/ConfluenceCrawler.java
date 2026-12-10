@@ -1258,13 +1258,15 @@ public final class ConfluenceCrawler {
      * database, folder or Smart Link the way a pass reads it and emits its
      * record, after the security records of an item that has its own, and
      * nothing of what hangs on it. Also one label or property of a page or
-     * blog post, one property of a space, and one access control record of
-     * the item or space its id starts with.
+     * blog post, one property of a space, one access control record of
+     * the item or space its id starts with, and one user, group or member
+     * of a group.
      *
      * @param kind the kind, as the connector platform names it
      * @param id the item's id; for a label {@code <owner>/label/<id>} and
      *        for a property {@code <owner>/property/<id>}, the owner as
-     *        {@code page:<id>}, {@code blogpost:<id>} or {@code space:<id>}
+     *        {@code page:<id>}, {@code blogpost:<id>} or {@code space:<id>};
+     *        for a member of a group {@code group:<group id>/member/<account id>}
      * @throws IOException if a REST call fails (404 when the item is gone)
      * @throws InterruptedException if the calling thread is interrupted while waiting
      * @throws IllegalArgumentException for a kind that is not read by id
@@ -1362,6 +1364,21 @@ public final class ConfluenceCrawler {
                     throw new IllegalArgumentException("a " + kind + " is not read on a " + ownerKind);
                 }
                 readAccess(ownerKind, id.substring(colon + 1, slash));
+            }
+            case "group" -> rereadGroup(id, source, cursor);
+            case "group_member" -> {
+                int member = id.indexOf("/member/");
+                if (!id.startsWith("group:") || member < 7) {
+                    throw new IllegalArgumentException(
+                            "the native id of a group_member is group:<group id>/member/<account id>, got " + id);
+                }
+                rereadGroup(id.substring(6, member), source, cursor);
+            }
+            case "user" -> {
+                Map<String, String> query = new java.util.LinkedHashMap<>();
+                query.put("accountId", id);
+                query.put("expand", "operations");
+                emit(entity(id).setUser(mapper.toUser(client.get("/rest/api/user", query))).build(), source, cursor);
             }
             default -> throw new IllegalArgumentException("not a kind read by id: " + kind);
         }

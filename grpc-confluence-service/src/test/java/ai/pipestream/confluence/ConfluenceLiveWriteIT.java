@@ -413,7 +413,10 @@ class ConfluenceLiveWriteIT {
      * as {@link LiveActionProof} lists, and prints one row for each step,
      * with outcome codes only. With {@code CONFLUENCE_LIVE_WRITE_ADMIN=1} the
      * proof also makes a space of its own, changes one role assignment in it
-     * and has it deleted.
+     * and has it deleted, and makes and deletes a group with one member and a
+     * space role; with a type in
+     * {@code CONFLUENCE_LIVE_WRITE_CUSTOM_CONTENT_TYPE} it makes, changes and
+     * deletes custom content.
      */
     @Test
     void changesThroughTheCustomActionsOfTheConnectorPlatform() throws Exception {
@@ -466,7 +469,8 @@ class ConfluenceLiveWriteIT {
                     ConfluenceServiceGrpc.ConfluenceServiceBlockingStub direct =
                             ConfluenceServiceGrpc.newBlockingStub(channel);
                     LiveActionProof proof = new LiveActionProof(platform, connectionId, space, run,
-                            (key, id) -> deleteSpace(direct, key, id));
+                            (key, id) -> deleteSpace(direct, key, id))
+                                    .withCustomContent(env("CONFLUENCE_LIVE_WRITE_CUSTOM_CONTENT_TYPE"));
                     outcomes = proof.run();
                     actions = proof.actions();
                     notes = proof.notes();
@@ -476,7 +480,8 @@ class ConfluenceLiveWriteIT {
                     server.awaitTermination(10, TimeUnit.SECONDS);
                 }
             } else {
-                LiveActionProof proof = new LiveActionProof(platform, connectionId, space, run);
+                LiveActionProof proof = new LiveActionProof(platform, connectionId, space, run)
+                        .withCustomContent(env("CONFLUENCE_LIVE_WRITE_CUSTOM_CONTENT_TYPE"));
                 outcomes = proof.run();
                 actions = proof.actions();
                 notes = proof.notes();
