@@ -13,6 +13,7 @@ import ai.pipestream.confluence.v1.DeleteBlogPostRequest;
 import ai.pipestream.confluence.v1.DeleteFolderRequest;
 import ai.pipestream.confluence.v1.DeletePageRequest;
 import ai.pipestream.confluence.v1.DeleteSmartLinkRequest;
+import ai.pipestream.confluence.v1.DeleteSpaceRequest;
 import ai.pipestream.confluence.v1.DeleteWhiteboardRequest;
 import ai.pipestream.confluence.v1.GetSpaceRequest;
 import ai.pipestream.confluence.v1.InlineCommentSelection;
@@ -410,7 +411,9 @@ class ConfluenceLiveWriteIT {
      * Makes, changes and deletes one item of each kind the changing custom
      * actions write, through the connector platform's InvokeAction alone,
      * as {@link LiveActionProof} lists, and prints one row for each step,
-     * with outcome codes only.
+     * with outcome codes only. With {@code CONFLUENCE_LIVE_WRITE_ADMIN=1} the
+     * proof also makes a space of its own, changes one role assignment in it
+     * and has it deleted.
      */
     @Test
     void changesThroughTheCustomActionsOfTheConnectorPlatform() throws Exception {
@@ -448,10 +451,36 @@ class ConfluenceLiveWriteIT {
                 }
             }
             assertThat(space).as("the space of the connection, from Discover").isNotNull();
-            LiveActionProof proof = new LiveActionProof(platform, connectionId, space, run);
-            outcomes = proof.run();
-            actions = proof.actions();
-            notes = proof.notes();
+            if ("1".equals(env("CONFLUENCE_LIVE_WRITE_ADMIN"))) {
+                // The space the proof makes is deleted through the rpc: DeleteSpace is no action.
+                ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
+                        .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
+                String name = InProcessServerBuilder.generateName();
+                Server server = InProcessServerBuilder.forName(name)
+                        .executor(Executors.newVirtualThreadPerTaskExecutor())
+                        .addService(new ConfluenceGrpcService(config, new ConfluenceClient(config),
+                                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                        .build().start();
+                ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
+                try {
+                    ConfluenceServiceGrpc.ConfluenceServiceBlockingStub direct =
+                            ConfluenceServiceGrpc.newBlockingStub(channel);
+                    LiveActionProof proof = new LiveActionProof(platform, connectionId, space, run,
+                            (key, id) -> deleteSpace(direct, key, id));
+                    outcomes = proof.run();
+                    actions = proof.actions();
+                    notes = proof.notes();
+                } finally {
+                    channel.shutdownNow();
+                    server.shutdownNow();
+                    server.awaitTermination(10, TimeUnit.SECONDS);
+                }
+            } else {
+                LiveActionProof proof = new LiveActionProof(platform, connectionId, space, run);
+                outcomes = proof.run();
+                actions = proof.actions();
+                notes = proof.notes();
+            }
         }
         String tag = "[ConfluenceLiveWriteIT action] ";
         outcomes.forEach((step, outcome) -> System.out.println(tag + "| ConnectorService.InvokeAction [" + step
@@ -468,6 +497,37 @@ class ConfluenceLiveWriteIT {
         });
         assertThat(failed).as("steps of the live action proof that did not pass").isEmpty();
         assertThat(outcomes).as("the steps of the proof").hasSizeGreaterThan(30);
+    }
+
+    /**
+     * Deletes a space and waits up to two minutes for it to be gone.
+     *
+     * @param id the id of the space; empty when it is not known, and the wait is left out
+     * @return {@code OK}, {@code NOT_FOUND} when there is no space of the key, or the code
+     *         the delete or a read ended with
+     */
+    private static String deleteSpace(ConfluenceServiceGrpc.ConfluenceServiceBlockingStub direct, String key,
+            String id) {
+        try {
+            direct.withDeadlineAfter(2, TimeUnit.MINUTES)
+                    .deleteSpace(DeleteSpaceRequest.newBuilder().setKey(key).build());
+        } catch (StatusRuntimeException e) {
+            return e.getStatus().getCode().name();
+        }
+        try {
+            for (int attempt = 0; attempt < 40 && !id.isEmpty(); attempt++) {
+                direct.withDeadlineAfter(1, TimeUnit.MINUTES)
+                        .getSpace(GetSpaceRequest.newBuilder().setId(id).build());
+                TimeUnit.SECONDS.sleep(3);
+            }
+            return id.isEmpty() ? "OK" : "STILL_THERE";
+        } catch (StatusRuntimeException e) {
+            return e.getStatus().getCode() == Status.Code.NOT_FOUND ? "OK"
+                    : "READ_" + e.getStatus().getCode().name();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return "INTERRUPTED";
+        }
     }
 
     /**

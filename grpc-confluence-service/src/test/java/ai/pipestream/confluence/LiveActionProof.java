@@ -36,6 +36,7 @@ import ai.pipestream.confluence.v1.CreatePageRequest;
 import ai.pipestream.confluence.v1.CreatePageResponse;
 import ai.pipestream.confluence.v1.CreateRelationRequest;
 import ai.pipestream.confluence.v1.CreateSmartLinkRequest;
+import ai.pipestream.confluence.v1.CreateSpaceRequest;
 import ai.pipestream.confluence.v1.CreateSpacePropertyRequest;
 import ai.pipestream.confluence.v1.CreateSpacePropertyResponse;
 import ai.pipestream.confluence.v1.CreateUserPropertyRequest;
@@ -61,8 +62,14 @@ import ai.pipestream.confluence.v1.InlineCommentSelection;
 import ai.pipestream.confluence.v1.LabelInput;
 import ai.pipestream.confluence.v1.ListContentPermissionsRequest;
 import ai.pipestream.confluence.v1.ListContentPermissionsResponse;
+import ai.pipestream.confluence.v1.ListGroupsRequest;
+import ai.pipestream.confluence.v1.ListGroupsResponse;
+import ai.pipestream.confluence.v1.ListSpaceRoleAssignmentsRequest;
+import ai.pipestream.confluence.v1.ListSpaceRoleAssignmentsResponse;
 import ai.pipestream.confluence.v1.MovePagePosition;
 import ai.pipestream.confluence.v1.MovePageRequest;
+import ai.pipestream.confluence.v1.Principal;
+import ai.pipestream.confluence.v1.PrincipalType;
 import ai.pipestream.confluence.v1.PropertyEntry;
 import ai.pipestream.confluence.v1.PropertyKey;
 import ai.pipestream.confluence.v1.PropertyObject;
@@ -78,8 +85,10 @@ import ai.pipestream.confluence.v1.RestoreContentVersionRequest;
 import ai.pipestream.confluence.v1.SetContentPermissionsRequest;
 import ai.pipestream.confluence.v1.SetContentStateRequest;
 import ai.pipestream.confluence.v1.SetRestrictionStateRequest;
+import ai.pipestream.confluence.v1.SetSpaceRoleAssignmentsRequest;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.SpaceProperty;
+import ai.pipestream.confluence.v1.SpaceRoleAssignment;
 import ai.pipestream.confluence.v1.StorageBody;
 import ai.pipestream.confluence.v1.UpdateAttachmentPropertiesRequest;
 import ai.pipestream.confluence.v1.UpdateBlogPostRequest;
@@ -130,6 +139,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BinaryOperator;
 
 /**
  * The steps that prove the custom actions that change Confluence against a
@@ -150,6 +160,8 @@ final class LiveActionProof {
     private final String connectionId;
     private final EntityRef space;
     private final String run;
+    /** Deletes a space the run made, by its key and id, and answers the outcome; null when the run makes none. */
+    private final BinaryOperator<String> spaceDeleter;
     private final Map<String, String> outcomes = new LinkedHashMap<>();
     /** What the run made and has not deleted, the newest first, with the request that deletes each. */
     private final Deque<Map.Entry<EntityRef, List<Delete>>> made = new ArrayDeque<>();
@@ -205,10 +217,27 @@ final class LiveActionProof {
      * @param run the prefix of every title the run makes; at most 40 characters
      */
     LiveActionProof(PlatformStack platform, String connectionId, EntityRef space, String run) {
+        this(platform, connectionId, space, run, null);
+    }
+
+    /**
+     * Creates the proof with the steps that make a space of their own.
+     *
+     * @param platform the platform the connector is registered in
+     * @param connectionId the connection to act through
+     * @param space the space the run stays in
+     * @param run the prefix of every title the run makes; at most 40 characters
+     * @param spaceDeleter deletes a space by its key and id (empty when the create
+     *        answered none) and answers {@code OK}, {@code NOT_FOUND} or another
+     *        outcome code; null leaves the steps on a space of the run's own out
+     */
+    LiveActionProof(PlatformStack platform, String connectionId, EntityRef space, String run,
+            BinaryOperator<String> spaceDeleter) {
         this.platform = platform;
         this.connectionId = connectionId;
         this.space = space;
         this.run = run;
+        this.spaceDeleter = spaceDeleter;
     }
 
     /**
@@ -655,6 +684,13 @@ final class LiveActionProof {
                     access, "-content_permission");
         }
 
+        // A space of the run's own, for the role assignments of a space.
+        if (spaceDeleter == null) {
+            notes.add("the steps on a space of the run's own were not run: tenant-level");
+        } else {
+            ownSpace(me);
+        }
+
         // A draft, published through the blueprint route: the page it becomes has the receipt.
         String draftMade = "create_page makes a draft";
         Acted drafted = act("create_page", CreatePageRequest.newBuilder().setSpaceId(spaceId).setParentId(pageId)
@@ -910,6 +946,102 @@ final class LiveActionProof {
         notes.add(label.substring(0, label.indexOf(' ')) + " sent the receipts of " + new TreeSet<>(kinds));
         outcomes.put(label, outcome);
         return outcome.equals(OK);
+    }
+
+    /**
+     * Makes a space, takes one role assignment from it and sets it again, or
+     * makes one and takes it away when the space lists the caller's alone,
+     * each through its action, and has the space deleted.
+     *
+     * @param me the account id of the caller
+     */
+    private void ownSpace(String me) {
+        String key = "PA" + run.substring(run.length() - 6).toUpperCase(Locale.ROOT);
+        String spaceId = "";
+        try {
+            Acted created = act("create_space", CreateSpaceRequest.newBuilder().setName(run).setKey(key)
+                    .setDescription("Created by the live action run " + run).build(), "");
+            WriteReceipt receipt = created.receipt();
+            String outcome;
+            if (created.failure() != null) {
+                outcome = "FAILED_" + created.failure();
+            } else if (receipt == null) {
+                outcome = "FRAMES_" + created.frames().size();
+            } else if (!receipt.getEntity().getKind().equals("space") || receipt.getEntity().getNativeId().isEmpty()) {
+                outcome = "OTHER_ENTITY";
+            } else if (receipt.getRevisionId().isEmpty()) {
+                outcome = "NO_REVISION";
+            } else {
+                outcome = fetched(receipt);
+            }
+            outcomes.put("create_space makes a space and sends its receipt", outcome);
+            if (receipt == null || receipt.getEntity().getNativeId().isEmpty()) {
+                return;
+            }
+            spaceId = receipt.getEntity().getNativeId();
+            List<SpaceRoleAssignment> assigned = results("list_space_role_assignments",
+                    ListSpaceRoleAssignmentsRequest.newBuilder().setSpaceId(spaceId).build(),
+                    ListSpaceRoleAssignmentsResponse.class).stream()
+                    .map(ListSpaceRoleAssignmentsResponse::getAssignment).toList();
+            notes.add("the new space lists role assignments of " + assigned.stream()
+                    .map(assignment -> assignment.getPrincipal().getPrincipalType().name()
+                            .substring("PRINCIPAL_TYPE_".length()).toLowerCase(Locale.ROOT)
+                            + (assignment.getPrincipal().getPrincipalId().equals(me) ? "/caller" : ""))
+                    .sorted().toList());
+            String takes = "set_space_role_assignments sends the receipt of the assignment it takes away";
+            String makes = "set_space_role_assignments sends the receipt of the assignment it makes";
+            SpaceRoleAssignment other = assigned.stream()
+                    .filter(assignment -> !assignment.getPrincipal().getPrincipalId().equals(me)).findFirst()
+                    .orElse(null);
+            Map<EntityRef, String> access = new HashMap<>();
+            if (other != null) {
+                accessWritten(takes, act("set_space_role_assignments", assignments(spaceId,
+                        other.toBuilder().clearRoleId().build()), ""), access, "-space_role_assignment");
+                accessWritten(makes, act("set_space_role_assignments", assignments(spaceId, other), ""),
+                        access, "space_role_assignment");
+                return;
+            }
+            String group = results("list_groups", ListGroupsRequest.getDefaultInstance(), ListGroupsResponse.class)
+                    .stream().map(listed -> listed.getGroup().getId()).filter(id -> !id.isEmpty()).findFirst()
+                    .orElse("");
+            if (assigned.isEmpty() || group.isEmpty()) {
+                outcomes.put(makes, assigned.isEmpty() ? "NO_ASSIGNMENT" : "NO_GROUP");
+                return;
+            }
+            SpaceRoleAssignment made = SpaceRoleAssignment.newBuilder().setRoleId(assigned.getFirst().getRoleId())
+                    .setPrincipal(Principal.newBuilder().setPrincipalType(PrincipalType.PRINCIPAL_TYPE_GROUP)
+                            .setPrincipalId(group)).build();
+            accessWritten(makes, act("set_space_role_assignments", assignments(spaceId, made), ""), access,
+                    "space_role_assignment");
+            accessWritten(takes, act("set_space_role_assignments", assignments(spaceId,
+                    made.toBuilder().clearRoleId().build()), ""), access, "-space_role_assignment");
+        } finally {
+            String deleted = spaceDeleter.apply(key, spaceId);
+            outcomes.put("the space the run made is deleted",
+                    spaceId.isEmpty() && deleted.equals("NOT_FOUND") ? OK : deleted);
+        }
+    }
+
+    private static SetSpaceRoleAssignmentsRequest assignments(String spaceId, SpaceRoleAssignment assignment) {
+        return SetSpaceRoleAssignmentsRequest.newBuilder().setSpaceId(spaceId).addAssignments(assignment).build();
+    }
+
+    /** The results of an action that reads, in the order they came; a failure is noted and ends them. */
+    private <R extends Message> List<R> results(String actionId, Message request, Class<R> type) {
+        List<R> results = new ArrayList<>();
+        try {
+            platform.connector().withDeadlineAfter(2, TimeUnit.MINUTES)
+                    .invokeAction(request(actionId, request, "")).forEachRemaining(frame -> {
+                        try {
+                            results.add(frame.getResult().unpack(type));
+                        } catch (InvalidProtocolBufferException e) {
+                            throw new IllegalStateException(e);
+                        }
+                    });
+        } catch (StatusRuntimeException e) {
+            notes.add(actionId + " ended " + e.getStatus().getCode().name());
+        }
+        return results;
     }
 
     /** The direct permissions of an item, read through the action of the rpc that lists them. */
