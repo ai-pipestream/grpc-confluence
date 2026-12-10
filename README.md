@@ -766,6 +766,21 @@ revision than the full envelope of the same state.
   goes on in Confluence), one that ended with errors with `ABORTED`; the
   next pass reads what either wrote. A change someone else makes under
   the same pages while the task runs is named as the action's.
+  `delete_page_tree` moves its pages to the trash: `Fetch` reads a page
+  in the trash with the status `TRASHED`, and no pass sends it.
+- Deletes of an item that has items under it: Confluence moves the item
+  right under a deleted page up to the page above it, and that item gets
+  another revision. `delete_page` (not of a draft, and not the purge of a
+  page in the trash), `delete_folder`, `delete_whiteboard`,
+  `delete_database` and `delete_smart_link` list what is under the item
+  before the rpc and read after it each item that was right under it:
+  one that is under another parent or has another status gets a receipt
+  with its revision, one that is gone a receipt with no revision, and
+  what was under a gone item is read the same way. What is under an item
+  that stays is not read. An item Confluence still serves under the
+  deleted one is read again after 0.3 s, 1 s and 2 s, once for the
+  action. What hangs on a deleted item (comments, attachments, labels,
+  properties, access control) goes with it and has no receipt.
 - Access control: `add_content_permissions`, `set_content_permissions`,
   `delete_content_permissions`, `set_restriction_state`,
   `add_space_permission`, `remove_space_permission`,

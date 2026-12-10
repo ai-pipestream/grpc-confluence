@@ -1131,7 +1131,7 @@ final class LiveActionProof {
      * Makes a page with a page under it and a page under that, copies the
      * three under another page, archives the top of the copy and deletes
      * the tree, each through the action of a background task. Then deletes
-     * a page that has a page under it and notes what became of that page.
+     * a page that has a page under it and a page under that one.
      */
     private void tree(String spaceId) throws InterruptedException {
         List<EntityRef> mine = new ArrayList<>();
@@ -1249,44 +1249,44 @@ final class LiveActionProof {
                 outcomes.put(archives, result);
             }
 
-            // The delete of the tree: a receipt with no revision for each of its three pages.
+            // The delete of the tree: a receipt with no revision for each of its three pages, all in the trash.
             Acted deleted = act("delete_page_tree", DeletePageTreeRequest.newBuilder()
                     .setPageId(tree.getFirst().getNativeId()).build(), "");
             tree.forEach(revisions::remove);
             outcomes.put("delete_page_tree waits for its task and sends the receipt of each page of the tree",
-                    gone(deleted, tree));
+                    trashed(deleted, tree));
 
-            // A page that has a page under it, deleted on its own.
-            EntityRef upper = written("create_page makes a page to delete with a page under it", act("create_page",
-                    CreatePageRequest.newBuilder().setSpaceId(spaceId).setParentId(target.getNativeId())
-                            .setTitle(run + " upper").setBody(storage("<p>upper</p>")).build(), ""), null);
-            if (upper != null) {
-                mine.add(upper);
-                EntityRef lower = written("create_page makes the page under it", act("create_page",
-                        CreatePageRequest.newBuilder().setSpaceId(spaceId).setParentId(upper.getNativeId())
-                                .setTitle(run + " lower").setBody(storage("<p>lower</p>")).build(), ""), null);
-                if (lower != null) {
-                    mine.add(lower);
-                    String before = revisions.remove(lower);
-                    revisions.remove(upper);
-                    Acted alone = act("delete_page", DeletePageRequest.newBuilder().setId(upper.getNativeId())
-                            .build(), "");
-                    String now;
-                    try {
-                        Entity read = read(lower);
-                        now = (read.getRevisionId().equals(before) ? "unchanged" : "changed") + ", under "
-                                + (read.getParentsList().contains(upper) ? "the deleted page"
-                                        : read.getParentsList().contains(target) ? "the page above it"
-                                                : "another parent");
-                    } catch (StatusRuntimeException e) {
-                        now = "READ_" + e.getStatus().getCode().name();
-                    }
-                    List<WriteReceipt> sent = receipts(alone);
-                    notes.add("after delete_page of a page with a page under it that page is " + now
-                            + "; the action sent " + (sent == null ? "no" : String.valueOf(sent.size()))
-                            + " receipt(s)");
+            // A page with pages under it, deleted on its own: Confluence moves the page right under it up.
+            List<EntityRef> stack = new ArrayList<>();
+            for (String part : List.of("upper", "lower", "lowest")) {
+                EntityRef made = written("create_page makes the " + part + " page of a stack", act("create_page",
+                        CreatePageRequest.newBuilder().setSpaceId(spaceId)
+                                .setParentId((stack.isEmpty() ? target : stack.getLast()).getNativeId())
+                                .setTitle(run + " " + part).setBody(storage("<p>" + part + "</p>")).build(), ""),
+                        null);
+                if (made == null) {
+                    return;
                 }
+                stack.add(made);
+                mine.add(made);
             }
+            EntityRef upper = stack.get(0);
+            EntityRef lower = stack.get(1);
+            EntityRef lowest = stack.get(2);
+            String kept = revisions.get(lowest);
+            revisions.remove(upper);
+            Acted alone = act("delete_page", DeletePageRequest.newBuilder().setId(upper.getNativeId()).build(), "");
+            List<WriteReceipt> sent = receipts(alone);
+            String moved;
+            if (alone.failure() != null) {
+                moved = "FAILED_" + alone.failure();
+            } else if (sent == null) {
+                moved = "FRAMES_" + alone.frames().size();
+            } else {
+                moved = stacked(sent, upper, lower, lowest, target, kept);
+            }
+            outcomes.put("delete_page sends the receipt of the page that moves up from under the deleted page",
+                    moved);
         } catch (InvalidProtocolBufferException e) {
             outcomes.put("the pages of a tree are read", "UNREADABLE_PAYLOAD");
         } finally {
@@ -1303,6 +1303,43 @@ final class LiveActionProof {
                 }
             }
             outcomes.put("the pages of the tree steps are purged", left.isEmpty() ? OK : "LEFT_BEHIND " + left);
+        }
+    }
+
+    /**
+     * Judges the receipts of the delete of a page that had a page under it
+     * and one under that: the deleted page's with no revision, then the
+     * receipt of the page that moved up, with the revision Fetch sends,
+     * and none for the page under that one, which did not change.
+     */
+    private String stacked(List<WriteReceipt> sent, EntityRef upper, EntityRef lower, EntityRef lowest,
+            EntityRef target, String kept) {
+        try {
+            Entity now = read(lower);
+            boolean up = now.getParentsList().contains(target);
+            notes.add("after delete_page of a page with a page under it that page is "
+                    + (now.getParentsList().contains(upper) ? "under the deleted page"
+                            : up ? "under the page above it" : "under another parent")
+                    + "; the action sent " + sent.size() + " receipt(s)");
+            if (sent.isEmpty() || !sent.getFirst().getEntity().equals(upper)
+                    || !sent.getFirst().getRevisionId().isEmpty()) {
+                return "OTHER_FIRST_RECEIPT";
+            }
+            if (sent.size() != 2) {
+                return "RECEIPTS_" + sent.size();
+            }
+            WriteReceipt second = sent.get(1);
+            if (!second.getEntity().equals(lower)) {
+                return "OTHER_ENTITY";
+            }
+            if (second.getRevisionId().isEmpty()) {
+                return "NO_REVISION";
+            }
+            revisions.put(lower, second.getRevisionId());
+            return !up ? "NOT_MOVED_UP"
+                    : !read(lowest).getRevisionId().equals(kept) ? "LOWEST_CHANGED" : fetched(second);
+        } catch (StatusRuntimeException e) {
+            return "READ_" + e.getStatus().getCode().name();
         }
     }
 
@@ -1439,6 +1476,48 @@ final class LiveActionProof {
      * Fetch finds none of them.
      */
     private String gone(Acted acted, List<EntityRef> expected) throws InterruptedException {
+        String receipts = deletes(acted, expected);
+        if (!receipts.equals(OK)) {
+            return receipts;
+        }
+        for (EntityRef ref : expected) {
+            int waited = served(ref, false);
+            notes.add("Fetch no longer served the " + ref.getKind() + " "
+                    + (waited < 0 ? "not within 60 s" : "after " + waited + " s"));
+            if (waited < 0) {
+                return "STILL_READ_OF_" + ref.getKind().toUpperCase(Locale.ROOT);
+            }
+        }
+        return OK;
+    }
+
+    /**
+     * Judges an action that moved pages to the trash: a result, then one
+     * receipt with no revision for each of them and for nothing else, and
+     * each page is one Fetch reads as in the trash or no longer finds.
+     */
+    private String trashed(Acted acted, List<EntityRef> expected) throws InvalidProtocolBufferException {
+        String receipts = deletes(acted, expected);
+        if (!receipts.equals(OK)) {
+            return receipts;
+        }
+        for (EntityRef ref : expected) {
+            try {
+                ContentStatus status = read(ref).getPayload().unpack(Page.class).getStatus();
+                if (status != ContentStatus.CONTENT_STATUS_TRASHED) {
+                    return "READ_AS_" + status.name().substring("CONTENT_STATUS_".length());
+                }
+            } catch (StatusRuntimeException e) {
+                if (e.getStatus().getCode() != Status.Code.NOT_FOUND) {
+                    return "READ_" + e.getStatus().getCode().name();
+                }
+            }
+        }
+        return OK;
+    }
+
+    /** Whether the frames of an action are a result, then one receipt with no revision for each entity. */
+    private static String deletes(Acted acted, List<EntityRef> expected) {
         if (acted.failure() != null) {
             return "FAILED_" + acted.failure();
         }
@@ -1454,14 +1533,6 @@ final class LiveActionProof {
             Set<String> kinds = new TreeSet<>();
             receipts.forEach(r -> kinds.add((r.getRevisionId().isEmpty() ? "-" : "") + r.getEntity().getKind()));
             return "RECEIPTS " + kinds;
-        }
-        for (EntityRef ref : expected) {
-            int waited = served(ref, false);
-            notes.add("Fetch no longer served the " + ref.getKind() + " "
-                    + (waited < 0 ? "not within 60 s" : "after " + waited + " s"));
-            if (waited < 0) {
-                return "STILL_READ_OF_" + ref.getKind().toUpperCase(Locale.ROOT);
-            }
         }
         return OK;
     }

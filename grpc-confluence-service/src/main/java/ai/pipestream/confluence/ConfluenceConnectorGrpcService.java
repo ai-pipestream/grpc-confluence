@@ -361,7 +361,9 @@ public final class ConfluenceConnectorGrpcService
     /**
      * Runs an action that changes Confluence: its result, then the receipt
      * of each entity it wrote. An action of {@link ConfluenceActions#TASKS}
-     * answers once the task its rpc started has ended.
+     * answers once the task its rpc started has ended; one of
+     * {@link ConfluenceActions#PARENTS} also names what was under the item
+     * it deleted.
      */
     private List<InvokeActionResponse> change(Site site, String connectionId, io.grpc.MethodDescriptor<?, ?> method,
             Message asked, String key) throws InterruptedException {
@@ -395,12 +397,13 @@ public final class ConfluenceConnectorGrpcService
         String rpc = method.getBareMethodName();
         ConfluenceActions.Owner owner = ConfluenceActions.accessOwner(method, asked, lookup);
         Map<EntityRef, Entity> before = owner == null ? Map.of() : access(site, connectionId, owner);
-        ConfluenceTaskAction task = ConfluenceActions.TASKS.contains(rpc)
-                ? new ConfluenceTaskAction(site.client, site.config.pageSize(), limits.actionTaskWait()) : null;
-        ConfluenceTaskAction.Before tree = null;
-        if (task != null) {
+        boolean task = ConfluenceActions.TASKS.contains(rpc);
+        ConfluenceTreeAction tree = task || ConfluenceActions.PARENTS.contains(rpc)
+                ? new ConfluenceTreeAction(site.client, site.config.pageSize(), limits.actionTaskWait()) : null;
+        ConfluenceTreeAction.Before below = null;
+        if (tree != null) {
             try {
-                tree = task.before(asked, lookup);
+                below = tree.before(asked, lookup);
             } catch (IOException e) {
                 throw ConnectorErrors.of(e);
             }
@@ -408,9 +411,14 @@ public final class ConfluenceConnectorGrpcService
         ConfluenceActions.Outcome outcome = ConfluenceActions.change(site.vendor, method, asked,
                 ConfluenceActions.named(method, asked, lookup));
         List<ConfluenceActions.Written> wrote = outcome.written();
-        if (task != null) {
+        if (tree != null) {
             try {
-                wrote = task.after(rpc, asked, outcome.result().getResult(), tree);
+                if (task) {
+                    wrote = tree.after(rpc, asked, outcome.result().getResult(), below);
+                } else {
+                    wrote = new ArrayList<>(wrote);
+                    wrote.addAll(tree.moved(rpc, below));
+                }
             } catch (IOException e) {
                 throw ConnectorErrors.of(e);
             }

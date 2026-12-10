@@ -268,9 +268,17 @@ final class ConfluenceActions {
     /**
      * The changing rpcs Confluence runs as a background task and answers
      * with the task's id. Their actions wait for the task to end, and what
-     * each wrote is found in the content tree ({@link ConfluenceTaskAction}).
+     * each wrote is found in the content tree ({@link ConfluenceTreeAction}).
      */
     static final Set<String> TASKS = Set.of("CopyPageHierarchy", "ArchivePages", "DeletePageTree", "DeleteSpace");
+
+    /**
+     * The rpcs of {@link #WRITES} that delete one item of the content tree.
+     * Confluence moves or deletes what is under that item, so their actions
+     * also send the receipts of those items ({@link ConfluenceTreeAction}).
+     */
+    static final Set<String> PARENTS = Set.of("DeletePage", "DeleteFolder", "DeleteWhiteboard", "DeleteDatabase",
+            "DeleteSmartLink");
 
     private static final Map<String, MethodDescriptor<?, ?>> METHODS = methods();
 

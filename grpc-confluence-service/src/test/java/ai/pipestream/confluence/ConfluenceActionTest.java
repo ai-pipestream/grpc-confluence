@@ -38,6 +38,7 @@ import ai.pipestream.confluence.v1.DeleteContentVersionRequest;
 import ai.pipestream.confluence.v1.DeleteContentVersionResponse;
 import ai.pipestream.confluence.v1.DeleteCustomContentRequest;
 import ai.pipestream.confluence.v1.DeleteCustomContentResponse;
+import ai.pipestream.confluence.v1.DeleteFolderRequest;
 import ai.pipestream.confluence.v1.DeleteGroupRequest;
 import ai.pipestream.confluence.v1.DeletePageRequest;
 import ai.pipestream.confluence.v1.DeletePageResponse;
@@ -648,9 +649,68 @@ class ConfluenceActionTest {
         assertThat(receipt.getEntity()).isEqualTo(ref("page", "200"));
         assertThat(receipt.getRevisionId()).isEmpty();
         assertThat(receipt.getReceipt()).isEqualTo("DeletePage deleted page 200");
-        // Nothing is read back after a delete.
+        // Nothing is read back after a delete: the page is not read, and what is under it is listed once.
         assertThat(fake.requestsTo(V2 + "pages/200")).extracting(FakeConfluenceServer.RecordedRequest::method)
                 .containsExactly("DELETE");
+        assertThat(fake.requestsTo(V2 + "pages/200/descendants")).hasSize(1);
+    }
+
+    @Test
+    void aDeleteOfAPageSendsTheReceiptOfEachItemItMovesOrDeletesUnderThePage() throws Exception {
+        String moved = ConfluenceFixtures.pageJson("201", "100", "Child", EngSite.T2.toString());
+        fake.stub(V2 + "pages/200/descendants", ConfluenceFixtures.listJson(null, "", descendant("201", "200", 1),
+                descendant("202", "201", 2), descendant("204", "200", 1), descendant("205", "204", 2),
+                descendant("206", "200", 1)));
+        fake.stub("DELETE", V2 + "pages/200", 204, "");
+        // Confluence moves one page up, takes one with the page under it, and leaves one where it was.
+        fake.stub(V2 + "pages/201", moved.replace("\"parentId\": null", "\"parentId\": \"150\""));
+        fake.stub(V2 + "pages/204", moved.replace("\"id\": \"201\"", "\"id\": \"204\"")
+                .replace("\"status\": \"current\"", "\"status\": \"trashed\""));
+        fake.stub(V2 + "pages/205", new FakeConfluenceServer.Stub(404, "{\"message\":\"gone\"}", Map.of()));
+        fake.stub(V2 + "pages/206", moved.replace("\"id\": \"201\"", "\"id\": \"206\"")
+                .replace("\"parentId\": null", "\"parentId\": \"200\""));
+
+        List<InvokeActionResponse> frames = invoke("delete_page", DeletePageRequest.newBuilder().setId("200").build());
+
+        assertThat(receipts(frames)).containsExactly("page 200", "page 201", "page 204", "page 205");
+        assertThat(frames.get(1).getReceipt().getRevisionId()).isEmpty();
+        assertThat(frames.get(2).getReceipt().getRevisionId()).isEqualTo(fetch("page", "201").getRevisionId());
+        assertThat(frames.get(3).getReceipt().getRevisionId()).isEmpty();
+        assertThat(frames.get(4).getReceipt().getRevisionId()).isEmpty();
+        // What is under a page that is still there stays under it and is not read.
+        assertThat(fake.requestsTo(V2 + "pages/202")).isEmpty();
+        // The page Confluence still serves under the deleted page is read again, for a few seconds.
+        assertThat(fake.requestsTo(V2 + "pages/206")).hasSize(4);
+    }
+
+    @Test
+    void aDeleteOfADraftOrOfAPageInTheTrashReadsNothingUnderIt() throws Exception {
+        fake.stub("DELETE", V2 + "pages/200", 204, "");
+
+        List<InvokeActionResponse> purged = invoke("delete_page",
+                DeletePageRequest.newBuilder().setId("200").setPurge(true).build());
+        List<InvokeActionResponse> draft = invoke("delete_page",
+                DeletePageRequest.newBuilder().setId("200").setDraft(true).build());
+
+        assertThat(receipts(purged)).containsExactly("page 200");
+        assertThat(receipts(draft)).containsExactly("page 200");
+        assertThat(fake.requestsTo(V2 + "pages/200/descendants")).isEmpty();
+    }
+
+    @Test
+    void aDeleteOfAFolderSendsTheReceiptOfWhatWasUnderIt() throws Exception {
+        fake.stub(V2 + "folders/700/descendants", ConfluenceFixtures.listJson(null, "", descendant("201", "700", 1),
+                "{\"id\":\"710\",\"type\":\"whiteboard\",\"status\":\"current\",\"parentId\":\"700\",\"depth\":1}"));
+        fake.stub("DELETE", V2 + "folders/700", 204, "");
+        fake.stub(V2 + "pages/201", ConfluenceFixtures.pageJson("201", "100", "Child", EngSite.T2.toString()));
+        fake.stub(V2 + "whiteboards/710", new FakeConfluenceServer.Stub(404, "{\"message\":\"gone\"}", Map.of()));
+
+        List<InvokeActionResponse> frames = invoke("delete_folder",
+                DeleteFolderRequest.newBuilder().setId("700").build());
+
+        assertThat(receipts(frames)).containsExactly("folder 700", "page 201", "whiteboard 710");
+        assertThat(frames.get(2).getReceipt().getRevisionId()).isEqualTo(fetch("page", "201").getRevisionId());
+        assertThat(frames.get(3).getReceipt().getRevisionId()).isEmpty();
     }
 
     @Test
@@ -813,8 +873,8 @@ class ConfluenceActionTest {
         fake.stub("/wiki/rest/api/longtask/t5", "{\"id\":\"t5\",\"finished\":false,\"percentageComplete\":10}");
         try (ConfluenceClient client = new ConfluenceClient(fake.baseUrl(), "bot@pipestream.ai", "token-123",
                 ConfluenceLimits.DEFAULTS.withRequestGap(Duration.ZERO))) {
-            ConfluenceTaskAction action = new ConfluenceTaskAction(client, 250, Duration.ZERO);
-            ConfluenceTaskAction.Before before = new ConfluenceTaskAction.Before(List.of(), Map.of(), "100");
+            ConfluenceTreeAction action = new ConfluenceTreeAction(client, 250, Duration.ZERO);
+            ConfluenceTreeAction.Before before = new ConfluenceTreeAction.Before(List.of(), Map.of(), "100");
 
             assertThat(code(() -> {
                 try {
@@ -838,10 +898,10 @@ class ConfluenceActionTest {
         fake.stub(V2 + "pages/310/descendants", ConfluenceFixtures.listJson(null, "", descendant("311", "310", 1)));
         try (ConfluenceClient client = new ConfluenceClient(fake.baseUrl(), "bot@pipestream.ai", "token-123",
                 ConfluenceLimits.DEFAULTS.withRequestGap(Duration.ZERO))) {
-            ConfluenceTaskAction.Before before = new ConfluenceTaskAction(client, 250, Duration.ZERO)
+            ConfluenceTreeAction.Before before = new ConfluenceTreeAction(client, 250, Duration.ZERO)
                     .before(DeletePageTreeRequest.newBuilder().setPageId("300").build(), null);
 
-            assertThat(before.roots()).extracting(ConfluenceTaskAction.Node::id).containsExactly("300");
+            assertThat(before.roots()).extracting(ConfluenceTreeAction.Node::id).containsExactly("300");
             // A Smart Link is listed as an embed; a type the connector has no kind for is left out.
             assertThat(before.below().values()).extracting(node -> node.kind() + " " + node.id())
                     .containsExactly("page 301", "page 310", "smart_link 320", "page 311");
