@@ -358,7 +358,13 @@ public final class ConfluenceConnectorGrpcService
         }
     }
 
-    /** Runs an action that changes Confluence: its result, then the receipt of each entity it wrote. */
+    /**
+     * Runs an action that changes Confluence: its result, then the receipt
+     * of each entity it wrote. An action of {@link ConfluenceActions#TASKS}
+     * answers once the task its rpc started has ended; one of
+     * {@link ConfluenceActions#PARENTS} also names what was under the item
+     * it deleted.
+     */
     private List<InvokeActionResponse> change(Site site, String connectionId, io.grpc.MethodDescriptor<?, ?> method,
             Message asked, String key) throws InterruptedException {
         ConfluenceActions.Lookup lookup = new ConfluenceActions.Lookup() {
@@ -388,14 +394,38 @@ public final class ConfluenceConnectorGrpcService
                 }
             }
         };
+        String rpc = method.getBareMethodName();
         ConfluenceActions.Owner owner = ConfluenceActions.accessOwner(method, asked, lookup);
         Map<EntityRef, Entity> before = owner == null ? Map.of() : access(site, connectionId, owner);
+        boolean task = ConfluenceActions.TASKS.contains(rpc);
+        ConfluenceTreeAction tree = task || ConfluenceActions.PARENTS.contains(rpc)
+                ? new ConfluenceTreeAction(site.client, site.config.pageSize(), limits.actionTaskWait()) : null;
+        ConfluenceTreeAction.Before below = null;
+        if (tree != null) {
+            try {
+                below = tree.before(asked, lookup);
+            } catch (IOException e) {
+                throw ConnectorErrors.of(e);
+            }
+        }
         ConfluenceActions.Outcome outcome = ConfluenceActions.change(site.vendor, method, asked,
                 ConfluenceActions.named(method, asked, lookup));
+        List<ConfluenceActions.Written> wrote = outcome.written();
+        if (tree != null) {
+            try {
+                if (task) {
+                    wrote = tree.after(rpc, asked, outcome.result().getResult(), below);
+                } else {
+                    wrote = new ArrayList<>(wrote);
+                    wrote.addAll(tree.moved(rpc, below));
+                }
+            } catch (IOException e) {
+                throw ConnectorErrors.of(e);
+            }
+        }
         List<InvokeActionResponse> frames = new ArrayList<>();
         frames.add(outcome.result());
         if (owner != null) {
-            String rpc = method.getBareMethodName();
             Map<EntityRef, Entity> after = access(site, connectionId, owner);
             LOG.log(System.Logger.Level.INFO, "{0}: {1} access control entities before, {2} after, {3}",
                     ConfluenceActions.id(rpc), before.size(), after.size(),
@@ -417,9 +447,9 @@ public final class ConfluenceConnectorGrpcService
             });
         }
         ConfluenceWrite write = new ConfluenceWrite(connectionId, site.config, site.client, site.mapper, clock);
-        for (ConfluenceActions.Written written : outcome.written()) {
+        for (ConfluenceActions.Written written : wrote) {
             frames.add(InvokeActionResponse.newBuilder().setReceipt(write.receiptOf(written.kind(), written.id(),
-                    written.deleted(), key, method.getBareMethodName() + " " + (written.deleted() ? "deleted "
+                    written.deleted(), key, rpc + " " + (written.deleted() ? "deleted "
                             : "wrote ") + written.kind() + " " + written.id())).build());
         }
         return List.copyOf(frames);

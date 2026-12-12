@@ -90,6 +90,8 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # CONFLUENCE_CRAWL_WORKERS=16         # content items walked at a time per Sync
 # optional: seconds a connection read from the catalog (credentials included) is kept; 0 = read on every rpc
 # CONFLUENCE_CATALOG_CACHE_SECONDS=900
+# optional: seconds an action of the connector platform waits for a background task of Confluence to end
+# CONFLUENCE_ACTION_TASK_WAIT_SECONDS=600
 # optional: a Forge app's web trigger; the app property rpcs are served to a Forge app only
 # CONFLUENCE_FORGE_APP_URL=https://...
 # CONFLUENCE_FORGE_APP_SECRET=...
@@ -422,7 +424,7 @@ a `ConnectionContext` with the site's `ConnectorSettings` and
 | `Fetch` | One entity by id, read the way a pass reads it, then the bytes of an attachment when asked for. See below. |
 | `Write` | Creates, changes and deletes pages, blog posts, comments and attachments, and creates and deletes whiteboards, databases, folders and Smart Links, through the calls `ConfluenceService` makes. See below. |
 | `WatchChanges` | Passes of `Extract` on a timer and, when the connection names the Forge app's event queue, the changes its events stand for, removed from the queue once the caller acknowledges their frames. See below. |
-| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 83 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
+| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 87 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
 
 A failed call ends with the status the connector's own service would answer,
 with the contract's `google.rpc.ErrorInfo` reason where it names one:
@@ -706,7 +708,7 @@ revision than the full envelope of the same state.
   served yet; then a receipt with a warning and no revision). The receipt
   of a delete has no revision. A rpc that fails sends no frame. No `change`
   frame is sent.
-- With a receipt, 55 actions: the creates of a page, a blog post, a footer
+- With a receipt, 59 actions: the creates of a page, a blog post, a footer
   and an inline comment, a database, a folder, a whiteboard, a Smart Link
   and a space; `copy_page` and `publish_blueprint_draft` (the page made);
   `update_page`, `update_page_title`, `move_page`, `redact_page`,
@@ -743,6 +745,42 @@ revision than the full envelope of the same state.
   not know is `NOT_FOUND` and nothing is deleted. Confluence can serve a
   member late: the receipt of `add_group_member` then has a warning and
   no revision.
+- Background tasks: `copy_page_hierarchy`, `archive_pages`,
+  `delete_page_tree` and `delete_space` start a task of Confluence and
+  answer its id. The action waits for the task to end (it reads the task
+  after 0.5 s, 1 s and then every 2 s, for at most
+  `CONFLUENCE_ACTION_TASK_WAIT_SECONDS`, default 600) and then sends the
+  result and the receipts. Before the rpc it reads the pages the request
+  names and lists everything under them. `delete_page_tree` sends, with no
+  revision, the receipt of the page and of each item under it that is
+  gone, and the receipt of an item that is still there under another
+  parent. `archive_pages` sends the receipt of each page it names and of
+  each item under one that is gone or has another parent or status.
+  `copy_page_hierarchy` sends the receipt of each item under the
+  destination that was not there before (when the task names more pages
+  than the tree lists, the tree is read again for up to 30 s).
+  `delete_space` sends the receipt of the space with no revision; what
+  the space held has no receipt. A page or a space key Confluence does not
+  know is `NOT_FOUND` and nothing is written. A task that has not ended in
+  time ends the action with `DEADLINE_EXCEEDED` and no frame (the task
+  goes on in Confluence), one that ended with errors with `ABORTED`; the
+  next pass reads what either wrote. A change someone else makes under
+  the same pages while the task runs is named as the action's.
+  `delete_page_tree` moves its pages to the trash: `Fetch` reads a page
+  in the trash with the status `TRASHED`, and no pass sends it.
+- Deletes of an item that has items under it: Confluence moves the item
+  right under a deleted page up to the page above it, and that item gets
+  another revision. `delete_page` (not of a draft, and not the purge of a
+  page in the trash), `delete_folder`, `delete_whiteboard`,
+  `delete_database` and `delete_smart_link` list what is under the item
+  before the rpc and read after it each item that was right under it:
+  one that is under another parent or has another status gets a receipt
+  with its revision, one that is gone a receipt with no revision, and
+  what was under a gone item is read the same way. What is under an item
+  that stays is not read. An item Confluence still serves under the
+  deleted one is read again after 0.3 s, 1 s and 2 s, once for the
+  action. What hangs on a deleted item (comments, attachments, labels,
+  properties, access control) goes with it and has no receipt.
 - Access control: `add_content_permissions`, `set_content_permissions`,
   `delete_content_permissions`, `set_restriction_state`,
   `add_space_permission`, `remove_space_permission`,
@@ -778,12 +816,11 @@ revision than the full envelope of the same state.
   another action or request under the key is `INVALID_ARGUMENT`. A call
   that failed keeps no key. The keys are held in memory, 10,000 of them,
   and are lost at a restart. An action that reads does not read the key.
-- Not there yet: 13 rpcs that change Confluence are not declared, so they
+- Not there yet: 9 rpcs that change Confluence are not declared, so they
   run through `ConfluenceService` alone: the four writes of classification
-  levels. `bulk_assign_space_roles`,
-  `bulk_remove_space_access`, `copy_page_hierarchy`,
-  `archive_pages`, `delete_page_tree` and `delete_space` start a task that
-  writes after the rpc answered, so the rpc cannot name what was written.
+  levels. `bulk_assign_space_roles` and `bulk_remove_space_access` start a
+  task that rewrites the access of every space of the site, so no read of
+  one owner names what was written.
   `invite_by_email` can add users to the site, and `enable_admin_key` and
   `disable_admin_key` change what the account of the connection may read:
   whether a connection may do either is the owner's call.
