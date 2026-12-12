@@ -394,15 +394,7 @@ public final class ConfluenceCrawler {
      * @throws SpacesNotFoundException when an allow-listed key was not returned
      */
     private List<Space> spacesInScope() throws IOException, InterruptedException {
-        List<Space> spaces = new ArrayList<>();
-        for (JsonNode spaceNode : listAll("/api/v2/spaces", spacesQuery(),
-                new CursorGuard("GET /spaces"))) {
-            Space space = mapper.toSpace(spaceNode);
-            if (config.hasSpaceAllowlist() && !config.spaces().contains(space.getKey())) {
-                continue;
-            }
-            spaces.add(space);
-        }
+        List<Space> spaces = listedSpaces();
         if (config.hasSpaceAllowlist()) {
             Set<String> returned = new HashSet<>();
             spaces.forEach(space -> returned.add(space.getKey()));
@@ -411,6 +403,27 @@ public final class ConfluenceCrawler {
             if (!missing.isEmpty()) {
                 throw new SpacesNotFoundException(missing);
             }
+        }
+        return spaces;
+    }
+
+    /**
+     * Lists the spaces Confluence returns for the connection: every space
+     * it shows the credentials, or those of the allowlist it has.
+     *
+     * @return the spaces, as the listing orders them
+     * @throws IOException if a REST call fails
+     * @throws InterruptedException if the calling thread is interrupted while waiting
+     */
+    List<Space> listedSpaces() throws IOException, InterruptedException {
+        List<Space> spaces = new ArrayList<>();
+        for (JsonNode spaceNode : listAll("/api/v2/spaces", spacesQuery(),
+                new CursorGuard("GET /spaces"))) {
+            Space space = mapper.toSpace(spaceNode);
+            if (config.hasSpaceAllowlist() && !config.spaces().contains(space.getKey())) {
+                continue;
+            }
+            spaces.add(space);
         }
         return spaces;
     }
