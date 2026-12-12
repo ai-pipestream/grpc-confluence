@@ -424,7 +424,7 @@ a `ConnectionContext` with the site's `ConnectorSettings` and
 | `Fetch` | One entity by id, read the way a pass reads it, then the bytes of an attachment when asked for. See below. |
 | `Write` | Creates, changes and deletes pages, blog posts, comments and attachments, and creates and deletes whiteboards, databases, folders and Smart Links, through the calls `ConfluenceService` makes. See below. |
 | `WatchChanges` | Passes of `Extract` on a timer and, when the connection names the Forge app's event queue, the changes its events stand for, removed from the queue once the caller acknowledges their frames. See below. |
-| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 87 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
+| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 89 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
 
 A failed call ends with the status the connector's own service would answer,
 with the contract's `google.rpc.ErrorInfo` reason where it names one:
@@ -708,7 +708,7 @@ revision than the full envelope of the same state.
   served yet; then a receipt with a warning and no revision). The receipt
   of a delete has no revision. A rpc that fails sends no frame. No `change`
   frame is sent.
-- With a receipt, 59 actions: the creates of a page, a blog post, a footer
+- With a receipt, 61 actions: the creates of a page, a blog post, a footer
   and an inline comment, a database, a folder, a whiteboard, a Smart Link
   and a space; `copy_page` and `publish_blueprint_draft` (the page made);
   `update_page`, `update_page_title`, `move_page`, `redact_page`,
@@ -796,6 +796,21 @@ revision than the full envelope of the same state.
   `FAILED_PRECONDITION` and Confluence is not written; a space key
   Confluence does not know is `NOT_FOUND`. The `access_chain` of what
   hangs under the item changes with it and has no receipt.
+- Bulk transitions: `bulk_assign_space_roles` and
+  `bulk_remove_space_access` start a task of Confluence that rewrites the
+  access control of the spaces the request selects. Before the rpc the
+  action lists the spaces of the connection (those of its allowlist, or
+  every space Confluence shows it), keeps the ones the selection names
+  (all, all but personal, personal, the named ones, all but the named
+  ones) and reads the access control entities of each. It waits for the
+  task (read after 0.5 s, 1 s and then every 2 s, for at most
+  `CONFLUENCE_ACTION_TASK_WAIT_SECONDS`), reads those spaces again and
+  sends the result and then the receipts, as the access control actions
+  do. A selection of every space costs two reads of the access control
+  of every space of the connection. A space the request selects that the
+  connection does not cover has no receipt. A task that failed ends the
+  action with `ABORTED`, one that has not ended in time with
+  `DEADLINE_EXCEEDED`, both with no frame.
 - With a result and no receipt, 28 actions that write nothing an entity of
   the connector carries: `add_watcher`, `remove_watcher`, the creates,
   updates and deletes of a content template and of a user property,
@@ -816,11 +831,9 @@ revision than the full envelope of the same state.
   another action or request under the key is `INVALID_ARGUMENT`. A call
   that failed keeps no key. The keys are held in memory, 10,000 of them,
   and are lost at a restart. An action that reads does not read the key.
-- Not there yet: 9 rpcs that change Confluence are not declared, so they
+- Not there yet: 7 rpcs that change Confluence are not declared, so they
   run through `ConfluenceService` alone: the four writes of classification
-  levels. `bulk_assign_space_roles` and `bulk_remove_space_access` start a
-  task that rewrites the access of every space of the site, so no read of
-  one owner names what was written.
+  levels.
   `invite_by_email` can add users to the site, and `enable_admin_key` and
   `disable_admin_key` change what the account of the connection may read:
   whether a connection may do either is the owner's call.

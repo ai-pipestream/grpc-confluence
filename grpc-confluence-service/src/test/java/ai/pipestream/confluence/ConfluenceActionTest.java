@@ -7,6 +7,17 @@ import ai.pipestream.confluence.v1.AddLabelsRequest;
 import ai.pipestream.confluence.v1.AddLabelsResponse;
 import ai.pipestream.confluence.v1.AddSpacePermissionRequest;
 import ai.pipestream.confluence.v1.ArchivePagesRequest;
+import ai.pipestream.confluence.v1.BulkAssignSpaceRolesRequest;
+import ai.pipestream.confluence.v1.BulkAssignSpaceRolesResponse;
+import ai.pipestream.confluence.v1.BulkRemoveSpaceAccessRequest;
+import ai.pipestream.confluence.v1.BulkRemoveSpaceAccessResponse;
+import ai.pipestream.confluence.v1.BulkTransitionPrincipalType;
+import ai.pipestream.confluence.v1.BulkTransitionPrincipalTypeAssignment;
+import ai.pipestream.confluence.v1.BulkTransitionRoleAssignment;
+import ai.pipestream.confluence.v1.BulkTransitionSpaceSelection;
+import ai.pipestream.confluence.v1.BulkTransitionSpaceTarget;
+import ai.pipestream.confluence.v1.BulkTransitionSpaceType;
+import ai.pipestream.confluence.v1.BulkTransitionTask;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
 import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
@@ -176,12 +187,12 @@ class ConfluenceActionTest {
         }
         assertThat(reading).hasSize(107);
         // A changing rpc is an action once what it writes is known: one entity Fetch reads, or none.
-        assertThat(ConfluenceActions.receipted()).hasSize(59).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
+        assertThat(ConfluenceActions.receipted()).hasSize(61).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
         assertThat(ConfluenceActions.NO_ENTITY).hasSize(28);
         Set<String> known = new TreeSet<>(ConfluenceActions.receipted());
         known.addAll(ConfluenceActions.NO_ENTITY);
         assertThat(changing).isEqualTo(known);
-        assertThat(declared).hasSize(194);
+        assertThat(declared).hasSize(196);
         Set<String> writes = new TreeSet<>(ConfluenceWriteRoutes.rpcs());
         writes.removeAll(ConfluenceWriteRoutes.STREAMING);
         assertThat(ConfluenceActions.MUTATING).as("the rpcs that change Confluence are the write rpcs")
@@ -208,7 +219,7 @@ class ConfluenceActionTest {
         CustomAction getPage = descriptor.getCustomActionsList().stream()
                 .filter(action -> action.getCustomActionId().equals("get_page")).findFirst().orElseThrow();
         assertThat(getPage.getMutating()).isFalse();
-        assertThat(descriptor.getCustomActionsList().stream().filter(CustomAction::getMutating)).hasSize(87)
+        assertThat(descriptor.getCustomActionsList().stream().filter(CustomAction::getMutating)).hasSize(89)
                 .anyMatch(action -> action.getCustomActionId().equals("create_page"));
         assertThat(getPage.getDisplayName()).isEqualTo("Get page");
         assertThat(getPage.getRequestType()).isEqualTo("ai.pipestream.confluence.v1.GetPageRequest");
@@ -889,6 +900,89 @@ class ConfluenceActionTest {
     }
 
     @Test
+    void aBulkRoleAssignmentWaitsForItsTaskAndSendsTheReceiptOfEachAssignmentItChangedInTheSelectedSpaces()
+            throws Exception {
+        String assignments = V2 + "spaces/100/role-assignments";
+        String assigned = "{\"principal\":{\"principalType\":\"USER\",\"principalId\":\"acc-1\"},\"roleId\":\"r1\"}";
+        String task = V2 + "space-permissions/transition/tasks/tt1";
+        spaces.add(new String[] {"101", "OPS", "Operations"});
+        fake.stub(V2 + "spaces/101", ConfluenceFixtures.spaceJson("101", "OPS", "Operations"));
+        fake.stub(assignments, ConfluenceFixtures.emptyListJson());
+        fake.stub("POST", V2 + "space-permissions/transition/role-assignments", 202,
+                "{\"taskId\":\"tt1\",\"status\":\"IN_PROGRESS\"}");
+        // The task is still running at its first read; at the second it has ended and the space has the role.
+        fake.stub(task, "{\"taskId\":\"tt1\",\"status\":\"IN_PROGRESS\"}");
+        AtomicInteger reads = new AtomicInteger();
+        fake.when("GET", task, () -> {
+            if (reads.incrementAndGet() == 2) {
+                fake.stub(task, "{\"taskId\":\"tt1\",\"status\":\"COMPLETED\"}");
+                fake.stub(assignments, ConfluenceFixtures.listJson(null, "", assigned));
+            }
+        });
+        BulkAssignSpaceRolesRequest.Builder request = BulkAssignSpaceRolesRequest.newBuilder()
+                .addAssignments(BulkTransitionRoleAssignment.newBuilder().setPermissionCombinationId("pc1")
+                        .addPrincipalTypeAssignments(BulkTransitionPrincipalTypeAssignment.newBuilder()
+                                .setPrincipalType(BulkTransitionPrincipalType.BULK_TRANSITION_PRINCIPAL_TYPE_USER)
+                                .setRoleId("r1")));
+
+        List<InvokeActionResponse> frames = invoke("bulk_assign_space_roles", request.setSpaceSelection(
+                BulkTransitionSpaceSelection.newBuilder()
+                        .setSpaceType(BulkTransitionSpaceType.BULK_TRANSITION_SPACE_TYPE_SPECIFIC)
+                        .addSelectedSpaces(BulkTransitionSpaceTarget.newBuilder().setKey("ENG"))).build());
+
+        assertThat(frames.getFirst().getResult().unpack(BulkAssignSpaceRolesResponse.class).getTask().getTaskId())
+                .isEqualTo("tt1");
+        assertThat(receipts(frames)).containsExactlyInAnyOrder(
+                "space_role_assignment space:100/role-assignment/r1/user/acc-1", "space_access space:100/access");
+        WriteReceipt access = frames.stream().filter(InvokeActionResponse::hasReceipt)
+                .map(InvokeActionResponse::getReceipt)
+                .filter(receipt -> receipt.getEntity().getKind().equals("space_access")).findFirst().orElseThrow();
+        assertThat(access.getRevisionId()).isEqualTo(fetch("space_access", "space:100/access").getRevisionId());
+        assertThat(fake.requestsTo(task)).hasSize(2);
+        // The space the request did not select is not read.
+        assertThat(fake.requestsTo(V2 + "spaces/101/role-assignments")).isEmpty();
+
+        // Every space but the one that changed: the task is waited for and the result is sent alone.
+        List<InvokeActionResponse> others = invoke("bulk_assign_space_roles", request.setSpaceSelection(
+                BulkTransitionSpaceSelection.newBuilder()
+                        .setSpaceType(BulkTransitionSpaceType.BULK_TRANSITION_SPACE_TYPE_ALL_EXCEPT_SPECIFIC)
+                        .addSelectedSpaces(BulkTransitionSpaceTarget.newBuilder().setId("100"))).build());
+        assertThat(others).hasSize(1);
+        assertThat(fake.requestsTo(task)).hasSize(3);
+        assertThat(fake.requestsTo(V2 + "spaces/101/role-assignments")).isNotEmpty();
+    }
+
+    @Test
+    void aBulkAccessRemovalThatFailsOrDoesNotEndInTimeSendsNoFrame() throws Exception {
+        String task = V2 + "space-permissions/transition/tasks/tt2";
+        fake.stub("POST", V2 + "space-permissions/transition/access-removals", 202,
+                "{\"taskId\":\"tt2\",\"status\":\"IN_PROGRESS\"}");
+        fake.stub(task, "{\"taskId\":\"tt2\",\"status\":\"FAILED\",\"errorMessage\":\"no\"}");
+        BulkRemoveSpaceAccessRequest request = BulkRemoveSpaceAccessRequest.newBuilder()
+                .addPermissionCombinationIds("pc1").setSpaceSelection(BulkTransitionSpaceSelection.newBuilder()
+                        .setSpaceType(BulkTransitionSpaceType.BULK_TRANSITION_SPACE_TYPE_ALL)).build();
+
+        assertThat(code(() -> invoke("bulk_remove_space_access", request))).isEqualTo(Status.Code.ABORTED);
+
+        fake.stub(task, "{\"taskId\":\"tt2\",\"status\":\"IN_PROGRESS\"}");
+        try (ConfluenceClient client = new ConfluenceClient(fake.baseUrl(), "bot@pipestream.ai", "token-123",
+                ConfluenceLimits.DEFAULTS.withRequestGap(Duration.ZERO))) {
+            ConfluenceTransition wait = new ConfluenceTransition(client, new ConfluenceMapper(fake.baseUrl()),
+                    Duration.ZERO);
+            int before = fake.requestsTo(task).size();
+            assertThat(code(() -> {
+                try {
+                    wait.await("BulkRemoveSpaceAccess", request, Any.pack(BulkRemoveSpaceAccessResponse.newBuilder()
+                            .setTask(BulkTransitionTask.newBuilder().setTaskId("tt2")).build()));
+                } catch (java.io.IOException | InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+            })).isEqualTo(Status.Code.DEADLINE_EXCEEDED);
+            assertThat(fake.requestsTo(task)).hasSize(before + 1);
+        }
+    }
+
+    @Test
     void theTreeUnderAPageIsReadBelowTheDeepestLevelOneReadLists() throws Exception {
         fake.stub(V2 + "pages/300", ConfluenceFixtures.pageJson("300", "100", "Tree", EngSite.T2.toString()));
         fake.stub(V2 + "pages/300/descendants", ConfluenceFixtures.listJson(null, "", descendant("301", "300", 1),
@@ -1068,7 +1162,7 @@ class ConfluenceActionTest {
 
     @Test
     void anActionTheConnectorDoesNotDeclareIsUnimplementedWithTheContractsReason() throws Exception {
-        for (String id : List.of("", "no_such_action", "invite_by_email", "bulk_assign_space_roles", "sync", "mutate",
+        for (String id : List.of("", "no_such_action", "invite_by_email", "enable_admin_key", "sync", "mutate",
                 "get_page:1")) {
             try {
                 invoke(id, GetPageRequest.newBuilder().setId("200").build());

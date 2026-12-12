@@ -69,7 +69,7 @@ lesser account):
 | `GetAdminKey`, `EnableAdminKey`, `DisableAdminKey` | Organization or site admin | Passed as admin (Premium) |
 | `CreateGroup`, `DeleteGroup`, `AddGroupMember`, `RemoveGroupMember` | Site admin | Passed as admin (change suite, recorded) |
 | `ListSpacePermissionTransitionCombinations`, `GetSpacePermissionTransitionTask` | Confluence administrator | Proven for the list: it passes as admin and answers `NOT_FOUND` for the non-admin account. The task read was only called with an unknown id (`NOT_FOUND`) |
-| `BulkAssignSpaceRoles`, `BulkRemoveSpaceAccess` | Confluence administrator | Not run: they change every space of the site |
+| `BulkAssignSpaceRoles`, `BulkRemoveSpaceAccess` | Confluence administrator | Not run against the site |
 | `InviteByEmail` | Product access | Not run: it sends real mail |
 | `ListClassificationLevels`, `GetClassificationLevel` | Product access; view on the content | The list passed as non-admin and is empty: the test site defines no levels, so `GetClassificationLevel` answers `NOT_FOUND` |
 | `SetContentClassificationLevel`, `ResetContentClassificationLevel` | Edit on the content. Levels exist only with Atlassian Guard Premium | Not run |

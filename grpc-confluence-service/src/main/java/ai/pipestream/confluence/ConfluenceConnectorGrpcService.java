@@ -57,6 +57,7 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -361,9 +362,9 @@ public final class ConfluenceConnectorGrpcService
     /**
      * Runs an action that changes Confluence: its result, then the receipt
      * of each entity it wrote. An action of {@link ConfluenceActions#TASKS}
-     * answers once the task its rpc started has ended; one of
-     * {@link ConfluenceActions#PARENTS} also names what was under the item
-     * it deleted.
+     * or {@link ConfluenceActions#TRANSITIONS} answers once the task its
+     * rpc started has ended; one of {@link ConfluenceActions#PARENTS} also
+     * names what was under the item it deleted.
      */
     private List<InvokeActionResponse> change(Site site, String connectionId, io.grpc.MethodDescriptor<?, ?> method,
             Message asked, String key) throws InterruptedException {
@@ -393,10 +394,24 @@ public final class ConfluenceConnectorGrpcService
                     throw ConnectorErrors.of(e);
                 }
             }
+
+            @Override
+            public List<ConfluenceActions.InScope> spaces() throws InterruptedException {
+                try {
+                    return new ConfluenceCrawler(site.config, site.client, new InMemoryChangeSink(), clock)
+                            .listedSpaces().stream().map(space -> new ConfluenceActions.InScope(space.getId(),
+                                    space.getKey(), space.getType() == SpaceType.SPACE_TYPE_PERSONAL)).toList();
+                } catch (IOException e) {
+                    throw ConnectorErrors.of(e);
+                }
+            }
         };
         String rpc = method.getBareMethodName();
+        boolean transition = ConfluenceActions.TRANSITIONS.contains(rpc);
         ConfluenceActions.Owner owner = ConfluenceActions.accessOwner(method, asked, lookup);
-        Map<EntityRef, Entity> before = owner == null ? Map.of() : access(site, connectionId, owner);
+        List<ConfluenceActions.Owner> owners = owner != null ? List.of(owner)
+                : ConfluenceActions.transitionOwners(method, asked, lookup);
+        Map<EntityRef, Entity> before = access(site, connectionId, owners);
         boolean task = ConfluenceActions.TASKS.contains(rpc);
         ConfluenceTreeAction tree = task || ConfluenceActions.PARENTS.contains(rpc)
                 ? new ConfluenceTreeAction(site.client, site.config.pageSize(), limits.actionTaskWait()) : null;
@@ -423,12 +438,20 @@ public final class ConfluenceConnectorGrpcService
                 throw ConnectorErrors.of(e);
             }
         }
+        if (transition) {
+            try {
+                new ConfluenceTransition(site.client, site.mapper, limits.actionTaskWait())
+                        .await(rpc, asked, outcome.result().getResult());
+            } catch (IOException e) {
+                throw ConnectorErrors.of(e);
+            }
+        }
         List<InvokeActionResponse> frames = new ArrayList<>();
         frames.add(outcome.result());
-        if (owner != null) {
-            Map<EntityRef, Entity> after = access(site, connectionId, owner);
-            LOG.log(System.Logger.Level.INFO, "{0}: {1} access control entities before, {2} after, {3}",
-                    ConfluenceActions.id(rpc), before.size(), after.size(),
+        if (!owners.isEmpty()) {
+            Map<EntityRef, Entity> after = access(site, connectionId, owners);
+            LOG.log(System.Logger.Level.INFO, "{0}: {1} access control entities of {2} owner(s) before,"
+                    + " {3} after, {4}", ConfluenceActions.id(rpc), before.size(), owners.size(), after.size(),
                     sameAccess(before, after) ? "none changed" : "some changed");
             java.time.Instant now = clock.instant();
             Timestamp at = Timestamp.newBuilder().setSeconds(now.getEpochSecond()).setNanos(now.getNano()).build();
@@ -461,14 +484,19 @@ public final class ConfluenceConnectorGrpcService
                 entry -> entry.getValue().getRevisionId().equals(other.get(entry.getKey()).getRevisionId()));
     }
 
-    /** The access control entities of an item or space, as a pass with security sends them. */
-    private Map<EntityRef, Entity> access(Site site, String connectionId, ConfluenceActions.Owner owner)
+    /** The access control entities of items or spaces, as a pass with security sends them. */
+    private Map<EntityRef, Entity> access(Site site, String connectionId, List<ConfluenceActions.Owner> owners)
             throws InterruptedException {
+        Map<EntityRef, Entity> read = new LinkedHashMap<>();
         try {
-            return new ConfluenceFetch(site.config, site.client, clock).access(connectionId, owner.kind(), owner.id());
+            ConfluenceFetch fetch = new ConfluenceFetch(site.config, site.client, clock);
+            for (ConfluenceActions.Owner owner : owners) {
+                read.putAll(fetch.access(connectionId, owner.kind(), owner.id()));
+            }
         } catch (IOException e) {
             throw ConnectorErrors.of(e);
         }
+        return read;
     }
 
     /** The id of the space of a key. */

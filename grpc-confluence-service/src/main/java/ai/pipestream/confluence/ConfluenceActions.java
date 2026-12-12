@@ -5,6 +5,10 @@ import ai.pipestream.confluence.v1.AddGroupMemberRequest;
 import ai.pipestream.confluence.v1.AddLabelsRequest;
 import ai.pipestream.confluence.v1.AddLabelsResponse;
 import ai.pipestream.confluence.v1.AddSpacePermissionRequest;
+import ai.pipestream.confluence.v1.BulkAssignSpaceRolesRequest;
+import ai.pipestream.confluence.v1.BulkRemoveSpaceAccessRequest;
+import ai.pipestream.confluence.v1.BulkTransitionSpaceSelection;
+import ai.pipestream.confluence.v1.BulkTransitionSpaceTarget;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
 import ai.pipestream.confluence.v1.ContentRef;
 import ai.pipestream.confluence.v1.CopyPageResponse;
@@ -88,12 +92,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * The custom actions of the connector platform: one for each rpc of
  * {@code ConfluenceService} that reads and for each rpc that changes
  * Confluence whose written entities are known ({@link #WRITES},
- * {@link #NO_ENTITY}, {@link #ACCESS}, {@link #TASKS}), named after the rpc, with the rpc's request and
+ * {@link #NO_ENTITY}, {@link #ACCESS}, {@link #TASKS}, {@link #TRANSITIONS}), named after the rpc, with
+ * the rpc's request and
  * response messages as its types. An action runs the rpc's own handler for
  * the site of the connection.
  */
@@ -108,7 +114,8 @@ final class ConfluenceActions {
 
     /**
      * The rpcs that change Confluence. One is a custom action when
-     * {@link #WRITES}, {@link #NO_ENTITY}, {@link #ACCESS} or {@link #TASKS} has it.
+     * {@link #WRITES}, {@link #NO_ENTITY}, {@link #ACCESS}, {@link #TASKS} or
+     * {@link #TRANSITIONS} has it.
      */
     static final Set<String> MUTATING = Set.of(
             "CreatePage", "UpdatePage", "DeletePage", "UpdatePageTitle", "CopyPage", "CopyPageHierarchy",
@@ -199,6 +206,25 @@ final class ConfluenceActions {
          * @throws io.grpc.StatusRuntimeException NOT_FOUND for a group Confluence does not know
          */
         List<String> groupMembers(String groupId) throws InterruptedException;
+
+        /**
+         * The spaces of the connection: every space Confluence shows its
+         * credentials, or those of its allowlist.
+         *
+         * @return the spaces
+         * @throws InterruptedException when the calling thread is interrupted
+         */
+        List<InScope> spaces() throws InterruptedException;
+    }
+
+    /**
+     * One space of a connection.
+     *
+     * @param id the space's id
+     * @param key the space's key
+     * @param personal whether it is a user's personal space
+     */
+    record InScope(String id, String key, boolean personal) {
     }
 
     /**
@@ -273,6 +299,15 @@ final class ConfluenceActions {
     static final Set<String> TASKS = Set.of("CopyPageHierarchy", "ArchivePages", "DeletePageTree", "DeleteSpace");
 
     /**
+     * The changing rpcs that rewrite the access control of the spaces
+     * their request selects, in a background task of Confluence. Their
+     * actions wait for the task ({@link ConfluenceTransition}), and what
+     * each wrote is found by reading the access control of each selected
+     * space of the connection before the rpc and after the task.
+     */
+    static final Set<String> TRANSITIONS = Set.of("BulkAssignSpaceRoles", "BulkRemoveSpaceAccess");
+
+    /**
      * The rpcs of {@link #WRITES} that delete one item of the content tree.
      * Confluence moves or deletes what is under that item, so their actions
      * also send the receipts of those items ({@link ConfluenceTreeAction}).
@@ -285,12 +320,14 @@ final class ConfluenceActions {
     /**
      * The changing rpcs whose actions send a receipt.
      *
-     * @return the names of the rpcs of the write table, of {@link #ACCESS} and of {@link #TASKS}
+     * @return the names of the rpcs of the write table, of {@link #ACCESS},
+     *         of {@link #TASKS} and of {@link #TRANSITIONS}
      */
     static Set<String> receipted() {
         Set<String> receipted = new HashSet<>(WRITES.keySet());
         receipted.addAll(ACCESS);
         receipted.addAll(TASKS);
+        receipted.addAll(TRANSITIONS);
         return Set.copyOf(receipted);
     }
 
@@ -302,7 +339,7 @@ final class ConfluenceActions {
         for (MethodDescriptor<?, ?> method : ConfluenceServiceGrpc.getServiceDescriptor().getMethods()) {
             String rpc = method.getBareMethodName();
             boolean writes = WRITES.containsKey(rpc) || NO_ENTITY.contains(rpc) || ACCESS.contains(rpc)
-                    || TASKS.contains(rpc);
+                    || TASKS.contains(rpc) || TRANSITIONS.contains(rpc);
             if (GENERIC.containsKey(rpc) || MUTATING.contains(rpc) && !writes) {
                 continue;
             }
@@ -486,7 +523,8 @@ final class ConfluenceActions {
      * The actions the connector declares, in the order of the service.
      *
      * @return one action for each rpc that reads, and one marked mutating
-     *         for each rpc of {@link #WRITES}, {@link #NO_ENTITY}, {@link #ACCESS} and {@link #TASKS}
+     *         for each rpc of {@link #WRITES}, {@link #NO_ENTITY}, {@link #ACCESS}, {@link #TASKS} and
+     *         {@link #TRANSITIONS}
      */
     static List<CustomAction> declared() {
         List<CustomAction> actions = new ArrayList<>();
@@ -744,6 +782,60 @@ final class ConfluenceActions {
                     set.getSpaceId().isBlank() ? null : new Owner("space", set.getSpaceId());
             default -> throw new IllegalStateException("no owner is read from the request of " + rpc);
         };
+    }
+
+    /**
+     * The spaces of the connection whose access control an rpc of
+     * {@link #TRANSITIONS} rewrites, read before the rpc runs.
+     *
+     * @param method the rpc of the action
+     * @param request the rpc's request, from {@link #request}
+     * @param lookup the reads of the connection's site
+     * @return the spaces the request selects that the connection covers;
+     *         empty for an rpc that is not of {@link #TRANSITIONS} and for
+     *         a request that selects no spaces, which the rpc refuses
+     * @throws InterruptedException when the calling thread is interrupted
+     */
+    static List<Owner> transitionOwners(MethodDescriptor<?, ?> method, Message request, Lookup lookup)
+            throws InterruptedException {
+        if (!TRANSITIONS.contains(method.getBareMethodName())) {
+            return List.of();
+        }
+        BulkTransitionSpaceSelection selection = switch (request) {
+            case BulkAssignSpaceRolesRequest assign -> assign.getSpaceSelection();
+            case BulkRemoveSpaceAccessRequest remove -> remove.getSpaceSelection();
+            default -> throw new IllegalStateException("no spaces are read from the request of "
+                    + method.getBareMethodName());
+        };
+        Set<String> ids = new HashSet<>();
+        Set<String> keys = new HashSet<>();
+        for (BulkTransitionSpaceTarget space : selection.getSelectedSpacesList()) {
+            if (!space.getId().isBlank()) {
+                ids.add(space.getId());
+            } else if (!space.getKey().isBlank()) {
+                keys.add(space.getKey());
+            }
+        }
+        Predicate<InScope> selected = switch (selection.getSpaceType()) {
+            case BULK_TRANSITION_SPACE_TYPE_ALL -> space -> true;
+            case BULK_TRANSITION_SPACE_TYPE_ALL_EXCEPT_PERSONAL -> space -> !space.personal();
+            case BULK_TRANSITION_SPACE_TYPE_PERSONAL -> InScope::personal;
+            case BULK_TRANSITION_SPACE_TYPE_SPECIFIC ->
+                    space -> ids.contains(space.id()) || keys.contains(space.key());
+            case BULK_TRANSITION_SPACE_TYPE_ALL_EXCEPT_SPECIFIC ->
+                    space -> !ids.contains(space.id()) && !keys.contains(space.key());
+            case BULK_TRANSITION_SPACE_TYPE_UNSPECIFIED, UNRECOGNIZED -> null;
+        };
+        if (selected == null) {
+            return List.of();
+        }
+        List<Owner> owners = new ArrayList<>();
+        for (InScope space : lookup.spaces()) {
+            if (selected.test(space)) {
+                owners.add(new Owner("space", space.id()));
+            }
+        }
+        return List.copyOf(owners);
     }
 
     /** The native id of the entity a pass sends for a member of a group. */
