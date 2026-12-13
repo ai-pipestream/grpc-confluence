@@ -1098,40 +1098,40 @@ jobs:
           SCOPED_TOKEN: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
         shell: bash
         run: |
+          set +e +o pipefail
           site="${CONFLUENCE_BASE_URL:-https://pipestreamai.atlassian.net/wiki}"; site="${site%/}"
           origin=$(python3 -c 'import sys,urllib.parse;u=urllib.parse.urlsplit(sys.argv[1]);print(u.scheme+"://"+u.netloc)' "$site")
           cloud_id=$(curl -sSf "$origin/_edge/tenant_info" | jq -r '.cloudId // empty')
           echo "::add-mask::$cloud_id"
-          for base in "https://api.atlassian.com/ex/confluence/$cloud_id/wiki" "$site"; do
-            [ "$base" = "$site" ] && where=site || where=gateway
-            auth=(-u "$SCOPED_EMAIL:$SCOPED_TOKEN")
-            space=$(curl -sS "${auth[@]}" -H 'Accept: application/json' "$base/api/v2/spaces?keys=CLAUDEGRPC" | jq -r '.results[0].id // empty')
-            page=$(curl -sS "${auth[@]}" -H 'Accept: application/json' -H 'Content-Type: application/json' -X POST "$base/api/v2/pages" \
-              -d "{\"spaceId\":\"$space\",\"status\":\"current\",\"title\":\"pipestream-probe-upload-$where-$GITHUB_RUN_ID\",\"body\":{\"representation\":\"storage\",\"value\":\"<p>probe</p>\"}}" | jq -r '.id // empty')
-            echo "$where: page created: $([ -n "$page" ] && echo yes || echo no)"
-            [ -n "$page" ] || continue
-            printf 'probe bytes' > "$RUNNER_TEMP/probe.txt"
-            status=$(curl -sS -o "$RUNNER_TEMP/up.json" -w '%{http_code}' "${auth[@]}" -H 'X-Atlassian-Token: no-check' -F "file=@$RUNNER_TEMP/probe.txt;filename=probe-length.txt" "$base/rest/api/content/$page/child/attachment")
-            echo "$where: upload with Content-Length: HTTP $status"
-            att=$(jq -r '.results[0].id // empty' "$RUNNER_TEMP/up.json" 2>/dev/null)
-            status=$(curl -sS -o /dev/null -w '%{http_code}' "${auth[@]}" -H 'X-Atlassian-Token: no-check' -H 'Transfer-Encoding: chunked' -F "file=@$RUNNER_TEMP/probe.txt;filename=probe-chunked.txt" "$base/rest/api/content/$page/child/attachment")
-            echo "$where: upload chunked: HTTP $status"
-            if [ -n "$att" ]; then
-              for route in "/rest/api/content/$page/child/attachment/$att/download" "/api/v2/attachments/$att"; do
-                curl -sS -o "$RUNNER_TEMP/dl.bin" -D "$RUNNER_TEMP/dl.h" "${auth[@]}" "$base$route" >/dev/null || true
-                loc=$(grep -i '^location:' "$RUNNER_TEMP/dl.h" | tr -d '\r' | sed -E 's|^[Ll]ocation: *(https?://[^/]*)?(/[^?]*)?.*|host=\1 path=\2|' | sed -E "s|$cloud_id|<cloud>|g; s|/[0-9]+|/<n>|g")
-                echo "$where: GET ${route//[0-9]/n}: $(head -1 "$RUNNER_TEMP/dl.h" | tr -d '\r') $loc"
-              done
-              link=$(curl -sS "${auth[@]}" -H 'Accept: application/json' "$base/api/v2/attachments/$att" | jq -r '._links.download // empty')
-              status=$(curl -sS -o /dev/null -w '%{http_code}' "${auth[@]}" "$base$link")
-              echo "$where: GET base + _links.download: HTTP $status"
-              status=$(curl -sS -o /dev/null -w '%{http_code}' -L "${auth[@]}" "$base/rest/api/content/$page/child/attachment/$att/download")
-              echo "$where: REST download followed to the end: HTTP $status"
-            fi
-            curl -sS -o /dev/null "${auth[@]}" -X DELETE "$base/api/v2/pages/$page"
-            status=$(curl -sS -o /dev/null -w '%{http_code}' "${auth[@]}" -X DELETE "$base/api/v2/pages/$page?purge=true")
-            echo "$where: page deleted, purge HTTP $status"
-          done
+          auth=(-u "$SCOPED_EMAIL:$SCOPED_TOKEN")
+          base="https://api.atlassian.com/ex/confluence/$cloud_id/wiki"
+          space=$(curl -sS "${auth[@]}" -H 'Accept: application/json' "$base/api/v2/spaces?keys=CLAUDEGRPC" | jq -r '.results[0].id // empty')
+          page=$(curl -sS "${auth[@]}" -H 'Accept: application/json' -H 'Content-Type: application/json' -X POST "$base/api/v2/pages" \
+            -d "{\"spaceId\":\"$space\",\"status\":\"current\",\"title\":\"pipestream-probe-upload-$GITHUB_RUN_ID\",\"body\":{\"representation\":\"storage\",\"value\":\"<p>probe</p>\"}}" | jq -r '.id // empty')
+          echo "gateway: page created: $([ -n "$page" ] && echo yes || echo no)"
+          b="----probe-boundary"
+          printf -- '--%s\r\nContent-Disposition: form-data; name="minorEdit"\r\n\r\nfalse\r\n--%s\r\nContent-Disposition: form-data; name="file"; filename="NAME"\r\nContent-Type: text/plain\r\n\r\nprobe bytes\r\n--%s--\r\n' "$b" "$b" "$b" > "$RUNNER_TEMP/body.tmpl"
+          up() { # label, extra curl args...
+            local label="$1"; shift
+            sed "s/NAME/probe-$label.txt/" "$RUNNER_TEMP/body.tmpl" > "$RUNNER_TEMP/body.bin"
+            status=$(cat "$RUNNER_TEMP/body.bin" | curl -sS -o "$RUNNER_TEMP/up.json" -w '%{http_code} over HTTP/%{http_version}' "${auth[@]}" -H 'X-Atlassian-Token: no-check' -H "Content-Type: multipart/form-data; boundary=$b" "$@" "$base/rest/api/content/$page/child/attachment")
+            echo "gateway: upload $label: $status $(jq -r '.message // empty' "$RUNNER_TEMP/up.json" 2>/dev/null | head -c 120)"
+          }
+          up h2-with-length --data-binary "@$RUNNER_TEMP/body.bin"
+          up h2-streamed-no-length --data-binary @- -H 'Content-Length:'
+          up h11-chunked --http1.1 --data-binary @- -H 'Transfer-Encoding: chunked'
+          up h11-with-length --http1.1 --data-binary "@$RUNNER_TEMP/body.bin"
+          att=$(curl -sS "${auth[@]}" -H 'Accept: application/json' "$base/rest/api/content/$page/child/attachment" | jq -r '.results[0].id // empty')
+          if [ -n "$att" ]; then
+            link=$(curl -sS "${auth[@]}" -H 'Accept: application/json' "$base/api/v2/attachments/$att" | jq -r '._links.download // empty')
+            echo "gateway: GET base + _links.download: HTTP $(curl -sS -o /dev/null -w '%{http_code}' "${auth[@]}" "$base$link")"
+            echo "gateway: REST download, no redirects: HTTP $(curl -sS -o /dev/null -w '%{http_code}' "${auth[@]}" "$base/rest/api/content/$page/child/attachment/$att/download")"
+            echo "gateway: REST download, redirect followed without credentials: HTTP $(curl -sS -o "$RUNNER_TEMP/dl.bin" -w '%{http_code}' -L "${auth[@]}" "$base/rest/api/content/$page/child/attachment/$att/download"), bytes $(wc -c < "$RUNNER_TEMP/dl.bin")"
+            echo "gateway: v2 attachment download route: HTTP $(curl -sS -o /dev/null -w '%{http_code}' "${auth[@]}" "$base/api/v2/attachments/$att/download")"
+          fi
+          [ -n "$page" ] && curl -sS -o /dev/null "${auth[@]}" -X DELETE "$base/api/v2/pages/$page"
+          [ -n "$page" ] && echo "gateway: page deleted, purge HTTP $(curl -sS -o /dev/null -w '%{http_code}' "${auth[@]}" -X DELETE "$base/api/v2/pages/$page?purge=true")"
+          exit 0
       - name: Report the account's rights (read-only)
         if: ${{ !inputs.live_non_admin_token }}
         env:
