@@ -1,0 +1,47 @@
+{
+  "scenario" : "conversions",
+  "sequence" : 13,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/contentbody/convert/async/bulk/tasks",
+    "query" : [ {
+      "name" : "ids",
+      "value" : "account-1_-806851169_1796667732480"
+    }, {
+      "name" : "ids",
+      "value" : "account-1_-806851169_1796667732491"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : [ {
+        "value" : "<p>conversion of <strong>pipestream-live-write-20261207T182003Z-7cfec426</strong></p>",
+        "webresource" : null,
+        "representation" : "export_view",
+        "embeddedContent" : [ ],
+        "content" : null,
+        "mediaToken" : null,
+        "renderTaskId" : "account-1_-806851169_1796667732480",
+        "status" : "COMPLETED"
+      }, {
+        "value" : "<p>conversion of <strong>pipestream-live-write-20261207T182003Z-7cfec426</strong></p>",
+        "webresource" : null,
+        "representation" : "view",
+        "embeddedContent" : [ ],
+        "content" : null,
+        "mediaToken" : null,
+        "renderTaskId" : "account-1_-806851169_1796667732491",
+        "status" : "COMPLETED"
+      } ]
+    }
+  }
+}

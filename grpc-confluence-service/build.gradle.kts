@@ -5,6 +5,7 @@ plugins {
 dependencies {
     implementation(project(":grpc-confluence-api"))
     implementation(libs.integration.sync.api)
+    implementation(libs.integration.api)
     implementation(libs.integration.okf)
     implementation(project(":grpc-confluence-output"))
     implementation(libs.integration.output.spi)
@@ -17,6 +18,8 @@ dependencies {
     runtimeOnly(libs.log4j.core)
 
     testImplementation(libs.integration.sync.service)
+    testImplementation(libs.integration.catalog)
+    testImplementation(libs.integration.ledger)
     testImplementation(project(":grpc-confluence-mcp"))
     testImplementation(libs.mcp.core)
     testImplementation(libs.integration.output.filesystem)

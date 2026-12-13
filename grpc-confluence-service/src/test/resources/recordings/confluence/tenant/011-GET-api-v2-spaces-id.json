@@ -1,0 +1,56 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 11,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/spaces/43483230",
+    "query" : [ {
+      "name" : "include-labels",
+      "value" : "true"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "spaceOwnerId" : "account-1",
+        "authorId" : "account-1",
+        "homepageId" : "43483465",
+        "createdAt" : "2026-12-07T18:34:00.457Z",
+        "icon" : null,
+        "labels" : {
+          "results" : [ {
+            "prefix" : "global",
+            "name" : "live-space-f43190e9-b",
+            "id" : "44236894"
+          } ],
+          "meta" : {
+            "hasMore" : false
+          },
+          "_links" : {
+            "self" : "/api/v2/spaces/43483230/labels"
+          }
+        },
+        "description" : { },
+        "status" : "current",
+        "name" : "pipestream-live-write-20261207T183232Z-f43190e9 renamed",
+        "key" : "LWF43190E9",
+        "id" : "43483230",
+        "type" : "global",
+        "_links" : {
+          "webui" : "/spaces/LWF43190E9",
+          "base" : "https://site-1.example.invalid/wiki"
+        },
+        "currentActiveAlias" : "LWF43190E9"
+      }
+    }
+  }
+}

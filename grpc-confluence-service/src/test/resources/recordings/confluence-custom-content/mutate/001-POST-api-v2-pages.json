@@ -15,8 +15,8 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-write-20261127T182316Z-aa79d29c mutate a",
-        "parentId" : "37716000",
+        "title" : "pipestream-live-write-20261207T182003Z-7cfec426 mutate a",
+        "parentId" : "43417688",
         "body" : {
           "representation" : "storage",
           "value" : "<p>mutate a</p>"
@@ -33,20 +33,19 @@
       "json" : {
         "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "37716000",
+        "parentId" : "43417688",
         "ownerId" : "account-1",
+        "createdAt" : "2026-12-07T18:21:30.093Z",
         "lastOwnerId" : null,
-        "createdAt" : "2026-11-27T18:24:31.228Z",
-        "position" : 1421,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-11-27T18:24:31.228Z",
+          "createdAt" : "2026-12-07T18:21:30.093Z",
           "ncsStepVersion" : "1"
         },
-        "id" : "37748760",
+        "position" : 1753,
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
@@ -55,12 +54,13 @@
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-write-20261127T182316Z-aa79d29c mutate a",
+        "title" : "pipestream-live-write-20261207T182003Z-7cfec426 mutate a",
+        "id" : "44335112",
         "_links" : {
-          "editui" : "/pages/resumedraft.action?draftId=37748760",
-          "webui" : "/spaces/CLAUDEGRPC/pages/37748760/pipestream-live-write-20261127T182316Z-aa79d29c+mutate+a",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/37748760",
-          "tinyui" : "/x/GABAAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/44335112",
+          "webui" : "/spaces/CLAUDEGRPC/pages/44335112/pipestream-live-write-20261207T182003Z-7cfec426+mutate+a",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/44335112",
+          "tinyui" : "/x/CICkAg",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

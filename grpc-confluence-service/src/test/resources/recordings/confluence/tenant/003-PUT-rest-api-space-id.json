@@ -1,0 +1,5875 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 3,
+  "request" : {
+    "method" : "PUT",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/space/LWF43190E9",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "name" : "pipestream-live-write-20261207T183232Z-f43190e9 renamed",
+        "description" : {
+          "plain" : {
+            "value" : "Renamed by the live write run pipestream-live-write-20261207T183232Z-f43190e9",
+            "representation" : "plain"
+          }
+        }
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "id" : 43483230,
+        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/43483230",
+        "key" : "LWF43190E9",
+        "alias" : "LWF43190E9",
+        "name" : "pipestream-live-write-20261207T183232Z-f43190e9 renamed",
+        "description" : {
+          "plain" : {
+            "value" : "Renamed by the live write run pipestream-live-write-20261207T183232Z-f43190e9",
+            "representation" : "plain",
+            "embeddedContent" : [ ]
+          },
+          "_expandable" : {
+            "view" : ""
+          }
+        },
+        "homepage" : {
+          "id" : "43483465",
+          "type" : "page",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/43483465",
+          "base64EncodedAri" : "opaque-12",
+          "status" : "current",
+          "title" : "pipestream-live-write-20261207T183232Z-f43190e9 Home",
+          "macroRenderedOutput" : { },
+          "extensions" : {
+            "position" : 788
+          },
+          "_expandable" : {
+            "container" : "/rest/api/space/LWF43190E9",
+            "metadata" : "",
+            "restrictions" : "/rest/api/content/43483465/restriction/byOperation",
+            "history" : "/rest/api/content/43483465/history",
+            "body" : "",
+            "version" : "",
+            "descendants" : "/rest/api/content/43483465/descendant",
+            "space" : "/rest/api/space/LWF43190E9",
+            "childTypes" : "",
+            "schedulePublishInfo" : "",
+            "operations" : "",
+            "schedulePublishDate" : "",
+            "children" : "/rest/api/content/43483465/child",
+            "ancestors" : "",
+            "draftVersion" : ""
+          },
+          "_links" : {
+            "self" : "https://site-1.example.invalid/wiki/rest/api/content/43483465",
+            "tinyui" : "/x/SYGXAg",
+            "editui" : "/spaces/LWF43190E9/pages/edit-v2/43483465",
+            "webui" : "/spaces/LWF43190E9/overview",
+            "edituiv2" : "/spaces/LWF43190E9/pages/edit-v2/43483465"
+          }
+        },
+        "type" : "global",
+        "permissions" : [ {
+          "id" : 43483291,
+          "operation" : {
+            "operation" : "archive",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483276,
+          "operation" : {
+            "operation" : "archive",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483285,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "archive",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483356,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "archive",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483375,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "archive",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483427,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "archive",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483457,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "archive",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483293,
+          "operation" : {
+            "operation" : "archive_space",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483265,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "archive_space",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483342,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "archive_space",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483390,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "archive_space",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483416,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "archive_space",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483464,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "archive_space",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483289,
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483275,
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483309,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483354,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483381,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483414,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483456,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483287,
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "attachment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483267,
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "attachment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483316,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "attachment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483345,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "attachment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483384,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "attachment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483411,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "attachment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483448,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "attachment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483263,
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483282,
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483268,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483350,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483383,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483419,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483455,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483269,
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483319,
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483256,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483362,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483399,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483423,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483446,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483318,
+          "operation" : {
+            "operation" : "delete_space",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483257,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete_space",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483360,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete_space",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483395,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete_space",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483422,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete_space",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483445,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete_space",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483259,
+          "operation" : {
+            "operation" : "update",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483315,
+          "operation" : {
+            "operation" : "update",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483264,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "update",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483353,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "update",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483377,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "update",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483413,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "update",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483460,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "update",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483294,
+          "operation" : {
+            "operation" : "update",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483308,
+          "operation" : {
+            "operation" : "update",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483317,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "update",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483358,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "update",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483379,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "update",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483428,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "update",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483453,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "update",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483261,
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483272,
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483286,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483368,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483382,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483432,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483440,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "create",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483306,
+          "operation" : {
+            "operation" : "export_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483288,
+          "operation" : {
+            "operation" : "export_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483301,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "export_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483346,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "export_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483396,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "export_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483424,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "export_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483438,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "export_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483297,
+          "operation" : {
+            "operation" : "export",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483284,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "export",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483367,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "export",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483392,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "export",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483431,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "export",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483441,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "export",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483274,
+          "operation" : {
+            "operation" : "manage_guest_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483298,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_guest_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483359,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_guest_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483376,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_guest_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483417,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_guest_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483443,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_guest_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483304,
+          "operation" : {
+            "operation" : "manage_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483307,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483348,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483388,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483408,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483461,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483290,
+          "operation" : {
+            "operation" : "manage_look_and_feel",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483314,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_look_and_feel",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483344,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_look_and_feel",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483389,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_look_and_feel",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483410,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_look_and_feel",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483463,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_look_and_feel",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483270,
+          "operation" : {
+            "operation" : "manage_public_links",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483281,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_public_links",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483361,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_public_links",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483385,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_public_links",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483406,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_public_links",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483452,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_public_links",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483262,
+          "operation" : {
+            "operation" : "manage_templates",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483283,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_templates",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483365,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_templates",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483391,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_templates",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483429,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_templates",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483444,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_templates",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483311,
+          "operation" : {
+            "operation" : "manage_nonlicensed_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483266,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_nonlicensed_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483357,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_nonlicensed_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483374,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_nonlicensed_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483415,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_nonlicensed_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483458,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_nonlicensed_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483300,
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "attachment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483273,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "attachment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483349,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "attachment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483387,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "attachment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483418,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "attachment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483451,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "attachment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483296,
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483271,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483363,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483398,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483407,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483450,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483280,
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483310,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483355,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483378,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483412,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483459,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "comment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483279,
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483295,
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483321,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483366,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483397,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483430,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483449,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483299,
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483277,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483364,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483394,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483409,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483447,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "page"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483320,
+          "operation" : {
+            "operation" : "restrict_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483312,
+          "operation" : {
+            "operation" : "restrict_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483258,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "restrict_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483347,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "restrict_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483386,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "restrict_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483425,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "restrict_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483462,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "restrict_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483260,
+          "operation" : {
+            "operation" : "administer",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483305,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "administer",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483351,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "administer",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483393,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "administer",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483420,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "administer",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483439,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "administer",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483292,
+          "operation" : {
+            "operation" : "manage_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483313,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483343,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483400,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483426,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483442,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483302,
+          "operation" : {
+            "operation" : "read",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483278,
+          "operation" : {
+            "operation" : "read",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483303,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-1",
+                "accountType" : "atlassian",
+                "email" : "user-1@example.invalid",
+                "publicName" : "User 1",
+                "timeZone" : "America/New_York",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-1.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 1",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "locale" : "en_US",
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "read",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483352,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "read",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483380,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-3",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 3",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-3.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 3",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "read",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483421,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-4",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-4.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-4"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "read",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 43483454,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-5",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 4",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-5.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 4",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-5"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "read",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        } ],
+        "status" : "current",
+        "_expandable" : {
+          "settings" : "/rest/api/space/LWF43190E9/settings",
+          "metadata" : "",
+          "operations" : "",
+          "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LWF43190E9",
+          "identifiers" : "",
+          "roles" : "",
+          "icon" : "",
+          "typeSettings" : "",
+          "theme" : "/rest/api/space/LWF43190E9/theme",
+          "history" : ""
+        },
+        "_links" : {
+          "context" : "/wiki",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/space/LWF43190E9",
+          "collection" : "/rest/api/space",
+          "webui" : "/spaces/LWF43190E9",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

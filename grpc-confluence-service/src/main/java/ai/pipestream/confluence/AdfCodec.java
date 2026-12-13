@@ -6,10 +6,10 @@ import ai.pipestream.confluence.v1.AdfMarkType;
 import ai.pipestream.confluence.v1.AdfNode;
 import ai.pipestream.confluence.v1.AdfNodeType;
 import ai.pipestream.confluence.v1.PropertyValue;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 import com.google.protobuf.Descriptors.Descriptor;
 import com.google.protobuf.Descriptors.EnumDescriptor;
 import com.google.protobuf.Descriptors.EnumValueDescriptor;
@@ -82,7 +82,7 @@ final class AdfCodec {
         if (node.getType() == AdfNodeType.ADF_NODE_TYPE_TEXT) {
             json.put("text", node.getText());
         } else if (!node.getText().isEmpty()) {
-            throw new AdfException("only a text node carries text, not " + json.get("type").asText());
+            throw new AdfException("only a text node carries text, not " + json.get("type").asString());
         }
         FieldDescriptor attrs = node.getOneofFieldDescriptor(NODE_ATTRS);
         if (attrs != null) {
@@ -141,7 +141,7 @@ final class AdfCodec {
 
     private static JsonNode valueToJson(FieldDescriptor field, Object value) {
         return switch (field.getJavaType()) {
-            case STRING -> NODES.textNode((String) value);
+            case STRING -> NODES.stringNode((String) value);
             case BOOLEAN -> NODES.booleanNode((Boolean) value);
             case INT -> NODES.numberNode((Integer) value);
             case DOUBLE -> {
@@ -152,7 +152,7 @@ final class AdfCodec {
                 yield number == Math.rint(number) && Math.abs(number) < 1e15
                         ? NODES.numberNode((long) number) : NODES.numberNode(number);
             }
-            case ENUM -> NODES.textNode(enumName(field.getEnumType(),
+            case ENUM -> NODES.stringNode(enumName(field.getEnumType(),
                     ((EnumValueDescriptor) value).getNumber(), field.getName()));
             case MESSAGE -> value instanceof PropertyValue property
                     ? PropertyJson.toJson(property, field.getName())
@@ -171,7 +171,7 @@ final class AdfCodec {
      * @throws AdfException when the JSON has a node, mark or attribute the model lacks
      */
     static AdfDocument fromJson(JsonNode doc) {
-        if (!doc.isObject() || !"doc".equals(doc.path("type").asText())) {
+        if (!doc.isObject() || !"doc".equals(doc.path("type").asString())) {
             throw new AdfException("an ADF document is an object of type doc");
         }
         AdfDocument.Builder document = AdfDocument.newBuilder()
@@ -184,14 +184,14 @@ final class AdfCodec {
 
     private static AdfNode nodeFromJson(JsonNode json) {
         AdfNode.Builder node = AdfNode.newBuilder();
-        EnumValueDescriptor type = enumValue(AdfNodeType.getDescriptor(), json.path("type").asText());
+        EnumValueDescriptor type = enumValue(AdfNodeType.getDescriptor(), json.path("type").asString());
         node.setTypeValue(type.getNumber());
         for (Map.Entry<String, JsonNode> member : json.properties()) {
             JsonNode value = member.getValue();
             switch (member.getKey()) {
                 case "type" -> {
                 }
-                case "text" -> node.setText(value.asText());
+                case "text" -> node.setText(value.asString());
                 case "content" -> value.forEach(child -> node.addContent(nodeFromJson(child)));
                 case "marks" -> value.forEach(mark -> node.addMarks(markFromJson(mark)));
                 case "attrs" -> setAttrs(node, type, value);
@@ -204,7 +204,7 @@ final class AdfCodec {
 
     private static AdfMark markFromJson(JsonNode json) {
         AdfMark.Builder mark = AdfMark.newBuilder();
-        EnumValueDescriptor type = enumValue(AdfMarkType.getDescriptor(), json.path("type").asText());
+        EnumValueDescriptor type = enumValue(AdfMarkType.getDescriptor(), json.path("type").asString());
         mark.setTypeValue(type.getNumber());
         for (Map.Entry<String, JsonNode> member : json.properties()) {
             switch (member.getKey()) {
@@ -262,8 +262,8 @@ final class AdfCodec {
         String name = field.getName();
         switch (field.getJavaType()) {
             case STRING:
-                if (value.isTextual()) {
-                    return value.textValue();
+                if (value.isString()) {
+                    return value.stringValue();
                 }
                 break;
             case BOOLEAN:
@@ -283,8 +283,8 @@ final class AdfCodec {
                 }
                 break;
             case ENUM:
-                if (value.isTextual()) {
-                    return enumValue(field.getEnumType(), value.textValue());
+                if (value.isString()) {
+                    return enumValue(field.getEnumType(), value.stringValue());
                 }
                 break;
             case MESSAGE:

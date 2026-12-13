@@ -1,0 +1,26 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 56,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/audit/retention",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "number" : 1,
+        "units" : "YEARS"
+      }
+    }
+  }
+}

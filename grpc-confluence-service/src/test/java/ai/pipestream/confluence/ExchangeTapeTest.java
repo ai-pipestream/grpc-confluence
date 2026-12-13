@@ -1,7 +1,7 @@
 package ai.pipestream.confluence;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
 import io.grpc.inprocess.InProcessChannelBuilder;
@@ -72,7 +72,7 @@ class ExchangeTapeTest {
         JsonNode page = client.post("/api/v2/pages", RecordedExchange.JSON.readTree(
                 "{\"title\":\"hello\",\"exact\":1.50}"));
         seen.add(page.toString());
-        String author = page.path("authorId").asText();
+        String author = page.path("authorId").asString();
         seen.add(client.get("/api/v2/users/" + author, Map.of("b", "2", "a", author)).toString());
         assertThatThrownBy(() -> client.get("/api/v2/pages/404"))
                 .isInstanceOf(ConfluenceClient.ConfluenceApiException.class);
@@ -142,19 +142,19 @@ class ExchangeTapeTest {
         }
 
         ReplayTape replay = new ReplayTape(recordings);
-        ConfluenceClient client = new ConfluenceClient(replay.run().path("baseUrl").asText(),
+        ConfluenceClient client = new ConfluenceClient(replay.run().path("baseUrl").asString(),
                 "replay@example.invalid", "replay", Duration.ZERO, replay);
         List<String> replayed = calls(client, replay);
         replay.finish();
         assertThat(replay.violations()).isEmpty();
         assertThat(replayed).hasSameSizeAs(live);
         JsonNode page = RecordedExchange.JSON.readTree(replayed.get(0));
-        assertThat(page.path("authorId").asText()).isEqualTo("account-1");
+        assertThat(page.path("authorId").asString()).isEqualTo("account-1");
         assertThat(page.path("exact").toString()).isEqualTo("1.50");
-        assertThat(page.path("_links").path("base").asText()).isEqualTo("https://site-2.example.invalid/wiki");
+        assertThat(page.path("_links").path("base").asString()).isEqualTo("https://site-2.example.invalid/wiki");
         JsonNode user = RecordedExchange.JSON.readTree(replayed.get(1));
-        assertThat(user.path("displayName").asText()).isEqualTo("User 1");
-        assertThat(user.path("bio").asText()).isEqualTo("User 1 wrote this");
+        assertThat(user.path("displayName").asString()).isEqualTo("User 1");
+        assertThat(user.path("bio").asString()).isEqualTo("User 1 wrote this");
         assertThat(replayed.get(3)).isEqualTo(live.get(3));
         assertThat(replayed.get(4)).isEqualTo(new String(FILE, StandardCharsets.UTF_8));
         assertThat(replayed.subList(5, 7)).isEqualTo(live.subList(5, 7));
@@ -172,7 +172,7 @@ class ExchangeTapeTest {
         recording.finish(run(fake.baseUrl()));
 
         ReplayTape replay = new ReplayTape(recordings);
-        ConfluenceClient client = new ConfluenceClient(replay.run().path("baseUrl").asText(),
+        ConfluenceClient client = new ConfluenceClient(replay.run().path("baseUrl").asString(),
                 "replay@example.invalid", "replay", Duration.ZERO, replay);
         replay.scenario("pages");
         assertThatThrownBy(() -> client.post("/api/v2/pages",
@@ -204,8 +204,8 @@ class ExchangeTapeTest {
 
         ReplayTape replay = new ReplayTape(recordings);
         JsonNode run = replay.run();
-        assertThat(run.path("inviteEmail").asText()).endsWith("@example.invalid");
-        List<WriteScenarios.Row> replayed = runScenarios(run.path("baseUrl").asText(), replay,
+        assertThat(run.path("inviteEmail").asString()).endsWith("@example.invalid");
+        List<WriteScenarios.Row> replayed = runScenarios(run.path("baseUrl").asString(), replay,
                 ConfluenceWriteReplayTest.backend(replay, run), false);
         assertThat(replay.violations()).isEmpty();
         assertThat(replayed).extracting(WriteScenarios.Row::rpc, WriteScenarios.Row::label,
@@ -295,10 +295,10 @@ class ExchangeTapeTest {
 
         ReplayTape replay = new ReplayTape(recordings);
         JsonNode run = replay.run();
-        assertThat(run.path("forgeAppUrl").asText())
+        assertThat(run.path("forgeAppUrl").asString())
                 .isEqualTo("http://forge-app.example.invalid/x1/forge-trigger");
-        List<WriteScenarios.Row> replayed = runAppProperties(run.path("baseUrl").asText(), replay,
-                ConfluenceWriteReplayTest.backend(replay, run), run.path("forgeAppUrl").asText(), "replay");
+        List<WriteScenarios.Row> replayed = runAppProperties(run.path("baseUrl").asString(), replay,
+                ConfluenceWriteReplayTest.backend(replay, run), run.path("forgeAppUrl").asString(), "replay");
         assertThat(replay.violations()).isEmpty();
         assertThat(replayed).extracting(WriteScenarios.Row::rpc, WriteScenarios.Row::label,
                 WriteScenarios.Row::outcome).isEqualTo(live.stream().map(row ->
@@ -307,11 +307,11 @@ class ExchangeTapeTest {
 
     /** Answers one forwarded app property call the way Confluence does. */
     private static void appProperties(Map<String, JsonNode> stored, JsonNode call, ObjectNode answer) {
-        String path = call.path("path").asText();
+        String path = call.path("path").asString();
         String route = path.contains("?") ? path.substring(0, path.indexOf('?')) : path;
         String root = "/wiki/api/v2/app/properties";
         String key = route.length() > root.length() ? route.substring(root.length() + 1) : null;
-        switch (call.path("method").asText()) {
+        switch (call.path("method").asString()) {
             case "PUT" -> {
                 answer.put("status", stored.put(key, call.path("body")) == null ? 201 : 200);
                 answer.putObject("body").put("key", key).set("value", call.path("body"));
@@ -320,7 +320,7 @@ class ExchangeTapeTest {
             default -> {
                 if (key == null) {
                     answer.put("status", 200);
-                    com.fasterxml.jackson.databind.node.ArrayNode results =
+                    tools.jackson.databind.node.ArrayNode results =
                             answer.putObject("body").putArray("results");
                     stored.forEach((name, value) -> results.addObject().put("key", name).set("value", value));
                 } else if (stored.containsKey(key)) {

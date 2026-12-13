@@ -2,7 +2,19 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.sync.v1.AclCompleteness;
 import ai.pipestream.confluence.v1.*;
+import ai.pipestream.integration.v1.CustomAction;
+import ai.pipestream.integration.v1.DescribeRequest;
+import ai.pipestream.integration.v1.Entity;
+import ai.pipestream.integration.v1.EntityKind;
+import ai.pipestream.integration.v1.EntityRef;
+import ai.pipestream.integration.v1.ExtractRequest;
+import ai.pipestream.integration.v1.FetchCompleted;
+import ai.pipestream.integration.v1.FetchFrame;
+import ai.pipestream.integration.v1.FetchRequest;
+import ai.pipestream.integration.v1.FetchResponse;
+import ai.pipestream.integration.v1.ScopeCompleted;
 import com.google.protobuf.Message;
+import io.grpc.ClientInterceptors;
 import io.grpc.Context;
 import io.grpc.ManagedChannel;
 import io.grpc.MethodDescriptor;
@@ -22,6 +34,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -74,6 +87,8 @@ class ConfluenceLiveCoverageIT {
     private static final int SYNC_MESSAGE_CAP = 5000;
     private static final long SYNC_DEADLINE_MINUTES = 10;
     private static final long CALL_DEADLINE_SECONDS = 90;
+    /** REST page size of the per-rpc calls and of the connection that makes them again as actions. */
+    private static final int PROBE_PAGE_SIZE = 25;
 
     /** Served upstream to app (Connect/Forge) credentials only. */
     private static final Set<String> APP_CREDENTIAL_RPCS = Set.of(
@@ -144,6 +159,55 @@ class ConfluenceLiveCoverageIT {
             Map.entry("ListGroups", "v1 GET /rest/api/group"),
             Map.entry("SearchContent", "v1 GET /rest/api/search"),
             Map.entry("SearchUsers", "v1 GET /rest/api/search/user"),
+            Map.entry("GetContentState", "v1 GET /rest/api/content/{id}/state"),
+            Map.entry("GetAvailableContentStates", "v1 GET /rest/api/content/{id}/state/available"),
+            Map.entry("ListCustomContentStates", "v1 GET /rest/api/content-states"),
+            Map.entry("ListSpaceContentStates", "v1 GET /rest/api/space/{spaceKey}/state"),
+            Map.entry("GetContentStateSettings", "v1 GET /rest/api/space/{spaceKey}/state/settings"),
+            Map.entry("ListContentWithState", "v1 GET /rest/api/space/{spaceKey}/state/content"),
+            Map.entry("GetSpaceSettings", "v1 GET /rest/api/space/{spaceKey}/settings"),
+            Map.entry("SearchGroups", "v1 GET /rest/api/group/picker"),
+            Map.entry("ListLongRunningTasks", "v1 GET /rest/api/longtask"),
+            Map.entry("GetAnonymousUser", "v1 GET /rest/api/user/anonymous"),
+            Map.entry("ListAuditRecords", "v1 GET /rest/api/audit"),
+            Map.entry("ListRecentAuditRecords", "v1 GET /rest/api/audit/since"),
+            Map.entry("ExportAuditRecords", "v1 GET /rest/api/audit/export"),
+            Map.entry("GetAuditRetentionPeriod", "v1 GET /rest/api/audit/retention"),
+            Map.entry("ListThemes", "v1 GET /rest/api/settings/theme"),
+            Map.entry("GetGlobalTheme", "v1 GET /rest/api/settings/theme/selected"),
+            Map.entry("GetTheme", "v1 GET /rest/api/settings/theme/{themeKey}"),
+            Map.entry("GetSpaceTheme", "v1 GET /rest/api/space/{spaceKey}/theme"),
+            Map.entry("GetLookAndFeelSettings", "v1 GET /rest/api/settings/lookandfeel"),
+            Map.entry("GetSystemInfo", "v1 GET /rest/api/settings/systemInfo"),
+            Map.entry("StartBodyConversion", "v1 POST /rest/api/contentbody/convert/async/{to}"),
+            Map.entry("GetBodyConversion", "v1 GET /rest/api/contentbody/convert/async/{id}"),
+            Map.entry("StartBodyConversions",
+                    "v1 POST /rest/api/contentbody/convert/async/bulk/tasks"),
+            Map.entry("BatchGetBodyConversions",
+                    "v1 GET /rest/api/contentbody/convert/async/bulk/tasks"),
+            Map.entry("GetMacroBody",
+                    "v1 GET /rest/api/content/{id}/history/{version}/macro/id/{macroId}"),
+            Map.entry("ConvertMacroBody",
+                    "v1 GET /rest/api/content/{id}/history/{version}/macro/id/{macroId}/convert/{to}"),
+            Map.entry("StartMacroBodyConversion",
+                    "v1 GET /rest/api/content/{id}/history/{version}/macro/id/{macroId}/convert/async/{to}"),
+            Map.entry("GetContentViews", "v1 GET /rest/api/analytics/content/{contentId}/views"),
+            Map.entry("GetContentViewers", "v1 GET /rest/api/analytics/content/{contentId}/viewers"),
+            Map.entry("GetWatchStatus", "v1 GET /rest/api/user/watch/{content|label|space}/{id}"),
+            Map.entry("ListContentWatches", "v1 GET /rest/api/content/{id}/notification/child-created"),
+            Map.entry("ListSpaceWatches", "v1 GET /rest/api/space/{spaceKey}/watch, "
+                    + "/rest/api/content/{id}/notification/created"),
+            Map.entry("ListContentTemplates", "v1 GET /rest/api/template/page"),
+            Map.entry("ListBlueprintTemplates", "v1 GET /rest/api/template/blueprint"),
+            Map.entry("GetContentTemplate", "v1 GET /rest/api/template/{contentTemplateId}"),
+            Map.entry("ListRelationTargets", "v1 GET /rest/api/relation/{relationName}/from/"
+                    + "{sourceType}/{sourceKey}/to/{targetType}"),
+            Map.entry("ListRelationSources", "v1 GET /rest/api/relation/{relationName}/to/"
+                    + "{targetType}/{targetKey}/from/{sourceType}"),
+            Map.entry("GetRelation", "v1 GET /rest/api/relation/{relationName}/from/{sourceType}/"
+                    + "{sourceKey}/to/{targetType}/{targetKey}"),
+            Map.entry("ListUserPropertyKeys", "v1 GET /rest/api/user/{userId}/property"),
+            Map.entry("GetUserProperty", "v1 GET /rest/api/user/{userId}/property/{key}"),
             Map.entry("ListGroupMembers", "v1 GET /rest/api/group/{groupId}/membersByGroupId"),
             Map.entry("ListUserGroups", "v1 GET /rest/api/user/memberof"),
             Map.entry("ListContentPermissions", "GET /{type}/{id}/permissions"),
@@ -160,6 +224,8 @@ class ConfluenceLiveCoverageIT {
             Map.entry("GetAdminKey", "GET /admin-key"),
             Map.entry("ResolveContentTypes", "POST /content/convert-ids-to-types"),
             Map.entry("Sync", "crawl of one space"),
+            Map.entry("Extract", "crawl of one space"),
+            Map.entry("Fetch", "one entity by id"),
             Map.entry("ProbeConnection", "GET /spaces"));
 
     private record Row(String rpc, String label, String outcome, String detail, boolean failure) {
@@ -168,6 +234,9 @@ class ConfluenceLiveCoverageIT {
     private final List<Row> rows = new ArrayList<>();
     private final Map<String, String> discovered = new LinkedHashMap<>();
     private final List<String> syncLines = new ArrayList<>();
+    private final List<String> extractLines = new ArrayList<>();
+    private final List<String> fetchLines = new ArrayList<>();
+    private String baseUrl;
     private ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub;
     private ConfluenceServiceGrpc.ConfluenceServiceBlockingStub syncStub;
     private String email;
@@ -213,12 +282,13 @@ class ConfluenceLiveCoverageIT {
      */
     List<String> run(String baseUrl, String email, String token, List<String> spaceKeys, Path out)
             throws Exception {
+        this.baseUrl = baseUrl;
         this.email = email;
         this.token = token;
         // Small REST pages for the per-rpc probes; the crawl gets the default.
         ConfluenceConnectorConfig probeConfig = ConfluenceConnectorConfig.builder()
                 .baseUrl(baseUrl).apiBaseUrl(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL))
-                .email(email).apiToken(token).pageSize(25).build();
+                .email(email).apiToken(token).pageSize(PROBE_PAGE_SIZE).build();
         ConfluenceConnectorConfig syncConfig = ConfluenceConnectorConfig.builder()
                 .baseUrl(baseUrl).apiBaseUrl(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL))
                 .email(email).apiToken(token).build();
@@ -237,9 +307,11 @@ class ConfluenceLiveCoverageIT {
         ManagedChannel syncChannel = InProcessChannelBuilder.forName(syncName).build();
         Instant started = Instant.now();
         try {
-            stub = ConfluenceServiceGrpc.newBlockingStub(probeChannel);
+            ActionShadow shadow = new ActionShadow();
+            stub = ConfluenceServiceGrpc.newBlockingStub(ClientInterceptors.intercept(probeChannel, shadow));
             syncStub = ConfluenceServiceGrpc.newBlockingStub(syncChannel);
             exercise(spaceKeys);
+            actions(shadow);
         } finally {
             probeChannel.shutdownNow();
             syncChannel.shutdownNow();
@@ -605,6 +677,54 @@ class ConfluenceLiveCoverageIT {
                 s -> s.searchUsers(SearchUsersRequest.newBuilder().setCql("type = user")
                         .setPageSize(2).setMaxResults(LIST_CAP).build()),
                 list -> list.size() + " messages");
+        unary("GetContentState", "GetContentState",
+                s -> s.getContentState(GetContentStateRequest.newBuilder().setContentId(pageId).build()),
+                r -> r.getAssignment().hasState() ? "state " + r.getAssignment().getState().getId()
+                        : "no state");
+        unary("GetAvailableContentStates", "GetAvailableContentStates",
+                s -> s.getAvailableContentStates(GetAvailableContentStatesRequest.newBuilder()
+                        .setContentId(pageId).build()),
+                r -> r.getSpaceContentStatesCount() + " space state(s), "
+                        + r.getCustomContentStatesCount() + " custom state(s)");
+        stream("ListCustomContentStates", "ListCustomContentStates", LIST_CAP,
+                s -> s.listCustomContentStates(ListCustomContentStatesRequest.getDefaultInstance()),
+                list -> "");
+        List<ListSpaceContentStatesResponse> spaceStates = stream("ListSpaceContentStates",
+                "ListSpaceContentStates", LIST_CAP,
+                s -> s.listSpaceContentStates(ListSpaceContentStatesRequest.newBuilder()
+                        .setSpaceKey(spaceKey).build()),
+                list -> join(list, r -> String.valueOf(r.getState().getId())));
+        unary("GetContentStateSettings", "GetContentStateSettings",
+                s -> s.getContentStateSettings(GetContentStateSettingsRequest.newBuilder()
+                        .setSpaceKey(spaceKey).build()),
+                r -> "states allowed: " + r.getSettings().getContentStatesAllowed());
+        if (spaceStates == null || spaceStates.isEmpty()) {
+            skip("ListContentWithState", "the space suggests no content state");
+        } else {
+            long stateId = spaceStates.get(0).getState().getId();
+            stream("ListContentWithState", "ListContentWithState [first space state]", LIST_CAP,
+                    s -> s.listContentWithState(ListContentWithStateRequest.newBuilder()
+                            .setSpaceKey(spaceKey).setStateId(stateId).setPageSize(2)
+                            .setMaxResults(LIST_CAP).build()),
+                    list -> join(list, r -> r.getContent().getId()));
+        }
+        unary("GetSpaceSettings", "GetSpaceSettings",
+                s -> s.getSpaceSettings(GetSpaceSettingsRequest.newBuilder().setSpaceKey(spaceKey).build()),
+                r -> "route override: " + r.getSettings().getRouteOverrideEnabled());
+        stream("SearchGroups", "SearchGroups [query \"a\", with the total]", LIST_CAP,
+                s -> s.searchGroups(SearchGroupsRequest.newBuilder().setQuery("a").setPageSize(2)
+                        .setMaxResults(LIST_CAP).setReturnTotalSize(true).build()),
+                list -> list.size() + " messages");
+        stream("ListLongRunningTasks", "ListLongRunningTasks", LIST_CAP,
+                s -> s.listLongRunningTasks(ListLongRunningTasksRequest.newBuilder().setPageSize(2)
+                        .setMaxResults(LIST_CAP).build()),
+                list -> "");
+        unary("GetAnonymousUser", "GetAnonymousUser",
+                s -> s.getAnonymousUser(GetAnonymousUserRequest.newBuilder()
+                        .setIncludeOperations(true).build()),
+                r -> r.getUser().getType() + ", " + r.getUser().getOperationsCount() + " operation(s)");
+        watchesTemplatesRelations(spaceKey, pageId, accountId);
+        siteSettingsAndConversions(spaceKey, pageId);
         List<ListSpaceRolesResponse> roles = stream("ListSpaceRoles", "ListSpaceRoles", LIST_CAP,
                 s -> s.listSpaceRoles(ListSpaceRolesRequest.getDefaultInstance()),
                 list -> join(list, r -> r.getRole().getName()));
@@ -667,6 +787,9 @@ class ConfluenceLiveCoverageIT {
 
         // --------------------------------------------------------- sync --
         sync(syncSpace);
+
+        // ------------------------------------------------------ extract --
+        extract(syncSpace);
     }
 
     /** Pages + blog posts of a space, each counted up to 25 (one REST page). */
@@ -1038,6 +1161,305 @@ class ConfluenceLiveCoverageIT {
         }
     }
 
+    /**
+     * Three Extract passes over one space through the connector platform:
+     * its catalog registers the connector and resolves the connection, and
+     * its ledger records each pass. The first pass is full, with security:
+     * every entity must be of the kind and payload type Describe declares,
+     * carry its scope, and name only controls the pass sent. The second,
+     * full again, must write no row and delete none. The third starts from
+     * the first pass's cursors and must list no kind in full.
+     */
+    private void extract(Space space) {
+        String full = "ConnectorService.Extract [full pass of one space with security, into the ledger]";
+        String again = "ConnectorService.Extract [second full pass writes and deletes no row]";
+        String since = "ConnectorService.Extract [pass from the first pass's cursors]";
+        String running = full;
+        try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
+                PlatformStack platform = PlatformStack.start(service)) {
+            String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setEmail(email).addSpaceKeys(space.getKey()).build(), token).getConnectionId();
+            PassRecorder recorder = new PassRecorder(platform.ledgerWrite());
+            ExtractRequest request = ExtractRequest.newBuilder()
+                    .setConnection(platform.context(connectionId)).setIncludeSecurity(true).build();
+            Map<String, EntityKind> kinds = new TreeMap<>();
+            platform.connector().describe(DescribeRequest.getDefaultInstance()).getConnector().getKindsList()
+                    .forEach(kind -> kinds.put(kind.getKind(), kind));
+
+            PassRecorder.Pass first = recorder.record(connectionId, platform.connector()
+                    .withDeadlineAfter(SYNC_DEADLINE_MINUTES, TimeUnit.MINUTES).extract(request));
+            List<String> problems = new ArrayList<>();
+            Set<EntityRef> sent = new HashSet<>();
+            Map<String, Long> counts = new TreeMap<>();
+            Map<String, Long> access = new TreeMap<>();
+            for (Entity entity : first.entities()) {
+                EntityKind kind = kinds.get(entity.getRef().getKind());
+                counts.merge(entity.getRef().getKind(), 1L, Long::sum);
+                if (!sent.add(entity.getRef())) {
+                    problems.add("DUPLICATE_REFS");
+                }
+                if (kind == null || !entity.getPayload().getTypeUrl().endsWith("/" + kind.getPayloadType())) {
+                    problems.add("UNDECLARED_PAYLOAD");
+                } else if (kind.getScoped() != entity.hasScope()) {
+                    problems.add("SCOPE");
+                }
+                if (!entity.hasObservedAt() || entity.getRevisionId().isEmpty()) {
+                    problems.add("ENVELOPE");
+                }
+                if (entity.hasAccess()) {
+                    access.merge(entity.getRef().getKind() + " " + entity.getAccess().getCompleteness().name()
+                            .replace("ACL_COMPLETENESS_", ""), 1L, Long::sum);
+                }
+            }
+            for (Entity entity : first.entities()) {
+                if (!sent.containsAll(entity.getAccess().getControlsList())) {
+                    problems.add("UNRESOLVED_CONTROLS");
+                }
+            }
+            List<ScopeCompleted> spaceMarkers = first.scopes().stream().filter(ScopeCompleted::hasScope).toList();
+            if (first.completed() == null || !first.completed().getFull()
+                    || first.completed().getCursorsCount() != 1) {
+                problems.add("PASS_MARKER");
+            }
+            if (spaceMarkers.size() != 1 || !spaceMarkers.getFirst().getEnumeratedKindsList().contains("page")
+                    || first.scopes().size() != 2 || first.scopes().getLast().hasScope()) {
+                problems.add("SCOPE_MARKERS");
+            }
+            if (first.written() != first.entities().size() || !first.deleted().isEmpty()) {
+                problems.add("LEDGER");
+            }
+            row("Extract", full, problems, first.entities().size() + " entities, all written");
+            extractLines.add("Space: " + space.getKey() + ". First pass, entities by kind:");
+            counts.forEach((kind, n) -> extractLines.add("- " + kind + ": " + n));
+            extractLines.add("");
+            extractLines.add("Kinds listed in full: " + spaceMarkers.stream()
+                    .flatMap(marker -> marker.getEnumeratedKindsList().stream()).sorted().toList());
+            extractLines.add("");
+            extractLines.add("Entity.access by kind and completeness:");
+            access.forEach((key, n) -> extractLines.add("- " + key + ": " + n));
+
+            running = again;
+            PassRecorder.Pass second = recorder.record(connectionId, platform.connector()
+                    .withDeadlineAfter(SYNC_DEADLINE_MINUTES, TimeUnit.MINUTES).extract(request));
+            row("Extract", again, ledgerProblems(second), second.replayed() + " replays, "
+                    + second.written() + " written, " + second.deleted().size() + " deleted");
+
+            running = since;
+            PassRecorder.Pass third = recorder.record(connectionId, platform.connector()
+                    .withDeadlineAfter(SYNC_DEADLINE_MINUTES, TimeUnit.MINUTES)
+                    .extract(request.toBuilder().addAllSince(first.completed().getCursorsList()).build()));
+            List<String> thirdProblems = ledgerProblems(third);
+            if (third.completed() == null || third.completed().getFull()
+                    || third.completed().getCursorsCount() != 1) {
+                thirdProblems.add("PASS_MARKER");
+            }
+            if (third.scopes().stream().filter(ScopeCompleted::hasScope)
+                    .anyMatch(marker -> marker.getEnumeratedKindsCount() > 0)) {
+                thirdProblems.add("SCOPE_MARKERS");
+            }
+            row("Extract", since, thirdProblems, third.entities().size() + " entities, " + third.replayed()
+                    + " replays, " + third.written() + " written");
+            extractLines.add("");
+            extractLines.add("Second full pass: " + second.replayed() + " replays, " + second.written()
+                    + " written, " + second.deleted().size() + " deleted.");
+            extractLines.add("Pass from the cursors: " + third.entities().size() + " entities, "
+                    + third.replayed() + " replays, " + third.written() + " written.");
+            // What the ledger holds of each entity is what the last pass to send it sent.
+            Map<EntityRef, Entity> latest = new LinkedHashMap<>();
+            for (PassRecorder.Pass pass : List.of(first, second, third)) {
+                pass.entities().forEach(entity -> latest.put(entity.getRef(), entity));
+            }
+            fetch(platform, recorder, connectionId, latest.values());
+        } catch (Throwable t) {
+            error("Extract", running, t);
+        }
+    }
+
+    /**
+     * Fetch of one entity of each kind the passes sent and Fetch reads by
+     * id, with security: the envelope must be the one a pass last sent (the
+     * same fingerprint and access), so the ledger takes it as a replay. Then the
+     * bytes of the smallest attachment: as many as its envelope declares,
+     * with the digest of the chunks, and refused under a lower ceiling.
+     */
+    private void fetch(PlatformStack platform, PassRecorder recorder, String connectionId,
+            java.util.Collection<Entity> passed) {
+        Map<String, Entity> picked = new LinkedHashMap<>();
+        for (String kind : List.of("space", "page", "blog_post", "footer comment", "inline comment",
+                "attachment", "whiteboard", "database", "folder", "smart_link")) {
+            picked.put(kind, null);
+        }
+        for (Entity entity : passed) {
+            String kind = entity.getRef().getKind();
+            if (kind.equals("comment")) {
+                kind = commentLabel(entity);
+            }
+            if (!picked.containsKey(kind)) {
+                continue;
+            }
+            Entity held = picked.get(kind);
+            // The smallest attachment that has bytes: the content step downloads it.
+            boolean smaller = kind.equals("attachment") && held != null && entity.getContent().getSizeBytes() > 0
+                    && (held.getContent().getSizeBytes() == 0
+                            || entity.getContent().getSizeBytes() < held.getContent().getSizeBytes());
+            if (held == null || smaller) {
+                picked.put(kind, entity);
+            }
+        }
+        var connector = platform.connector().withDeadlineAfter(SYNC_DEADLINE_MINUTES, TimeUnit.MINUTES);
+        fetchLines.add("One entity of each kind, by id, against what the passes sent:");
+        picked.forEach((kind, sent) -> {
+            String label = "ConnectorService.Fetch [" + kind + " by id is the envelope the pass sent]";
+            if (sent == null) {
+                skip("Fetch", label, "the pass sent no " + kind);
+                fetchLines.add("- " + kind + ": none in the space");
+                return;
+            }
+            try {
+                List<String> problems = FetchCheck.problems(platform, recorder, sent, SYNC_DEADLINE_MINUTES);
+                row("Fetch", label, problems, "a replay in the ledger");
+                fetchLines.add("- " + kind + ": " + (problems.isEmpty() ? "the same envelope, a replay" : problems));
+            } catch (Throwable t) {
+                failed("Fetch", label, t);
+            }
+        });
+
+        String bytes = "ConnectorService.Fetch [attachment bytes with their size and digest]";
+        String ceiling = "ConnectorService.Fetch [attachment above max_bytes is refused as CONTENT_TOO_LARGE]";
+        Entity attachment = picked.get("attachment");
+        if (attachment == null || attachment.getContent().getSizeBytes() == 0) {
+            skip("Fetch", bytes, "the pass sent no attachment with bytes");
+            skip("Fetch", ceiling, "the pass sent no attachment with bytes");
+            return;
+        }
+        FetchRequest content = FetchRequest.newBuilder().setConnection(platform.context(connectionId))
+                .setRef(attachment.getRef()).setIncludeContent(true).build();
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            long read = 0;
+            FetchCompleted completed = null;
+            Iterator<FetchResponse> frames = connector.fetch(content);
+            while (frames.hasNext()) {
+                FetchFrame frame = frames.next().getFrame();
+                if (frame.hasContentChunk()) {
+                    read += frame.getContentChunk().size();
+                    digest.update(frame.getContentChunk().asReadOnlyByteBuffer());
+                } else if (frame.hasCompleted()) {
+                    completed = frame.getCompleted();
+                }
+            }
+            List<String> problems = new ArrayList<>();
+            if (completed == null || completed.getContentBytes() != read) {
+                problems.add("COUNT");
+            } else if (!completed.getSha256().equals(java.util.HexFormat.of().formatHex(digest.digest()))) {
+                problems.add("DIGEST");
+            }
+            if (read != attachment.getContent().getSizeBytes()) {
+                problems.add("SIZE");
+            }
+            row("Fetch", bytes, problems, read + " bytes");
+            fetchLines.add("");
+            fetchLines.add("Attachment bytes: " + read + " streamed, " + attachment.getContent().getSizeBytes()
+                    + " declared.");
+        } catch (Throwable t) {
+            failed("Fetch", bytes, t);
+        }
+        try {
+            connector.fetch(content.toBuilder().setMaxBytes(attachment.getContent().getSizeBytes() - 1).build())
+                    .forEachRemaining(frame -> {
+                    });
+            row("Fetch", ceiling, List.of("NOT_REFUSED"), "");
+        } catch (StatusRuntimeException e) {
+            List<String> problems = new ArrayList<>();
+            if (e.getStatus().getCode() != Status.Code.FAILED_PRECONDITION) {
+                problems.add(e.getStatus().getCode().name());
+            }
+            try {
+                if (!ConnectorErrorsTest.reasons(e).equals(List.of("CONTENT_TOO_LARGE"))) {
+                    problems.add("REASON");
+                }
+            } catch (Exception unreadable) {
+                problems.add("REASON");
+            }
+            row("Fetch", ceiling, problems, "FAILED_PRECONDITION");
+        }
+    }
+
+    /** Whether a comment entity is a footer or an inline comment, as a label. */
+    private static String commentLabel(Entity entity) {
+        try {
+            return entity.getPayload().unpack(Comment.class).getKind() == CommentKind.COMMENT_KIND_INLINE
+                    ? "inline comment" : "footer comment";
+        } catch (com.google.protobuf.InvalidProtocolBufferException e) {
+            return "comment";
+        }
+    }
+
+    /** A step that must not fail failed: its status code, or the exception's class, as a failure row. */
+    private void failed(String rpc, String label, Throwable t) {
+        String outcome = t instanceof StatusRuntimeException e ? e.getStatus().getCode().name() : "EXCEPTION";
+        rows.add(new Row(rpc, label, outcome, clip(t.getClass().getName() + ": " + t.getMessage()), true));
+    }
+
+    /** The kinds a pass that should have changed nothing wrote or deleted rows of. */
+    private static List<String> ledgerProblems(PassRecorder.Pass pass) {
+        List<String> problems = new ArrayList<>();
+        if (!pass.wrote().isEmpty()) {
+            problems.add("REWRITES " + pass.wrote().stream().map(EntityRef::getKind).distinct().sorted().toList());
+        }
+        if (!pass.deleted().isEmpty()) {
+            problems.add("DELETES " + pass.deleted().stream().map(EntityRef::getKind).distinct().sorted().toList());
+        }
+        return problems;
+    }
+
+    /**
+     * Every call the run made of a rpc that is a custom action that reads, made again
+     * through InvokeAction of a connector on the same site: each must end
+     * with the status the rpc ended with and answer as many frames of the
+     * rpc's response type; a 401 of Confluence is the action's
+     * UNAUTHENTICATED. An answer with another content passes and names the
+     * fields that differed.
+     */
+    private void actions(ActionShadow shadow) {
+        try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
+                PlatformStack platform = PlatformStack.start(service)) {
+            String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setEmail(email).setPageSize(PROBE_PAGE_SIZE).build(), token).getConnectionId();
+            Map<String, Integer> counts = shadow.counts();
+            // The connection names no Forge app, so the actions Confluence serves to an app only are refused.
+            Map<String, String> outcomes = shadow.replay(platform.connector(), platform.context(connectionId),
+                    Map.of("list_app_properties", Status.Code.FAILED_PRECONDITION,
+                            "get_app_property", Status.Code.FAILED_PRECONDITION));
+            for (CustomAction action : ConfluenceActions.declared()) {
+                if (action.getMutating()) {
+                    // This run changes nothing; the live write run proves the actions that do.
+                    continue;
+                }
+                String id = action.getCustomActionId();
+                String label = "ConnectorService.InvokeAction [" + id + "]";
+                String outcome = outcomes.get(id);
+                if (outcome == null) {
+                    skip("InvokeAction", label, "the run made no call of the rpc");
+                } else {
+                    rows.add(new Row("InvokeAction", label, outcome, counts.get(id) + " calls made again",
+                            !ActionShadow.passed(outcome)));
+                }
+            }
+        } catch (Throwable t) {
+            error("InvokeAction", "ConnectorService.InvokeAction [every read of the run again]", t);
+        }
+    }
+
+    /** One report row: OK, or the distinct problems as a failure. */
+    private void row(String rpc, String label, List<String> problems, String detail) {
+        if (problems.isEmpty()) {
+            rows.add(new Row(rpc, label, "OK", detail, false));
+        } else {
+            rows.add(new Row(rpc, label, String.join(" ", new java.util.TreeSet<>(problems)), detail, true));
+        }
+    }
+
     // ======================================================================
     // CALL HELPERS AND OUTCOME CLASSIFICATION
     // ======================================================================
@@ -1079,6 +1501,266 @@ class ConfluenceLiveCoverageIT {
                 list -> list.size() + " groups");
     }
 
+    /** The reads of watches, templates, relations and user properties. */
+    private void watchesTemplatesRelations(String spaceKey, String pageId, String accountId) {
+        unary("GetWatchStatus", "GetWatchStatus [page, the caller]",
+                s -> s.getWatchStatus(GetWatchStatusRequest.newBuilder()
+                        .setTarget(WatchTarget.newBuilder().setContentId(pageId)).build()),
+                r -> "watching: " + r.getWatching());
+        stream("ListContentWatches", "ListContentWatches", LIST_CAP,
+                s -> s.listContentWatches(ListContentWatchesRequest.newBuilder().setContentId(pageId)
+                        .setPageSize(2).setMaxResults(LIST_CAP).build()),
+                list -> join(list, r -> r.getWatch().getType()));
+        stream("ListSpaceWatches", "ListSpaceWatches [space key]", LIST_CAP,
+                s -> s.listSpaceWatches(ListSpaceWatchesRequest.newBuilder().setSpaceKey(spaceKey)
+                        .setPageSize(2).setMaxResults(LIST_CAP).build()),
+                list -> join(list, r -> r.getWatch().getType()));
+        stream("ListSpaceWatches", "ListSpaceWatches [content id]", LIST_CAP,
+                s -> s.listSpaceWatches(ListSpaceWatchesRequest.newBuilder().setContentId(pageId)
+                        .setPageSize(2).setMaxResults(LIST_CAP).build()),
+                list -> join(list, r -> r.getWatch().getType()));
+        List<ListContentTemplatesResponse> templates = stream("ListContentTemplates",
+                "ListContentTemplates [global, with bodies]", LIST_CAP,
+                s -> s.listContentTemplates(ListContentTemplatesRequest.newBuilder()
+                        .setIncludeBody(true).setPageSize(2).setMaxResults(LIST_CAP).build()),
+                list -> join(list, r -> r.getTemplate().getTemplateId()));
+        stream("ListContentTemplates", "ListContentTemplates [the space]", LIST_CAP,
+                s -> s.listContentTemplates(ListContentTemplatesRequest.newBuilder()
+                        .setSpaceKey(spaceKey).setMaxResults(LIST_CAP).build()),
+                list -> join(list, r -> r.getTemplate().getTemplateId()));
+        List<ListBlueprintTemplatesResponse> blueprints = stream("ListBlueprintTemplates",
+                "ListBlueprintTemplates [global, with bodies]", LIST_CAP,
+                s -> s.listBlueprintTemplates(ListBlueprintTemplatesRequest.newBuilder()
+                        .setIncludeBody(true).setPageSize(2).setMaxResults(LIST_CAP).build()),
+                list -> join(list, r -> r.getTemplate().getTemplateId()));
+        String templateId = templates != null && !templates.isEmpty()
+                ? templates.get(0).getTemplate().getTemplateId()
+                : blueprints != null && !blueprints.isEmpty()
+                        ? blueprints.get(0).getTemplate().getTemplateId() : null;
+        if (templateId == null) {
+            skip("GetContentTemplate", "no template listed");
+        } else {
+            unary("GetContentTemplate", "GetContentTemplate [first listed, with its body]",
+                    s -> s.getContentTemplate(GetContentTemplateRequest.newBuilder()
+                            .setTemplateId(templateId).setIncludeBody(true).build()),
+                    r -> "\"" + r.getTemplate().getName() + "\", " + r.getTemplate().getTemplateType());
+        }
+        RelationEntity caller = RelationEntity.newBuilder()
+                .setType(RelationEntityType.RELATION_ENTITY_TYPE_USER).setKey("current").build();
+        RelationEntity page = RelationEntity.newBuilder()
+                .setType(RelationEntityType.RELATION_ENTITY_TYPE_CONTENT).setKey(pageId).build();
+        List<ListRelationTargetsResponse> favourites = stream("ListRelationTargets",
+                "ListRelationTargets [favourite, the caller to content]", LIST_CAP,
+                s -> s.listRelationTargets(ListRelationTargetsRequest.newBuilder()
+                        .setRelationName("favourite").setSource(caller)
+                        .setTargetType(RelationEntityType.RELATION_ENTITY_TYPE_CONTENT)
+                        .addExpand(RelationExpansion.RELATION_EXPANSION_RELATION_DATA)
+                        .addExpand(RelationExpansion.RELATION_EXPANSION_TARGET)
+                        .setPageSize(2).setMaxResults(LIST_CAP).build()),
+                list -> join(list, r -> r.getRelation().getTarget().getContent().getId()));
+        stream("ListRelationSources", "ListRelationSources [favourite, users to the page]", LIST_CAP,
+                s -> s.listRelationSources(ListRelationSourcesRequest.newBuilder()
+                        .setRelationName("favourite").setTarget(page)
+                        .setSourceType(RelationEntityType.RELATION_ENTITY_TYPE_USER)
+                        .addExpand(RelationExpansion.RELATION_EXPANSION_SOURCE)
+                        .setPageSize(2).setMaxResults(LIST_CAP).build()),
+                list -> list.size() + " source(s)");
+        if (favourites == null || favourites.isEmpty()) {
+            skip("GetRelation", "the caller has no favourite content; read in the write suite");
+        } else {
+            String favourite = favourites.get(0).getRelation().getTarget().getContent().getId();
+            unary("GetRelation", "GetRelation [favourite, the caller to its first favourite]",
+                    s -> s.getRelation(GetRelationRequest.newBuilder().setRelationName("favourite")
+                            .setSource(caller)
+                            .setTarget(page.toBuilder().setKey(favourite))
+                            .addExpand(RelationExpansion.RELATION_EXPANSION_RELATION_DATA).build()),
+                    r -> r.getRelation().getName());
+        }
+        if (accountId.isBlank()) {
+            skip("ListUserPropertyKeys", "no account id discovered");
+            skip("GetUserProperty", "no account id discovered");
+            return;
+        }
+        List<ListUserPropertyKeysResponse> keys = stream("ListUserPropertyKeys",
+                "ListUserPropertyKeys [page author]", LIST_CAP,
+                s -> s.listUserPropertyKeys(ListUserPropertyKeysRequest.newBuilder()
+                        .setUserId(accountId).setMaxResults(LIST_CAP).build()),
+                list -> list.size() + " key(s)");
+        if (keys == null || keys.isEmpty()) {
+            skip("GetUserProperty", "the user has no property; read in the write suite");
+        } else {
+            String key = keys.get(0).getKey();
+            unary("GetUserProperty", "GetUserProperty [first key]",
+                    s -> s.getUserProperty(GetUserPropertyRequest.newBuilder().setUserId(accountId)
+                            .setKey(key).build()),
+                    r -> r.getProperty().getValue().getValueCase().name());
+        }
+    }
+
+    private void siteSettingsAndConversions(String spaceKey, String pageId) {
+        com.google.protobuf.Timestamp weekAgo = com.google.protobuf.Timestamp.newBuilder()
+                .setSeconds(Instant.now().minusSeconds(7 * 86_400L).getEpochSecond()).build();
+        com.google.protobuf.Timestamp dayAgo = com.google.protobuf.Timestamp.newBuilder()
+                .setSeconds(Instant.now().minusSeconds(86_400L).getEpochSecond()).build();
+        stream("ListAuditRecords", "ListAuditRecords [the last week]", LIST_CAP,
+                s -> s.listAuditRecords(ListAuditRecordsRequest.newBuilder().setStartDate(weekAgo)
+                        .setPageSize(2).setMaxResults(LIST_CAP).build()),
+                list -> join(list, r -> r.getRecord().getCategory()));
+        stream("ListRecentAuditRecords", "ListRecentAuditRecords [1 day]", LIST_CAP,
+                s -> s.listRecentAuditRecords(ListRecentAuditRecordsRequest.newBuilder().setNumber(1)
+                        .setUnits(AuditTimeUnit.AUDIT_TIME_UNIT_DAYS).setPageSize(2)
+                        .setMaxResults(LIST_CAP).build()),
+                list -> join(list, r -> r.getRecord().getCategory()));
+        stream("ExportAuditRecords", "ExportAuditRecords [csv, the last day]", Integer.MAX_VALUE,
+                s -> s.exportAuditRecords(ExportAuditRecordsRequest.newBuilder().setStartDate(dayAgo)
+                        .setFormat(AuditExportFormat.AUDIT_EXPORT_FORMAT_CSV).build()),
+                list -> (list.isEmpty() ? "no head" : list.get(0).getMediaType()) + ", "
+                        + list.stream().mapToLong(r -> r.getData().size()).sum() + " bytes");
+        unary("GetAuditRetentionPeriod", "GetAuditRetentionPeriod",
+                s -> s.getAuditRetentionPeriod(GetAuditRetentionPeriodRequest.getDefaultInstance()),
+                r -> r.getPeriod().getNumber() + " " + r.getPeriod().getUnits());
+        List<ListThemesResponse> themes = stream("ListThemes", "ListThemes", LIST_CAP,
+                s -> s.listThemes(ListThemesRequest.newBuilder().setPageSize(2)
+                        .setMaxResults(LIST_CAP).build()),
+                list -> join(list, r -> r.getTheme().getThemeKey()));
+        unary("GetGlobalTheme", "GetGlobalTheme",
+                s -> s.getGlobalTheme(GetGlobalThemeRequest.getDefaultInstance()),
+                r -> r.getTheme().getThemeKey());
+        if (themes == null || themes.isEmpty()) {
+            skip("GetTheme", "the site lists no theme");
+        } else {
+            String themeKey = themes.get(0).getTheme().getThemeKey();
+            unary("GetTheme", "GetTheme [first listed]",
+                    s -> s.getTheme(GetThemeRequest.newBuilder().setThemeKey(themeKey).build()),
+                    r -> "\"" + r.getTheme().getName() + "\"");
+        }
+        unary("GetSpaceTheme", "GetSpaceTheme",
+                s -> s.getSpaceTheme(GetSpaceThemeRequest.newBuilder().setSpaceKey(spaceKey).build()),
+                r -> r.getTheme().getThemeKey());
+        unary("GetLookAndFeelSettings", "GetLookAndFeelSettings [site]",
+                s -> s.getLookAndFeelSettings(GetLookAndFeelSettingsRequest.getDefaultInstance()),
+                r -> "selected: " + r.getSettings().getSelected());
+        unary("GetLookAndFeelSettings", "GetLookAndFeelSettings [the space]",
+                s -> s.getLookAndFeelSettings(GetLookAndFeelSettingsRequest.newBuilder()
+                        .setSpaceKey(spaceKey).build()),
+                r -> "selected: " + r.getSettings().getSelected());
+        unary("GetSystemInfo", "GetSystemInfo",
+                s -> s.getSystemInfo(GetSystemInfoRequest.getDefaultInstance()),
+                r -> "edition " + r.getInfo().getEdition() + ", cloud id "
+                        + (r.getInfo().getCloudId().isEmpty() ? "missing" : "present"));
+        BodyConversionInput input = BodyConversionInput.newBuilder()
+                .setBody(ContentBody.newBuilder().setStorage(StorageBody.newBuilder()
+                        .setValue("<p>coverage <strong>conversion</strong></p>")))
+                .setTo(BodyFormat.BODY_FORMAT_EXPORT_XHTML).setContentIdContext(pageId)
+                .addExpand(ConvertedBodyExpansion.CONVERTED_BODY_EXPANSION_URIS_CSS)
+                .addExpand(ConvertedBodyExpansion.CONVERTED_BODY_EXPANSION_MEDIA_TOKEN).build();
+        StartBodyConversionResponse started = unary("StartBodyConversion",
+                "StartBodyConversion [storage to export_view]",
+                s -> s.startBodyConversion(StartBodyConversionRequest.newBuilder().setInput(input)
+                        .build()),
+                r -> r.getAsyncId().isEmpty() ? "no id" : "task started").response();
+        if (started == null) {
+            skip("GetBodyConversion", "no conversion started");
+        } else {
+            awaitConversion(started.getAsyncId());
+            mediaTokenExpiry(started.getAsyncId());
+            unary("GetBodyConversion", "GetBodyConversion [the task started]",
+                    s -> s.getBodyConversion(GetBodyConversionRequest.newBuilder()
+                            .setAsyncId(started.getAsyncId()).build()),
+                    r -> r.getConversion().getStatus() + ", "
+                            + r.getConversion().getBody().getBody().getValue().length() + " chars, "
+                            + r.getConversion().getBody().getWebResources().getUris().getCssCount()
+                            + " css uri(s), media token "
+                            + (r.getConversion().getBody().getMediaToken().getToken().isEmpty()
+                                    ? "absent" : "present, "
+                                    + (r.getConversion().getBody().getMediaToken().hasExpiresAt()
+                                            ? "with" : "without") + " an expiry time"));
+        }
+        BodyConversionInput plain = input.toBuilder().clearExpand().build();
+        StartBodyConversionsResponse bulk = unary("StartBodyConversions",
+                "StartBodyConversions [2 bodies]",
+                s -> s.startBodyConversions(StartBodyConversionsRequest.newBuilder().addInputs(plain)
+                        .addInputs(plain.toBuilder().setTo(BodyFormat.BODY_FORMAT_RENDERED_XHTML))
+                        .build()),
+                r -> r.getAsyncIdsCount() + " task(s)").response();
+        if (bulk == null || bulk.getAsyncIdsCount() == 0) {
+            skip("BatchGetBodyConversions", "no conversions started");
+        } else {
+            awaitConversion(bulk.getAsyncIds(bulk.getAsyncIdsCount() - 1));
+            unary("BatchGetBodyConversions", "BatchGetBodyConversions [the tasks started]",
+                    s -> s.batchGetBodyConversions(BatchGetBodyConversionsRequest.newBuilder()
+                            .addAllAsyncIds(bulk.getAsyncIdsList()).build()),
+                    r -> r.getConversionsList().stream()
+                            .map(c -> c.getStatus().name()
+                                    .substring("BODY_CONVERSION_STATUS_".length()))
+                            .collect(java.util.stream.Collectors.joining(", ")));
+        }
+        for (ConvertedBodyExpansion expansion : List.of(
+                ConvertedBodyExpansion.CONVERTED_BODY_EXPANSION_EMBEDDED_CONTENT,
+                ConvertedBodyExpansion.CONVERTED_BODY_EXPANSION_URIS_CSS,
+                ConvertedBodyExpansion.CONVERTED_BODY_EXPANSION_MEDIA_TOKEN)) {
+            unary("StartBodyConversions", "StartBodyConversions [expand "
+                            + expansion.name().substring("CONVERTED_BODY_EXPANSION_".length()) + "]",
+                    s -> s.startBodyConversions(StartBodyConversionsRequest.newBuilder()
+                            .addInputs(plain.toBuilder().addExpand(expansion)).build()),
+                    r -> r.getAsyncIdsCount() + " task(s)");
+        }
+        skip("GetMacroBody", "needs a page with a known macro id; read in the write suite");
+        skip("ConvertMacroBody", "needs a page with a known macro id; read in the write suite");
+        skip("StartMacroBodyConversion",
+                "needs a page with a known macro id; read in the write suite");
+        unary("GetContentViews", "GetContentViews [all time]",
+                s -> s.getContentViews(GetContentViewsRequest.newBuilder().setContentId(pageId).build()),
+                r -> r.getCount() + " view(s)");
+        unary("GetContentViews", "GetContentViews [the last week]",
+                s -> s.getContentViews(GetContentViewsRequest.newBuilder().setContentId(pageId)
+                        .setFromDate(weekAgo).build()),
+                r -> r.getCount() + " view(s)");
+        unary("GetContentViewers", "GetContentViewers [the last week]",
+                s -> s.getContentViewers(GetContentViewersRequest.newBuilder().setContentId(pageId)
+                        .setFromDate(weekAgo).build()),
+                r -> r.getCount() + " viewer(s)");
+    }
+
+    /** A row that says whether a media token came with a time it expires at. */
+    private void mediaTokenExpiry(String asyncId) {
+        try {
+            MediaToken token = stub().getBodyConversion(GetBodyConversionRequest.newBuilder()
+                    .setAsyncId(asyncId).build()).getConversion().getBody().getMediaToken();
+            if (token.getToken().isEmpty()) {
+                skip("GetBodyConversion", "GetBodyConversion [media token expiry]",
+                        "the conversion answered no media token");
+            } else {
+                rows.add(new Row("GetBodyConversion", "GetBodyConversion [media token expiry]",
+                        token.hasExpiresAt() ? "OK" : "MAPPING",
+                        token.hasExpiresAt() ? "read as a time" : "not read as a time",
+                        !token.hasExpiresAt()));
+            }
+        } catch (StatusRuntimeException e) {
+            error("GetBodyConversion", "GetBodyConversion [media token expiry]", e);
+        }
+    }
+
+    /** Waits, for at most 20 seconds, until a conversion task is no longer queued or working. */
+    private void awaitConversion(String asyncId) {
+        for (int attempt = 0; attempt < 20; attempt++) {
+            try {
+                BodyConversionStatus status = stub().getBodyConversion(GetBodyConversionRequest
+                        .newBuilder().setAsyncId(asyncId).build()).getConversion().getStatus();
+                if (status != BodyConversionStatus.BODY_CONVERSION_STATUS_WORKING
+                        && status != BodyConversionStatus.BODY_CONVERSION_STATUS_QUEUED) {
+                    return;
+                }
+                Thread.sleep(1_000L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (StatusRuntimeException e) {
+                return;
+            }
+        }
+    }
+
     private <T extends Message> UnaryResult<T> unary(String rpc, String label,
             Function<ConfluenceServiceGrpc.ConfluenceServiceBlockingStub, T> call, Function<T, String> detail) {
         try {
@@ -1100,6 +1782,10 @@ class ConfluenceLiveCoverageIT {
 
         UnaryResult(T response) {
             this.response = response;
+        }
+
+        T response() {
+            return response;
         }
 
         Page getPage() {
@@ -1295,6 +1981,12 @@ class ConfluenceLiveCoverageIT {
 
         md.append("\n## Sync\n\n");
         syncLines.forEach(line -> md.append(cell(line)).append('\n'));
+
+        md.append("\n## Extract\n\n");
+        extractLines.forEach(line -> md.append(cell(line)).append('\n'));
+
+        md.append("\n## Fetch\n\n");
+        fetchLines.forEach(line -> md.append(cell(line)).append('\n'));
 
         md.append("\n## Needs other credentials\n\n");
         md.append("- App (Connect/Forge) credentials only: ").append(String.join(", ", new java.util.TreeSet<>(

@@ -60,7 +60,7 @@ on:
         type: boolean
         default: false
       live_minimal_account:
-        description: Use the non-admin test account (CONFLUENCE_MIN_EMAIL, CONFLUENCE_MIN_API_TOKEN) for the coverage run and the account probe
+        description: Use the non-admin test account (secrets GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY, or CONFLUENCE_MIN_EMAIL and CONFLUENCE_MIN_API_TOKEN) for the coverage run, the write run and the account probe
         type: boolean
         default: false
       live_non_admin_token:
@@ -78,7 +78,9 @@ on:
 # workspace: actions/checkout cannot write outside it. The core is private
 # on Forgejo, where the run token cannot read another repository, so the
 # core checkout uses the CICD_TOKEN org secret; GitHub has no such secret
-# and the core is public there, so the run token is used instead.
+# and the core is public there, so the run token is used instead. The core
+# branch of the same name is looked up on the forge the run is on, so a
+# Forgejo-only core branch is picked up by the Forgejo run.
 env:
   INTEGRATION_REF: main
 
@@ -92,16 +94,17 @@ jobs:
       - name: Test live gate branches offline
         run: python3 scripts/test_confluence_live_gate.py
         working-directory: grpc-confluence
+      - name: Test the core ref lookup offline
+        run: python3 scripts/test_core_ref.py
+        working-directory: grpc-confluence
       - id: core
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -109,13 +112,36 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
           cache: gradle
       - run: ./gradlew --no-daemon build -PintegrationDir=../grpc-integration
         working-directory: grpc-confluence
+
+  # The Forge app's own tests (queue, app API, manifest validation), with
+  # no secrets: they never call Atlassian. Node is the major of the app's
+  # Forge runtime.
+  forge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: runtime
+        name: Read the Node major of the Forge runtime from manifest.yml
+        run: |
+          node=$(python3 scripts/forge_node_major.py grpc-confluence-forge/manifest.yml) || exit 1
+          echo "node=$node" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ steps.runtime.outputs.node }}
+      - name: Test the Node major reader
+        run: python3 scripts/test_forge_node_major.py
+      - name: npm test
+        working-directory: grpc-confluence-forge
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
 
   buf:
     runs-on: ubuntu-latest
@@ -127,12 +153,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -212,12 +236,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -225,7 +247,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -313,12 +335,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -326,7 +346,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -376,6 +396,9 @@ jobs:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           CONFLUENCE_EMAIL: ${{ inputs.live_non_admin_token && secrets.GH_CONFLUENCE_NON_ADMIN_USER || secrets.CONFLUENCE_EMAIL }}
           CONFLUENCE_API_TOKEN: ${{ inputs.live_non_admin_token && secrets.GH_CONFLUENCE_NON_ADMIN_KEY || secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_MIN_EMAIL: ${{ secrets.CONFLUENCE_MIN_EMAIL || secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
+          CONFLUENCE_MIN_API_TOKEN: ${{ secrets.CONFLUENCE_MIN_API_TOKEN || secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+          MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
           CONFLUENCE_LIVE_WRITE: "1"
           CONFLUENCE_LIVE_WRITE_ADMIN: ${{ inputs.live_write_admin && '1' || '' }}
           CONFLUENCE_LIVE_WRITE_OVERSIZE_BYTES: ${{ inputs.live_write_oversize_bytes }}
@@ -383,6 +406,21 @@ jobs:
           CONFLUENCE_LIVE_WRITE_CUSTOM_CONTENT_TYPE: ${{ inputs.live_write_custom_content && 'forge:d16971ce-921a-40d5-a97b-84b84a4cbfe1:b5506979-43d3-4c0e-9bd5-60f77934bdf3:pipestream-record' || '' }}
           CONFLUENCE_SPACE_KEY: CLAUDEGRPC
         run: |
+          if [ "${MINIMAL_ACCOUNT}" = "true" ]; then
+            # Never fall back to the main account: that would report an admin's rights as the non-admin's.
+            if [ -z "${CONFLUENCE_MIN_EMAIL}" ] || [ -z "${CONFLUENCE_MIN_API_TOKEN}" ]; then
+              echo "::error::live_minimal_account is on, but the non-admin email (CONFLUENCE_MIN_EMAIL or GH_CONFLUENCE_NON_ADMIN_USER, set: $([ -n "${CONFLUENCE_MIN_EMAIL}" ] && echo yes || echo no)) and API token (CONFLUENCE_MIN_API_TOKEN or GH_CONFLUENCE_NON_ADMIN_KEY, set: $([ -n "${CONFLUENCE_MIN_API_TOKEN}" ] && echo yes || echo no)) are not both set"
+              exit 1
+            fi
+            if [ "${CONFLUENCE_MIN_EMAIL}" = "${CONFLUENCE_EMAIL}" ]; then
+              echo "::error::CONFLUENCE_MIN_EMAIL holds the main account's address"
+              exit 1
+            fi
+            export CONFLUENCE_EMAIL="${CONFLUENCE_MIN_EMAIL}" CONFLUENCE_API_TOKEN="${CONFLUENCE_MIN_API_TOKEN}"
+            echo "account: the non-admin one"
+          else
+            echo "account: the main one"
+          fi
           if [ -z "${CONFLUENCE_EMAIL}" ] || [ -z "${CONFLUENCE_API_TOKEN}" ]; then
             echo "Confluence secrets not configured; the live write run needs them"
             exit 1
@@ -397,14 +435,15 @@ jobs:
           else
             echo "No live write report was written." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: live-write-report
           path: grpc-confluence/grpc-confluence-service/build/live-write.md
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
-        if: always() && !inputs.live_non_admin_token
+      # A run as the non-admin account has refused steps: it is no replay data.
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() && !inputs.live_minimal_account && !inputs.live_non_admin_token }}
         with:
           name: confluence-recordings
           path: grpc-confluence/grpc-confluence-service/src/test/resources/recordings/
@@ -432,12 +471,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -445,14 +482,19 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
           cache: gradle
-      - uses: actions/setup-node@v5
+      - id: runtime
+        name: Read the Node major of the Forge runtime from manifest.yml
+        run: |
+          node=$(python3 grpc-confluence/scripts/forge_node_major.py grpc-confluence/grpc-confluence-forge/manifest.yml) || exit 1
+          echo "node=$node" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: ${{ steps.runtime.outputs.node }}
       - name: Deploy the Forge app and open its queue
         working-directory: grpc-confluence/grpc-confluence-forge
         run: |
@@ -462,7 +504,7 @@ jobs:
           fi
           npm ci --no-audit --no-fund
           npm test
-          npm install -g --no-audit --no-fund @forge/cli@15.1.0
+          npm install -g --no-audit --no-fund @forge/cli@16.1.0
           forge settings set usage-analytics false
           site=$(python3 -c 'import os,urllib.parse;print(urllib.parse.urlparse(os.environ["CONFLUENCE_BASE_URL"]).hostname)')
           if grep -q 'app/00000000-0000-0000-0000-000000000000' manifest.yml; then
@@ -478,7 +520,8 @@ jobs:
           cp manifest.yml "$RUNNER_TEMP/manifest.yml"
           secret=$(openssl rand -hex 32)
           echo "::add-mask::${secret}"
-          forge variables set -e "${FORGE_ENVIRONMENT}" --encrypt QUEUE_SECRET "${secret}"
+          # CLI 16 takes an encrypted value on stdin only, so it stays out of the process list.
+          printf '%s' "${secret}" | forge variables set -e "${FORGE_ENVIRONMENT}" --encrypt --read-secret-value QUEUE_SECRET
           # A scope change is a major version; the install --upgrade below consents to it.
           forge deploy -e "${FORGE_ENVIRONMENT}" --non-interactive --approve MAJOR_VERSION_RULE
           if ! forge install -e "${FORGE_ENVIRONMENT}" --product confluence --site "${site}" --non-interactive --confirm-scopes --verbose; then
@@ -575,13 +618,13 @@ jobs:
           else
             echo "No live change report was written." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: forge-manifest
           path: ${{ runner.temp }}/manifest.yml
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: live-changes-report
@@ -589,7 +632,7 @@ jobs:
             grpc-confluence/grpc-confluence-service/build/live-changes.md
             grpc-confluence/grpc-confluence-service/build/test-results/liveChangesTest/
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: confluence-recordings
@@ -612,12 +655,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -629,7 +670,7 @@ jobs:
         run: |
           rm -rf grpc-confluence/grpc-confluence-service/src/test/resources/recordings/confluence \
             grpc-confluence/grpc-confluence-service/src/test/resources/recordings/confluence-changes
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: confluence-recordings
           run-id: ${{ inputs.import_recordings_run_id }}
@@ -659,7 +700,7 @@ jobs:
           fi
           echo "site host mentions: $(grep -rIlE --exclude=README.md 'atlassian\.net' . | wc -l) files"
           exit $fail
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -706,12 +747,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -719,7 +758,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -787,8 +826,8 @@ jobs:
           else
             echo "No live ACL report was written." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/upload-artifact@v4
-        if: always() && !inputs.live_non_admin_token
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() && !inputs.live_minimal_account && !inputs.live_non_admin_token }}
         with:
           name: confluence-acl-recordings
           path: grpc-confluence/grpc-confluence-service/src/test/resources/recordings/confluence-acl/
@@ -810,12 +849,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -825,7 +862,7 @@ jobs:
           persist-credentials: false
       - name: Drop the previous ACL recordings
         run: rm -rf grpc-confluence/grpc-confluence-service/src/test/resources/recordings/confluence-acl
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: confluence-acl-recordings
           run-id: ${{ inputs.import_acl_recordings_run_id }}
@@ -853,7 +890,7 @@ jobs:
           fi
           echo "site host mentions: $(grep -rIlE 'atlassian\.net' . | wc -l) files"
           exit $fail
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -893,12 +930,10 @@ jobs:
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/ai-pipestream/grpc-integration "$BRANCH" >/dev/null; then
-            echo "ref=$BRANCH" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=$INTEGRATION_REF" >> "$GITHUB_OUTPUT"
-          fi
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
       - uses: actions/checkout@v7
         with:
           repository: ai-pipestream/grpc-integration
@@ -906,7 +941,7 @@ jobs:
           path: grpc-integration
           token: ${{ secrets.CICD_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -956,8 +991,26 @@ jobs:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           CONFLUENCE_EMAIL: ${{ inputs.live_non_admin_token && secrets.GH_CONFLUENCE_NON_ADMIN_USER || inputs.live_minimal_account && secrets.CONFLUENCE_MIN_EMAIL || secrets.CONFLUENCE_EMAIL }}
           CONFLUENCE_API_TOKEN: ${{ inputs.live_non_admin_token && secrets.GH_CONFLUENCE_NON_ADMIN_KEY || inputs.live_minimal_account && secrets.CONFLUENCE_MIN_API_TOKEN || secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_MIN_EMAIL: ${{ secrets.CONFLUENCE_MIN_EMAIL || secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
+          CONFLUENCE_MIN_API_TOKEN: ${{ secrets.CONFLUENCE_MIN_API_TOKEN || secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+          MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
           CONFLUENCE_SPACES: ${{ secrets.CONFLUENCE_SPACES || 'CLAUDEGRPC' }}
         run: |
+          if [ "${MINIMAL_ACCOUNT}" = "true" ]; then
+            # Never fall back to the main account: that would report an admin's rights as the non-admin's.
+            if [ -z "${CONFLUENCE_MIN_EMAIL}" ] || [ -z "${CONFLUENCE_MIN_API_TOKEN}" ]; then
+              echo "::error::live_minimal_account is on, but the non-admin email (CONFLUENCE_MIN_EMAIL or GH_CONFLUENCE_NON_ADMIN_USER, set: $([ -n "${CONFLUENCE_MIN_EMAIL}" ] && echo yes || echo no)) and API token (CONFLUENCE_MIN_API_TOKEN or GH_CONFLUENCE_NON_ADMIN_KEY, set: $([ -n "${CONFLUENCE_MIN_API_TOKEN}" ] && echo yes || echo no)) are not both set"
+              exit 1
+            fi
+            if [ "${CONFLUENCE_MIN_EMAIL}" = "${CONFLUENCE_EMAIL}" ]; then
+              echo "::error::CONFLUENCE_MIN_EMAIL holds the main account's address"
+              exit 1
+            fi
+            export CONFLUENCE_EMAIL="${CONFLUENCE_MIN_EMAIL}" CONFLUENCE_API_TOKEN="${CONFLUENCE_MIN_API_TOKEN}"
+            echo "account: the non-admin one"
+          else
+            echo "account: the main one"
+          fi
           if [ -z "${CONFLUENCE_EMAIL}" ] || [ -z "${CONFLUENCE_API_TOKEN}" ]; then
             echo "::error::the account's email and API token secrets are not set; the live coverage run needs them"
             exit 1
@@ -1041,10 +1094,29 @@ jobs:
         if: ${{ !inputs.live_non_admin_token }}
         env:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
-          CONFLUENCE_EMAIL: ${{ inputs.live_minimal_account && secrets.CONFLUENCE_MIN_EMAIL || secrets.CONFLUENCE_EMAIL }}
-          CONFLUENCE_API_TOKEN: ${{ inputs.live_minimal_account && secrets.CONFLUENCE_MIN_API_TOKEN || secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_MIN_EMAIL: ${{ secrets.CONFLUENCE_MIN_EMAIL || secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
+          CONFLUENCE_MIN_API_TOKEN: ${{ secrets.CONFLUENCE_MIN_API_TOKEN || secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+          MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
         run: |
+          if [ "${MINIMAL_ACCOUNT}" = "true" ]; then
+            # Never fall back to the main account: that would report an admin's rights as the non-admin's.
+            if [ -z "${CONFLUENCE_MIN_EMAIL}" ] || [ -z "${CONFLUENCE_MIN_API_TOKEN}" ]; then
+              echo "::error::live_minimal_account is on, but the non-admin email (CONFLUENCE_MIN_EMAIL or GH_CONFLUENCE_NON_ADMIN_USER, set: $([ -n "${CONFLUENCE_MIN_EMAIL}" ] && echo yes || echo no)) and API token (CONFLUENCE_MIN_API_TOKEN or GH_CONFLUENCE_NON_ADMIN_KEY, set: $([ -n "${CONFLUENCE_MIN_API_TOKEN}" ] && echo yes || echo no)) are not both set"
+              exit 1
+            fi
+            if [ "${CONFLUENCE_MIN_EMAIL}" = "${CONFLUENCE_EMAIL}" ]; then
+              echo "::error::CONFLUENCE_MIN_EMAIL holds the main account's address"
+              exit 1
+            fi
+            export CONFLUENCE_EMAIL="${CONFLUENCE_MIN_EMAIL}" CONFLUENCE_API_TOKEN="${CONFLUENCE_MIN_API_TOKEN}"
+            echo "account: the non-admin one"
+          else
+            echo "account: the main one"
+          fi
           get() { curl -sS -u "$CONFLUENCE_EMAIL:$CONFLUENCE_API_TOKEN" -H 'Accept: application/json' "$CONFLUENCE_BASE_URL$1"; }
+          echo "sign-in: HTTP $(curl -sS -o /dev/null -w '%{http_code}' -u "$CONFLUENCE_EMAIL:$CONFLUENCE_API_TOKEN" -H 'Accept: application/json' "$CONFLUENCE_BASE_URL/rest/api/user/current"), account type $(get '/rest/api/user/current' | jq -r '.type // "none"')"
           echo "site-wide operations of the account:"
           get '/rest/api/user/current?expand=operations' | jq -c '[.operations[]? | "\(.operation) \(.targetType)"] | unique'
           account=$(get '/rest/api/user/current' | jq -r '.accountId')

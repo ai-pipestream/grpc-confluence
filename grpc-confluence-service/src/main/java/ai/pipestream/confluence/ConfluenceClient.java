@@ -1,10 +1,14 @@
 package ai.pipestream.confluence;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.cfg.JsonNodeFeature;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadConstraints;
+import tools.jackson.core.StreamWriteConstraints;
+import tools.jackson.core.json.JsonFactory;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.JsonNodeFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -16,6 +20,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -128,6 +133,23 @@ public final class ConfluenceClient implements AutoCloseable {
     }
 
     /**
+     * Deepest JSON nesting read from or written to Confluence and the Forge
+     * app: 1000 levels, the Jackson 2 default the service was built and
+     * recorded against. Jackson 3 lowers its default to 500 for both reading
+     * and writing. Content property values are arbitrary app JSON mapped at
+     * every depth, and one value past the limit fails the whole response
+     * (the read throws an {@link IOException}), so the limit keeps its
+     * Jackson 2 value.
+     */
+    static final int MAX_JSON_DEPTH = 1000;
+
+    /** JSON factory with the read and write nesting limit, shared by every mapper on the wire. */
+    static final JsonFactory JSON_FACTORY = JsonFactory.builder()
+            .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(MAX_JSON_DEPTH).build())
+            .streamWriteConstraints(StreamWriteConstraints.builder().maxNestingDepth(MAX_JSON_DEPTH).build())
+            .build();
+
+    /**
      * Response parser. Floating-point numbers parse as exact
      * {@link java.math.BigDecimal}s with their scale kept, and integers
      * beyond int64 as {@link java.math.BigInteger}s, so no numeric value is
@@ -135,13 +157,17 @@ public final class ConfluenceClient implements AutoCloseable {
      * decimal. {@code doubleValue()} and integral accessors on these nodes
      * return the same values the default double parse gave.
      */
-    private static final ObjectMapper JSON = JsonMapper.builder()
+    private static final ObjectMapper JSON = JsonMapper.builder(JSON_FACTORY)
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
             .disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
             .build();
     private static final int MAX_THROTTLE_RETRIES = 5;
     private static final int MAX_SERVER_FAULT_RETRIES = 2;
     private static final Duration SERVER_FAULT_BACKOFF = Duration.ofMillis(500);
+    private static final int MAX_STORAGE_CONFLICT_RETRIES = 4;
+    private static final Duration STORAGE_CONFLICT_BACKOFF = Duration.ofSeconds(1);
+    /** How Confluence words the 409 of a write that met another write of the same item in its storage. */
+    private static final String STORAGE_CONFLICT = "Batch update returned unexpected row count";
     /** Redirect hops allowed on an attachment download (302 to the media CDN). */
     private static final int MAX_DOWNLOAD_REDIRECTS = 5;
     /** Seconds every caller waits after a 429 that names no {@code Retry-After}. */
@@ -181,6 +207,8 @@ public final class ConfluenceClient implements AutoCloseable {
     private final CopyOnWriteArrayList<Usage> measurements = new CopyOnWriteArrayList<>();
 
     private volatile ForgeApp forgeApp = ForgeApp.fromEnvironment(System.getenv());
+    /** Whether an app property call with no Forge app is refused, not sent to Confluence. */
+    private volatile boolean forgeAppOnly;
 
     /**
      * A Forge app's web trigger that makes Confluence calls as the app.
@@ -230,10 +258,35 @@ public final class ConfluenceClient implements AutoCloseable {
         this.forgeApp = forgeApp;
     }
 
+    /**
+     * Sets the Forge app that app property calls go through, and refuses
+     * those calls when there is none.
+     *
+     * @param forgeApp the app's trigger; {@code null} refuses app property calls
+     */
+    public void forgeAppOnly(ForgeApp forgeApp) {
+        this.forgeApp = forgeApp;
+        this.forgeAppOnly = true;
+    }
+
+    /** An app property call of a client that sends them through a Forge app only and has none. */
+    public static final class ForgeAppRequiredException extends IllegalStateException {
+        private static final long serialVersionUID = 1L;
+
+        ForgeAppRequiredException() {
+            super("Confluence serves app properties to an app only, and no Forge app is set");
+        }
+    }
+
     /** Whether a URL is an app property route, which only a Forge app may call. */
     private boolean throughForge(String url) {
-        return forgeApp != null && onOrigin(url)
-                && URI.create(url).getRawPath().startsWith(basePath + "/api/v2/app/properties");
+        if (!onOrigin(url) || !URI.create(url).getRawPath().startsWith(basePath + "/api/v2/app/properties")) {
+            return false;
+        }
+        if (forgeApp == null && forgeAppOnly) {
+            throw new ForgeAppRequiredException();
+        }
+        return forgeApp != null;
     }
 
     /** Makes one call through the Forge app's trigger and answers as Confluence did. */
@@ -241,7 +294,7 @@ public final class ConfluenceClient implements AutoCloseable {
             throws IOException, InterruptedException {
         ForgeApp app = forgeApp;
         URI target = URI.create(url);
-        com.fasterxml.jackson.databind.node.ObjectNode call = JSON.createObjectNode();
+        tools.jackson.databind.node.ObjectNode call = JSON.createObjectNode();
         call.put("method", method);
         call.put("path", target.getRawQuery() == null ? target.getRawPath()
                 : target.getRawPath() + "?" + target.getRawQuery());
@@ -256,14 +309,14 @@ public final class ConfluenceClient implements AutoCloseable {
         if (response.statusCode() >= 400) {
             throw new IOException("the Forge app trigger answered " + response.statusCode());
         }
-        JsonNode answer = JSON.readTree(response.body() == null || response.body().isBlank()
+        JsonNode answer = parse(JSON, response.body() == null || response.body().isBlank()
                 ? "{}" : response.body());
         int status = answer.path("status").asInt(0);
         JsonNode answered = answer.path("body");
         if (status < 200 || status >= 300) {
             // A 3xx is no answer either: nothing here follows it.
             throw new ConfluenceApiException(status == 0 ? 502 : status,
-                    answered.isMissingNode() || answered.isNull() ? "" : answered.toString());
+                    answered.isMissingNode() || answered.isNull() ? "" : writeJson(answered));
         }
         return new JsonResponse(status, answered.isObject() || answered.isArray() ? answered
                 : JSON.createObjectNode());
@@ -550,6 +603,29 @@ public final class ConfluenceClient implements AutoCloseable {
     }
 
     /**
+     * GET with one query parameter sent once for each of its values.
+     *
+     * @param path the route below the base URL
+     * @param name the parameter's name
+     * @param values its values, in the order they are sent
+     * @return the parsed JSON response
+     * @throws IOException on a non-2xx response or a transport failure
+     * @throws InterruptedException if the thread is interrupted while waiting
+     */
+    public JsonNode getRepeated(String path, String name, List<String> values)
+            throws IOException, InterruptedException {
+        StringBuilder url = new StringBuilder(url(path, Map.of()));
+        char separator = '?';
+        for (String value : values) {
+            url.append(separator).append(URLEncoder.encode(name, StandardCharsets.UTF_8))
+                    .append('=').append(URLEncoder.encode(value, StandardCharsets.UTF_8));
+            separator = '&';
+        }
+        return json(send(request(url.toString()).GET().build(),
+                HttpResponse.BodyHandlers.ofString()));
+    }
+
+    /**
      * GET a route that answers a list: a body whose {@code results} member
      * is an array. A walk reads a page without a next link as the last one,
      * so a 2xx answer that is not a list fails here instead of ending the
@@ -699,11 +775,35 @@ public final class ConfluenceClient implements AutoCloseable {
      */
     public JsonResponse exchange(String method, String path, Map<String, String> query,
             JsonNode body) throws IOException, InterruptedException {
+        return exchange(method, path, query, body, false);
+    }
+
+    /**
+     * Send a body-less write that Confluence checks for a cross-site request
+     * token, with the {@code X-Atlassian-Token: no-check} header.
+     *
+     * @param method the HTTP method
+     * @param path a route path
+     * @param query query parameters
+     * @return the parsed JSON response body
+     * @throws IOException if the request fails or the service returns an error status
+     * @throws InterruptedException if the calling thread is interrupted while waiting
+     */
+    public JsonNode sendUnchecked(String method, String path, Map<String, String> query)
+            throws IOException, InterruptedException {
+        return exchange(method, path, query, null, true).body();
+    }
+
+    private JsonResponse exchange(String method, String path, Map<String, String> query,
+            JsonNode body, boolean noTokenCheck) throws IOException, InterruptedException {
         String url = url(path, query);
         if (throughForge(url)) {
             return viaForge(method, url, body);
         }
         HttpRequest.Builder builder = request(url);
+        if (noTokenCheck) {
+            builder.header("X-Atlassian-Token", "no-check");
+        }
         if (body == null) {
             builder.method(method, HttpRequest.BodyPublishers.noBody());
         } else {
@@ -874,8 +974,8 @@ public final class ConfluenceClient implements AutoCloseable {
      */
     public Optional<String> nextPageUrl(JsonNode body) {
         JsonNode next = body.path("_links").path("next");
-        if (next.isTextual() && !next.asText().isBlank()) {
-            return Optional.of(resolveRelative(next.asText()));
+        if (next.isString() && !next.asString().isBlank()) {
+            return Optional.of(resolveRelative(next.asString()));
         }
         return Optional.empty();
     }
@@ -957,6 +1057,22 @@ public final class ConfluenceClient implements AutoCloseable {
                     + describe(body) + ", which has no " + field);
         }
 
+        /**
+         * A 2xx answer of {@code route} whose integer {@code field} does not fit
+         * the {@code type} the typed field carries.
+         *
+         * @param route the route or URL that answered
+         * @param field the JSON member
+         * @param type the Java type it must fit, such as {@code int}
+         * @param body the answer
+         * @return the failure
+         */
+        static MalformedResponseException outOfRange(String route, String field, String type, JsonNode body) {
+            return new MalformedResponseException("Confluence answered " + pathOf(route) + " with "
+                    + describe(body) + ", whose " + field + " " + writeJson(body.path(field))
+                    + " does not fit in an " + type);
+        }
+
         /** The path of a route or URL, without its query (a cursor is long and opaque). */
         private static String pathOf(String route) {
             int query = route.indexOf('?');
@@ -973,7 +1089,7 @@ public final class ConfluenceClient implements AutoCloseable {
             if (body == null || body.isMissingNode() || (body.isObject() && body.isEmpty())) {
                 return "an empty body";
             }
-            String text = body.toString();
+            String text = writeJson(body);
             return "the body " + (text.length() <= 200 ? text : text.substring(0, 200) + "...");
         }
     }
@@ -1137,12 +1253,14 @@ public final class ConfluenceClient implements AutoCloseable {
     /**
      * Sends within the request budget. A 429 is retried once its pause has
      * passed; a 500, 502 or 504 answer to a GET, PUT or DELETE is retried a
-     * few times.
+     * few times, and so is the 409 Confluence answers to a PUT or DELETE
+     * while it still stores an earlier write of the same item.
      */
     private <T> HttpResponse<T> send(HttpRequest req, HttpResponse.BodyHandler<T> handler)
             throws IOException, InterruptedException {
         int throttled = 0;
         int failed = 0;
+        int conflicts = 0;
         while (true) {
             HttpResponse<T> response = sendOnce(req, handler);
             int status = response.statusCode();
@@ -1154,6 +1272,10 @@ public final class ConfluenceClient implements AutoCloseable {
             } else if (serverFault(status) && repeatable(req.method()) && failed < MAX_SERVER_FAULT_RETRIES) {
                 failed++;
                 backoff = SERVER_FAULT_BACKOFF.multipliedBy(failed).plusMillis(jitterMillis());
+            } else if (storageConflict(response) && repeatable(req.method())
+                    && conflicts < MAX_STORAGE_CONFLICT_RETRIES) {
+                conflicts++;
+                backoff = STORAGE_CONFLICT_BACKOFF.multipliedBy(conflicts).plusMillis(jitterMillis());
             } else {
                 return response;
             }
@@ -1247,6 +1369,16 @@ public final class ConfluenceClient implements AutoCloseable {
         return status == 500 || status == 502 || status == 504;
     }
 
+    /**
+     * Whether a response is the 409 of Confluence's own storage: the write
+     * was not made, and the same write passes once the earlier one is stored.
+     * A 409 for a stale version number is worded otherwise.
+     */
+    private static boolean storageConflict(HttpResponse<?> response) {
+        return response.statusCode() == 409 && response.body() instanceof String body
+                && body.contains(STORAGE_CONFLICT);
+    }
+
     /** Whether sending the same request twice leaves the same state as sending it once. */
     private static boolean repeatable(String method) {
         return method.equals("GET") || method.equals("PUT") || method.equals("DELETE");
@@ -1281,6 +1413,33 @@ public final class ConfluenceClient implements AutoCloseable {
         if (body == null || body.isBlank()) {
             return JSON.createObjectNode();
         }
-        return JSON.readTree(body);
+        return parse(JSON, body);
+    }
+
+    /**
+     * Writes {@code node} as compact JSON text with the client's nesting limit.
+     * Jackson 3's {@code JsonNode.toString()} writes through Jackson's shared
+     * default mapper, whose write limit is 500 levels, so every JSON text this
+     * service builds from a tree goes through here instead.
+     *
+     * @param node the tree
+     * @return its JSON text
+     */
+    static String writeJson(JsonNode node) {
+        return JSON.writeValueAsString(node);
+    }
+
+    /**
+     * Parses a response body. Jackson 3 reports unreadable JSON with an
+     * unchecked {@link JacksonException}; an answer that is not JSON is an
+     * I/O failure of the call, like a dropped connection, so it is rethrown
+     * as an {@link IOException} carrying the parser's message.
+     */
+    static JsonNode parse(ObjectMapper mapper, String body) throws IOException {
+        try {
+            return mapper.readTree(body);
+        } catch (JacksonException e) {
+            throw new IOException(e.getMessage(), e);
+        }
     }
 }

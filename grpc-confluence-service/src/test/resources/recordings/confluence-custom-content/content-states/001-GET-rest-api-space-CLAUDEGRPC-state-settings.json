@@ -1,0 +1,44 @@
+{
+  "scenario" : "content-states",
+  "sequence" : 1,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/space/CLAUDEGRPC/state/settings",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "contentStatesAllowed" : true,
+        "spaceContentStatesAllowed" : true,
+        "customContentStatesAllowed" : true,
+        "spaceContentStates" : [ {
+          "id" : 41517144,
+          "name" : "Rough draft",
+          "color" : "#ffc400"
+        }, {
+          "id" : 41517145,
+          "name" : "In progress",
+          "color" : "#2684ff"
+        }, {
+          "id" : 41517146,
+          "name" : "Ready for review",
+          "color" : "#57d9a3"
+        }, {
+          "id" : 41517147,
+          "name" : "Verified",
+          "color" : "#1d7afc"
+        } ]
+      }
+    }
+  }
+}

@@ -1,0 +1,210 @@
+syntax = "proto3";
+
+package ai.pipestream.confluence.v1;
+
+import "ai/pipestream/confluence/v1/common.proto";
+import "ai/pipestream/confluence/v1/content_body.proto";
+import "ai/pipestream/confluence/v1/property.proto";
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "ai.pipestream.confluence.v1";
+
+// ============================================================================
+// BODY CONVERSION AND MACRO BODIES - converting a content body or the body
+// of one macro from one representation to another.
+// ============================================================================
+
+// Which version of embedded content, such as attachments, a conversion renders.
+enum EmbeddedContentRender {
+  // Zero value; Confluence chooses (the latest version).
+  EMBEDDED_CONTENT_RENDER_UNSPECIFIED = 0;
+  // The latest version (`current`).
+  EMBEDDED_CONTENT_RENDER_CURRENT = 1;
+  // The version at the time of the save (`version-at-save`).
+  EMBEDDED_CONTENT_RENDER_VERSION_AT_SAVE = 2;
+}
+
+// What a conversion answers besides the converted body.
+enum ConvertedBodyExpansion {
+  // Zero value; not a valid expansion.
+  CONVERTED_BODY_EXPANSION_UNSPECIFIED = 0;
+  // Metadata of nested content (`embeddedContent`).
+  CONVERTED_BODY_EXPANSION_EMBEDDED_CONTENT = 1;
+  // The token for reading attachment data from the media API (`mediaToken`).
+  CONVERTED_BODY_EXPANSION_MEDIA_TOKEN = 2;
+  // `webresource.superbatch.uris.js`.
+  CONVERTED_BODY_EXPANSION_SUPERBATCH_URIS_JS = 3;
+  // `webresource.superbatch.uris.css`.
+  CONVERTED_BODY_EXPANSION_SUPERBATCH_URIS_CSS = 4;
+  // `webresource.superbatch.uris.all`.
+  CONVERTED_BODY_EXPANSION_SUPERBATCH_URIS_ALL = 5;
+  // `webresource.superbatch.tags.all`.
+  CONVERTED_BODY_EXPANSION_SUPERBATCH_TAGS_ALL = 6;
+  // `webresource.superbatch.tags.css`.
+  CONVERTED_BODY_EXPANSION_SUPERBATCH_TAGS_CSS = 7;
+  // `webresource.superbatch.tags.js`.
+  CONVERTED_BODY_EXPANSION_SUPERBATCH_TAGS_JS = 8;
+  // `webresource.uris.js`.
+  CONVERTED_BODY_EXPANSION_URIS_JS = 9;
+  // `webresource.uris.css`.
+  CONVERTED_BODY_EXPANSION_URIS_CSS = 10;
+  // `webresource.uris.all`.
+  CONVERTED_BODY_EXPANSION_URIS_ALL = 11;
+  // `webresource.tags.all`.
+  CONVERTED_BODY_EXPANSION_TAGS_ALL = 12;
+  // `webresource.tags.css`.
+  CONVERTED_BODY_EXPANSION_TAGS_CSS = 13;
+  // `webresource.tags.js`.
+  CONVERTED_BODY_EXPANSION_TAGS_JS = 14;
+}
+
+// State of a conversion task.
+enum BodyConversionStatus {
+  // Zero value; Confluence named no state.
+  BODY_CONVERSION_STATUS_UNSPECIFIED = 0;
+  // The conversion is running.
+  BODY_CONVERSION_STATUS_WORKING = 1;
+  // The conversion waits to run.
+  BODY_CONVERSION_STATUS_QUEUED = 2;
+  // The conversion failed.
+  BODY_CONVERSION_STATUS_FAILED = 3;
+  // The conversion is done.
+  BODY_CONVERSION_STATUS_COMPLETED = 4;
+  // A cached conversion runs again.
+  BODY_CONVERSION_STATUS_RERUNNING = 5;
+}
+
+// Metadata of one piece of content nested in a converted body.
+message EmbeddedContent {
+  // ID of the nested entity.
+  int64 entity_id = 1;
+  // Type of the nested entity.
+  string entity_type = 2;
+  // The nested entity as Confluence answers it; its shape depends on the type.
+  PropertyValue entity = 3;
+}
+
+// URLs of web resources.
+message BodyWebResourceUris {
+  // Every resource.
+  repeated string all = 1;
+  // The CSS resources.
+  repeated string css = 2;
+  // The JavaScript resources.
+  repeated string js = 3;
+}
+
+// HTML tags that load web resources.
+message BodyWebResourceTags {
+  // Tags of every resource.
+  string all = 1;
+  // Tags of the CSS resources.
+  string css = 2;
+  // Tags of the data resources.
+  string data = 3;
+  // Tags of the JavaScript resources.
+  string js = 4;
+}
+
+// The web resources every page needs.
+message BodySuperBatchWebResources {
+  // Their URLs.
+  BodyWebResourceUris uris = 1;
+  // Their HTML tags.
+  BodyWebResourceTags tags = 2;
+  // Their meta tags.
+  string metatags = 3;
+}
+
+// The JavaScript and CSS a converted body needs to render.
+message BodyWebResources {
+  // Keys of the resources.
+  repeated string keys = 1;
+  // Contexts of the resources.
+  repeated string contexts = 2;
+  // URLs of the resources of this body.
+  BodyWebResourceUris uris = 3;
+  // HTML tags of the resources of this body.
+  BodyWebResourceTags tags = 4;
+  // The resources every page needs.
+  BodySuperBatchWebResources superbatch = 5;
+}
+
+// A token for reading the attachment data a converted body refers to.
+message MediaToken {
+  // IDs of the media collections the token covers.
+  repeated string collection_ids = 1;
+  // ID of the content the token is for.
+  string content_id = 2;
+  // When the token expires.
+  google.protobuf.Timestamp expires_at = 3;
+  // IDs of the files the token covers.
+  repeated string file_ids = 4;
+  // The token.
+  string token = 5;
+}
+
+// A body in the representation a conversion was asked for.
+message ConvertedBody {
+  // The converted body.
+  BodyType body = 1;
+  // Metadata of nested content; when expanded.
+  repeated EmbeddedContent embedded_content = 2;
+  // The web resources the body needs; when expanded.
+  BodyWebResources web_resources = 3;
+  // The media token; when expanded.
+  MediaToken media_token = 4;
+}
+
+// A conversion task and, once it is done, its result.
+message BodyConversion {
+  // ID of the task (`renderTaskId`); empty when Confluence answers none.
+  string async_id = 1;
+  // State of the task.
+  BodyConversionStatus status = 2;
+  // Why the conversion failed.
+  string error = 3;
+  // The converted body; set once the task is COMPLETED.
+  ConvertedBody body = 4;
+}
+
+// One body to convert, and how.
+message BodyConversionInput {
+  // The body to convert.
+  oneof source {
+    // A body in ADF or storage format; Confluence converts from no other
+    // `ContentBody` format, so those are refused.
+    ContentBody body = 1;
+    // A body in the editor representation (`editor`).
+    string editor = 2;
+  }
+  // The representation to convert to. StartBodyConversion converts ADF to
+  // EDITOR, EXPORT_XHTML, STORAGE_XHTML, STYLED_XHTML and RENDERED_XHTML,
+  // storage to ATLAS_DOC_FORMAT, EDITOR, EXPORT_XHTML, STYLED_XHTML and
+  // RENDERED_XHTML, and editor to STORAGE_XHTML. StartBodyConversions
+  // converts storage to EDITOR, EXPORT_XHTML, STYLED_XHTML and
+  // RENDERED_XHTML, and editor to STORAGE_XHTML.
+  BodyFormat to = 3;
+  // What to answer besides the converted body.
+  repeated ConvertedBodyExpansion expand = 4;
+  // Key of the space that embedded content, such as page links, is resolved in.
+  string space_key_context = 5;
+  // ID of a piece of content whose space embedded content is resolved in;
+  // wins over `space_key_context`.
+  string content_id_context = 6;
+  // Reuse the result of an identical earlier request of the same user.
+  bool allow_cache = 7;
+  // Which version of embedded content is rendered.
+  EmbeddedContentRender embedded_content_render = 8;
+}
+
+// One macro of a piece of content.
+message MacroInstance {
+  // Name of the macro.
+  string name = 1;
+  // Body of the macro, in storage format.
+  string body = 2;
+  // Parameters of the macro, by name.
+  PropertyObject parameters = 3;
+}

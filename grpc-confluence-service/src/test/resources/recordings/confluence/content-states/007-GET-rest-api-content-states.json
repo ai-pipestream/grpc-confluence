@@ -1,0 +1,27 @@
+{
+  "scenario" : "content-states",
+  "sequence" : 7,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/content-states",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : [ {
+        "id" : 41517148,
+        "color" : "#2684ff",
+        "name" : "pipestream-live"
+      } ]
+    }
+  }
+}

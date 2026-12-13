@@ -193,9 +193,23 @@ contract models them anyway, and the mapper fills them through the shared
      numeric value, not the source spelling (`1.50` becomes the double 1.5),
      and `-0.0` maps to `0.0` because `BigDecimal` has no signed zero.
      Jackson's default 1000-character limit on number tokens still applies.
+   - Parser limits (`ConfluenceClient.JSON_FACTORY`, used for every
+     response, request body and Forge queue answer, and through
+     `ConfluenceClient.writeJson` for every JSON text built from a tree,
+     such as an ADF `value`; Jackson 3's `JsonNode.toString()` would use the
+     default 500): nesting depth is set
+     to 1000 for reading and writing, the Jackson 2 default; Jackson 3's
+     own default is 500. A property value deeper than the limit fails the
+     whole response read with an `IOException`, so the limit keeps its
+     Jackson 2 value (`aResponseNestedToTheLimitParsesAndOneLevelDeeperFailsTheCall`,
+     `aRequestBodyNestedToTheLimitIsSentAndOneLevelDeeperIsNot`). A string
+     value can be up to 100,000,000 characters (Jackson 3's default; Jackson
+     2 allowed 20,000,000). Content after the JSON value of a response
+     fails the call as an `IOException`
+     (`contentAfterTheJsonValueFailsTheCall`).
    - Switching the parser changes no other mapper output: `doubleValue()`,
-     `asDouble()`, `intValue()`, `longValue()`, `asLong()` and
-     `isIntegralNumber()` give the same results for in-range numbers
+     `asDouble()`, `intValueOpt()`, `longValueOpt()`, `asInt()`, `asLong()`
+     and `isIntegralNumber()` give the same results for in-range numbers
      (covered by `bigDecimalParsingLeavesOtherNumericReadsUnchanged`). The
      one visible difference is the serialized `atlas_doc_format` text of an
      ADF document, which now repeats a number like `1e3` or a 20-digit
@@ -1018,8 +1032,167 @@ required by the v1 document: an answer missing one fails the rpc (and the
 CQL step's pass) with `INTERNAL` naming it, as an answer without `results`
 does.
 
-Not proven against a live site: the shapes above come from the v1 document
-and fake-server tests.
+`SearchContent` and `SearchUsers` pass on the test site and are replayed
+from its recording (change suite, run 47829155301).
+
+### REST v1 routes with no v2 counterpart (gap analysis section 1d)
+
+Checked against the v1 document's `ContentStateResponse`, `ContentState`,
+`AvailableContentStates`, `ContentStateSettings`, `ContentArray`,
+`SpaceSettings`, `Space`, `LabelArray`, `SpacePermissionV2`,
+`GroupArrayWithLinks`, `LongTask`, `LongTaskStatusArray`, `Version`,
+`UserAnonymous` and `Content` (attachment) schemas.
+
+| Spec property | Proto field | Mapped? |
+|---|---|---|
+| `ContentStateResponse.contentState`, `lastUpdated` | `ContentStateAssignment.state` (unset when the content has none), `last_updated` | yes |
+| `ContentState.id`, `name`, `color` | `ContentState.id`, `name`, `color` | yes |
+| `AvailableContentStates.spaceContentStates`, `customContentStates` | `GetAvailableContentStatesResponse.space_content_states`, `custom_content_states` | yes |
+| `ContentStateSettings.contentStatesAllowed`, `customContentStatesAllowed`, `spaceContentStatesAllowed`, `spaceContentStates` | `ContentStateSettings` fields of the same names | yes |
+| `ContentArray.results[]` of `/state/content` | one `CqlContent` each, as `SearchContent` maps it | yes |
+| `SpaceSettings.routeOverrideEnabled`, `editor.page`, `editor.blogpost`, `editor.default`, `contentMode`, `spaceKey` | `SpaceSettings.route_override_enabled`, `editor.page`, `editor.blog_post`, `editor.default_editor`, `content_mode`, `space_key` | yes |
+| `Space` of `PUT /space/{spaceKey}` | `Space`, as the v1 search maps a space, with `description.plain` and `homepage.id` | yes |
+| `LabelArray.results[]` | `AddSpaceLabelsResponse.labels` (`Label`) | yes |
+| `SpacePermissionV2.id`, `subject.type`, `subject.identifier`, `operation.key`, `operation.target` | `SpacePermissionAssignment.id`, `principal.type`, `principal.id`, `operation.key`, `operation.target_type` | yes |
+| `GroupArrayWithLinks.results[]`, `totalSize` | `SearchGroupsResponse.group` (`Group`), `total_size` | yes |
+| `LongTask.id` of `DELETE /content/{id}/pageTree` | `DeletePageTreeResponse.task_id` | yes |
+| `LongTask.ari`, `links.status` | | dropped: `GetLongRunningTask` reads the task by its id, with its `ari` |
+| `LongTaskStatus.ari`, `name.args[]`, `messages[].args[]`, `errors[].args[]`, `additionalDetails` | `LongRunningTask.ari`, `name_args`, `message_details`, `error_details`, `additional_details` | yes; an argument that is an object has no documented shape and is not carried |
+| `Version.number`, `by.accountId`, `when`, `message`, `minorEdit`, `contentTypeModified`, `collaborators` | `DetailedVersion` fields | yes |
+| `Version.friendlyWhen`, `confRev`, `syncRev`, `syncRevSource`, `by` beyond the account id | | dropped: display text and editor revision ids |
+| `Version.content` (`expand=content` of the restore) | | not mapped: the restored content is read with the content rpcs |
+| `Content` of the attachment update | `Attachment`, read again through v2 by its id | yes |
+| `UserAnonymous.type`, `displayName`, `profilePicture`, `operations` | `AnonymousUser.type`, `display_name`, `profile_picture` (with `width` and `height`), `operations` | yes |
+| `pageId` of the move | `MovePageResponse.page_id` | yes |
+| `start`, `limit`, `size` | | consumed by the paging |
+| `_links`, `_expandable` | | dropped: hypermedia |
+
+Request properties with no field: `AttachmentPropertiesUpdateBody.status`
+and `extensions` (the document gives them no meaning for this route), and
+`contentMode: null` of the space settings update (UNSPECIFIED leaves the
+mode as it is). The writes and the reads they check were recorded on the
+test site (live write run 47842370199).
+
+### REST v1 watches, templates, relations, user properties and blueprint drafts
+
+Checked against the v1 document's `UserWatch`, `Watch`, `SpaceWatch`,
+`WatchUser`, `ContentTemplate`, `BlueprintTemplate`, `Relation`,
+`RelationData`, `UserProperty`, `UserPropertyKeyArray` and
+`ContentBlueprintDraft` schemas.
+
+| Spec property | Proto field | Mapped? |
+|---|---|---|
+| `UserWatch.watching` | `GetWatchStatusResponse.watching` | yes |
+| `Watch.type`, `watcher`, `contentId` | `ContentWatch.type`, `watcher` (`User`), `content_id` | yes |
+| `SpaceWatch.type`, `watcher`, `spaceKey`, `labelName`, `prefix` | `SpaceWatch` fields of the same names | yes |
+| `WatchUser` | `User`, as the other v1 routes map a user | yes; `username`, `userKey` (deprecated) and `details` are dropped as there |
+| `ContentTemplate.templateId`, `originalTemplate.pluginKey`, `originalTemplate.moduleKey`, `referencingBlueprint`, `name`, `description`, `space.key`, `labels`, `templateType`, `editorVersion` | `ContentTemplate.template_id`, `original_template`, `referencing_blueprint`, `name`, `description`, `space_key`, `labels`, `template_type`, `editor_version` | yes |
+| `ContentTemplate.body.storage`, `atlas_doc_format`, `view`, `export_view`, `styled_view`, `editor`, `anonymous_export_view` | `ContentTemplate.body` (`Body`) | yes |
+| `ContentTemplate.body.wiki`, `editor2` | | refused: `Body` has no slot, so the read fails with `INTERNAL` instead of answering without the body |
+| `ContentTemplate.space` beyond `key` | | dropped: the space is read with `GetSpace` |
+| `BlueprintTemplate` | `ContentTemplate` (the same properties) | yes |
+| `Relation.name`, `relationData`, `source`, `target` | `Relation.name`, `data`, `source`, `target` (`RelationParty`: a `User`, a `CqlContent` or a `Space`, by the entity type the request names) | yes; a content end carries what `SearchContent` maps of a v1 `Content`, a space end what the v1 space update maps, and the rest is read with the content and space rpcs |
+| `RelationData.createdBy`, `createdDate` | `RelationData.created_by`, `created_at` | yes |
+| `RelationData.friendlyCreatedDate` | | dropped: display text |
+| `UserPropertyKeyArray.results[].key` | `ListUserPropertyKeysResponse.key` | yes |
+| `UserProperty.key`, `value`, `id`, `lastModifiedDate`, `createdDate` | `UserProperty.key`, `value` (`PropertyValue`), `id`, `last_modified_at`, `created_at` | yes |
+| `Content` of the blueprint draft publish | `Page`, read again through v2 by its id | yes |
+| `start`, `limit`, `size` | | consumed by the paging |
+| `_links`, `_expandable` | | dropped: hypermedia |
+
+Request properties with no field: the deprecated `key` and `username` of
+the watch routes; `ContentBlueprintDraft.version.number` (always 1, as the
+document asks), `type` (always `page`) and `status` (always `current`),
+and the `status` query of the publish (always `draft`, its only documented
+value); `ContentTemplateCreate.templateType` (always `page`, the only value
+the update takes). Template bodies are written in storage format only, as
+the document asks. `sourceStatus` and `targetStatus` are `ContentStatus`
+values. A user property value is an object, as the document types it. The
+writes and the reads they check were recorded on the test site (live write
+run 47860849844). Confluence Cloud answers 501 for the list of a user's
+favourites and of who holds a page as one, which the rpcs answer as
+`UNIMPLEMENTED`; a single favourite is created, read and deleted.
+
+### REST v1 audit log, themes, look and feel, system info, body conversion, macro bodies and analytics
+
+Checked against the v1 document's `AuditRecord`, `AuditRecordCreate`,
+`RetentionPeriod`, `Theme`, `LookAndFeelSettings`, `LookAndFeel`,
+`LookAndFeelSelection`, `SystemInfoEntity`, `AsyncId`, `AsyncContentBody`,
+`ContentBody`, `ContentBodyConversionInput` and `MacroInstance` schemas
+and the two analytics answers.
+
+| Spec property | Proto field | Mapped? |
+|---|---|---|
+| `AuditRecord.author` | `AuditRecord.author` (`User`, with `kind` from `type`, `is_guest` and `operations`) | yes; `username`, `userKey` and `externalCollaborator` (deprecated) are dropped as on the other v1 routes |
+| `AuditRecord.remoteAddress`, `creationDate`, `summary`, `description`, `category`, `sysAdmin`, `superAdmin` | `AuditRecord.remote_address`, `created_at`, `summary`, `description`, `category`, `sys_admin`, `super_admin` | yes |
+| `AuditRecord.affectedObject`, `associatedObjects[]` (`name`, `objectType`) | `AuditRecord.affected_object`, `associated_objects` (`AuditAffectedObject`) | yes |
+| `AuditRecord.changedValues[]` (`name`, `oldValue`, `hiddenOldValue`, `newValue`, `hiddenNewValue`) | `AuditRecord.changed_values` (`AuditChangedValue`) | yes |
+| `RetentionPeriod.number`, `units` | `AuditRetentionPeriod.number`, `units` (`AuditTimeUnit`) | yes |
+| the bytes of `GET /rest/api/audit/export` and their `Content-Type` | `ExportAuditRecordsResponse.data`, `media_type` | yes |
+| `Theme.themeKey`, `name`, `description`, `icon` | `Theme.theme_key`, `name`, `description`, `icon` (`Icon`) | yes |
+| `LookAndFeelSettings.selected`, `global`, `theme`, `custom` | `LookAndFeelSettings.selected` (`LookAndFeelType`), `global`, `theme`, `custom` (`LookAndFeel`) | yes |
+| `LookAndFeel.headings`, `links`, `menus`, `header`, `horizontalHeader`, `content`, `bordersAndDividers` and every property under them | `LookAndFeel` fields of the same names | yes |
+| `LookAndFeel.spaceReference` | | dropped: the space is the one the request names |
+| `LookAndFeelSelection.spaceKey`, `lookAndFeelType` | `SelectLookAndFeelResponse` | yes |
+| `SystemInfoEntity.cloudId`, `commitHash`, `baseUrl`, `fallbackBaseUrl`, `edition`, `siteTitle`, `defaultLocale`, `defaultTimeZone`, `microsPerimeter` | `SystemInfo` fields of the same names | yes |
+| `AsyncId.asyncId` | `async_id` of the three start answers | yes |
+| `AsyncContentBody.renderTaskId`, `status`, `error` | `BodyConversion.async_id`, `status` (`BodyConversionStatus`), `error` | yes |
+| `AsyncContentBody.value`, `representation` | `BodyConversion.body.body` (`BodyType`) | yes |
+| `embeddedContent[]` (`entityId`, `entityType`, `entity`) | `ConvertedBody.embedded_content` (`EmbeddedContent`; `entity` is a `PropertyValue`) | yes; a property the document does not name is dropped |
+| `webresource` (`keys`, `contexts`, `uris`, `tags`, `superbatch`) | `ConvertedBody.web_resources` (`BodyWebResources`) | yes |
+| `mediaToken` (`collectionIds`, `contentId`, `expiryDateTime`, `fileIds`, `token`) | `ConvertedBody.media_token` (`MediaToken`; `expires_at` is a `Timestamp`: the site answers an ISO instant) | yes |
+| `macroRenderedOutput` | | not requested: the document names the expansion, but `ContentBody` and `AsyncContentBody` have no such property |
+| a converted body in `editor2` | | refused: `BodyFormat` does not name it, so the read fails with `INTERNAL` instead of answering without the format |
+| `MacroInstance.name`, `body`, `parameters` | `MacroInstance.name`, `body`, `parameters` (`PropertyObject`) | yes |
+| `id`, `count` of the analytics answers | `content_id`, `count` of `GetContentViewsResponse` and `GetContentViewersResponse` | yes |
+| `start`, `limit`, `size` | | consumed by the paging |
+| `_links`, `_expandable` | | dropped: hypermedia |
+
+Request properties with no field: `AuditRecordCreate.author.username`,
+`userKey` and `operations` (deprecated or always null; `type` is always
+`user`), and `LookAndFeel.spaceReference`. A conversion source is a
+`ContentBody` in ADF or storage format, or an `editor` string: the
+document lists no other source, so a wiki or raw body is refused with
+`INVALID_ARGUMENT`. `UpdateCustomLookAndFeel` writes `backgroundColor`,
+`backgroundImage` and `backgroundSize` of an area as null when they are
+unset, as a read answers them. `StartBodyConversions` takes at most
+10 inputs and `BatchGetBodyConversions` at most 50 ids, as the document
+states. `BatchGetBodyConversions` sends `ids` once for each id: Confluence
+reads comma-joined ids as one id. `StartBodyConversions` sends `expand` of
+an input as one comma-joined text: Confluence answers 400 to the array the
+document types (read coverage runs 47866202650 and 47867195372). The conversions, the macro reads and the
+look and feel of a space were recorded on the test site (live write run
+47860849844), and so were the two audit log writes (live write run
+47891661887): Confluence keeps the `remoteAddress` and the author display
+name a `CreateAuditRecord` sends, answers the author without an account
+id, and sets `creationDate` itself when none is sent. The audit read,
+theme and system info shapes come from the v1 document and the read
+coverage run, which records nothing.
+
+### Forge product events (ConfluenceEvent)
+
+Source: the Forge Confluence events reference
+(`developer.atlassian.com/platform/forge/events-reference/confluence/`),
+as `ForgeEventQueue.event` maps each queued event. Page, live doc, blog
+post, whiteboard, database, Smart Link and folder events share one payload.
+
+| Payload property | Proto field | Mapped? |
+|---|---|---|
+| `eventType` | `ConfluenceEvent.event_type`; its action part `action` (`ConfluenceEventAction`, including `INITIALIZED`, `STARTED`, `SNAPSHOTTED`, `PUBLISHED` of live docs), its object part `object` | yes |
+| `atlassianId` | `actor_account_id` | yes |
+| `eventCreatedDate` | `occurred_at` | yes |
+| `selfGenerated` | `self_generated` | yes |
+| `suppressNotifications` | | not mapped: a notification setting, not a change |
+| `updateTrigger` | `update_trigger` | yes |
+| `content.id`, `type`, `title`, `version.number` | `content_id`, `content_type`, `title`, `version_number` | yes |
+| `content.subType` (`live`) | `content_sub_type` | yes |
+| `content.space.id`, `key` (and `space` of space events) | `space_id`, `space_key` | yes |
+| `content.status`, `history`, `version.by`, `version.when` | | not mapped: the event is resolved by re-reading the item, whose record carries them |
+| `prevContent.parentId` (moved) | `previous_parent_id` | yes |
+| `originContentId` (copied) | `origin_content_id` | yes |
+| `oldSortedChildPageIds`, `newSortedChildPageIds` (children_reordered) | | not mapped: the re-read page carries its position |
+| `label.id`, `label.name` | `label_id`, `label_name` | yes |
+| `attachment.container`, `comment.container` (`id`, `type`) | `container_id`, `container_type` | yes |
 
 ### ClassificationLevel
 

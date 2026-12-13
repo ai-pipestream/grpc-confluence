@@ -150,6 +150,25 @@ class ConfluenceAccessRpcTest {
     }
 
     @Test
+    void listGroupMembersGoesOnWhenConfluenceAppliesALowerLimitThanAsked() {
+        String path = "/wiki/rest/api/group/g-1/membersByGroupId";
+        fake.stubOnce(path, FakeConfluenceServer.Stub.json(
+                "{\"results\":[" + user("a") + "],\"start\":0,\"limit\":1,\"size\":1}"));
+        fake.stubOnce(path, FakeConfluenceServer.Stub.json(
+                "{\"results\":[" + user("b") + "],\"start\":1,\"limit\":1,\"size\":1}"));
+        fake.stubOnce(path, FakeConfluenceServer.Stub.json(
+                "{\"results\":[],\"start\":2,\"limit\":1,\"size\":0}"));
+
+        List<User> users = new ArrayList<>();
+        stub.listGroupMembers(ListGroupMembersRequest.newBuilder().setGroupId("g-1").build())
+                .forEachRemaining(r -> users.add(r.getUser()));
+
+        assertThat(users).extracting(User::getAccountId).containsExactly("a", "b");
+        assertThat(fake.requestsTo(path)).extracting(r -> r.params().get("start"))
+                .containsExactly("0", "1", "2");
+    }
+
+    @Test
     void listUserGroupsReadsMemberOfByAccountId() {
         fake.stub("/wiki/rest/api/user/memberof", v1Page(
                 "{\"type\":\"group\",\"name\":\"hr\",\"id\":\"g-hr\"}"));
@@ -227,7 +246,8 @@ class ConfluenceAccessRpcTest {
     void checkContentPermissionAsksConfluenceAndKeepsItsReasons() {
         String path = "/wiki/rest/api/content/300/permission/check";
         fake.stub(path, "{\"hasPermission\":false,\"errors\":[{\"message\":{\"key\":"
-                + "\"no.space.permission\",\"args\":[\"acc-1\",{\"id\":7}],\"translation\":\"No access\"}}]}");
+                + "\"no.space.permission\",\"args\":[\"acc-1\",{\"id\":7},null,3,true,\"\"],"
+                + "\"translation\":\"No access\"}}]}");
 
         CheckContentPermissionResponse response = stub.checkContentPermission(CheckContentPermissionRequest
                 .newBuilder().setContentId("300").setOperation(ContentPermissionOperation.CONTENT_PERMISSION_OPERATION_READ)
@@ -238,7 +258,8 @@ class ConfluenceAccessRpcTest {
         assertThat(response.getHasPermission()).isFalse();
         assertThat(response.getReasonsList()).singleElement().satisfies(reason -> {
             assertThat(reason.getKey()).isEqualTo("no.space.permission");
-            assertThat(reason.getArgsList()).containsExactly("acc-1", "{\"id\":7}");
+            // A JSON null stays the text null, so it differs from an empty string argument.
+            assertThat(reason.getArgsList()).containsExactly("acc-1", "{\"id\":7}", "null", "3", "true", "");
             assertThat(reason.getTranslation()).isEqualTo("No access");
         });
         var request = fake.lastTo(path);

@@ -1,6 +1,6 @@
 package ai.pipestream.confluence;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,23 +34,23 @@ class RecordingScrubberTest {
                            "next":"/wiki/api/v2/pages?cursor=%s"}}
                 """.formatted(ACCOUNT, LEGACY_ACCOUNT, CLOUD, JWT, CURSOR)));
 
-        assertThat(out.path("authorId").asText()).isEqualTo("account-1");
-        assertThat(out.path("lastOwnerId").asText()).isEqualTo("account-2");
-        assertThat(out.path("accountId").asText()).isEqualTo("account-3");
-        assertThat(out.path("email").asText()).isEqualTo("user-1@example.invalid");
-        assertThat(out.path("displayName").asText()).isEqualTo("User 1");
-        assertThat(out.path("publicName").asText()).isEqualTo("User 2");
-        assertThat(out.path("profilePicture").path("path").asText()).isEqualTo("/avatars/avatar-1.png");
+        assertThat(out.path("authorId").asString()).isEqualTo("account-1");
+        assertThat(out.path("lastOwnerId").asString()).isEqualTo("account-2");
+        assertThat(out.path("accountId").asString()).isEqualTo("account-3");
+        assertThat(out.path("email").asString()).isEqualTo("user-1@example.invalid");
+        assertThat(out.path("displayName").asString()).isEqualTo("User 1");
+        assertThat(out.path("publicName").asString()).isEqualTo("User 2");
+        assertThat(out.path("profilePicture").path("path").asString()).isEqualTo("/avatars/avatar-1.png");
         assertThat(out.path("profilePicture").path("isDefault").asBoolean()).isFalse();
-        assertThat(out.path("ari").asText())
+        assertThat(out.path("ari").asString())
                 .isEqualTo("ari:cloud:confluence:00000000-0000-0000-0000-000000000001:page/123");
-        assertThat(out.path("location").asText())
+        assertThat(out.path("location").asString())
                 .isEqualTo("https://api.media.atlassian.com/file/1/binary?token=token-1&client=x");
-        assertThat(out.path("header").asText()).isEqualTo("token-2");
-        assertThat(out.path("apiToken").asText()).isEqualTo("token-3");
-        assertThat(out.path("_links").path("base").asText())
+        assertThat(out.path("header").asString()).isEqualTo("token-2");
+        assertThat(out.path("apiToken").asString()).isEqualTo("token-3");
+        assertThat(out.path("_links").path("base").asString())
                 .isEqualTo("https://site-1.example.invalid/wiki");
-        assertThat(out.path("_links").path("next").asText())
+        assertThat(out.path("_links").path("next").asString())
                 .isEqualTo("/wiki/api/v2/pages?cursor=opaque-1");
         assertThat(RecordingScrubber.leaks(out.toString())).isEmpty();
     }
@@ -83,11 +83,11 @@ class RecordingScrubberTest {
                  "authorId":"712020:0a1b2c3d",
                  "restrictions":{"user":[{"accountId":"712020:0a1b2c3d"}]}}"""));
 
-        String placeholder = out.path("authorId").asText();
+        String placeholder = out.path("authorId").asString();
         assertThat(placeholder).doesNotContain("712020");
-        assertThat(out.path("user").path("accountId").asText()).isEqualTo(placeholder);
-        assertThat(out.path("user").path("displayName").asText()).isEqualTo(placeholder);
-        assertThat(out.path("restrictions").path("user").path(0).path("accountId").asText())
+        assertThat(out.path("user").path("accountId").asString()).isEqualTo(placeholder);
+        assertThat(out.path("user").path("displayName").asString()).isEqualTo(placeholder);
+        assertThat(out.path("restrictions").path("user").path(0).path("accountId").asString())
                 .isEqualTo(placeholder);
     }
 
@@ -118,6 +118,20 @@ class RecordingScrubberTest {
     }
 
     @Test
+    void anAccountIdInAUrlBecomesItsPlaceholder() throws Exception {
+        RecordingScrubber scrubber = new RecordingScrubber();
+        String encoded = ACCOUNT.replace(":", "%3A");
+        JsonNode out = scrubber.scrub(json("{\"accountId\":\"" + ACCOUNT + "\","
+                + "\"self\":\"/wiki/rest/api/user/memberof?accountId=" + encoded + "\"}"));
+
+        assertThat(out.path("self").asString())
+                .isEqualTo("/wiki/rest/api/user/memberof?accountId=account-1");
+        assertThat(scrubber.scrub("user%3D%22" + ACCOUNT.replace(":", "%3a") + "%22"))
+                .isEqualTo("user%3D%22account-1%22");
+        assertThat(RecordingScrubber.leaks("accountId=" + encoded)).containsExactly("account id");
+    }
+
+    @Test
     void leaksNamesWhatAScrubMustRemove() {
         assertThat(RecordingScrubber.leaks("https://acme.atlassian.net/wiki")).contains("site hostname");
         assertThat(RecordingScrubber.leaks("mail ada@acme.example")).containsExactly("email address");
@@ -137,7 +151,7 @@ class RecordingScrubberTest {
         scrubber.joinEmail("Ada.Lovelace@Acme.example");
         scrubber.email("Ada.Lovelace@Acme.example");
 
-        assertThat(scrubber.scrub(json("{\"email\":\"ada.lovelace@acme.example\"}")).path("email").asText())
+        assertThat(scrubber.scrub(json("{\"email\":\"ada.lovelace@acme.example\"}")).path("email").asString())
                 .isEqualTo(RecordingScrubber.JOIN_EMAIL);
         assertThat(scrubber.scrub("login Ada.Lovelace@Acme.example, other bob@acme.example"))
                 .startsWith("login join-proof@example.invalid, other user-").doesNotContain("acme");

@@ -1,0 +1,59 @@
+{
+  "scenario" : "24m-create-smart-link",
+  "sequence" : 1,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/embeds",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "spaceId" : "7798786",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 Smart Link",
+        "parentId" : "47874049",
+        "embedUrl" : "https://www.atlassian.com/"
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "id" : "48300033",
+        "type" : "embed",
+        "parentId" : "47874049",
+        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 Smart Link",
+        "parentType" : "page",
+        "position" : 738984215,
+        "authorId" : "account-1",
+        "ownerId" : "account-1",
+        "createdAt" : 1796782004284,
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-09T02:06:44.284Z"
+        },
+        "status" : "current",
+        "spaceId" : "7798786",
+        "embedUrl" : "https://www.atlassian.com/",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/embed/48300033",
+          "webui" : "/spaces/CLAUDEGRPC/embed/48300033",
+          "edituiv2" : "/spaces/CLAUDEGRPC/embed/48300033",
+          "tinyui" : "/x/AQDhAg",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

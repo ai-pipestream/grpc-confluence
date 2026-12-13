@@ -9,7 +9,12 @@
     "test": "node --test src/*.test.js"
   },
   "dependencies": {
-    "@forge/api": "8.5.0",
-    "@forge/kvs": "2.1.2"
+    "@forge/api": "8.6.0",
+    "@forge/kvs": "2.1.4"
+  },
+  "devDependencies": {
+    "@forge/manifest": "13.10.0",
+    "tslib": "2.9.1",
+    "yaml": "2.9.1"
   }
 }

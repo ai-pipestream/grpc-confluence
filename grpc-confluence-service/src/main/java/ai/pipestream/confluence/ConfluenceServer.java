@@ -32,9 +32,10 @@ import java.util.concurrent.TimeUnit;
  *   {@code CONFLUENCE_TOKEN}) and the rest of the crawler config, per
  *   {@link ConfluenceConnectorConfig#fromEnvironment()}</li>
  *   <li>{@code CONFLUENCE_MAX_IN_FLIGHT}, {@code CONFLUENCE_REQUESTS_PER_SECOND},
- *   {@code CONFLUENCE_CRAWL_WORKERS} and {@code CONFLUENCE_CATALOG_CACHE_SECONDS}:
- *   the request budget of each connection's client, the crawl worker limit
- *   and how long a catalog connection is kept, per
+ *   {@code CONFLUENCE_CRAWL_WORKERS}, {@code CONFLUENCE_CATALOG_CACHE_SECONDS} and
+ *   {@code CONFLUENCE_ACTION_TASK_WAIT_SECONDS}: the request budget of each
+ *   connection's client, the crawl worker limit, how long a catalog
+ *   connection is kept and how long an action waits for a background task, per
  *   {@link ConfluenceLimits#fromEnvironment}</li>
  *   <li>{@code CONFLUENCE_CHANGE_RETRY_INITIAL_SECONDS},
  *   {@code CONFLUENCE_CHANGE_RETRY_MAX_DELAY_SECONDS} and
@@ -150,9 +151,13 @@ public final class ConfluenceServer {
             LOG.log(System.Logger.Level.INFO, "confluence-proxy Forge event queue on");
         }
         ConfluenceChangeGrpcService changes = new ConfluenceChangeGrpcService(service, queue,
-                java.time.Clock.systemUTC(), RereadRetry.fromEnvironment(System.getenv()));
+                java.time.Clock.systemUTC(), RereadRetry.fromEnvironment(System.getenv()),
+                ContentInventory.Settings.fromEnvironment(System.getenv()));
+        ConfluenceConnectorGrpcService connector = new ConfluenceConnectorGrpcService(limits,
+                RereadRetry.fromEnvironment(System.getenv()));
+        closables.add(connector);
         Server server = startNetty(intSetting(System.getenv(), ENV_GRPC_PORT, DEFAULT_GRPC_PORT),
-                service, changes);
+                service, changes, connector);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             server.shutdown();
             try {

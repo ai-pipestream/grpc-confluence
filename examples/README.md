@@ -8,7 +8,7 @@ loop a real consumer runs to keep an archive current.
 | Directory | Language | Stubs come from |
 |---|---|---|
 | [`python/`](python/) | Python 3.10+ | `grpcio-tools` codegen (`generate.sh`) |
-| [`go/`](go/) | Go 1.22+ | `buf generate` managed mode (`generate.sh`) |
+| [`go/`](go/) | Go 1.26+ | `buf generate` managed mode (`generate.sh`) |
 | [`java/`](java/) | Java 21+ | the repo's own `grpc-confluence-api` jars |
 
 The Python directory also drives the **MCP endpoint** (`mcp_example.py`,

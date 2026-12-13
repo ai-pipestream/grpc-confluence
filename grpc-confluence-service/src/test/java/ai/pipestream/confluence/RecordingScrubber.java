@@ -1,9 +1,9 @@
 package ai.pipestream.confluence;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.node.TextNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.StringNode;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -42,6 +42,10 @@ final class RecordingScrubber {
             "(?:/ex/confluence/|ari:cloud:[a-z.-]*:|cloudId=|/tenantinfo/)(" + UUID + ")");
     private static final Pattern ACCOUNT_ID = Pattern.compile("\\b[0-9]{4,8}:" + UUID + "\\b"
             + "|(?<![0-9a-fA-F-])[0-9a-f]{24}(?![0-9a-fA-F-])");
+    /** An account id as a URL carries it, its colon percent-encoded. */
+    private static final Pattern ENCODED_ACCOUNT_ID =
+            Pattern.compile("(?:(?<=%[0-9A-Fa-f]{2})|(?<![0-9A-Za-z%]))[0-9]{4,8}%3[Aa]" + UUID
+                    + "\\b");
     private static final Pattern EMAIL =
             Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+");
     private static final Pattern OPAQUE = Pattern.compile("[A-Za-z0-9_]{32,}={0,2}");
@@ -117,28 +121,28 @@ final class RecordingScrubber {
             array.forEach(element -> out.add(scrub(element, key, picture)));
             return out;
         }
-        if (!node.isTextual()) {
+        if (!node.isString()) {
             return node;
         }
-        String value = node.asText();
+        String value = node.asString();
         if (value.isEmpty() || issued.contains(value)) {
             return node;
         }
         if (picture) {
-            return TextNode.valueOf(literal(value,
+            return StringNode.valueOf(literal(value,
                     placeholder("picture", value, n -> "/avatars/avatar-" + n + ".png")));
         }
         if (NAME_KEYS.contains(key)) {
             String name = placeholder("name", value, n -> "User " + n);
-            return TextNode.valueOf(value.length() < MIN_NAME_LITERAL ? name : literal(value, name));
+            return StringNode.valueOf(value.length() < MIN_NAME_LITERAL ? name : literal(value, name));
         }
         if (ACCOUNT_KEYS.contains(key)) {
-            return TextNode.valueOf(literal(value, account(value)));
+            return StringNode.valueOf(literal(value, account(value)));
         }
         if (CLOUD_KEYS.contains(key)) {
-            return TextNode.valueOf(literal(value, cloud(value)));
+            return StringNode.valueOf(literal(value, cloud(value)));
         }
-        return TextNode.valueOf(scrub(value));
+        return StringNode.valueOf(scrub(value));
     }
 
     /** {@code text} with every sensitive value in it replaced. */
@@ -155,6 +159,9 @@ final class RecordingScrubber {
         out = replace(out, JWT, this::token);
         out = replace(out, API_TOKEN, this::token);
         out = replace(out, SITE, match -> site(match, false));
+        out = replace(out, ENCODED_ACCOUNT_ID, match -> literal(match,
+                account(match.substring(0, match.indexOf('%')) + ":"
+                        + match.substring(match.indexOf('%') + 3))));
         out = replace(out, ACCOUNT_ID, match -> literal(match, account(match)));
         out = replace(out, EMAIL, match -> placeholderAddress(match) ? match
                 : literal(match, placeholder("email", match, n -> "user-" + n + "@" + PLACEHOLDER_DOMAIN)));
@@ -187,7 +194,8 @@ final class RecordingScrubber {
                 || matches(text, OPAQUE, RecordingScrubber::opaque)) {
             found.add("token");
         }
-        if (matches(text, ACCOUNT_ID, match -> true)) {
+        if (matches(text, ACCOUNT_ID, match -> true)
+                || matches(text, ENCODED_ACCOUNT_ID, match -> true)) {
             found.add("account id");
         }
         return found;

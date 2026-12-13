@@ -10,7 +10,7 @@ import ai.pipestream.sync.v1.ConnectionServiceGrpc;
 import ai.pipestream.sync.v1.GetConnectionRequest;
 import ai.pipestream.sync.v1.GetSettingsRequest;
 import ai.pipestream.sync.v1.RecordProbeRequest;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.CodedOutputStream;
 import com.google.protobuf.Message;
@@ -100,6 +100,10 @@ public final class ConfluenceGrpcService
     static final int USERS_BULK_MAX_IDS = 250;
     /** {@code POST /content/convert-ids-to-types} accepts at most this many ids per call. */
     static final int CONVERT_IDS_MAX_IDS = 100;
+    /** {@code POST /contentbody/convert/async/bulk/tasks} accepts at most this many bodies per call. */
+    static final int BULK_CONVERSION_MAX_INPUTS = 10;
+    /** {@code GET /contentbody/convert/async/bulk/tasks} answers at most this many tasks per call. */
+    static final int BULK_CONVERSION_MAX_RESULTS = 50;
     /** {@code POST /user/access/check-access-by-email} accepts at most this many emails per call. */
     static final int CHECK_ACCESS_MAX_EMAILS = 100;
     /** The largest {@code limit} any v2 list route accepts. */
@@ -108,8 +112,8 @@ public final class ConfluenceGrpcService
     static final int MUTATE_CONCURRENCY = 8;
 
     private static final ConfluenceValidator VALIDATOR = ConfluenceValidator.create();
-    private static final com.fasterxml.jackson.databind.ObjectMapper JSON =
-            new com.fasterxml.jackson.databind.ObjectMapper();
+    private static final tools.jackson.databind.ObjectMapper JSON =
+            new tools.jackson.databind.ObjectMapper();
 
     private static final Set<String> PAGE_INCLUDES = Set.of("include-labels",
             "include-properties", "include-operations", "include-likes", "include-versions",
@@ -356,7 +360,7 @@ public final class ConfluenceGrpcService
             StreamObserver<ListSpacesResponse> observer) {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
-            Query query = spacesQuery(session, request.getKeysList(), request.getIdsList(),
+            Query query = spacesQuery(session.config.pageSize(), request.getKeysList(), request.getIdsList(),
                     request.getType(), request.getStatus(), request.getLabelsList(),
                     request.getFavoritedBy(), request.getNotFavoritedBy(), request.getSort(),
                     request.getDescriptionFormat(), request.getIncludeIcon());
@@ -377,7 +381,7 @@ public final class ConfluenceGrpcService
             StreamObserver<StreamSpacesResponse> observer) {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
-            Query query = spacesQuery(session, request.getKeysList(), request.getIdsList(),
+            Query query = spacesQuery(session.config.pageSize(), request.getKeysList(), request.getIdsList(),
                     request.getType(), request.getStatus(), request.getLabelsList(),
                     request.getFavoritedBy(), request.getNotFavoritedBy(), request.getSort(),
                     request.getDescriptionFormat(), request.getIncludeIcon());
@@ -394,13 +398,13 @@ public final class ConfluenceGrpcService
         });
     }
 
-    /** {@code GET /spaces} query shared by ListSpaces and StreamSpaces. */
-    private static Query spacesQuery(Session session, List<String> keys, List<String> ids,
+    /** {@code GET /spaces} query shared by ListSpaces, StreamSpaces and the connector's Discover. */
+    static Query spacesQuery(int pageSize, List<String> keys, List<String> ids,
             SpaceType type, SpaceStatus status, List<String> labels, String favoritedBy,
             String notFavoritedBy, SortOrder sort, SpaceDescriptionFormat descriptionFormat,
             boolean includeIcon) {
         Query query = new Query()
-                .put("limit", String.valueOf(session.config.pageSize()))
+                .put("limit", String.valueOf(pageSize))
                 .list("keys", keys)
                 .list("ids", ids)
                 .list("labels", labels)
@@ -437,11 +441,11 @@ public final class ConfluenceGrpcService
                 JsonNode found = session.client.getList("/api/v2/spaces",
                         new Query().put("keys", key).put("limit", "1").map())
                         .path("results").path(0);
-                if (!found.isObject() || found.path("id").asText("").isEmpty()) {
+                if (!found.isObject() || found.path("id").asString("").isEmpty()) {
                     throw Status.NOT_FOUND.withDescription("no space with key " + key)
                             .asRuntimeException();
                 }
-                id = found.path("id").asText();
+                id = found.path("id").asString();
             }
             SpaceIncludes include = request.getInclude();
             Query query = new Query()
@@ -1217,8 +1221,8 @@ public final class ConfluenceGrpcService
                 path = null;
                 if (batch.size() >= MAX_LIMIT) {
                     JsonNode top = batch.getFirst();
-                    String segment = ancestorSegment(top.path("type").asText(""));
-                    String id = top.path("id").asText("");
+                    String segment = ancestorSegment(top.path("type").asString(""));
+                    String id = top.path("id").asString("");
                     if (segment != null && !id.isEmpty() && seen.add(segment + "/" + id)) {
                         path = "/api/v2/" + segment + "/" + id;
                     }
@@ -1531,8 +1535,8 @@ public final class ConfluenceGrpcService
             List<String> ids = distinctNonBlank(request.getAccountIdsList());
             BatchGetUsersResponse.Builder response = BatchGetUsersResponse.newBuilder();
             for (int from = 0; from < ids.size(); from += USERS_BULK_MAX_IDS) {
-                com.fasterxml.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
-                com.fasterxml.jackson.databind.node.ArrayNode accountIds = body.putArray("accountIds");
+                tools.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
+                tools.jackson.databind.node.ArrayNode accountIds = body.putArray("accountIds");
                 ids.subList(from, Math.min(ids.size(), from + USERS_BULK_MAX_IDS))
                         .forEach(accountIds::add);
                 JsonNode result = session.client.post("/api/v2/users-bulk", body);
@@ -1615,7 +1619,7 @@ public final class ConfluenceGrpcService
                 default -> throw invalid("content or space_id is required");
             }
             JsonNode node = session.client.get(path, query.map());
-            if (node.path("id").asText("").isEmpty()) {
+            if (node.path("id").asString("").isEmpty()) {
                 throw Status.NOT_FOUND.withDescription("no classification level applied")
                         .asRuntimeException();
             }
@@ -1713,7 +1717,7 @@ public final class ConfluenceGrpcService
                     || request.getOperation() == ContentPermissionOperation.UNRECOGNIZED) {
                 throw invalid("operation must be READ or UPDATE");
             }
-            com.fasterxml.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
+            tools.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
             body.putObject("subject").put("type", type)
                     .put("identifier", requireId(request.getSubject().getPrincipalId(), "subject.principal_id"));
             body.put("operation", apiValue(request.getOperation(), "CONTENT_PERMISSION_OPERATION_"));
@@ -1724,10 +1728,12 @@ public final class ConfluenceGrpcService
             for (JsonNode error : node.path("errors")) {
                 JsonNode message = error.path("message");
                 PermissionCheckReason.Builder reason = PermissionCheckReason.newBuilder()
-                        .setKey(message.path("key").asText(""))
-                        .setTranslation(message.path("translation").asText(""));
+                        .setKey(message.path("key").asString(""))
+                        .setTranslation(message.path("translation").asString(""));
+                // Verbatim: a string argument is its text, any other value
+                // (null, number, boolean, object, array) is its JSON text.
                 for (JsonNode arg : message.path("args")) {
-                    reason.addArgs(arg.isValueNode() ? arg.asText() : arg.toString());
+                    reason.addArgs(arg.isString() ? arg.asString() : ConfluenceClient.writeJson(arg));
                 }
                 response.addReasons(reason);
             }
@@ -1875,7 +1881,7 @@ public final class ConfluenceGrpcService
             ContentRef content = request.getContent();
             String path = ConfluenceRoutes.contentPath(content, ConfluenceRoutes.PERMISSION_TARGETS,
                     "GetContentAccess");
-            String spaceId = session.client.get(path).path("spaceId").asText("");
+            String spaceId = session.client.get(path).path("spaceId").asString("");
             if (spaceId.isEmpty()) {
                 throw Status.INTERNAL.withDescription("GetContentAccess: " + path
                         + " answered without a spaceId").asRuntimeException();
@@ -1931,21 +1937,38 @@ public final class ConfluenceGrpcService
         };
     }
 
-    /** Walks a v1 offset-paged list route ({@code start}/{@code limit}) until a short page. */
+    /**
+     * Walks a v1 offset-paged list route ({@code start}/{@code limit}) until a page shorter
+     * than the limit Confluence applied.
+     */
     private void walkOffsets(Session session, String path, Map<String, String> query,
             Consumer<JsonNode> onNode) throws IOException, InterruptedException {
         int pageSize = session.config.pageSize();
-        for (int start = 0; ; start += pageSize) {
+        for (int start = 0; ; ) {
             requireNotCancelled();
             Map<String, String> params = new java.util.TreeMap<>(query);
             params.put("start", String.valueOf(start));
             params.put("limit", String.valueOf(pageSize));
-            JsonNode results = session.client.getList(path, params).path("results");
+            JsonNode page = session.client.getList(path, params);
+            JsonNode results = page.path("results");
             results.forEach(onNode);
-            if (results.size() < pageSize) {
+            if (lastOffsetPage(page, pageSize)) {
                 return;
             }
+            start += results.size();
         }
+    }
+
+    /**
+     * Whether a v1 offset page is the last: it is empty, or holds fewer results than the limit
+     * Confluence says it applied, which can be lower than the {@code limit} asked for.
+     */
+    static boolean lastOffsetPage(JsonNode page, int limit) {
+        JsonNode stated = page.path("limit");
+        int applied = stated.isIntegralNumber() && stated.intValue() > 0
+                ? Math.min(limit, stated.intValue()) : limit;
+        int size = page.path("results").size();
+        return size == 0 || size < applied;
     }
 
     /** A stream observer that hands each item to {@code onItem} and rethrows an error. */
@@ -2011,6 +2034,873 @@ public final class ConfluenceGrpcService
     }
 
     // ======================================================================
+    // CONTENT STATES, SPACE SETTINGS, GROUP PICKER, TASKS (REST API v1)
+    // ======================================================================
+
+    @Override
+    public void getContentState(GetContentStateRequest request,
+            StreamObserver<GetContentStateResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            String status = switch (request.getTarget()) {
+                case CONTENT_STATE_TARGET_UNSPECIFIED -> null;
+                case CONTENT_STATE_TARGET_CURRENT -> "current";
+                case CONTENT_STATE_TARGET_DRAFT -> "draft";
+                case CONTENT_STATE_TARGET_ARCHIVED -> "archived";
+                case UNRECOGNIZED -> throw invalid("target is not a known value");
+            };
+            JsonNode node = session.client.get(ConfluenceWriter.statePath(request.getContentId()),
+                    new Query().put("status", status).map());
+            reply(observer, GetContentStateResponse.newBuilder()
+                    .setAssignment(ConfluenceMapper.toContentStateAssignment(node)).build());
+        });
+    }
+
+    @Override
+    public void getAvailableContentStates(GetAvailableContentStatesRequest request,
+            StreamObserver<GetAvailableContentStatesResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = session.client.get(
+                    ConfluenceWriter.statePath(request.getContentId()) + "/available");
+            GetAvailableContentStatesResponse.Builder response =
+                    GetAvailableContentStatesResponse.newBuilder();
+            node.path("spaceContentStates").forEach(state ->
+                    response.addSpaceContentStates(ConfluenceMapper.toContentState(state)));
+            node.path("customContentStates").forEach(state ->
+                    response.addCustomContentStates(ConfluenceMapper.toContentState(state)));
+            reply(observer, response.build());
+        });
+    }
+
+    @Override
+    public void listCustomContentStates(ListCustomContentStatesRequest request,
+            StreamObserver<ListCustomContentStatesResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            for (JsonNode state : requireArray(session.client.get("/rest/api/content-states"),
+                    "/rest/api/content-states")) {
+                observer.onNext(ListCustomContentStatesResponse.newBuilder()
+                        .setState(ConfluenceMapper.toContentState(state)).build());
+            }
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void listSpaceContentStates(ListSpaceContentStatesRequest request,
+            StreamObserver<ListSpaceContentStatesResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            String path = ConfluenceWriter.spacePath(request.getSpaceKey()) + "/state";
+            for (JsonNode state : requireArray(session.client.get(path), path)) {
+                observer.onNext(ListSpaceContentStatesResponse.newBuilder()
+                        .setState(ConfluenceMapper.toContentState(state)).build());
+            }
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void getContentStateSettings(GetContentStateSettingsRequest request,
+            StreamObserver<GetContentStateSettingsResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = session.client.get(
+                    ConfluenceWriter.spacePath(request.getSpaceKey()) + "/state/settings");
+            reply(observer, GetContentStateSettingsResponse.newBuilder()
+                    .setSettings(ConfluenceMapper.toContentStateSettings(node)).build());
+        });
+    }
+
+    @Override
+    public void listContentWithState(ListContentWithStateRequest request,
+            StreamObserver<ListContentWithStateResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            if (request.getStateId() < 0) {
+                throw invalid("state_id must not be negative, got " + request.getStateId());
+            }
+            Query query = new Query().put("state-id", String.valueOf(request.getStateId()))
+                    .put("expand", CqlSearch.contentExpand(request.getExpandList(),
+                            request.getPageSize()));
+            CqlSearch search = new CqlSearch(session.client, session.mapper);
+            walkV1(session, ConfluenceWriter.spacePath(request.getSpaceKey()) + "/state/content",
+                    query.map(), request.getPageSize(), request.getMaxResults(), 25,
+                    node -> observer.onNext(ListContentWithStateResponse.newBuilder()
+                            .setContent(search.toContent(node)).build()), null);
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void getSpaceSettings(GetSpaceSettingsRequest request,
+            StreamObserver<GetSpaceSettingsResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            String key = request.getSpaceKey();
+            JsonNode node = session.client.get(ConfluenceWriter.spacePath(key) + "/settings");
+            reply(observer, GetSpaceSettingsResponse.newBuilder()
+                    .setSettings(ConfluenceMapper.toSpaceSettings(node, key)).build());
+        });
+    }
+
+    @Override
+    public void searchGroups(SearchGroupsRequest request,
+            StreamObserver<SearchGroupsResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            Query query = new Query().put("query", requireId(request.getQuery(), "query"))
+                    .flag("shouldReturnTotalSize", request.getReturnTotalSize());
+            walkV1(session, "/rest/api/group/picker", query.map(), request.getPageSize(),
+                    request.getMaxResults(), 200,
+                    node -> observer.onNext(SearchGroupsResponse.newBuilder()
+                            .setGroup(ConfluenceMapper.toGroup(node)).build()),
+                    first -> {
+                        if (request.getReturnTotalSize() && first.path("totalSize").isNumber()) {
+                            observer.onNext(SearchGroupsResponse.newBuilder()
+                                    .setTotalSize(first.path("totalSize").asLong()).build());
+                        }
+                    });
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void listLongRunningTasks(ListLongRunningTasksRequest request,
+            StreamObserver<ListLongRunningTasksResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            Query query = new Query().put("key", request.getKey().isEmpty() ? null : request.getKey());
+            walkV1(session, "/rest/api/longtask", query.map(), request.getPageSize(),
+                    request.getMaxResults(), 100,
+                    node -> observer.onNext(ListLongRunningTasksResponse.newBuilder()
+                            .setTask(ConfluenceMapper.toLongRunningTask(node)).build()), null);
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void getAnonymousUser(GetAnonymousUserRequest request,
+            StreamObserver<GetAnonymousUserResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = session.client.get("/rest/api/user/anonymous", new Query()
+                    .put("expand", request.getIncludeOperations() ? "operations" : null).map());
+            reply(observer, GetAnonymousUserResponse.newBuilder()
+                    .setUser(ConfluenceMapper.toAnonymousUser(node)).build());
+        });
+    }
+
+    // ======================================================================
+    // WATCHES, TEMPLATES, RELATIONS, USER PROPERTIES (REST API v1)
+    // ======================================================================
+
+    @Override
+    public void getWatchStatus(GetWatchStatusRequest request,
+            StreamObserver<GetWatchStatusResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            String path = ConfluenceWriter.watchPath(request.getTarget());
+            JsonNode node = session.client.get(path,
+                    ConfluenceWriter.watcher(request.getAccountId()));
+            if (!node.path("watching").isBoolean()) {
+                throw ConfluenceClient.MalformedResponseException.missing(path, "watching", node);
+            }
+            reply(observer, GetWatchStatusResponse.newBuilder()
+                    .setWatching(node.path("watching").booleanValue()).build());
+        });
+    }
+
+    @Override
+    public void listContentWatches(ListContentWatchesRequest request,
+            StreamObserver<ListContentWatchesResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            walkV1(session, "/rest/api/content/"
+                    + ConfluenceWriter.pathId(request.getContentId(), "content_id")
+                    + "/notification/child-created", Map.of(), request.getPageSize(),
+                    request.getMaxResults(), 200,
+                    node -> observer.onNext(ListContentWatchesResponse.newBuilder()
+                            .setWatch(session.mapper.toContentWatch(node)).build()), null);
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void listSpaceWatches(ListSpaceWatchesRequest request,
+            StreamObserver<ListSpaceWatchesResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            String path = switch (request.getSpaceCase()) {
+                case SPACE_KEY -> ConfluenceWriter.spacePath(request.getSpaceKey()) + "/watch";
+                case CONTENT_ID -> "/rest/api/content/"
+                        + ConfluenceWriter.pathId(request.getContentId(), "content_id")
+                        + "/notification/created";
+                case SPACE_NOT_SET -> throw invalid("space_key or content_id is required");
+            };
+            walkV1(session, path, Map.of(), request.getPageSize(), request.getMaxResults(), 200,
+                    node -> observer.onNext(ListSpaceWatchesResponse.newBuilder()
+                            .setWatch(session.mapper.toSpaceWatch(node)).build()), null);
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void listContentTemplates(ListContentTemplatesRequest request,
+            StreamObserver<ListContentTemplatesResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            walkV1(session, "/rest/api/template/page",
+                    templateQuery(request.getSpaceKey(), request.getIncludeBody()),
+                    request.getPageSize(), request.getMaxResults(), 25,
+                    node -> observer.onNext(ListContentTemplatesResponse.newBuilder()
+                            .setTemplate(toTemplate(session, node)).build()), null);
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void listBlueprintTemplates(ListBlueprintTemplatesRequest request,
+            StreamObserver<ListBlueprintTemplatesResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            walkV1(session, "/rest/api/template/blueprint",
+                    templateQuery(request.getSpaceKey(), request.getIncludeBody()),
+                    request.getPageSize(), request.getMaxResults(), 25,
+                    node -> observer.onNext(ListBlueprintTemplatesResponse.newBuilder()
+                            .setTemplate(toTemplate(session, node)).build()), null);
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void getContentTemplate(GetContentTemplateRequest request,
+            StreamObserver<GetContentTemplateResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = session.client.get("/rest/api/template/"
+                    + ConfluenceWriter.pathId(request.getTemplateId(), "template_id"),
+                    templateQuery("", request.getIncludeBody()));
+            reply(observer, GetContentTemplateResponse.newBuilder()
+                    .setTemplate(toTemplate(session, node)).build());
+        });
+    }
+
+    private static Map<String, String> templateQuery(String spaceKey, boolean includeBody) {
+        return new Query().put("spaceKey", spaceKey).put("expand", includeBody ? "body" : null)
+                .map();
+    }
+
+    /** A v1 template; a body in a representation {@code Body} cannot hold fails the call. */
+    static ContentTemplate toTemplate(Session session, JsonNode node) {
+        for (String representation : List.of("editor2", "wiki")) {
+            if (node.path("body").path(representation).isObject()) {
+                throw Status.INTERNAL.withDescription("Confluence answered template "
+                        + node.path("templateId").asString("") + " with a body under "
+                        + representation + ", a representation Body has no slot for; not "
+                        + "answering without it").asRuntimeException();
+            }
+        }
+        return session.mapper.toContentTemplate(node);
+    }
+
+    @Override
+    public void listRelationTargets(ListRelationTargetsRequest request,
+            StreamObserver<ListRelationTargetsResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            RelationEntity source = request.getSource();
+            String targetType = ConfluenceWriter.relationType(request.getTargetType(), "target_type");
+            String path = "/rest/api/relation/"
+                    + ConfluenceWriter.pathId(request.getRelationName(), "relation_name")
+                    + "/from/" + ConfluenceWriter.relationType(source.getType(), "source.type")
+                    + "/" + ConfluenceWriter.pathId(source.getKey(), "source.key")
+                    + "/to/" + targetType;
+            Query query = new Query()
+                    .put("sourceStatus", ConfluenceWriter.relationStatus(source.getStatus(),
+                            "source.status"))
+                    .put("sourceVersion", source.hasVersion() ? String.valueOf(source.getVersion()) : null)
+                    .put("targetStatus", ConfluenceWriter.relationStatus(request.getTargetStatus(),
+                            "target_status"))
+                    .put("targetVersion", request.hasTargetVersion()
+                            ? String.valueOf(request.getTargetVersion()) : null)
+                    .put("expand", relationExpand(request.getExpandList()));
+            walkV1(session, path, query.map(), request.getPageSize(), request.getMaxResults(), 25,
+                    node -> observer.onNext(ListRelationTargetsResponse.newBuilder()
+                            .setRelation(toRelation(session, node, source.getType(),
+                                    request.getTargetType())).build()), null);
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void listRelationSources(ListRelationSourcesRequest request,
+            StreamObserver<ListRelationSourcesResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            RelationEntity target = request.getTarget();
+            String sourceType = ConfluenceWriter.relationType(request.getSourceType(), "source_type");
+            String path = "/rest/api/relation/"
+                    + ConfluenceWriter.pathId(request.getRelationName(), "relation_name")
+                    + "/to/" + ConfluenceWriter.relationType(target.getType(), "target.type")
+                    + "/" + ConfluenceWriter.pathId(target.getKey(), "target.key")
+                    + "/from/" + sourceType;
+            Query query = new Query()
+                    .put("targetStatus", ConfluenceWriter.relationStatus(target.getStatus(),
+                            "target.status"))
+                    .put("targetVersion", target.hasVersion() ? String.valueOf(target.getVersion()) : null)
+                    .put("sourceStatus", ConfluenceWriter.relationStatus(request.getSourceStatus(),
+                            "source_status"))
+                    .put("sourceVersion", request.hasSourceVersion()
+                            ? String.valueOf(request.getSourceVersion()) : null)
+                    .put("expand", relationExpand(request.getExpandList()));
+            walkV1(session, path, query.map(), request.getPageSize(), request.getMaxResults(), 25,
+                    node -> observer.onNext(ListRelationSourcesResponse.newBuilder()
+                            .setRelation(toRelation(session, node, request.getSourceType(),
+                                    target.getType())).build()), null);
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void getRelation(GetRelationRequest request,
+            StreamObserver<GetRelationResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            RelationEntity source = request.getSource();
+            RelationEntity target = request.getTarget();
+            JsonNode node = session.client.get(
+                    ConfluenceWriter.relationPath(request.getRelationName(), source, target),
+                    ConfluenceWriter.relationQuery(source, target)
+                            .put("expand", relationExpand(request.getExpandList())).map());
+            reply(observer, GetRelationResponse.newBuilder()
+                    .setRelation(toRelation(session, node, source.getType(), target.getType()))
+                    .build());
+        });
+    }
+
+    /** The {@code expand} value of a relation read; {@code null} for none. */
+    private static String relationExpand(List<RelationExpansion> expand) {
+        List<String> names = new ArrayList<>();
+        for (RelationExpansion expansion : expand) {
+            names.add(switch (expansion) {
+                case RELATION_EXPANSION_RELATION_DATA -> "relationData";
+                case RELATION_EXPANSION_SOURCE -> "source";
+                case RELATION_EXPANSION_TARGET -> "target";
+                case RELATION_EXPANSION_UNSPECIFIED, UNRECOGNIZED ->
+                        throw invalid("expand holds a value that is not a known expansion");
+            });
+        }
+        return names.isEmpty() ? null : String.join(",", names);
+    }
+
+    /** A v1 {@code Relation}; each end is read as the entity type its route names. */
+    static Relation toRelation(Session session, JsonNode node, RelationEntityType source,
+            RelationEntityType target) {
+        Relation.Builder relation = Relation.newBuilder().setName(node.path("name").asString(""));
+        if (node.path("relationData").isObject()) {
+            relation.setData(session.mapper.toRelationData(node.path("relationData")));
+        }
+        if (node.path("source").isObject()) {
+            relation.setSource(relationParty(session, node.path("source"), source));
+        }
+        if (node.path("target").isObject()) {
+            relation.setTarget(relationParty(session, node.path("target"), target));
+        }
+        return relation.build();
+    }
+
+    private static RelationParty relationParty(Session session, JsonNode node,
+            RelationEntityType type) {
+        RelationParty.Builder party = RelationParty.newBuilder();
+        switch (type) {
+            case RELATION_ENTITY_TYPE_USER -> party.setUser(session.mapper.toV1User(node));
+            case RELATION_ENTITY_TYPE_CONTENT -> party.setContent(
+                    new CqlSearch(session.client, session.mapper).toContent(node));
+            case RELATION_ENTITY_TYPE_SPACE -> party.setSpace(session.mapper.toSpaceV1(node));
+            case RELATION_ENTITY_TYPE_UNSPECIFIED, UNRECOGNIZED ->
+                    throw invalid("the type of a relation's end is required");
+        }
+        return party.build();
+    }
+
+    @Override
+    public void listUserPropertyKeys(ListUserPropertyKeysRequest request,
+            StreamObserver<ListUserPropertyKeysResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            walkV1(session, ConfluenceWriter.userPropertiesPath(request.getUserId()), Map.of(),
+                    request.getPageSize(), request.getMaxResults(), 5,
+                    node -> observer.onNext(ListUserPropertyKeysResponse.newBuilder()
+                            .setKey(node.path("key").asString("")).build()), null);
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void getUserProperty(GetUserPropertyRequest request,
+            StreamObserver<GetUserPropertyResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = session.client.get(ConfluenceWriter.userPropertyPath(
+                    request.getUserId(), request.getKey()));
+            reply(observer, GetUserPropertyResponse.newBuilder()
+                    .setProperty(ConfluenceMapper.toUserProperty(node)).build());
+        });
+    }
+
+    // ======================================================================
+    // AUDIT, SETTINGS, BODY CONVERSION AND ANALYTICS (REST API v1)
+    // ======================================================================
+
+    @Override
+    public void listAuditRecords(ListAuditRecordsRequest request,
+            StreamObserver<ListAuditRecordsResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            Query query = new Query()
+                    .put("startDate", request.hasStartDate() ? epochMillis(request.getStartDate(), "start_date") : null)
+                    .put("endDate", request.hasEndDate() ? epochMillis(request.getEndDate(), "end_date") : null)
+                    .put("searchString", request.getSearchString());
+            walkV1(session, "/rest/api/audit", query.map(), request.getPageSize(),
+                    request.getMaxResults(), 1000,
+                    node -> observer.onNext(ListAuditRecordsResponse.newBuilder()
+                            .setRecord(ConfluenceSiteMapper.toAuditRecord(session.mapper, node))
+                            .build()), null);
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void listRecentAuditRecords(ListRecentAuditRecordsRequest request,
+            StreamObserver<ListRecentAuditRecordsResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            if (request.getNumber() < 0) {
+                throw invalid("number must not be negative, got " + request.getNumber());
+            }
+            String units = switch (request.getUnits()) {
+                case AUDIT_TIME_UNIT_UNSPECIFIED -> null;
+                case AUDIT_TIME_UNIT_MILLENNIA, AUDIT_TIME_UNIT_ERAS, AUDIT_TIME_UNIT_FOREVER,
+                        UNRECOGNIZED -> throw invalid("units must be NANOS to CENTURIES");
+                default -> request.getUnits().name().substring("AUDIT_TIME_UNIT_".length());
+            };
+            Query query = new Query()
+                    .put("number", request.getNumber() > 0 ? String.valueOf(request.getNumber()) : null)
+                    .put("units", units).put("searchString", request.getSearchString());
+            walkV1(session, "/rest/api/audit/since", query.map(), request.getPageSize(),
+                    request.getMaxResults(), 1000,
+                    node -> observer.onNext(ListRecentAuditRecordsResponse.newBuilder()
+                            .setRecord(ConfluenceSiteMapper.toAuditRecord(session.mapper, node))
+                            .build()), null);
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void exportAuditRecords(ExportAuditRecordsRequest request,
+            StreamObserver<ExportAuditRecordsResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            if (request.getChunkBytes() < 0) {
+                throw invalid("chunk_bytes must not be negative");
+            }
+            String format = switch (request.getFormat()) {
+                case AUDIT_EXPORT_FORMAT_UNSPECIFIED -> null;
+                case AUDIT_EXPORT_FORMAT_CSV -> "csv";
+                case AUDIT_EXPORT_FORMAT_ZIP -> "zip";
+                case UNRECOGNIZED -> throw invalid("format is not a known value");
+            };
+            Query query = new Query()
+                    .put("startDate", request.hasStartDate() ? epochMillis(request.getStartDate(), "start_date") : null)
+                    .put("endDate", request.hasEndDate() ? epochMillis(request.getEndDate(), "end_date") : null)
+                    .put("searchString", request.getSearchString()).put("format", format);
+            ConfluenceClient.StreamedBinary binary = session.client.openBinaryStream(
+                    "/rest/api/audit/export", query.map());
+            try (java.io.InputStream in = binary.body()) {
+                FlowControl<ExportAuditRecordsResponse> flow = FlowControl.of(observer);
+                if (!flow.send(ExportAuditRecordsResponse.newBuilder()
+                        .setMediaType(binary.contentType()).build())) {
+                    return;
+                }
+                if (!streamChunks(in, chunkBytes(request.getChunkBytes()), 0, "the audit export",
+                        flow, bytes -> ExportAuditRecordsResponse.newBuilder().setData(bytes).build())) {
+                    return; // the client cancelled; nothing left to answer
+                }
+            }
+            observer.onCompleted();
+        });
+    }
+
+    /** A time as the audit routes take it: milliseconds since the epoch. */
+    private static String epochMillis(com.google.protobuf.Timestamp time, String field) {
+        return String.valueOf(ConfluenceWriter.epochMillis(time, field));
+    }
+
+    @Override
+    public void getAuditRetentionPeriod(GetAuditRetentionPeriodRequest request,
+            StreamObserver<GetAuditRetentionPeriodResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            reply(observer, GetAuditRetentionPeriodResponse.newBuilder()
+                    .setPeriod(ConfluenceSiteMapper.toRetentionPeriod(
+                            session.client.get("/rest/api/audit/retention"))).build());
+        });
+    }
+
+    @Override
+    public void listThemes(ListThemesRequest request, StreamObserver<ListThemesResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            walkV1(session, "/rest/api/settings/theme", Map.of(), request.getPageSize(),
+                    request.getMaxResults(), 100,
+                    node -> observer.onNext(ListThemesResponse.newBuilder()
+                            .setTheme(ConfluenceSiteMapper.toTheme(node)).build()), null);
+            observer.onCompleted();
+        });
+    }
+
+    @Override
+    public void getGlobalTheme(GetGlobalThemeRequest request,
+            StreamObserver<GetGlobalThemeResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            reply(observer, GetGlobalThemeResponse.newBuilder()
+                    .setTheme(ConfluenceSiteMapper.toTheme(
+                            session.client.get("/rest/api/settings/theme/selected"))).build());
+        });
+    }
+
+    @Override
+    public void getTheme(GetThemeRequest request, StreamObserver<GetThemeResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            reply(observer, GetThemeResponse.newBuilder()
+                    .setTheme(ConfluenceSiteMapper.toTheme(session.client.get(
+                            "/rest/api/settings/theme/"
+                                    + ConfluenceWriter.pathId(request.getThemeKey(), "theme_key"))))
+                    .build());
+        });
+    }
+
+    @Override
+    public void getSpaceTheme(GetSpaceThemeRequest request,
+            StreamObserver<GetSpaceThemeResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            reply(observer, GetSpaceThemeResponse.newBuilder()
+                    .setTheme(ConfluenceSiteMapper.toTheme(session.client.get(
+                            ConfluenceWriter.spacePath(request.getSpaceKey()) + "/theme"))).build());
+        });
+    }
+
+    @Override
+    public void getLookAndFeelSettings(GetLookAndFeelSettingsRequest request,
+            StreamObserver<GetLookAndFeelSettingsResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = session.client.get("/rest/api/settings/lookandfeel",
+                    new Query().put("spaceKey", request.getSpaceKey()).map());
+            reply(observer, GetLookAndFeelSettingsResponse.newBuilder()
+                    .setSettings(ConfluenceSiteMapper.toLookAndFeelSettings(node)).build());
+        });
+    }
+
+    @Override
+    public void getSystemInfo(GetSystemInfoRequest request,
+            StreamObserver<GetSystemInfoResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            reply(observer, GetSystemInfoResponse.newBuilder()
+                    .setInfo(ConfluenceSiteMapper.toSystemInfo(
+                            session.client.get("/rest/api/settings/systemInfo"))).build());
+        });
+    }
+
+    @Override
+    public void startBodyConversion(StartBodyConversionRequest request,
+            StreamObserver<StartBodyConversionResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            BodyConversionInput input = request.getInput();
+            String path = "/rest/api/contentbody/convert/async/"
+                    + ConfluenceRoutes.representation(input.getTo());
+            Query query = new Query().put("expand", conversionExpand(input.getExpandList()))
+                    .put("spaceKeyContext", input.getSpaceKeyContext())
+                    .put("contentIdContext", input.getContentIdContext())
+                    .flag("allowCache", input.getAllowCache())
+                    .put("embeddedContentRender", embeddedRender(input.getEmbeddedContentRender()));
+            JsonNode node = session.client.post(path, query.map(),
+                    ConfluenceWriter.conversionSource(input, "input"));
+            reply(observer, StartBodyConversionResponse.newBuilder()
+                    .setAsyncId(asyncId(path, node)).build());
+        });
+    }
+
+    @Override
+    public void getBodyConversion(GetBodyConversionRequest request,
+            StreamObserver<GetBodyConversionResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = session.client.get("/rest/api/contentbody/convert/async/"
+                    + ConfluenceWriter.pathId(request.getAsyncId(), "async_id"));
+            reply(observer, GetBodyConversionResponse.newBuilder()
+                    .setConversion(ConfluenceSiteMapper.toBodyConversion(node)).build());
+        });
+    }
+
+    @Override
+    public void startBodyConversions(StartBodyConversionsRequest request,
+            StreamObserver<StartBodyConversionsResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            if (request.getInputsCount() == 0 || request.getInputsCount() > BULK_CONVERSION_MAX_INPUTS) {
+                throw invalid("inputs must hold 1 to " + BULK_CONVERSION_MAX_INPUTS + " bodies, got "
+                        + request.getInputsCount());
+            }
+            tools.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
+            tools.jackson.databind.node.ArrayNode inputs = body.putArray("conversionInputs");
+            for (BodyConversionInput input : request.getInputsList()) {
+                tools.jackson.databind.node.ObjectNode json = inputs.addObject();
+                json.put("to", ConfluenceRoutes.representation(input.getTo()));
+                if (input.getAllowCache()) {
+                    json.put("allowCache", true);
+                }
+                if (!input.getSpaceKeyContext().isEmpty()) {
+                    json.put("spaceKeyContext", input.getSpaceKeyContext());
+                }
+                if (!input.getContentIdContext().isEmpty()) {
+                    json.put("contentIdContext", input.getContentIdContext());
+                }
+                String render = embeddedRender(input.getEmbeddedContentRender());
+                if (render != null) {
+                    json.put("embeddedContentRender", render);
+                }
+                String expand = conversionExpand(input.getExpandList());
+                if (expand != null) {
+                    json.put("expand", expand);
+                }
+                json.set("body", ConfluenceWriter.conversionSource(input, "inputs"));
+            }
+            String path = "/rest/api/contentbody/convert/async/bulk/tasks";
+            StartBodyConversionsResponse.Builder response = StartBodyConversionsResponse.newBuilder();
+            for (JsonNode task : requireArray(session.client.post(path, Map.of(), body), path)) {
+                response.addAsyncIds(asyncId(path, task));
+            }
+            reply(observer, response.build());
+        });
+    }
+
+    @Override
+    public void batchGetBodyConversions(BatchGetBodyConversionsRequest request,
+            StreamObserver<BatchGetBodyConversionsResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            List<String> ids = distinctNonBlank(request.getAsyncIdsList());
+            if (ids.isEmpty() || ids.size() > BULK_CONVERSION_MAX_RESULTS) {
+                throw invalid("async_ids must hold 1 to " + BULK_CONVERSION_MAX_RESULTS
+                        + " IDs, got " + ids.size());
+            }
+            String path = "/rest/api/contentbody/convert/async/bulk/tasks";
+            BatchGetBodyConversionsResponse.Builder response =
+                    BatchGetBodyConversionsResponse.newBuilder();
+            for (JsonNode task : requireArray(session.client.getRepeated(path, "ids", ids),
+                    path)) {
+                response.addConversions(ConfluenceSiteMapper.toBodyConversion(task));
+            }
+            reply(observer, response.build());
+        });
+    }
+
+    @Override
+    public void getMacroBody(GetMacroBodyRequest request,
+            StreamObserver<GetMacroBodyResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = session.client.get(macroPath(request.getContentId(),
+                    request.getVersion(), request.getMacroId()));
+            reply(observer, GetMacroBodyResponse.newBuilder()
+                    .setMacro(ConfluenceSiteMapper.toMacroInstance(node)).build());
+        });
+    }
+
+    @Override
+    public void convertMacroBody(ConvertMacroBodyRequest request,
+            StreamObserver<ConvertMacroBodyResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            String path = macroPath(request.getContentId(), request.getVersion(),
+                    request.getMacroId()) + "/convert/" + ConfluenceRoutes.representation(request.getTo());
+            Query query = new Query().put("expand", conversionExpand(request.getExpandList()))
+                    .put("spaceKeyContext", request.getSpaceKeyContext())
+                    .put("embeddedContentRender", embeddedRender(request.getEmbeddedContentRender()));
+            reply(observer, ConvertMacroBodyResponse.newBuilder()
+                    .setBody(ConfluenceSiteMapper.toConvertedBody(session.client.get(path, query.map())))
+                    .build());
+        });
+    }
+
+    @Override
+    public void startMacroBodyConversion(StartMacroBodyConversionRequest request,
+            StreamObserver<StartMacroBodyConversionResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            String to = switch (request.getTo()) {
+                case BODY_FORMAT_EXPORT_XHTML, BODY_FORMAT_RENDERED_XHTML, BODY_FORMAT_STYLED_XHTML ->
+                        ConfluenceRoutes.representation(request.getTo());
+                default -> throw invalid("to must be EXPORT_XHTML, RENDERED_XHTML or STYLED_XHTML");
+            };
+            String path = macroPath(request.getContentId(), request.getVersion(),
+                    request.getMacroId()) + "/convert/async/" + to;
+            Query query = new Query().put("expand", conversionExpand(request.getExpandList()))
+                    .flag("allowCache", request.getAllowCache())
+                    .put("spaceKeyContext", request.getSpaceKeyContext())
+                    .put("embeddedContentRender", embeddedRender(request.getEmbeddedContentRender()));
+            reply(observer, StartMacroBodyConversionResponse.newBuilder()
+                    .setAsyncId(asyncId(path, session.client.get(path, query.map()))).build());
+        });
+    }
+
+    /** The v1 route of one macro of a version of a piece of content. */
+    private static String macroPath(String contentId, int version, String macroId) {
+        if (version < 0) {
+            throw invalid("version must not be negative, got " + version);
+        }
+        return "/rest/api/content/" + ConfluenceWriter.pathId(contentId, "content_id") + "/history/"
+                + version + "/macro/id/" + ConfluenceWriter.pathId(macroId, "macro_id");
+    }
+
+    /** The task ID a conversion start answers. */
+    private static String asyncId(String route, JsonNode node) throws IOException {
+        String id = node.path("asyncId").asString("");
+        if (id.isEmpty()) {
+            throw ConfluenceClient.MalformedResponseException.missing(route, "asyncId", node);
+        }
+        return id;
+    }
+
+    /** The {@code expand} value of a conversion; {@code null} for none. */
+    private static String conversionExpand(List<ConvertedBodyExpansion> expand) {
+        List<String> names = new ArrayList<>();
+        expand.forEach(expansion -> names.add(expansionName(expansion)));
+        return names.isEmpty() ? null : String.join(",", names);
+    }
+
+    private static String expansionName(ConvertedBodyExpansion expansion) {
+        return switch (expansion) {
+            case CONVERTED_BODY_EXPANSION_EMBEDDED_CONTENT -> "embeddedContent";
+            case CONVERTED_BODY_EXPANSION_MEDIA_TOKEN -> "mediaToken";
+            case CONVERTED_BODY_EXPANSION_UNSPECIFIED, UNRECOGNIZED ->
+                    throw invalid("expand holds a value that is not a known expansion");
+            default -> "webresource." + expansion.name()
+                    .substring("CONVERTED_BODY_EXPANSION_".length()).toLowerCase(Locale.ROOT)
+                    .replace('_', '.');
+        };
+    }
+
+    private static String embeddedRender(EmbeddedContentRender render) {
+        return switch (render) {
+            case EMBEDDED_CONTENT_RENDER_UNSPECIFIED -> null;
+            case EMBEDDED_CONTENT_RENDER_CURRENT -> "current";
+            case EMBEDDED_CONTENT_RENDER_VERSION_AT_SAVE -> "version-at-save";
+            case UNRECOGNIZED -> throw invalid("embedded_content_render is not a known value");
+        };
+    }
+
+    @Override
+    public void getContentViews(GetContentViewsRequest request,
+            StreamObserver<GetContentViewsResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = analytics(session, request.getContentId(), "views",
+                    request.hasFromDate() ? request.getFromDate() : null);
+            reply(observer, GetContentViewsResponse.newBuilder()
+                    .setContentId(ConfluenceMapper.scalar(node.path("id")))
+                    .setCount(node.path("count").asLong(0L)).build());
+        });
+    }
+
+    @Override
+    public void getContentViewers(GetContentViewersRequest request,
+            StreamObserver<GetContentViewersResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = analytics(session, request.getContentId(), "viewers",
+                    request.hasFromDate() ? request.getFromDate() : null);
+            reply(observer, GetContentViewersResponse.newBuilder()
+                    .setContentId(ConfluenceMapper.scalar(node.path("id")))
+                    .setCount(node.path("count").asLong(0L)).build());
+        });
+    }
+
+    /** One count of the analytics routes; a count that is no number fails the read. */
+    private static JsonNode analytics(Session session, String contentId, String what,
+            com.google.protobuf.Timestamp from) throws IOException, InterruptedException {
+        String path = "/rest/api/analytics/content/"
+                + ConfluenceWriter.pathId(contentId, "content_id") + "/" + what;
+        JsonNode node = session.client.get(path, new Query().put("fromDate", from == null ? null
+                : ConfluenceWriter.instant(from, "from_date").toString()).map());
+        if (!node.path("count").isNumber()) {
+            throw ConfluenceClient.MalformedResponseException.missing(path, "count", node);
+        }
+        return node;
+    }
+
+    /** The JSON array a v1 route answers; a {@link ConfluenceClient.MalformedResponseException} otherwise. */
+    private static JsonNode requireArray(JsonNode body, String route) throws IOException {
+        if (body == null || !body.isArray()) {
+            throw ConfluenceClient.MalformedResponseException.missing(route, "a JSON array", body);
+        }
+        return body;
+    }
+
+    /**
+     * Walks a v1 offset-paged list ({@code start}/{@code limit}), handing
+     * each result to {@code onNode}, until a page holds fewer results than
+     * the limit Confluence says it applied, or {@code maxResults} were sent.
+     *
+     * @param pageSize the request's page size; 0 = {@code defaultLimit}
+     * @param maxResults the most results to send; 0 = all
+     * @param defaultLimit the route's documented default limit
+     * @param onFirstPage given the first page's answer before its results; may be {@code null}
+     */
+    private void walkV1(Session session, String path, Map<String, String> query, int pageSize,
+            int maxResults, int defaultLimit, Consumer<JsonNode> onNode,
+            Consumer<JsonNode> onFirstPage) throws IOException, InterruptedException {
+        if (pageSize < 0) {
+            throw invalid("page_size must not be negative, got " + pageSize);
+        }
+        if (maxResults < 0) {
+            throw invalid("max_results must not be negative, got " + maxResults);
+        }
+        int limit = pageSize == 0 ? defaultLimit : pageSize;
+        int sent = 0;
+        for (int start = 0; ; ) {
+            requireNotCancelled();
+            Map<String, String> params = new java.util.TreeMap<>(query);
+            params.put("start", String.valueOf(start));
+            params.put("limit", String.valueOf(limit));
+            JsonNode page = session.client.getList(path, params);
+            JsonNode results = page.path("results");
+            if (start == 0 && onFirstPage != null) {
+                onFirstPage.accept(page);
+            }
+            for (JsonNode node : results) {
+                if (maxResults > 0 && sent >= maxResults) {
+                    return;
+                }
+                onNode.accept(node);
+                sent++;
+            }
+            if (lastOffsetPage(page, limit)) {
+                return;
+            }
+            start += results.size();
+        }
+    }
+
+    // ======================================================================
     // CONTENT
     // ======================================================================
 
@@ -2022,14 +2912,14 @@ public final class ConfluenceGrpcService
             List<String> ids = distinctNonBlank(request.getIdsList());
             ResolveContentTypesResponse.Builder response = ResolveContentTypesResponse.newBuilder();
             for (int from = 0; from < ids.size(); from += CONVERT_IDS_MAX_IDS) {
-                com.fasterxml.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
-                com.fasterxml.jackson.databind.node.ArrayNode contentIds = body.putArray("contentIds");
+                tools.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
+                tools.jackson.databind.node.ArrayNode contentIds = body.putArray("contentIds");
                 ids.subList(from, Math.min(ids.size(), from + CONVERT_IDS_MAX_IDS))
                         .forEach(contentIds::add);
                 JsonNode results = session.client.post("/api/v2/content/convert-ids-to-types", body)
                         .path("results");
                 for (Map.Entry<String, JsonNode> entry : results.properties()) {
-                    String wire = entry.getValue().asText("");
+                    String wire = entry.getValue().asString("");
                     if (wire.isEmpty()) {
                         continue;
                     }
@@ -2246,7 +3136,7 @@ public final class ConfluenceGrpcService
                 Query query = limit(session).put("cursor", cursor);
                 JsonNode page = session.client.getList(path, query.map());
                 com.google.protobuf.Timestamp generatedAt =
-                        ConfluenceMapper.timestamp(page.path("generatedAt").asText(""));
+                        ConfluenceMapper.timestamp(page.path("generatedAt").asString(""));
                 for (JsonNode node : page.path("results")) {
                     ListSpacePermissionTransitionCombinationsResponse.Builder out =
                             ListSpacePermissionTransitionCombinationsResponse.newBuilder()
@@ -2257,7 +3147,7 @@ public final class ConfluenceGrpcService
                     observer.onNext(out.build());
                 }
                 JsonNode next = page.path("cursor");
-                cursor = next.isTextual() && !next.asText().isBlank() ? next.asText() : null;
+                cursor = next.isString() && !next.asString().isBlank() ? next.asString() : null;
                 if (cursor != null && !seen.add(cursor)) {
                     throw Status.INTERNAL.withDescription("GET " + path
                             + " repeated the cursor " + cursor + "; refusing to loop").asRuntimeException();
@@ -2350,19 +3240,19 @@ public final class ConfluenceGrpcService
             List<String> emails = distinctNonBlank(request.getEmailsList());
             CheckAccessByEmailResponse.Builder response = CheckAccessByEmailResponse.newBuilder();
             for (int from = 0; from < emails.size(); from += CHECK_ACCESS_MAX_EMAILS) {
-                com.fasterxml.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
-                com.fasterxml.jackson.databind.node.ArrayNode chunk = body.putArray("emails");
+                tools.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
+                tools.jackson.databind.node.ArrayNode chunk = body.putArray("emails");
                 emails.subList(from, Math.min(emails.size(), from + CHECK_ACCESS_MAX_EMAILS))
                         .forEach(chunk::add);
                 JsonNode result = session.client.post("/api/v2/user/access/check-access-by-email", body);
                 result.path("emailsWithoutAccess").forEach(email -> {
-                    if (email.isTextual()) {
-                        response.addEmailsWithoutAccess(email.asText());
+                    if (email.isString()) {
+                        response.addEmailsWithoutAccess(email.asString());
                     }
                 });
                 result.path("invalidEmails").forEach(email -> {
-                    if (email.isTextual()) {
-                        response.addInvalidEmails(email.asText());
+                    if (email.isString()) {
+                        response.addInvalidEmails(email.asString());
                     }
                 });
             }
@@ -2391,6 +3281,15 @@ public final class ConfluenceGrpcService
 
     @Override
     public void sync(SyncRequest request, StreamObserver<SyncResponse> observer) {
+        sync(request, observer, null);
+    }
+
+    /**
+     * A Sync whose passes find deletes by absence against {@code inventory}
+     * ({@link ConfluenceCrawler#reconcileWith}); {@code null} = none.
+     */
+    void sync(SyncRequest request, StreamObserver<SyncResponse> observer,
+            ContentInventory inventory) {
         try {
             Session session = session(request.getConnectionId());
             ConfluenceConnectorConfig effective = request.getSpaceKeysList().isEmpty()
@@ -2436,6 +3335,9 @@ public final class ConfluenceGrpcService
             ChangeSink sink = extras.size() == 1 ? extras.get(0) : new CompositeChangeSink(extras);
             ConfluenceCrawler crawler = new ConfluenceCrawler(effective, session.client, sink,
                     limits.crawlWorkers());
+            if (inventory != null) {
+                crawler.reconcileWith(inventory);
+            }
             try {
                 String resumeCursor;
                 if (request.getSinceCursor().isBlank()) {
@@ -2870,6 +3772,198 @@ public final class ConfluenceGrpcService
     }
 
     @Override
+    public void setContentState(SetContentStateRequest request,
+            StreamObserver<SetContentStateResponse> observer) {
+        write(request, observer, ConfluenceWriter::setContentState);
+    }
+
+    @Override
+    public void removeContentState(RemoveContentStateRequest request,
+            StreamObserver<RemoveContentStateResponse> observer) {
+        write(request, observer, ConfluenceWriter::removeContentState);
+    }
+
+    @Override
+    public void movePage(MovePageRequest request,
+            StreamObserver<MovePageResponse> observer) {
+        write(request, observer, ConfluenceWriter::movePage);
+    }
+
+    @Override
+    public void deletePageTree(DeletePageTreeRequest request,
+            StreamObserver<DeletePageTreeResponse> observer) {
+        write(request, observer, ConfluenceWriter::deletePageTree);
+    }
+
+    @Override
+    public void restoreContentVersion(RestoreContentVersionRequest request,
+            StreamObserver<RestoreContentVersionResponse> observer) {
+        write(request, observer, ConfluenceWriter::restoreContentVersion);
+    }
+
+    @Override
+    public void deleteContentVersion(DeleteContentVersionRequest request,
+            StreamObserver<DeleteContentVersionResponse> observer) {
+        write(request, observer, ConfluenceWriter::deleteContentVersion);
+    }
+
+    @Override
+    public void updateAttachmentProperties(UpdateAttachmentPropertiesRequest request,
+            StreamObserver<UpdateAttachmentPropertiesResponse> observer) {
+        write(request, observer, ConfluenceWriter::updateAttachmentProperties);
+    }
+
+    @Override
+    public void updateSpace(UpdateSpaceRequest request,
+            StreamObserver<UpdateSpaceResponse> observer) {
+        write(request, observer, ConfluenceWriter::updateSpace);
+    }
+
+    @Override
+    public void updateSpaceSettings(UpdateSpaceSettingsRequest request,
+            StreamObserver<UpdateSpaceSettingsResponse> observer) {
+        write(request, observer, ConfluenceWriter::updateSpaceSettings);
+    }
+
+    @Override
+    public void addSpaceLabels(AddSpaceLabelsRequest request,
+            StreamObserver<AddSpaceLabelsResponse> observer) {
+        write(request, observer, ConfluenceWriter::addSpaceLabels);
+    }
+
+    @Override
+    public void removeSpaceLabel(RemoveSpaceLabelRequest request,
+            StreamObserver<RemoveSpaceLabelResponse> observer) {
+        write(request, observer, ConfluenceWriter::removeSpaceLabel);
+    }
+
+    @Override
+    public void addSpacePermission(AddSpacePermissionRequest request,
+            StreamObserver<AddSpacePermissionResponse> observer) {
+        write(request, observer, ConfluenceWriter::addSpacePermission);
+    }
+
+    @Override
+    public void setSpaceCustomContentPermissions(SetSpaceCustomContentPermissionsRequest request,
+            StreamObserver<SetSpaceCustomContentPermissionsResponse> observer) {
+        write(request, observer, ConfluenceWriter::setSpaceCustomContentPermissions);
+    }
+
+    @Override
+    public void removeSpacePermission(RemoveSpacePermissionRequest request,
+            StreamObserver<RemoveSpacePermissionResponse> observer) {
+        write(request, observer, ConfluenceWriter::removeSpacePermission);
+    }
+
+    @Override
+    public void addWatcher(AddWatcherRequest request,
+            StreamObserver<AddWatcherResponse> observer) {
+        write(request, observer, ConfluenceWriter::addWatcher);
+    }
+
+    @Override
+    public void removeWatcher(RemoveWatcherRequest request,
+            StreamObserver<RemoveWatcherResponse> observer) {
+        write(request, observer, ConfluenceWriter::removeWatcher);
+    }
+
+    @Override
+    public void createContentTemplate(CreateContentTemplateRequest request,
+            StreamObserver<CreateContentTemplateResponse> observer) {
+        write(request, observer, ConfluenceWriter::createContentTemplate);
+    }
+
+    @Override
+    public void updateContentTemplate(UpdateContentTemplateRequest request,
+            StreamObserver<UpdateContentTemplateResponse> observer) {
+        write(request, observer, ConfluenceWriter::updateContentTemplate);
+    }
+
+    @Override
+    public void deleteContentTemplate(DeleteContentTemplateRequest request,
+            StreamObserver<DeleteContentTemplateResponse> observer) {
+        write(request, observer, ConfluenceWriter::deleteContentTemplate);
+    }
+
+    @Override
+    public void createRelation(CreateRelationRequest request,
+            StreamObserver<CreateRelationResponse> observer) {
+        write(request, observer, ConfluenceWriter::createRelation);
+    }
+
+    @Override
+    public void deleteRelation(DeleteRelationRequest request,
+            StreamObserver<DeleteRelationResponse> observer) {
+        write(request, observer, ConfluenceWriter::deleteRelation);
+    }
+
+    @Override
+    public void createUserProperty(CreateUserPropertyRequest request,
+            StreamObserver<CreateUserPropertyResponse> observer) {
+        write(request, observer, ConfluenceWriter::createUserProperty);
+    }
+
+    @Override
+    public void updateUserProperty(UpdateUserPropertyRequest request,
+            StreamObserver<UpdateUserPropertyResponse> observer) {
+        write(request, observer, ConfluenceWriter::updateUserProperty);
+    }
+
+    @Override
+    public void deleteUserProperty(DeleteUserPropertyRequest request,
+            StreamObserver<DeleteUserPropertyResponse> observer) {
+        write(request, observer, ConfluenceWriter::deleteUserProperty);
+    }
+
+    @Override
+    public void publishBlueprintDraft(PublishBlueprintDraftRequest request,
+            StreamObserver<PublishBlueprintDraftResponse> observer) {
+        write(request, observer, ConfluenceWriter::publishBlueprintDraft);
+    }
+
+    @Override
+    public void setAuditRetentionPeriod(SetAuditRetentionPeriodRequest request,
+            StreamObserver<SetAuditRetentionPeriodResponse> observer) {
+        write(request, observer, ConfluenceWriter::setAuditRetentionPeriod);
+    }
+
+    @Override
+    public void createAuditRecord(CreateAuditRecordRequest request,
+            StreamObserver<CreateAuditRecordResponse> observer) {
+        write(request, observer, ConfluenceWriter::createAuditRecord);
+    }
+
+    @Override
+    public void selectLookAndFeel(SelectLookAndFeelRequest request,
+            StreamObserver<SelectLookAndFeelResponse> observer) {
+        write(request, observer, ConfluenceWriter::selectLookAndFeel);
+    }
+
+    @Override
+    public void updateCustomLookAndFeel(UpdateCustomLookAndFeelRequest request,
+            StreamObserver<UpdateCustomLookAndFeelResponse> observer) {
+        write(request, observer, ConfluenceWriter::updateCustomLookAndFeel);
+    }
+
+    @Override
+    public void resetCustomLookAndFeel(ResetCustomLookAndFeelRequest request,
+            StreamObserver<ResetCustomLookAndFeelResponse> observer) {
+        write(request, observer, ConfluenceWriter::resetCustomLookAndFeel);
+    }
+
+    @Override
+    public void setSpaceTheme(SetSpaceThemeRequest request,
+            StreamObserver<SetSpaceThemeResponse> observer) {
+        write(request, observer, ConfluenceWriter::setSpaceTheme);
+    }
+
+    @Override
+    public void resetSpaceTheme(ResetSpaceThemeRequest request,
+            StreamObserver<ResetSpaceThemeResponse> observer) {
+        write(request, observer, ConfluenceWriter::resetSpaceTheme);
+    }
+
+    @Override
     public void addLabels(AddLabelsRequest request, StreamObserver<AddLabelsResponse> observer) {
         write(request, observer, ConfluenceWriter::addLabels);
     }
@@ -3152,7 +4246,10 @@ public final class ConfluenceGrpcService
                 throw invalid("the header was already sent");
             }
             Session target = session(header.getConnectionId());
-            String path = ConfluenceWriter.attachmentUploadPath(header.getContentId());
+            boolean byId = !header.getAttachmentId().isBlank();
+            String path = ConfluenceWriter.attachmentUploadPath(header.getContentId())
+                    + (byId ? "/" + ConfluenceWriter.pathId(header.getAttachmentId(), "attachment_id")
+                            + "/data" : "");
             String fileName = requireId(header.getFileName(), "file_name");
             String mediaType = header.getMediaType().isBlank() ? "application/octet-stream"
                     : header.getMediaType();
@@ -3164,7 +4261,7 @@ public final class ConfluenceGrpcService
                 fields.put("comment", header.getComment());
             }
             fields.put("minorEdit", String.valueOf(header.getMinorEdit()));
-            String method = header.getReplaceExisting() ? "PUT" : "POST";
+            String method = !byId && header.getReplaceExisting() ? "PUT" : "POST";
             ChunkPipe body = new ChunkPipe();
             java.util.concurrent.CompletableFuture<JsonNode> response =
                     new java.util.concurrent.CompletableFuture<>();
@@ -3186,7 +4283,8 @@ public final class ConfluenceGrpcService
             pipe.finish(upload);
             JsonNode stored;
             try {
-                stored = upload.get().path("results").path(0);
+                JsonNode answer = upload.get();
+                stored = answer.path("results").isArray() ? answer.path("results").path(0) : answer;
             } catch (java.util.concurrent.ExecutionException e) {
                 if (e.getCause() instanceof ConfluenceClient.ConfluenceApiException api
                         && api.status() == 500) {
@@ -3232,9 +4330,9 @@ public final class ConfluenceGrpcService
      * The attachment an upload stored: read back by id, or mapped from the
      * upload answer when it cannot be read back.
      */
-    private static Attachment storedAttachment(Session session, JsonNode stored)
+    static Attachment storedAttachment(Session session, JsonNode stored)
             throws IOException, InterruptedException {
-        String id = stored.path("id").asText("");
+        String id = stored.path("id").asString("");
         for (String candidate : id.startsWith("att") ? List.of(id, id.substring(3)) : List.of(id)) {
             if (candidate.isEmpty()) {
                 continue;
@@ -3251,10 +4349,10 @@ public final class ConfluenceGrpcService
         JsonNode extensions = stored.path("extensions");
         return Attachment.newBuilder()
                 .setId(id)
-                .setTitle(stored.path("title").asText(""))
-                .setMediaType(extensions.path("mediaType").asText(""))
+                .setTitle(stored.path("title").asString(""))
+                .setMediaType(extensions.path("mediaType").asString(""))
                 .setFileSize(extensions.path("fileSize").asLong(0))
-                .setComment(extensions.path("comment").asText(""))
+                .setComment(extensions.path("comment").asString(""))
                 .build();
     }
 
@@ -3696,8 +4794,15 @@ public final class ConfluenceGrpcService
         return message;
     }
 
+    /** Takes the failure of an rpc body on the thread that ends the call with it, when bound. */
+    static final ScopedValue<java.util.function.Consumer<Failure>> FAILURE_TAP = ScopedValue.newInstance();
+
     private static void fail(StreamObserver<?> observer, Throwable t) {
-        observer.onError(Failure.of(t).toException());
+        Failure failure = Failure.of(t);
+        if (FAILURE_TAP.isBound()) {
+            FAILURE_TAP.get().accept(failure);
+        }
+        observer.onError(failure.toException());
     }
 
     /**
@@ -3723,6 +4828,7 @@ public final class ConfluenceGrpcService
                     case 404 -> Status.NOT_FOUND;
                     case 409 -> Status.ABORTED;
                     case 429 -> Status.RESOURCE_EXHAUSTED;
+                    case 501 -> Status.UNIMPLEMENTED;
                     default -> e.status() >= 300 && e.status() < 400
                             ? Status.FAILED_PRECONDITION : Status.INTERNAL;
                 }).withDescription(e.getMessage());
@@ -3741,6 +4847,8 @@ public final class ConfluenceGrpcService
                 }).withDescription(e.getMessage());
             } else if (t instanceof ConfluenceCrawler.SpacesNotFoundException e) {
                 status = Status.NOT_FOUND.withDescription(e.getMessage());
+            } else if (t instanceof ConfluenceClient.ForgeAppRequiredException e) {
+                status = Status.FAILED_PRECONDITION.withDescription(e.getMessage());
             } else if (t instanceof KafkaChangeSink.DeliveryFailedException e) {
                 // Kafka's refusal is not this call's: a missing grant there
                 // would read as Confluence's. Retriable (broker unreachable,

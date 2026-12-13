@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package ai.pipestream.confluence.v1;
+
+import "ai/pipestream/confluence/v1/common.proto";
+import "ai/pipestream/confluence/v1/search.proto";
+import "ai/pipestream/confluence/v1/space.proto";
+import "ai/pipestream/confluence/v1/user.proto";
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "ai.pipestream.confluence.v1";
+
+// ============================================================================
+// RELATIONS - named links between users, content and spaces, such as a
+// user's "favourite" (saved for later) content.
+// ============================================================================
+
+// The kind of thing a relation links.
+enum RelationEntityType {
+  // Zero value; not a valid kind.
+  RELATION_ENTITY_TYPE_UNSPECIFIED = 0;
+  // A user.
+  RELATION_ENTITY_TYPE_USER = 1;
+  // A piece of content.
+  RELATION_ENTITY_TYPE_CONTENT = 2;
+  // A space.
+  RELATION_ENTITY_TYPE_SPACE = 3;
+}
+
+// One end of a relation, as a request names it.
+message RelationEntity {
+  // The kind of thing.
+  RelationEntityType type = 1;
+  // Its key: an account ID or `current` for a user, a content ID, or a
+  // space key.
+  string key = 2;
+  // Status of the content (`sourceStatus`, `targetStatus`); content only.
+  // UNSPECIFIED sends none.
+  ContentStatus status = 3;
+  // Version of the content (`sourceVersion`, `targetVersion`); content only.
+  optional int32 version = 4;
+}
+
+// What a relation read expands.
+enum RelationExpansion {
+  // Zero value; not a valid expansion.
+  RELATION_EXPANSION_UNSPECIFIED = 0;
+  // Who created the relation and when (`relationData`).
+  RELATION_EXPANSION_RELATION_DATA = 1;
+  // The source of the relation.
+  RELATION_EXPANSION_SOURCE = 2;
+  // The target of the relation.
+  RELATION_EXPANSION_TARGET = 3;
+}
+
+// Who created a relation and when.
+message RelationData {
+  // The user who created the relation.
+  User created_by = 1;
+  // When the relation was created.
+  google.protobuf.Timestamp created_at = 2;
+}
+
+// One end of a relation, as a read answers it.
+message RelationParty {
+  // The thing at this end.
+  oneof entity {
+    // A user.
+    User user = 1;
+    // A piece of content.
+    CqlContent content = 2;
+    // A space.
+    Space space = 3;
+  }
+}
+
+// A relation between two things.
+message Relation {
+  // Name of the relation.
+  string name = 1;
+  // Who created it and when; read only when expanded.
+  RelationData data = 2;
+  // The source; read only when expanded.
+  RelationParty source = 3;
+  // The target; read only when expanded.
+  RelationParty target = 4;
+}

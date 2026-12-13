@@ -1,0 +1,117 @@
+syntax = "proto3";
+
+package ai.pipestream.confluence.v1;
+
+import "ai/pipestream/confluence/v1/user.proto";
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "ai.pipestream.confluence.v1";
+
+// ============================================================================
+// AUDIT LOG - the site's audit records and how long they are kept.
+// ============================================================================
+
+// A unit of time of the audit routes.
+enum AuditTimeUnit {
+  // Zero value; not a valid unit.
+  AUDIT_TIME_UNIT_UNSPECIFIED = 0;
+  // Nanoseconds.
+  AUDIT_TIME_UNIT_NANOS = 1;
+  // Microseconds.
+  AUDIT_TIME_UNIT_MICROS = 2;
+  // Milliseconds.
+  AUDIT_TIME_UNIT_MILLIS = 3;
+  // Seconds.
+  AUDIT_TIME_UNIT_SECONDS = 4;
+  // Minutes.
+  AUDIT_TIME_UNIT_MINUTES = 5;
+  // Hours.
+  AUDIT_TIME_UNIT_HOURS = 6;
+  // Half days.
+  AUDIT_TIME_UNIT_HALF_DAYS = 7;
+  // Days.
+  AUDIT_TIME_UNIT_DAYS = 8;
+  // Weeks.
+  AUDIT_TIME_UNIT_WEEKS = 9;
+  // Months.
+  AUDIT_TIME_UNIT_MONTHS = 10;
+  // Years.
+  AUDIT_TIME_UNIT_YEARS = 11;
+  // Decades.
+  AUDIT_TIME_UNIT_DECADES = 12;
+  // Centuries.
+  AUDIT_TIME_UNIT_CENTURIES = 13;
+  // Millennia; a retention period only.
+  AUDIT_TIME_UNIT_MILLENNIA = 14;
+  // Eras; a retention period only.
+  AUDIT_TIME_UNIT_ERAS = 15;
+  // No end; a retention period only.
+  AUDIT_TIME_UNIT_FOREVER = 16;
+}
+
+// The file format of an audit export.
+enum AuditExportFormat {
+  // Zero value; Confluence chooses (CSV).
+  AUDIT_EXPORT_FORMAT_UNSPECIFIED = 0;
+  // A CSV file.
+  AUDIT_EXPORT_FORMAT_CSV = 1;
+  // A ZIP file.
+  AUDIT_EXPORT_FORMAT_ZIP = 2;
+}
+
+// A thing an audit record is about.
+message AuditAffectedObject {
+  // Name of the object. Required on a write.
+  string name = 1;
+  // Type of the object, as Confluence names it. Required on a write.
+  string object_type = 2;
+}
+
+// One value an audited action changed.
+message AuditChangedValue {
+  // Name of the value. Required on a write.
+  string name = 1;
+  // The value before the change.
+  string old_value = 2;
+  // The hidden value before the change.
+  string hidden_old_value = 3;
+  // The value after the change.
+  string new_value = 4;
+  // The hidden value after the change.
+  string hidden_new_value = 5;
+}
+
+// One record of the audit log.
+message AuditRecord {
+  // The user who did the action.
+  User author = 1;
+  // Address the action came from.
+  string remote_address = 2;
+  // When the record was created.
+  google.protobuf.Timestamp created_at = 3;
+  // Summary of the action.
+  string summary = 4;
+  // Description of the action.
+  string description = 5;
+  // Category of the action.
+  string category = 6;
+  // Whether a system administrator did the action.
+  bool sys_admin = 7;
+  // Whether a super administrator did the action.
+  bool super_admin = 8;
+  // The object the action changed.
+  AuditAffectedObject affected_object = 9;
+  // The values the action changed.
+  repeated AuditChangedValue changed_values = 10;
+  // Other objects the action touched.
+  repeated AuditAffectedObject associated_objects = 11;
+}
+
+// How long audit records are kept.
+message AuditRetentionPeriod {
+  // Number of units.
+  int32 number = 1;
+  // The unit of time.
+  AuditTimeUnit units = 2;
+}

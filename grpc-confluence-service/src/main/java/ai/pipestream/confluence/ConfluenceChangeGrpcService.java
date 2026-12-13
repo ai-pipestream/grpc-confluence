@@ -1,23 +1,13 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ChangeOperation;
-import ai.pipestream.confluence.v1.ChangeSource;
 import ai.pipestream.confluence.v1.ConfluenceChange;
 import ai.pipestream.confluence.v1.ConfluenceChangeServiceGrpc;
-import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ConfluenceEvent;
-import ai.pipestream.confluence.v1.ConfluenceEventAction;
 import ai.pipestream.confluence.v1.ConfluenceEventObject;
-import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 import ai.pipestream.confluence.v1.PassCompleted;
 import ai.pipestream.confluence.v1.PassTrigger;
-import ai.pipestream.confluence.v1.Attachment;
-import ai.pipestream.confluence.v1.BlogPost;
-import ai.pipestream.confluence.v1.Comment;
-import ai.pipestream.confluence.v1.Group;
-import ai.pipestream.confluence.v1.Page;
-import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.SyncRequest;
 import ai.pipestream.confluence.v1.SyncResponse;
 import ai.pipestream.confluence.v1.UnresolvedReason;
@@ -38,7 +28,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -69,6 +58,24 @@ public final class ConfluenceChangeGrpcService
     private final ForgeEventQueue queue;
     private final Clock clock;
     private final RereadRetry retry;
+    /** Whether streams find deletes by absence, and how their {@link ContentInventory} works. */
+    private final ContentInventory.Settings inventorySettings;
+    /**
+     * What each connection and space scope's streams know to exist, kept
+     * after a stream ends so that the next one goes on from it, and dropped
+     * after {@link ContentInventory.Settings#idle} with no stream on it.
+     */
+    private final java.util.Map<String, Kept> inventories = new java.util.HashMap<>();
+
+    /**
+     * One scope's inventory.
+     *
+     * @param inventory what the scope's streams know to exist
+     * @param leased whether an open stream uses it
+     * @param since when the last stream on it ended; {@code null} while leased
+     */
+    private record Kept(ContentInventory inventory, boolean leased, Instant since) {
+    }
     /** The failed re-reads of each queued event still waiting, by queue key. */
     private final java.util.Map<String, Attempts> attempts =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -97,10 +104,27 @@ public final class ConfluenceChangeGrpcService
      */
     ConfluenceChangeGrpcService(ConfluenceGrpcService confluence, ForgeEventQueue queue,
             Clock clock, RereadRetry retry) {
+        this(confluence, queue, clock, retry, ContentInventory.Settings.DEFAULTS);
+    }
+
+    /**
+     * Creates the service with an explicit retry policy and delete window.
+     *
+     * @param confluence the read service whose Sync each pass runs
+     * @param queue the Forge event queue; {@code null} = timer passes only
+     * @param clock time source
+     * @param retry when a failed re-read is tried again, and how often
+     * @param inventorySettings whether streams find deletes by absence, and
+     *        the window, read budget and id limit of their {@link ContentInventory}
+     */
+    ConfluenceChangeGrpcService(ConfluenceGrpcService confluence, ForgeEventQueue queue,
+            Clock clock, RereadRetry retry, ContentInventory.Settings inventorySettings) {
         this.confluence = confluence;
         this.queue = queue;
         this.clock = clock;
         this.retry = java.util.Objects.requireNonNull(retry, "retry");
+        this.inventorySettings = java.util.Objects.requireNonNull(inventorySettings,
+                "inventorySettings");
     }
 
     /** The failed attempts of one queued event, and the earliest time of the next. */
@@ -132,8 +156,17 @@ public final class ConfluenceChangeGrpcService
             return;
         }
         Context context = Context.current();
+        String scope = inventoryScope(request.getSync());
+        ContentInventory inventory = lease(scope);
+        boolean ownsLease = inventory != null;
+        if (!ownsLease) {
+            LOG.log(System.Logger.Level.WARNING, "another WatchChanges stream of connection and "
+                    + "spaces {0} is open; this one finds deletes by absence from its own memory, "
+                    + "which ends with it", scope);
+            inventory = new ContentInventory(inventorySettings);
+        }
         Emitter out = new Emitter(observer, request.getResumeCursor().isBlank()
-                ? request.getSync().getSinceCursor() : request.getResumeCursor());
+                ? request.getSync().getSinceCursor() : request.getResumeCursor(), inventory);
         try {
             Instant nextPass = request.getSkipInitialPass() ? clock.instant().plus(poll)
                     : clock.instant();
@@ -169,7 +202,50 @@ public final class ConfluenceChangeGrpcService
             if (!context.isCancelled()) {
                 observer.onError(ConfluenceGrpcService.Failure.of(t).toException());
             }
+        } finally {
+            if (ownsLease) {
+                release(scope);
+            }
         }
+    }
+
+    /**
+     * The kept inventory of {@code scope}, now leased to the calling stream;
+     * a new one when none is kept; {@code null} when another open stream has
+     * the lease. Drops first every inventory no stream has used for longer
+     * than {@link ContentInventory.Settings#idle}.
+     */
+    synchronized ContentInventory lease(String scope) {
+        Instant now = clock.instant();
+        inventories.values().removeIf(kept -> !kept.leased()
+                && Duration.between(kept.since(), now).compareTo(inventorySettings.idle()) > 0);
+        Kept kept = inventories.get(scope);
+        if (kept != null && kept.leased()) {
+            return null;
+        }
+        ContentInventory inventory = kept == null ? new ContentInventory(inventorySettings)
+                : kept.inventory();
+        inventories.put(scope, new Kept(inventory, true, null));
+        return inventory;
+    }
+
+    /** Ends the calling stream's lease on {@code scope}'s inventory. */
+    synchronized void release(String scope) {
+        Kept kept = inventories.get(scope);
+        if (kept != null) {
+            inventories.put(scope, new Kept(kept.inventory(), false, clock.instant()));
+        }
+    }
+
+    /** How many scopes have an inventory kept. */
+    synchronized int keptInventories() {
+        return inventories.size();
+    }
+
+    /** The connection and space scope a stream's inventory belongs to. */
+    static String inventoryScope(SyncRequest sync) {
+        return sync.getConnectionId() + "|"
+                + String.join(",", new java.util.TreeSet<>(sync.getSpaceKeysList()));
     }
 
     /**
@@ -204,7 +280,7 @@ public final class ConfluenceChangeGrpcService
         AtomicReference<String> next = new AtomicReference<>();
         String resume = out.cursor();
         confluence.sync(scope.toBuilder().setSinceCursor(resume).setCqlChangeStep(true).build(),
-                new StreamObserver<>() {
+                new StreamObserver<SyncResponse>() {
             @Override
             public void onNext(SyncResponse value) {
                 switch (value.getEventCase()) {
@@ -231,7 +307,7 @@ public final class ConfluenceChangeGrpcService
             public void onCompleted() {
                 // The resume cursor arrived in onNext.
             }
-        });
+        }, out.inventory());
         if (failure.get() != null) {
             throw failure.get();
         }
@@ -239,9 +315,13 @@ public final class ConfluenceChangeGrpcService
             out.cursor(next.get());
             out.forgetModifiedBefore(next.get());
         }
+        ContentInventory inventory = out.inventory();
         out.passCompleted(PassCompleted.newBuilder().setPass(pass).setTrigger(trigger)
                 .setChangeCount(changes.get()).setStartedAt(timestamp(started))
-                .setCompletedAt(timestamp(clock.instant())).build());
+                .setCompletedAt(timestamp(clock.instant()))
+                .setHeldDeleteCount(inventory.lastHeld())
+                .setHeldRepairCount(inventory.pendingRepairs())
+                .setAbsenceDeletesOff(!inventory.active()).build());
     }
 
     /**
@@ -445,7 +525,7 @@ public final class ConfluenceChangeGrpcService
     }
 
     /** Sends what one event resolves to; a failure to send is an {@link OutsideReadException}. */
-    private static final class EventOutput implements ChangeSink {
+    private static final class EventOutput implements EventResolver.Output {
         private final SyncRequest scope;
         private final ConfluenceEvent event;
         private final Emitter out;
@@ -471,7 +551,8 @@ public final class ConfluenceChangeGrpcService
         }
 
         /** Sends the event unresolved. */
-        void unresolved(UnresolvedReason reason) {
+        @Override
+        public void unresolved(UnresolvedReason reason) {
             send(() -> out.unresolved(event, reason));
         }
 
@@ -495,190 +576,8 @@ public final class ConfluenceChangeGrpcService
                 && !spaces.contains(event.getSpaceKey())) {
             return;
         }
-        String id = event.getContentId();
-        boolean gone = event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_TRASHED
-                || event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_DELETED;
-        ConfluenceCrawler crawler = outsideRead(
-                () -> confluence.crawler(scope.getConnectionId(), sink));
-        String cursor = event.getEventId();
-        ChangeSource source = ChangeSource.CHANGE_SOURCE_WEBHOOK;
-        switch (event.getObject()) {
-            case CONFLUENCE_EVENT_OBJECT_PAGE, CONFLUENCE_EVENT_OBJECT_BLOG_POST -> {
-                boolean blog = event.getObject()
-                        == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_BLOG_POST;
-                if (gone) {
-                    sink.emit(delete(blog ? ConfluenceEntity.newBuilder().setEntityId(id)
-                            .setBlogPost(BlogPost.newBuilder().setId(id))
-                            : ConfluenceEntity.newBuilder().setEntityId(id)
-                                    .setPage(Page.newBuilder().setId(id)), cursor));
-                } else {
-                    rereadOrDelete(() -> crawler.reread(blog, id, source, cursor), sink,
-                            blog ? ConfluenceEntity.newBuilder().setEntityId(id)
-                                    .setBlogPost(BlogPost.newBuilder().setId(id))
-                                    : ConfluenceEntity.newBuilder().setEntityId(id)
-                                            .setPage(Page.newBuilder().setId(id)), cursor);
-                }
-            }
-            case CONFLUENCE_EVENT_OBJECT_ATTACHMENT, CONFLUENCE_EVENT_OBJECT_COMMENT,
-                    CONFLUENCE_EVENT_OBJECT_LABEL -> {
-                boolean attachment = event.getObject()
-                        == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_ATTACHMENT;
-                boolean comment = event.getObject()
-                        == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_COMMENT;
-                String owner = labelOwner(event);
-                if (owner != null) {
-                    sink.emit(delete(ConfluenceEntity.newBuilder()
-                            .setEntityId(owner + "/label/" + event.getLabelId())
-                            .setLabel(Label.newBuilder()
-                                    .setId(event.getLabelId()).setName(event.getLabelName())),
-                            cursor));
-                }
-                if (gone && attachment) {
-                    sink.emit(delete(ConfluenceEntity.newBuilder().setEntityId(id)
-                            .setAttachment(Attachment.newBuilder().setId(id)), cursor));
-                } else if (gone && comment) {
-                    sink.emit(delete(ConfluenceEntity.newBuilder().setEntityId(id)
-                            .setComment(Comment.newBuilder().setId(id)), cursor));
-                }
-                String container = container(event);
-                if (container.isBlank()) {
-                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
-                } else {
-                    boolean blog = event.getContentType().equals("blogpost")
-                            || containerType(event).equals("blogpost");
-                    rereadOrDelete(() -> crawler.reread(blog, container, source, cursor), sink,
-                            null, cursor);
-                }
-            }
-            case CONFLUENCE_EVENT_OBJECT_SPACE -> {
-                String spaceId = event.getSpaceId().isBlank() ? id : event.getSpaceId();
-                if (gone) {
-                    sink.emit(delete(ConfluenceEntity.newBuilder().setEntityId(spaceId)
-                            .setSpace(Space.newBuilder().setId(spaceId)), cursor));
-                } else {
-                    rereadOrDelete(() -> crawler.rereadSpace(spaceId, source, cursor), sink,
-                            ConfluenceEntity.newBuilder().setEntityId(spaceId)
-                                    .setSpace(Space.newBuilder().setId(spaceId)), cursor);
-                }
-            }
-            case CONFLUENCE_EVENT_OBJECT_TASK -> {
-                String container = container(event);
-                if (container.isBlank()) {
-                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
-                } else {
-                    boolean blog = containerType(event).equals("blogpost");
-                    rereadOrDelete(() -> crawler.reread(blog, container, source, cursor), sink,
-                            null, cursor);
-                }
-            }
-            case CONFLUENCE_EVENT_OBJECT_WHITEBOARD, CONFLUENCE_EVENT_OBJECT_DATABASE,
-                    CONFLUENCE_EVENT_OBJECT_FOLDER, CONFLUENCE_EVENT_OBJECT_EMBED -> {
-                String type = switch (event.getObject()) {
-                    case CONFLUENCE_EVENT_OBJECT_WHITEBOARD -> "whiteboard";
-                    case CONFLUENCE_EVENT_OBJECT_DATABASE -> "database";
-                    case CONFLUENCE_EVENT_OBJECT_FOLDER -> "folder";
-                    default -> "embed";
-                };
-                ConfluenceEntity.Builder item = treeItem(type, id);
-                if (id.isBlank()) {
-                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
-                } else if (gone) {
-                    sink.emit(delete(item, cursor));
-                } else {
-                    rereadOrDelete(() -> crawler.rereadTreeItem(type, id, source, cursor), sink,
-                            item, cursor);
-                }
-            }
-            case CONFLUENCE_EVENT_OBJECT_GROUP -> {
-                ConfluenceEntity.Builder group = ConfluenceEntity.newBuilder().setEntityId(id)
-                        .setGroup(Group.newBuilder().setId(id).setName(event.getTitle()));
-                if (id.isBlank()) {
-                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
-                } else if (gone) {
-                    sink.emit(delete(group, cursor));
-                } else {
-                    try {
-                        crawler.rereadGroup(id, source, cursor);
-                    } catch (ConfluenceClient.ConfluenceApiException e) {
-                        if (e.status() != 400 && e.status() != 404) {
-                            throw e;
-                        }
-                        sink.emit(delete(group, cursor));
-                    }
-                }
-            }
-            default -> sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
-        }
-    }
-
-    /** An entity naming one whiteboard, database, folder or Smart Link by id. */
-    private static ConfluenceEntity.Builder treeItem(String type, String id) {
-        ConfluenceEntity.Builder entity = ConfluenceEntity.newBuilder().setEntityId(id);
-        return switch (type) {
-            case "whiteboard" -> entity.setWhiteboard(
-                    ai.pipestream.confluence.v1.Whiteboard.newBuilder().setId(id));
-            case "database" -> entity.setDatabase(
-                    ai.pipestream.confluence.v1.Database.newBuilder().setId(id));
-            case "folder" -> entity.setFolder(ai.pipestream.confluence.v1.Folder.newBuilder().setId(id));
-            default -> entity.setSmartLink(ai.pipestream.confluence.v1.SmartLink.newBuilder().setId(id));
-        };
-    }
-
-    /**
-     * The owner prefix ({@code page:<id>} or {@code blogpost:<id>}) of the
-     * label record a {@code removed:label} event takes away, as the crawl keys
-     * it; {@code null} for any other event, and for a label removed from
-     * anything else (the crawl emits labels of pages and blog posts only).
-     */
-    private static String labelOwner(ConfluenceEvent event) {
-        if (event.getObject() != ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_LABEL
-                || event.getAction() != ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_REMOVED
-                || event.getLabelId().isBlank()) {
-            return null;
-        }
-        String type = containerType(event);
-        String id = container(event);
-        return id.isBlank() || !(type.equals("page") || type.equals("blogpost")) ? null
-                : type + ":" + id;
-    }
-
-    /** The page or blog post an attachment, comment or label event belongs to. */
-    private static String container(ConfluenceEvent event) {
-        if (!event.getContainerId().isBlank()) {
-            return event.getContainerId();
-        }
-        String type = event.getContentType();
-        return type.equals("page") || type.equals("blogpost") ? event.getContentId() : "";
-    }
-
-    private static String containerType(ConfluenceEvent event) {
-        return event.getContainerId().isBlank() ? event.getContentType() : event.getContainerType();
-    }
-
-    @FunctionalInterface
-    private interface Read {
-        void run() throws Exception;
-    }
-
-    /** Runs a re-read; a 404 means the object is gone, so emits a delete instead. */
-    private static void rereadOrDelete(Read read, ChangeSink sink, ConfluenceEntity.Builder gone,
-            String cursor) throws Exception {
-        try {
-            read.run();
-        } catch (ConfluenceClient.ConfluenceApiException e) {
-            if (e.status() != 404 || gone == null) {
-                throw e;
-            }
-            sink.emit(delete(gone, cursor));
-        }
-    }
-
-    private static ConfluenceChange delete(ConfluenceEntity.Builder entity, String cursor) {
-        return ConfluenceChange.newBuilder().setChangeId(UUID.randomUUID().toString())
-                .setOperation(ChangeOperation.CHANGE_OPERATION_DELETE)
-                .setEntity(entity.setIngestedAt(timestamp(Instant.now())))
-                .setCursor(cursor).setSource(ChangeSource.CHANGE_SOURCE_WEBHOOK)
-                .setOccurredAt(timestamp(Instant.now())).build();
+        EventResolver.resolve(event, outsideRead(
+                () -> confluence.crawler(scope.getConnectionId(), sink)), sink, false);
     }
 
     /** Numbers and sends the messages of one stream. */
@@ -697,9 +596,24 @@ public final class ConfluenceChangeGrpcService
         private record Sent(ChangeOperation operation, Timestamp modifiedAt) {
         }
 
+        /** What the stream's sent changes and its passes' listings show to exist. */
+        private final ContentInventory inventory;
+
         Emitter(StreamObserver<WatchChangesResponse> observer, String cursor) {
+            this(observer, cursor,
+                    new ContentInventory(ContentInventory.Settings.DEFAULTS));
+        }
+
+        Emitter(StreamObserver<WatchChangesResponse> observer, String cursor,
+                ContentInventory inventory) {
             this.observer = observer;
             this.cursor = cursor;
+            this.inventory = inventory;
+        }
+
+        /** What this stream knows to exist; its passes find deletes against it. */
+        ContentInventory inventory() {
+            return inventory;
         }
 
         String cursor() {
@@ -712,6 +626,7 @@ public final class ConfluenceChangeGrpcService
 
         void change(ConfluenceChange change) {
             send(WatchChangesResponse.newBuilder().setChange(change));
+            inventory.sent(change);
         }
 
         /**

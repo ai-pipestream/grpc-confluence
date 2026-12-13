@@ -1,5 +1,19 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.ContentState;
+import ai.pipestream.confluence.v1.UserKind;
+import ai.pipestream.confluence.v1.ContentStateAssignment;
+import ai.pipestream.confluence.v1.ContentStateSettings;
+import ai.pipestream.confluence.v1.SpaceSettings;
+import ai.pipestream.confluence.v1.SpaceContentMode;
+import ai.pipestream.confluence.v1.SpaceEditorSettings;
+import ai.pipestream.confluence.v1.AnonymousUser;
+import ai.pipestream.confluence.v1.ContentTemplate;
+import ai.pipestream.confluence.v1.ContentWatch;
+import ai.pipestream.confluence.v1.RelationData;
+import ai.pipestream.confluence.v1.SpaceWatch;
+import ai.pipestream.confluence.v1.TemplateOrigin;
+import ai.pipestream.confluence.v1.UserProperty;
 import ai.pipestream.confluence.v1.Group;
 import ai.pipestream.confluence.v1.GroupManagedBy;
 import ai.pipestream.confluence.v1.GroupUsageType;
@@ -111,6 +125,8 @@ import ai.pipestream.confluence.v1.SpacePropertyVersion;
 import ai.pipestream.confluence.v1.SpaceRole;
 import ai.pipestream.confluence.v1.SpaceRoleAssignment;
 import ai.pipestream.confluence.v1.LongRunningTask;
+import ai.pipestream.confluence.v1.LongRunningTaskDetails;
+import ai.pipestream.confluence.v1.LongRunningTaskMessage;
 import ai.pipestream.confluence.v1.SpaceRoleMode;
 import ai.pipestream.confluence.v1.SpaceStatus;
 import ai.pipestream.confluence.v1.SpaceType;
@@ -122,7 +138,7 @@ import ai.pipestream.confluence.v1.VersionedEntity;
 import ai.pipestream.confluence.v1.WebResourceBatch;
 import ai.pipestream.confluence.v1.WebResources;
 import ai.pipestream.confluence.v1.Whiteboard;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.google.protobuf.Descriptors;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
@@ -472,13 +488,13 @@ public final class ConfluenceMapper {
      * @return the group
      */
     public static Group toGroup(JsonNode node) {
-        return Group.newBuilder().setId(node.path("id").asText(""))
-                .setName(node.path("name").asText("")).setType(node.path("type").asText(""))
+        return Group.newBuilder().setId(node.path("id").asString(""))
+                .setName(node.path("name").asString("")).setType(node.path("type").asString(""))
                 .setUsageType(wireEnum(GroupUsageType.class, "GROUP_USAGE_TYPE_",
-                        node.path("usageType").asText(""), GroupUsageType.GROUP_USAGE_TYPE_UNSPECIFIED))
+                        node.path("usageType").asString(""), GroupUsageType.GROUP_USAGE_TYPE_UNSPECIFIED))
                 .setManagedBy(wireEnum(GroupManagedBy.class, "GROUP_MANAGED_BY_",
-                        node.path("managedBy").asText(""), GroupManagedBy.GROUP_MANAGED_BY_UNSPECIFIED))
-                .setResourceAri(node.path("resourceAri").asText("")).build();
+                        node.path("managedBy").asString(""), GroupManagedBy.GROUP_MANAGED_BY_UNSPECIFIED))
+                .setResourceAri(node.path("resourceAri").asString("")).build();
     }
 
     /**
@@ -505,12 +521,28 @@ public final class ConfluenceMapper {
         }
         JsonNode picture = node.path("profilePicture");
         if (picture.isObject()) {
-            b.setProfilePicture(Icon.newBuilder()
-                    .setPath(text(picture, "path"))
-                    .setIsDefault(picture.path("isDefault").asBoolean(false))
-                    .build());
+            b.setProfilePicture(toIcon(picture));
         }
         return b.build();
+    }
+
+    /**
+     * Maps a REST v1 user: what {@link #toUser} maps, with the kind, the guest flag and the
+     * personal space of the v1 shape.
+     *
+     * @param node the API object
+     * @return the proto; missing fields stay unset
+     */
+    public User toV1User(JsonNode node) {
+        User.Builder user = toUser(node).toBuilder()
+                .setKind(wireEnum(UserKind.class, "USER_KIND_", text(node, "type"),
+                        UserKind.USER_KIND_UNSPECIFIED))
+                .setIsGuest(node.path("isGuest").asBoolean(false));
+        JsonNode personalSpace = node.path("personalSpace");
+        if (personalSpace.isObject() && !scalar(personalSpace.path("id")).isEmpty()) {
+            user.setPersonalSpaceId(scalar(personalSpace.path("id")));
+        }
+        return user.build();
     }
 
     // ======================================================================
@@ -972,8 +1004,8 @@ public final class ConfluenceMapper {
                 .setName(text(node, "name"))
                 .setDescription(text(node, "description"));
         node.path("spacePermissions").forEach(permission -> {
-            if (permission.isTextual()) {
-                b.addSpacePermissions(permission.asText());
+            if (permission.isString()) {
+                b.addSpacePermissions(permission.asString());
             }
         });
         return b.build();
@@ -1014,14 +1046,53 @@ public final class ConfluenceMapper {
                 .setPercentageComplete(node.path("percentageComplete").asInt(0))
                 .setFinished(node.path("finished").asBoolean(false))
                 .setSuccessful(node.path("successful").asBoolean(false))
-                .setStatus(text(node, "status"));
-        node.path("messages").forEach(message -> task.addMessages(taskMessage(message)));
-        node.path("errors").forEach(error -> task.addErrors(taskMessage(error)));
+                .setStatus(text(node, "status"))
+                .setAri(text(node, "ari"));
+        textArgs(node.path("name").path("args")).forEach(task::addNameArgs);
+        node.path("messages").forEach(message -> {
+            task.addMessages(taskMessage(message));
+            task.addMessageDetails(taskMessageDetails(message));
+        });
+        node.path("errors").forEach(error -> {
+            task.addErrors(taskMessage(error));
+            task.addErrorDetails(taskMessageDetails(error));
+        });
+        JsonNode details = node.path("additionalDetails");
+        if (details.isObject()) {
+            task.setAdditionalDetails(LongRunningTaskDetails.newBuilder()
+                    .setDestinationId(text(details, "destinationId"))
+                    .setDestinationUrl(text(details, "destinationUrl"))
+                    .setTotalPageNeedToCopy(details.path("totalPageNeedToCopy").asInt(0)));
+        }
         return task.build();
     }
 
     private static String taskMessage(JsonNode message) {
-        return message.isTextual() ? message.asText() : text(message, "translation");
+        return message.isString() ? message.asString() : text(message, "translation");
+    }
+
+    private static LongRunningTaskMessage taskMessageDetails(JsonNode message) {
+        return LongRunningTaskMessage.newBuilder().setTranslation(taskMessage(message))
+                .addAllArgs(textArgs(message.path("args"))).build();
+    }
+
+    /** The string items of a message argument list. */
+    private static List<String> textArgs(JsonNode args) {
+        List<String> texts = new ArrayList<>();
+        args.forEach(arg -> {
+            if (arg.isString()) {
+                texts.add(arg.asString());
+            }
+        });
+        return texts;
+    }
+
+    /** Maps a v1 {@code Icon}. */
+    static Icon toIcon(JsonNode node) {
+        return Icon.newBuilder().setPath(text(node, "path"))
+                .setIsDefault(node.path("isDefault").asBoolean(false))
+                .setWidth(node.path("width").asInt(0))
+                .setHeight(node.path("height").asInt(0)).build();
     }
 
     /**
@@ -1051,10 +1122,10 @@ public final class ConfluenceMapper {
     public List<ResolvedContentType> toResolvedContentTypes(JsonNode node) {
         List<ResolvedContentType> out = new ArrayList<>();
         for (Map.Entry<String, JsonNode> entry : node.path("results").properties()) {
-            if (!entry.getValue().isTextual()) {
+            if (!entry.getValue().isString()) {
                 continue;
             }
-            String wire = entry.getValue().asText();
+            String wire = entry.getValue().asString();
             ContentType type = contentType(wire);
             ResolvedContentType.Builder b = ResolvedContentType.newBuilder()
                     .setId(entry.getKey())
@@ -1251,8 +1322,8 @@ public final class ConfluenceMapper {
                 b.setAiSummary(summary);
             }
             case DATABASE_FIELD_TYPE_NUMBER -> {
-                if (value.isTextual()) {
-                    b.setNumber(value.asText());
+                if (value.isString()) {
+                    b.setNumber(value.asString());
                 }
             }
             case DATABASE_FIELD_TYPE_CHECKBOX -> {
@@ -1261,8 +1332,8 @@ public final class ConfluenceMapper {
                 }
             }
             case DATABASE_FIELD_TYPE_DATE -> {
-                if (value.isTextual()) {
-                    b.setDate(value.asText());
+                if (value.isString()) {
+                    b.setDate(value.asString());
                 }
             }
             case DATABASE_FIELD_TYPE_SELECT -> {
@@ -1354,7 +1425,7 @@ public final class ConfluenceMapper {
     private static BodyType adf(JsonNode document) {
         return BodyType.newBuilder()
                 .setFormat(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT)
-                .setValue(document.toString())
+                .setValue(ConfluenceClient.writeJson(document))
                 .build();
     }
 
@@ -1452,8 +1523,8 @@ public final class ConfluenceMapper {
                 .setContentTypeModified(node.path("contentTypeModified").asBoolean(false));
         setTimestamp(node, "createdAt", b::setCreatedAt);
         node.path("collaborators").forEach(collaborator -> {
-            if (collaborator.isTextual()) {
-                b.addCollaborators(collaborator.asText());
+            if (collaborator.isString()) {
+                b.addCollaborators(collaborator.asString());
             }
         });
         if (node.path("prevVersion").isIntegralNumber()) {
@@ -1490,8 +1561,8 @@ public final class ConfluenceMapper {
                 .setDisplayName(text(node, "displayName"))
                 .setDescription(text(node, "description"));
         node.path("requiredPermissionIds").forEach(id -> {
-            if (id.isTextual()) {
-                b.addRequiredPermissionIds(id.asText());
+            if (id.isString()) {
+                b.addRequiredPermissionIds(id.asString());
             }
         });
         return b.build();
@@ -1540,10 +1611,10 @@ public final class ConfluenceMapper {
                         .setId(text(permission, "id"))
                         .setDisplayName(text(permission, "displayName"))));
         node.path("principalTypes").forEach(type -> {
-            if (type.isTextual()) {
-                b.addPrincipalTypes(type.asText());
+            if (type.isString()) {
+                b.addPrincipalTypes(type.asString());
                 b.addTypedPrincipalTypes(wireEnum(BulkTransitionPrincipalType.class,
-                        "BULK_TRANSITION_PRINCIPAL_TYPE_", type.asText(),
+                        "BULK_TRANSITION_PRINCIPAL_TYPE_", type.asString(),
                         BulkTransitionPrincipalType.BULK_TRANSITION_PRINCIPAL_TYPE_UNSPECIFIED));
             }
         });
@@ -1562,8 +1633,8 @@ public final class ConfluenceMapper {
                 .setTaskId(text(node, "taskId"))
                 .setStatus(wireEnum(BulkTransitionTaskStatus.class, "BULK_TRANSITION_TASK_STATUS_",
                         text(node, "status"), BulkTransitionTaskStatus.BULK_TRANSITION_TASK_STATUS_UNSPECIFIED));
-        if (node.path("errorMessage").isTextual()) {
-            b.setErrorMessage(node.path("errorMessage").asText());
+        if (node.path("errorMessage").isString()) {
+            b.setErrorMessage(node.path("errorMessage").asString());
         }
         return b.build();
     }
@@ -1805,8 +1876,8 @@ public final class ConfluenceMapper {
         if (node == null || node.isNull() || node.isMissingNode()) {
             return b.setNullValue(PropertyNull.getDefaultInstance()).build();
         }
-        if (node.isTextual()) {
-            return b.setStringValue(node.textValue()).build();
+        if (node.isString()) {
+            return b.setStringValue(node.stringValue()).build();
         }
         if (node.isBoolean()) {
             return b.setBoolValue(node.booleanValue()).build();
@@ -1846,17 +1917,17 @@ public final class ConfluenceMapper {
         }
         // Binary, POJO and other non-JSON node kinds never come from a parsed
         // response; keep their text rather than dropping them.
-        return b.setStringValue(node.asText()).build();
+        return b.setStringValue(node.asString()).build();
     }
 
     private static boolean hasText(JsonNode node, String field) {
         JsonNode value = node.path(field);
-        return value.isTextual() && !value.asText().isEmpty();
+        return value.isString() && !value.asString().isEmpty();
     }
 
     private static String text(JsonNode node, String field) {
         JsonNode value = node.path(field);
-        return value.isTextual() ? value.asText() : "";
+        return value.isString() ? value.asString() : "";
     }
 
     // ======================================================================
@@ -1888,4 +1959,263 @@ public final class ConfluenceMapper {
         }
         return b.build();
     }
+    // ======================================================================
+    // REST API v1 OBJECTS
+    // ======================================================================
+
+    /** A v1 id or number field as text: a JSON string or number; empty otherwise. */
+    static String scalar(JsonNode node) {
+        return node.isString() || node.isNumber() ? node.asString() : "";
+    }
+
+    /**
+     * Maps a v1 {@code ContentState}.
+     *
+     * @param node the API object
+     * @return the content state
+     */
+    public static ContentState toContentState(JsonNode node) {
+        return ContentState.newBuilder().setId(node.path("id").asLong(0))
+                .setName(text(node, "name")).setColor(text(node, "color")).build();
+    }
+
+    /**
+     * Maps a v1 {@code ContentStateResponse}.
+     *
+     * @param node the API object
+     * @return the state, unset when the content has none, and when it changed
+     */
+    public static ContentStateAssignment toContentStateAssignment(JsonNode node) {
+        ContentStateAssignment.Builder assignment = ContentStateAssignment.newBuilder()
+                .setLastUpdated(scalar(node.path("lastUpdated")));
+        if (node.path("contentState").isObject()) {
+            assignment.setState(toContentState(node.path("contentState")));
+        }
+        return assignment.build();
+    }
+
+    /**
+     * Maps a v1 {@code ContentStateSettings}.
+     *
+     * @param node the API object
+     * @return the settings
+     */
+    public static ContentStateSettings toContentStateSettings(JsonNode node) {
+        ContentStateSettings.Builder settings = ContentStateSettings.newBuilder()
+                .setContentStatesAllowed(node.path("contentStatesAllowed").asBoolean(false))
+                .setCustomContentStatesAllowed(node.path("customContentStatesAllowed").asBoolean(false))
+                .setSpaceContentStatesAllowed(node.path("spaceContentStatesAllowed").asBoolean(false));
+        node.path("spaceContentStates").forEach(state ->
+                settings.addSpaceContentStates(toContentState(state)));
+        return settings.build();
+    }
+
+    /**
+     * Maps a v1 {@code SpaceSettings}.
+     *
+     * @param node the API object
+     * @param spaceKey the key the settings were asked for, used when the answer names none
+     * @return the settings
+     */
+    public static SpaceSettings toSpaceSettings(JsonNode node, String spaceKey) {
+        SpaceSettings.Builder settings = SpaceSettings.newBuilder()
+                .setSpaceKey(text(node, "spaceKey").isEmpty() ? spaceKey : text(node, "spaceKey"))
+                .setRouteOverrideEnabled(node.path("routeOverrideEnabled").asBoolean(false))
+                .setContentMode(wireEnum(SpaceContentMode.class, "SPACE_CONTENT_MODE_",
+                        text(node, "contentMode"), SpaceContentMode.SPACE_CONTENT_MODE_UNSPECIFIED));
+        JsonNode editor = node.path("editor");
+        if (editor.isObject()) {
+            settings.setEditor(SpaceEditorSettings.newBuilder().setPage(text(editor, "page"))
+                    .setBlogPost(text(editor, "blogpost"))
+                    .setDefaultEditor(text(editor, "default")));
+        }
+        return settings.build();
+    }
+
+    /**
+     * Maps a v1 {@code UserAnonymous}.
+     *
+     * @param node the API object
+     * @return how the site shows anonymous users
+     */
+    public static AnonymousUser toAnonymousUser(JsonNode node) {
+        JsonNode picture = node.path("profilePicture");
+        AnonymousUser.Builder user = AnonymousUser.newBuilder().setType(text(node, "type"))
+                .setDisplayName(text(node, "displayName"));
+        if (picture.isObject()) {
+            user.setProfilePicture(toIcon(picture));
+        }
+        node.path("operations").forEach(operation -> user.addOperations(toOperation(operation)));
+        return user.build();
+    }
+
+    /**
+     * Maps a v1 {@code Version}.
+     *
+     * @param node the API object
+     * @return the version; the neighbouring version numbers stay unset
+     */
+    public static DetailedVersion toV1Version(JsonNode node) {
+        DetailedVersion.Builder version = DetailedVersion.newBuilder()
+                .setNumber(node.path("number").asInt(0))
+                .setAuthorId(text(node.path("by"), "accountId"))
+                .setMessage(text(node, "message"))
+                .setMinorEdit(node.path("minorEdit").asBoolean(false))
+                .setContentTypeModified(node.path("contentTypeModified").asBoolean(false));
+        Timestamp when = timestamp(text(node, "when"));
+        if (when != null) {
+            version.setCreatedAt(when);
+        }
+        node.path("collaborators").path("users").forEach(user -> {
+            if (!text(user, "accountId").isEmpty()) {
+                version.addCollaborators(text(user, "accountId"));
+            }
+        });
+        return version.build();
+    }
+
+    /**
+     * Maps a v1 {@code SpacePermissionV2}: a classic space permission.
+     *
+     * @param node the API object
+     * @return the permission
+     */
+    public static SpacePermissionAssignment toClassicSpacePermission(JsonNode node) {
+        JsonNode subject = node.path("subject");
+        JsonNode operation = node.path("operation");
+        return SpacePermissionAssignment.newBuilder()
+                .setId(scalar(node.path("id")))
+                .setPrincipal(SpacePermissionPrincipal.newBuilder()
+                        .setType(wireEnum(SpacePermissionPrincipalType.class,
+                                "SPACE_PERMISSION_PRINCIPAL_TYPE_", text(subject, "type"),
+                                SpacePermissionPrincipalType.SPACE_PERMISSION_PRINCIPAL_TYPE_UNSPECIFIED))
+                        .setId(text(subject, "identifier")))
+                .setOperation(SpacePermissionOperation.newBuilder()
+                        .setKey(wireEnum(SpacePermissionOperationKey.class,
+                                "SPACE_PERMISSION_OPERATION_KEY_", text(operation, "key"),
+                                SpacePermissionOperationKey.SPACE_PERMISSION_OPERATION_KEY_UNSPECIFIED))
+                        .setTargetType(wireEnum(SpacePermissionOperationTargetType.class,
+                                "SPACE_PERMISSION_OPERATION_TARGET_TYPE_", text(operation, "target"),
+                                SpacePermissionOperationTargetType
+                                        .SPACE_PERMISSION_OPERATION_TARGET_TYPE_UNSPECIFIED)))
+                .build();
+    }
+
+    /**
+     * Maps a v1 {@code Watch}.
+     *
+     * @param node the API object
+     * @return the watch on a piece of content
+     */
+    public ContentWatch toContentWatch(JsonNode node) {
+        ContentWatch.Builder watch = ContentWatch.newBuilder().setType(text(node, "type"))
+                .setContentId(scalar(node.path("contentId")));
+        if (node.path("watcher").isObject()) {
+            watch.setWatcher(toV1User(node.path("watcher")));
+        }
+        return watch.build();
+    }
+
+    /**
+     * Maps a v1 {@code SpaceWatch}.
+     *
+     * @param node the API object
+     * @return the watch on a space
+     */
+    public SpaceWatch toSpaceWatch(JsonNode node) {
+        SpaceWatch.Builder watch = SpaceWatch.newBuilder().setType(text(node, "type"))
+                .setSpaceKey(text(node, "spaceKey")).setLabelName(text(node, "labelName"))
+                .setPrefix(text(node, "prefix"));
+        if (node.path("watcher").isObject()) {
+            watch.setWatcher(toV1User(node.path("watcher")));
+        }
+        return watch.build();
+    }
+
+    /**
+     * Maps a v1 {@code ContentTemplate} or {@code BlueprintTemplate}.
+     *
+     * @param node the API object
+     * @return the template; the body is set when the answer carries one
+     */
+    public ContentTemplate toContentTemplate(JsonNode node) {
+        ContentTemplate.Builder template = ContentTemplate.newBuilder()
+                .setTemplateId(scalar(node.path("templateId")))
+                .setReferencingBlueprint(text(node, "referencingBlueprint"))
+                .setName(text(node, "name")).setDescription(text(node, "description"))
+                .setSpaceKey(text(node.path("space"), "key"))
+                .setTemplateType(text(node, "templateType"))
+                .setEditorVersion(text(node, "editorVersion"));
+        JsonNode origin = node.path("originalTemplate");
+        if (origin.isObject()) {
+            template.setOriginalTemplate(TemplateOrigin.newBuilder()
+                    .setPluginKey(text(origin, "pluginKey")).setModuleKey(text(origin, "moduleKey")));
+        }
+        node.path("labels").forEach(label -> template.addLabels(toLabel(label)));
+        setBody(node, template::setBody);
+        return template.build();
+    }
+
+    /**
+     * Maps a v1 {@code RelationData}.
+     *
+     * @param node the API object
+     * @return who made the relation and when
+     */
+    public RelationData toRelationData(JsonNode node) {
+        RelationData.Builder data = RelationData.newBuilder();
+        if (node.path("createdBy").isObject()) {
+            data.setCreatedBy(toV1User(node.path("createdBy")));
+        }
+        if (hasText(node, "createdDate")) {
+            data.setCreatedAt(timestamp(text(node, "createdDate")));
+        }
+        return data.build();
+    }
+
+    /**
+     * Maps a v1 {@code UserProperty}.
+     *
+     * @param node the API object
+     * @return the property
+     */
+    public static UserProperty toUserProperty(JsonNode node) {
+        UserProperty.Builder property = UserProperty.newBuilder().setKey(text(node, "key"))
+                .setId(scalar(node.path("id")));
+        if (!node.path("value").isMissingNode()) {
+            property.setValue(toPropertyValue(node.path("value")));
+        }
+        if (hasText(node, "lastModifiedDate")) {
+            property.setLastModifiedAt(timestamp(text(node, "lastModifiedDate")));
+        }
+        if (hasText(node, "createdDate")) {
+            property.setCreatedAt(timestamp(text(node, "createdDate")));
+        }
+        return property.build();
+    }
+
+    /**
+     * Maps a v1 {@code Space}, as a space update answers it.
+     *
+     * @param node the API object
+     * @return the space
+     */
+    public Space toSpaceV1(JsonNode node) {
+        Space.Builder space = Space.newBuilder().setId(scalar(node.path("id")))
+                .setKey(text(node, "key")).setName(text(node, "name"))
+                .setType(wireEnum(SpaceType.class, "SPACE_TYPE_", text(node, "type"),
+                        SpaceType.SPACE_TYPE_UNSPECIFIED))
+                .setStatus(wireEnum(SpaceStatus.class, "SPACE_STATUS_", text(node, "status"),
+                        SpaceStatus.SPACE_STATUS_UNSPECIFIED))
+                .setCurrentActiveAlias(text(node, "alias"))
+                .setHomepageId(scalar(node.path("homepage").path("id")))
+                .setWebUrl(absolute(webui(node)));
+        JsonNode plain = node.path("description").path("plain");
+        if (plain.isObject()) {
+            space.setDescription(SpaceDescription.newBuilder().setPlain(BodyType.newBuilder()
+                    .setFormat(BodyFormat.BODY_FORMAT_PLAIN_TEXT).setValue(text(plain, "value"))));
+        }
+        return space.build();
+    }
+
 }

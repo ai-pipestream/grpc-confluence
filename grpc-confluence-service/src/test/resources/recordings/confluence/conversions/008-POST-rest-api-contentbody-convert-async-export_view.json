@@ -1,0 +1,35 @@
+{
+  "scenario" : "conversions",
+  "sequence" : 8,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/contentbody/convert/async/export_view",
+    "query" : [ {
+      "name" : "contentIdContext",
+      "value" : "43024528"
+    } ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "representation" : "storage",
+        "value" : "<p>conversion of <strong>pipestream-live-write-20261207T183232Z-f43190e9</strong></p>"
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "asyncId" : "account-1_-1334104498_1796668435926"
+      }
+    }
+  }
+}

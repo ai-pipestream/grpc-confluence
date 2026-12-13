@@ -30,6 +30,9 @@ abstract class ExchangeTape extends HttpClient {
     /** While on, exchanges are sent but not kept; a replay never serves them. */
     abstract void mute(boolean on);
 
+    /** Whether the exchanges reach the real site; false for a replay. */
+    abstract boolean live();
+
     /** Waits for the real site to catch up; a replay does not wait. */
     abstract void pause(Duration time) throws InterruptedException;
 

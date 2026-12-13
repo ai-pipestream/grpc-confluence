@@ -150,3 +150,38 @@ message DataPolicy {
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
+
+// The content rendering mode of a space.
+enum SpaceContentMode {
+  // Zero value; the API answered none, or leave it unchanged on an update.
+  SPACE_CONTENT_MODE_UNSPECIFIED = 0;
+  // standard: the regular spacing and typography.
+  SPACE_CONTENT_MODE_STANDARD = 1;
+  // compact: denser spacing and smaller typography.
+  SPACE_CONTENT_MODE_COMPACT = 2;
+}
+
+// The editor each kind of new content opens in.
+message SpaceEditorSettings {
+  // Editor of new pages (for example "v2").
+  string page = 1;
+  // Editor of new blog posts.
+  string blog_post = 2;
+  // Editor of anything else.
+  string default_editor = 3;
+}
+
+// The settings of a space.
+message SpaceSettings {
+  // Key of the space.
+  string space_key = 1;
+  // Whether a theme app may show another page than the homepage at the
+  // space's root URL.
+  bool route_override_enabled = 2;
+  // The editors of the space; unset when the API answers none.
+  SpaceEditorSettings editor = 3;
+  // The content rendering mode.
+  SpaceContentMode content_mode = 4;
+  // Extensible key-value metadata (extension-metadata map - see convention).
+  map<string, string> metadata = 99;
+}

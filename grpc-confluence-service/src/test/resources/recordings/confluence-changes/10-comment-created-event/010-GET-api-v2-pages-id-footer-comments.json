@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/36438136/footer-comments",
+    "path" : "/wiki/api/v2/pages/47906817/footer-comments",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -25,27 +25,27 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "id" : "36175985",
+          "id" : "48005151",
           "status" : "current",
-          "title" : "Re: pipestream-live-change-20261125T093638Z-b48677b9",
-          "pageId" : "36438136",
+          "title" : "Re: pipestream-live-change-20261209T015815Z-5c545e79",
+          "pageId" : "47906817",
           "version" : {
             "number" : 1,
             "message" : "",
             "minorEdit" : false,
             "authorId" : "account-1",
-            "createdAt" : "2026-11-25T09:38:16.107Z",
+            "createdAt" : "2026-12-09T02:01:23.450Z",
             "contributorIds" : [ ]
           },
           "resolutionStatus" : "open",
           "body" : {
             "storage" : {
               "representation" : "storage",
-              "value" : "<p>comment pipestream-live-change-20261125T093638Z-b48677b9</p>"
+              "value" : "<p>comment pipestream-live-change-20261209T015815Z-5c545e79</p>"
             }
           },
           "_links" : {
-            "webui" : "/spaces/CLAUDEGRPC/pages/36438136/pipestream-live-change-20261125T093638Z-b48677b9?focusedCommentId=36175985"
+            "webui" : "/spaces/CLAUDEGRPC/pages/47906817/pipestream-live-change-20261209T015815Z-5c545e79?focusedCommentId=48005151"
           }
         } ],
         "_links" : {

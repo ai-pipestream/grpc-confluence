@@ -384,6 +384,27 @@ class ConfluenceCrawlerTest {
     }
 
     @Test
+    void groupMembersBeyondALimitLowerThanAskedAreStillRead() throws Exception {
+        stubWorkspace();
+        fake.stub("/wiki/rest/api/group", "{\"results\":["
+                + "{\"type\":\"group\",\"name\":\"staff\",\"id\":\"g1\"}]}");
+        String members = "/wiki/rest/api/group/g1/membersByGroupId";
+        fake.stubOnce(members, FakeConfluenceServer.Stub.json("{\"results\":[{\"accountId\":\"m1\","
+                + "\"accountType\":\"atlassian\"}],\"start\":0,\"limit\":1,\"size\":1}"));
+        fake.stubOnce(members, FakeConfluenceServer.Stub.json("{\"results\":[{\"accountId\":\"m2\","
+                + "\"accountType\":\"atlassian\"}],\"start\":1,\"limit\":1,\"size\":1}"));
+        fake.stubOnce(members, FakeConfluenceServer.Stub.json(
+                "{\"results\":[],\"start\":2,\"limit\":1,\"size\":0}"));
+
+        crawler(config()).crawl();
+
+        assertThat(sink.changes()).extracting(change -> change.getEntity().getEntityId())
+                .contains("group:g1/member/m1", "group:g1/member/m2");
+        assertThat(fake.requestsTo(members)).extracting(r -> r.params().get("start"))
+                .containsExactly("0", "1", "2");
+    }
+
+    @Test
     void aDirectoryTheAccountMayNotListStillEmitsTheGroupsPermissionsName() throws Exception {
         stubWorkspace();
         fake.stub("/wiki/api/v2/spaces/100/permissions", ConfluenceFixtures.listJson(null, "",

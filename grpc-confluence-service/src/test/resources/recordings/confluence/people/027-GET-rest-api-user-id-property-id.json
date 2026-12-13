@@ -1,0 +1,36 @@
+{
+  "scenario" : "people",
+  "sequence" : 27,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/user/account-1/property/pipestream-live-f43190e9",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "id" : "42378c37-ab08-50e0-a8ec-c5758e9261cf",
+        "key" : "pipestream-live-f43190e9",
+        "value" : {
+          "run" : "pipestream-live-write-20261207T183232Z-f43190e9",
+          "step" : 1
+        },
+        "createdDate" : "2026-12-07T18:33:50.456Z",
+        "lastModifiedDate" : "2026-12-07T18:33:50.456Z",
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki"
+        }
+      }
+    }
+  }
+}

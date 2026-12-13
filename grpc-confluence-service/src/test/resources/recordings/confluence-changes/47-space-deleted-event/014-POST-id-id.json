@@ -1,0 +1,31 @@
+{
+  "scenario" : "47-space-deleted-event",
+  "sequence" : 14,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-2.example.invalid",
+    "path" : "/x1/token-1",
+    "query" : [ ],
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "authorized" : false,
+    "body" : {
+      "json" : {
+        "action" : "ack",
+        "keys" : [ "evt:001796782685085:37e8f2fe-72d5-49b9-adfb-e735986c30e9", "evt:001796782685093:d7c7cd12-bbae-48cc-9b32-64c544ddce58", "evt:001796782685581:072d72fd-db7c-40fe-b1fd-d2202a061722", "evt:001796782686290:0e4022e5-2ea4-47ef-9beb-7b87a86bb188", "evt:001796782687016:96fe2a4a-fd28-4d8a-946c-eb02f396408a", "evt:001796782687408:c6248858-2b36-4d1a-8449-204da1726d1d", "evt:001796782692910:d61d3492-b793-446b-8fcb-e1d21f9f90c6", "evt:001796782694048:94d04f48-aa49-4696-85ef-39a1e82f2b57", "evt:001796782837564:883af89d-8a5a-40b6-b5ed-eb71432e554d", "evt:001796782837780:95e541c8-443b-4bc8-84df-67eaa05ed1f8", "evt:001796782837877:33e5acfe-05a4-449a-917c-a2de8d29d2a5", "evt:001796782838311:082c5793-b0ba-4ee0-a522-eb4e2f5dd6e6", "evt:001796782838511:550f5676-b6b1-401a-b61a-52ca447ee2c9", "evt:001796782838959:0c716903-3c32-4cbc-8b78-1295519471c1", "evt:001796782850898:d3ea2210-bde9-444f-a7c5-e4ffd3010ba9", "evt:001796782860999:7fcf3599-b681-44b9-b509-b1a7d582c09d" ]
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "acked" : 16
+      }
+    }
+  }
+}

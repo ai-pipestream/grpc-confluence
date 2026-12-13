@@ -1,0 +1,38 @@
+{
+  "scenario" : "45d-cql-pass",
+  "sequence" : 191,
+  "unordered" : 3,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/folders/48234543/ancestors",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "250"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "id" : "47907152",
+          "type" : "page"
+        }, {
+          "id" : "47972433",
+          "type" : "page"
+        } ],
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,8 @@
 package ai.pipestream.confluence;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -8,6 +10,7 @@ import org.junit.jupiter.api.Timeout;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -89,15 +92,15 @@ class ConfluenceClientTest {
                         ConfluenceFixtures.pageJson("3", "100", "Three", "2024-03-03T00:00:00Z")));
 
         ConfluenceClient.ResultPage first = client.getPage("/api/v2/pages", Map.of());
-        assertThat(first.body().path("results").get(0).path("id").asText()).isEqualTo("1");
+        assertThat(first.body().path("results").get(0).path("id").asString()).isEqualTo("1");
         assertThat(first.nextUrl()).endsWith("/wiki/api/v2/pages?cursor=c2");
 
         ConfluenceClient.ResultPage second = client.getPage(first.nextUrl(), Map.of());
-        assertThat(second.body().path("results").get(0).path("id").asText()).isEqualTo("2");
+        assertThat(second.body().path("results").get(0).path("id").asString()).isEqualTo("2");
         assertThat(second.nextUrl()).endsWith("cursor=c3");
 
         ConfluenceClient.ResultPage third = client.getPage(second.nextUrl(), Map.of());
-        assertThat(third.body().path("results").get(0).path("id").asText()).isEqualTo("3");
+        assertThat(third.body().path("results").get(0).path("id").asString()).isEqualTo("3");
         assertThat(third.nextUrl()).isNull();
 
         assertThat(fake.requestsTo("/wiki/api/v2/pages")).hasSize(3);
@@ -120,7 +123,7 @@ class ConfluenceClientTest {
         assertThat(first.nextUrl()).endsWith(gateway + "/wiki/api/v2/pages?cursor=c2");
         ConfluenceClient.ResultPage second = scoped.getPage(first.nextUrl(), Map.of());
 
-        assertThat(second.body().path("results").get(0).path("id").asText()).isEqualTo("2");
+        assertThat(second.body().path("results").get(0).path("id").asString()).isEqualTo("2");
         assertThat(second.nextUrl()).isNull();
         assertThat(fake.requestsTo(gateway + "/wiki/api/v2/pages")).hasSize(2);
     }
@@ -161,12 +164,36 @@ class ConfluenceClientTest {
     }
 
     @Test
+    void retriesTheConflictOfConfluencesOwnStorageOnAPut() throws Exception {
+        fake.stubOnce("/wiki/api/v2/pages/7/title", new FakeConfluenceServer.Stub(409,
+                capture("v2-page-put-storage-conflict-409.json"), Map.of()));
+        fake.stub("/wiki/api/v2/pages/7/title", "{\"id\":\"7\"}");
+
+        assertThat(client.put("/api/v2/pages/7/title", Map.of(),
+                ConfluenceClient.responseJson().createObjectNode().put("title", "t")).path("id").asString())
+                .isEqualTo("7");
+        assertThat(fake.requestsTo("/wiki/api/v2/pages/7/title")).hasSize(2);
+    }
+
+    @Test
+    void doesNotRetryAConflictOfVersions() {
+        fake.stub("/wiki/api/v2/pages/7", new FakeConfluenceServer.Stub(409,
+                "{\"errors\":[{\"status\":409,\"code\":\"CONFLICT\",\"title\":\"Version must be incremented when"
+                        + " updating a page. Current Version: [2]. Provided version: [2]\"}]}", Map.of()));
+
+        assertThatThrownBy(() -> client.put("/api/v2/pages/7", Map.of(),
+                ConfluenceClient.responseJson().createObjectNode().put("title", "t")))
+                .isInstanceOf(ConfluenceClient.ConfluenceApiException.class).hasMessageContaining("409");
+        assertThat(fake.requestsTo("/wiki/api/v2/pages/7")).hasSize(1);
+    }
+
+    @Test
     void doesNotRetryAServerFaultOnAPost() {
         fake.stubOnce("/wiki/api/v2/pages", new FakeConfluenceServer.Stub(500, "{}", Map.of()));
         fake.stub("/wiki/api/v2/pages", "{}");
 
         assertThatThrownBy(() -> client.post("/api/v2/pages", Map.of(),
-                com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode()))
+                tools.jackson.databind.node.JsonNodeFactory.instance.objectNode()))
                 .isInstanceOf(ConfluenceClient.ConfluenceApiException.class)
                 .hasMessageContaining("500");
         assertThat(fake.requestsTo("/wiki/api/v2/pages")).hasSize(1);
@@ -299,10 +326,10 @@ class ConfluenceClientTest {
         fake.stub("PUT", "/wiki/api/v2/pages/5", 200, "{\"id\":\"5\"}");
         fake.stub("DELETE", "/wiki/api/v2/pages/5", 204, "");
         fake.stub("POST", "/wiki/api/v2/pages", 201, "{\"id\":\"6\"}");
-        com.fasterxml.jackson.databind.node.ObjectNode body =
+        tools.jackson.databind.node.ObjectNode body =
                 ConfluenceClient.responseJson().createObjectNode().put("title", "t");
 
-        assertThat(client.put("/api/v2/pages/5", Map.of(), body).path("id").asText()).isEqualTo("5");
+        assertThat(client.put("/api/v2/pages/5", Map.of(), body).path("id").asString()).isEqualTo("5");
         FakeConfluenceServer.RecordedRequest put = fake.lastTo("PUT", "/wiki/api/v2/pages/5");
         assertThat(put.body()).isEqualTo("{\"title\":\"t\"}");
         assertThat(put.header("content-type")).isEqualTo("application/json");
@@ -312,7 +339,69 @@ class ConfluenceClientTest {
 
         ConfluenceClient.JsonResponse created = client.exchange("POST", "/api/v2/pages", Map.of(), body);
         assertThat(created.status()).isEqualTo(201);
-        assertThat(created.body().path("id").asText()).isEqualTo("6");
+        assertThat(created.body().path("id").asString()).isEqualTo("6");
+    }
+
+    private static String nestedArrays(int depth) {
+        return "[".repeat(depth) + "]".repeat(depth);
+    }
+
+    private static ArrayNode nestedArrayNode(int depth) {
+        ArrayNode root = ConfluenceClient.responseJson().createArrayNode();
+        ArrayNode inner = root;
+        for (int level = 1; level < depth; level++) {
+            inner = inner.addArray();
+        }
+        return root;
+    }
+
+    @Test
+    void aResponseNestedToTheLimitParsesAndOneLevelDeeperFailsTheCall() throws Exception {
+        fake.stub("/wiki/api/v2/pages/1/properties", nestedArrays(ConfluenceClient.MAX_JSON_DEPTH));
+        fake.stub("/wiki/api/v2/pages/2/properties", nestedArrays(ConfluenceClient.MAX_JSON_DEPTH + 1));
+
+        JsonNode node = client.get("/api/v2/pages/1/properties");
+        int depth = 0;
+        for (JsonNode level = node; level.isArray(); level = level.path(0)) {
+            depth++;
+        }
+        assertThat(depth).isEqualTo(ConfluenceClient.MAX_JSON_DEPTH);
+        assertThatThrownBy(() -> client.get("/api/v2/pages/2/properties"))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("nesting depth")
+                .hasMessageContaining(String.valueOf(ConfluenceClient.MAX_JSON_DEPTH));
+    }
+
+    @Test
+    void aRequestBodyNestedToTheLimitIsSentAndOneLevelDeeperIsNot() throws Exception {
+        fake.stub("POST", "/wiki/api/v2/pages", 201, "{\"id\":\"6\"}");
+
+        client.post("/api/v2/pages", nestedArrayNode(ConfluenceClient.MAX_JSON_DEPTH));
+        assertThat(fake.lastTo("POST", "/wiki/api/v2/pages").body())
+                .isEqualTo(nestedArrays(ConfluenceClient.MAX_JSON_DEPTH));
+        assertThatThrownBy(() -> client.post("/api/v2/pages",
+                nestedArrayNode(ConfluenceClient.MAX_JSON_DEPTH + 1)))
+                .isInstanceOf(JacksonException.class)
+                .hasMessageContaining("nesting depth");
+        assertThat(fake.requestsTo("/wiki/api/v2/pages")).hasSize(1);
+    }
+
+    @Test
+    void jsonTextIsWrittenToTheLimitAndNotOneLevelDeeper() {
+        assertThat(ConfluenceClient.writeJson(nestedArrayNode(ConfluenceClient.MAX_JSON_DEPTH)))
+                .isEqualTo(nestedArrays(ConfluenceClient.MAX_JSON_DEPTH));
+        assertThatThrownBy(() -> ConfluenceClient.writeJson(nestedArrayNode(ConfluenceClient.MAX_JSON_DEPTH + 1)))
+                .isInstanceOf(JacksonException.class)
+                .hasMessageContaining("nesting depth");
+    }
+
+    @Test
+    void contentAfterTheJsonValueFailsTheCall() {
+        fake.stub("/wiki/api/v2/spaces", "{\"results\":[]} {}");
+
+        assertThatThrownBy(() -> client.get("/api/v2/spaces"))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Trailing token");
     }
 
     @Test
@@ -368,7 +457,7 @@ class ConfluenceClientTest {
         client.get("/api/v2/spaces");
 
         assertThat(answer.status()).isEqualTo(201);
-        assertThat(answer.body().path("key").asText()).isEqualTo("k 1");
+        assertThat(answer.body().path("key").asString()).isEqualTo("k 1");
         FakeConfluenceServer.RecordedRequest sent = fake.lastTo("POST", "/trigger");
         assertThat(sent.authorization()).isNull();
         assertThat(sent.headers().get("x-pipestream-queue-secret")).isEqualTo("trigger-secret");
@@ -601,5 +690,15 @@ class ConfluenceClientTest {
         assertThatThrownBy(() -> ConfluenceClient.ForgeApp.fromEnvironment(
                 Map.of(ConfluenceClient.ForgeApp.ENV_URL, "https://example.com/t")))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /** Reads an answer the real site gave, kept under {@code src/test/resources/live-captures/}. */
+    private static String capture(String name) throws IOException {
+        try (InputStream in = ConfluenceClientTest.class.getResourceAsStream("/live-captures/" + name)) {
+            if (in == null) {
+                throw new IllegalStateException("missing live capture: " + name);
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
+        }
     }
 }

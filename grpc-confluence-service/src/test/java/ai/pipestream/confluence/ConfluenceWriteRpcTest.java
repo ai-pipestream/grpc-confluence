@@ -2,8 +2,8 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.FakeConfluenceServer.RecordedRequest;
 import ai.pipestream.confluence.v1.*;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Descriptors.EnumDescriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
@@ -135,7 +135,13 @@ class ConfluenceWriteRpcTest {
                         + concrete(route);
                 fake.clearRequests();
                 try {
-                    call(method, filled(prototype(method).newBuilderForType(), route));
+                    Message request = filled(prototype(method).newBuilderForType(), route);
+                    FieldDescriptor legacy = request.getDescriptorForType()
+                            .findFieldByName("legacy_draft");
+                    if (legacy != null) {
+                        request = request.toBuilder().setField(legacy, verb.equals("POST")).build();
+                    }
+                    call(method, request);
                 } catch (StatusRuntimeException e) {
                     assertThat(e.getStatus().getCode()).as("%s via %s: %s", template, rpc, e)
                             .isEqualTo(Status.Code.NOT_FOUND);
@@ -192,13 +198,13 @@ class ConfluenceWriteRpcTest {
                 Map.entry("root-level", "true"));
         assertThat(request.header("content-type")).isEqualTo("application/json");
         JsonNode body = JSON.readTree(request.body());
-        assertThat(body.path("spaceId").asText()).isEqualTo("100");
-        assertThat(body.path("status").asText()).isEqualTo("draft");
-        assertThat(body.path("title").asText()).isEqualTo("Release notes");
-        assertThat(body.path("parentId").asText()).isEqualTo("7");
-        assertThat(body.path("subtype").asText()).isEqualTo("live");
-        assertThat(body.path("body").path("representation").asText()).isEqualTo("atlas_doc_format");
-        assertThat(JSON.readTree(body.path("body").path("value").asText())).isEqualTo(JSON.readTree("""
+        assertThat(body.path("spaceId").asString()).isEqualTo("100");
+        assertThat(body.path("status").asString()).isEqualTo("draft");
+        assertThat(body.path("title").asString()).isEqualTo("Release notes");
+        assertThat(body.path("parentId").asString()).isEqualTo("7");
+        assertThat(body.path("subtype").asString()).isEqualTo("live");
+        assertThat(body.path("body").path("representation").asString()).isEqualTo("atlas_doc_format");
+        assertThat(JSON.readTree(body.path("body").path("value").asString())).isEqualTo(JSON.readTree("""
                 {"version":1,"type":"doc","content":[
                   {"type":"paragraph","content":[{"type":"text","text":"Shipped."}]}]}"""));
     }
@@ -1075,6 +1081,22 @@ class ConfluenceWriteRpcTest {
     }
 
     @Test
+    void uploadWithAnAttachmentIdPostsItsDataRoute() throws Exception {
+        fake.stub("POST", "/wiki/rest/api/content/501/child/attachment/att78/data", 200,
+                "{\"id\":\"att78\",\"title\":\"a.bin\","
+                        + "\"extensions\":{\"mediaType\":\"application/octet-stream\",\"fileSize\":3}}");
+
+        List<UploadAttachmentResponse> events = upload(header("501", "a.bin")
+                .setAttachmentId("att78").setReplaceExisting(true).build(), List.of("xyz"), true);
+
+        Attachment stored = events.getLast().getAttachment();
+        assertThat(stored.getId()).isEqualTo("att78");
+        assertThat(stored.getFileSize()).isEqualTo(3);
+        assertThat(fake.lastTo("POST", "/wiki/rest/api/content/501/child/attachment/att78/data")
+                .body()).contains("Content-Type: application/octet-stream\r\n\r\nxyz\r\n");
+    }
+
+    @Test
     void uploadFailuresReachTheCaller() throws Exception {
         fake.stub("POST", "/wiki/rest/api/content/501/child/attachment", 400,
                 "{\"message\":\"Cannot add a new attachment with same file name\"}");
@@ -1193,7 +1215,7 @@ class ConfluenceWriteRpcTest {
 
     private static Set<String> texts(JsonNode array) {
         Set<String> texts = new TreeSet<>();
-        array.forEach(item -> texts.add(item.asText()));
+        array.forEach(item -> texts.add(item.asString()));
         return texts;
     }
 
@@ -1300,7 +1322,9 @@ class ConfluenceWriteRpcTest {
         StringBuilder path = new StringBuilder();
         for (String segment : route.split("/")) {
             if (!segment.isEmpty()) {
-                path.append('/').append(segment.startsWith("{") ? "77" : segment);
+                path.append('/').append(segment.equals("{position}") ? "before"
+                        : segment.endsWith("Type}") ? "user"
+                        : segment.startsWith("{") ? "77" : segment);
             }
         }
         return path.toString();
@@ -1328,6 +1352,8 @@ class ConfluenceWriteRpcTest {
     private static Object value(Message.Builder owner, FieldDescriptor field, String route) {
         return switch (field.getJavaType()) {
             case STRING -> "77";
+            case INT -> 77;
+            case LONG -> 77L;
             case ENUM -> {
                 EnumDescriptor type = field.getEnumType();
                 yield switch (type.getName()) {
@@ -1338,7 +1364,15 @@ class ConfluenceWriteRpcTest {
             }
             case MESSAGE -> switch (field.getMessageType().getName()) {
                 case "ContentRef" -> ref(contentType(route), "77");
-                case "PropertyValue" -> PropertyValue.newBuilder().setStringValue("v").build();
+                case "WatchTarget" -> switch (route.split("/")[5]) {
+                    case "content" -> WatchTarget.newBuilder().setContentId("77").build();
+                    case "label" -> WatchTarget.newBuilder().setLabelName("77").build();
+                    default -> WatchTarget.newBuilder().setSpaceKey("77").build();
+                };
+                case "PropertyValue" -> owner.getDescriptorForType().getName().contains("UserProperty")
+                        ? PropertyValue.newBuilder().setObjectValue(PropertyObject.getDefaultInstance())
+                                .build()
+                        : PropertyValue.newBuilder().setStringValue("v").build();
                 case "Timestamp" -> Timestamp.newBuilder().setSeconds(1).build();
                 case "ContentBody" -> ContentBody.newBuilder()
                         .setStorage(StorageBody.newBuilder().setValue("<p/>")).build();
@@ -1359,6 +1393,7 @@ class ConfluenceWriteRpcTest {
             case "databases" -> ContentType.CONTENT_TYPE_DATABASE;
             case "folders" -> ContentType.CONTENT_TYPE_FOLDER;
             case "embeds" -> ContentType.CONTENT_TYPE_SMART_LINK;
+            case "rest" -> ContentType.CONTENT_TYPE_PAGE;
             default -> throw new AssertionError("no content kind for " + route);
         };
     }

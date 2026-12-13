@@ -21,6 +21,7 @@ import ai.pipestream.confluence.v1.ContentProperty;
 import ai.pipestream.confluence.v1.ContentStatus;
 import ai.pipestream.confluence.v1.CustomContent;
 import ai.pipestream.confluence.v1.Database;
+import ai.pipestream.confluence.v1.DatabaseEntry;
 import ai.pipestream.confluence.v1.Folder;
 import ai.pipestream.confluence.v1.InlineCommentResolutionStatus;
 import ai.pipestream.confluence.v1.Label;
@@ -39,8 +40,8 @@ import ai.pipestream.confluence.v1.User;
 import ai.pipestream.confluence.v1.AccountType;
 import ai.pipestream.confluence.v1.Version;
 import ai.pipestream.confluence.v1.Whiteboard;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -62,6 +63,17 @@ class ConfluenceMapperTest {
 
     private static JsonNode tree(String json) throws Exception {
         return JSON.readTree(json);
+    }
+
+    @Test
+    void anAdfValueDeeperThanJacksonsDefaultWriteLimitKeepsItsText() throws Exception {
+        // 700 levels: past Jackson 3's default write limit (500), within the
+        // client's (ConfluenceClient.MAX_JSON_DEPTH).
+        String rich = "{\"c\":".repeat(699) + "{}" + "}".repeat(699);
+        DatabaseEntry entry = mapper.toDatabaseEntry(tree("{\"id\":\"e1\",\"databaseId\":\"d1\","
+                + "\"values\":{\"f1\":{\"type\":\"text\",\"plain\":\"p\",\"rich\":" + rich + "}}}"));
+
+        assertThat(entry.getValuesMap().get("f1").getText().getRich().getValue()).isEqualTo(rich);
     }
 
     @Test
@@ -599,9 +611,11 @@ class ConfluenceMapperTest {
         for (String field : List.of("a", "b", "c", "d", "e", "f")) {
             assertThat(exact.path(field).doubleValue()).as(field).isEqualTo(doubles.path(field).doubleValue());
             assertThat(exact.path(field).asDouble()).as(field).isEqualTo(doubles.path(field).asDouble());
-            assertThat(exact.path(field).longValue()).as(field).isEqualTo(doubles.path(field).longValue());
-            assertThat(exact.path(field).intValue()).as(field).isEqualTo(doubles.path(field).intValue());
+            // The exact accessors refuse a fraction (empty) and the as* coercions truncate it.
+            assertThat(exact.path(field).longValueOpt()).as(field).isEqualTo(doubles.path(field).longValueOpt());
+            assertThat(exact.path(field).intValueOpt()).as(field).isEqualTo(doubles.path(field).intValueOpt());
             assertThat(exact.path(field).asLong()).as(field).isEqualTo(doubles.path(field).asLong());
+            assertThat(exact.path(field).asInt()).as(field).isEqualTo(doubles.path(field).asInt());
             assertThat(exact.path(field).isNumber()).as(field).isTrue();
             assertThat(exact.path(field).isIntegralNumber()).as(field)
                     .isEqualTo(doubles.path(field).isIntegralNumber());

@@ -21,13 +21,26 @@ subprojects {
     plugins.withType<JavaPlugin> {
         apply(plugin = "maven-publish")
 
-        // grpc-java pulls an older Guava whose AbstractFuture calls the
-        // terminally deprecated sun.misc.Unsafe on JDK 25; newer Guava uses
-        // VarHandle instead.
         dependencies {
+            // grpc-java pulls an older Guava whose AbstractFuture calls the
+            // terminally deprecated sun.misc.Unsafe on JDK 25; newer Guava
+            // uses VarHandle instead.
             constraints {
                 add("implementation", "com.google.guava:guava:33.8.0-jre")
             }
+            // grpc-java and protobuf-java need every module of a family on
+            // one release, and the shared core brings some of them (such as
+            // grpc-netty-shaded in grpc-mcp) at its own versions, as it does
+            // Jackson 2 (grpc-okf, grpc-mcp) and the MCP JSON binding. These
+            // platforms keep each family on one release next to this build's
+            // versions, including the jackson-annotations that Jackson 3
+            // needs. mcp-core 2.2.0 declares a release candidate of
+            // reactor-core; the reactor platform resolves the GA release.
+            add("implementation", platform(libs.grpc.bom))
+            add("implementation", platform(libs.protobuf.bom))
+            add("implementation", platform(libs.jackson2.bom))
+            add("implementation", platform(libs.mcp.bom))
+            add("implementation", platform(libs.reactor.bom))
         }
         extensions.configure<JavaPluginExtension> {
             toolchain {

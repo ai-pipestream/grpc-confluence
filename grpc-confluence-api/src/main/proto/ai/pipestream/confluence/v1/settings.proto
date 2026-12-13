@@ -1,0 +1,194 @@
+syntax = "proto3";
+
+package ai.pipestream.confluence.v1;
+
+import "ai/pipestream/confluence/v1/user.proto";
+
+option java_multiple_files = true;
+option java_package = "ai.pipestream.confluence.v1";
+
+// ============================================================================
+// SITE SETTINGS - themes, look and feel, and system information.
+// ============================================================================
+
+// A theme of the site.
+message Theme {
+  // Key of the theme.
+  string theme_key = 1;
+  // Name of the theme.
+  string name = 2;
+  // Description of the theme.
+  string description = 3;
+  // Icon of the theme.
+  Icon icon = 4;
+}
+
+// Which look and feel settings apply.
+enum LookAndFeelType {
+  // Zero value; not a valid selection.
+  LOOK_AND_FEEL_TYPE_UNSPECIFIED = 0;
+  // The site's global settings.
+  LOOK_AND_FEEL_TYPE_GLOBAL = 1;
+  // The custom settings.
+  LOOK_AND_FEEL_TYPE_CUSTOM = 2;
+  // The settings of the space's theme; a selection only.
+  LOOK_AND_FEEL_TYPE_THEME = 3;
+}
+
+// A text color.
+message LookAndFeelColor {
+  // The color, as CSS.
+  string color = 1;
+}
+
+// A background color with a text color.
+message LookAndFeelColors {
+  // The background color, as CSS.
+  string background_color = 1;
+  // The text color, as CSS.
+  string color = 2;
+}
+
+// Look and feel of the menus.
+message MenusLookAndFeel {
+  // Background color of a menu item under the pointer or with the focus.
+  string hover_or_focus_background_color = 1;
+  // The text color, as CSS.
+  string color = 2;
+}
+
+// Look and feel of a navigation bar.
+message NavigationLookAndFeel {
+  // The text color, as CSS.
+  optional string color = 1;
+  // Color of the highlighted item.
+  optional string highlight_color = 2;
+  // Colors of an item under the pointer or with the focus.
+  LookAndFeelColors hover_or_focus = 3;
+}
+
+// Look and feel of a header.
+message HeaderLookAndFeel {
+  // The background color, as CSS.
+  string background_color = 1;
+  // Colors of the buttons.
+  LookAndFeelColors button = 2;
+  // The primary navigation.
+  NavigationLookAndFeel primary_navigation = 3;
+  // The secondary navigation.
+  NavigationLookAndFeel secondary_navigation = 4;
+  // Colors of the search field.
+  LookAndFeelColors search = 5;
+}
+
+// Width and height of a screen layer.
+message LookAndFeelLayer {
+  // The width, as CSS.
+  string width = 1;
+  // The height, as CSS.
+  string height = 2;
+}
+
+// Look and feel of an area of the content: the CSS background properties,
+// and for the screen its layer and gutters, for a container its padding and
+// border radius.
+message ContentAreaLookAndFeel {
+  // CSS `background`.
+  string background = 1;
+  // CSS `background-attachment`.
+  optional string background_attachment = 2;
+  // CSS `background-blend-mode`.
+  optional string background_blend_mode = 3;
+  // CSS `background-clip`.
+  optional string background_clip = 4;
+  // CSS `background-color`.
+  optional string background_color = 5;
+  // CSS `background-image`.
+  optional string background_image = 6;
+  // CSS `background-origin`.
+  optional string background_origin = 7;
+  // CSS `background-position`.
+  optional string background_position = 8;
+  // CSS `background-repeat`.
+  optional string background_repeat = 9;
+  // CSS `background-size`.
+  optional string background_size = 10;
+  // Layer of the screen; the screen only.
+  LookAndFeelLayer layer = 11;
+  // Top gutter; the screen only.
+  optional string gutter_top = 12;
+  // Right gutter; the screen only.
+  optional string gutter_right = 13;
+  // Bottom gutter; the screen only.
+  optional string gutter_bottom = 14;
+  // Left gutter; the screen only.
+  optional string gutter_left = 15;
+  // CSS `padding`; containers only.
+  optional string padding = 16;
+  // CSS `border-radius`; containers only.
+  optional string border_radius = 17;
+}
+
+// Look and feel of the content.
+message ContentLookAndFeel {
+  // The screen behind the content.
+  ContentAreaLookAndFeel screen = 1;
+  // The container of the content.
+  ContentAreaLookAndFeel container = 2;
+  // The header of the content.
+  ContentAreaLookAndFeel header = 3;
+  // The body of the content.
+  ContentAreaLookAndFeel body = 4;
+}
+
+// One set of look and feel settings.
+message LookAndFeel {
+  // Color of headings.
+  LookAndFeelColor headings = 1;
+  // Color of links.
+  LookAndFeelColor links = 2;
+  // The menus.
+  MenusLookAndFeel menus = 3;
+  // The header.
+  HeaderLookAndFeel header = 4;
+  // The horizontal header.
+  HeaderLookAndFeel horizontal_header = 5;
+  // The content.
+  ContentLookAndFeel content = 6;
+  // Color of borders and dividers.
+  LookAndFeelColor borders_and_dividers = 7;
+}
+
+// The look and feel settings of the site or of a space.
+message LookAndFeelSettings {
+  // Which settings apply: GLOBAL or CUSTOM.
+  LookAndFeelType selected = 1;
+  // The site's global settings.
+  LookAndFeel global = 2;
+  // The settings of the theme; unset when there is none.
+  LookAndFeel theme = 3;
+  // The custom settings.
+  LookAndFeel custom = 4;
+}
+
+// Information about the site.
+message SystemInfo {
+  // Cloud ID of the site.
+  string cloud_id = 1;
+  // Commit hash of the Confluence build.
+  string commit_hash = 2;
+  // Base URL of the site.
+  string base_url = 3;
+  // Fallback base URL of the site.
+  string fallback_base_url = 4;
+  // Edition of the site.
+  string edition = 5;
+  // Title of the site.
+  string site_title = 6;
+  // Default locale of the site.
+  string default_locale = 7;
+  // Default time zone of the site.
+  string default_time_zone = 8;
+  // Perimeter the site runs in (`microsPerimeter`).
+  string micros_perimeter = 9;
+}

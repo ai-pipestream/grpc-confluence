@@ -23,7 +23,8 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 class KafkaChangeSinkTest {
 
     private static MockProducer<String, byte[]> producer(boolean autoComplete) {
-        return new MockProducer<>(autoComplete, new StringSerializer(), new ByteArraySerializer());
+        // No partitioner: the mock uses the record's partition, else the topic's first.
+        return new MockProducer<>(autoComplete, null, new StringSerializer(), new ByteArraySerializer());
     }
 
     private static KafkaChangeSink sink(MockProducer<String, byte[]> producer) {

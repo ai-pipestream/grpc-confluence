@@ -154,6 +154,7 @@ final class FakeConfluenceServer implements AutoCloseable {
     private final HttpServer server;
     private final Map<String, Binary> binaries = new ConcurrentHashMap<>();
     private final Map<String, Stub> stubs = new ConcurrentHashMap<>();
+    private final Map<String, Runnable> effects = new ConcurrentHashMap<>();
     private final Map<String, Queue<Stub>> onceStubs = new ConcurrentHashMap<>();
     private final List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
     private volatile java.util.function.Function<RecordedRequest, Stub> interceptor = request -> null;
@@ -200,6 +201,15 @@ final class FakeConfluenceServer implements AutoCloseable {
      */
     void intercept(java.util.function.Function<RecordedRequest, Stub> interceptor) {
         this.interceptor = interceptor;
+    }
+
+    /**
+     * Runs an effect each time a request with the method reaches the path,
+     * after the request is recorded and before it is answered, so that a
+     * write can change what later reads answer.
+     */
+    void when(String method, String path, Runnable effect) {
+        effects.put(method + " " + path, effect);
     }
 
     /** Stubs a JSON 200 for a path (or {@code path?query} when the query matters). */
@@ -277,6 +287,10 @@ final class FakeConfluenceServer implements AutoCloseable {
                 query == null ? "" : query,
                 exchange.getRequestHeaders().getFirst("authorization"), requestBody, headers);
         requests.add(recorded);
+        Runnable effect = effects.get(exchange.getRequestMethod() + " " + path);
+        if (effect != null) {
+            effect.run();
+        }
 
         Binary binary = binaries.get(path);
         if (binary != null) {

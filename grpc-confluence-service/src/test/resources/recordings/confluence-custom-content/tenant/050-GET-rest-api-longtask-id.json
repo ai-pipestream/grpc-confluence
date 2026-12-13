@@ -1,0 +1,45 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 50,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/longtask/42958998",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/42958998",
+        "id" : "42958998",
+        "name" : {
+          "key" : "com.atlassian.confluence.api.impl.service.longtasks.security.BulkReassignRoleWithDeleteRoleTaskRunner",
+          "args" : [ ]
+        },
+        "elapsedTime" : 99,
+        "percentageComplete" : 100,
+        "successful" : true,
+        "finished" : true,
+        "messages" : [ {
+          "translation" : "Task completed. Bulk role reassignment set for 89c9fb67-e73a-4fc0-a075-e9f82d3197ff to null guestRoleId: null anonymousRoleId: null - 0 spaces updated.",
+          "args" : [ ]
+        } ],
+        "status" : "FINISH_SUCCESS",
+        "errors" : [ ],
+        "additionalDetails" : { },
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki"
+        }
+      }
+    }
+  }
+}

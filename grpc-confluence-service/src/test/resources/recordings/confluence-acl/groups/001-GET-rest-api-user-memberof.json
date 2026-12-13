@@ -64,7 +64,7 @@
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki",
-          "self" : "https://site-1.example.invalid/wiki/rest/api/user/memberof?accountId=712020%3Af1b6e7f9-37de-4557-9538-31810c217787"
+          "self" : "https://site-1.example.invalid/wiki/rest/api/user/memberof?accountId=account-1"
         }
       }
     }

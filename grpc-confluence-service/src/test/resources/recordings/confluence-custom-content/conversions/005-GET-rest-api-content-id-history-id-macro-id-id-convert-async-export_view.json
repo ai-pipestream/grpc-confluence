@@ -1,0 +1,25 @@
+{
+  "scenario" : "conversions",
+  "sequence" : 5,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/content/44040244/history/1/macro/id/686b2340-0365-439a-be96-b4b7d947d053/convert/async/export_view",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "asyncId" : "account-1_837013563_1796667729839"
+      }
+    }
+  }
+}

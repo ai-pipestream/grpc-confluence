@@ -1,0 +1,169 @@
+{
+  "scenario" : "45d-cql-pass",
+  "sequence" : 244,
+  "unordered" : 4,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages",
+    "query" : [ {
+      "name" : "body-format",
+      "value" : "storage"
+    }, {
+      "name" : "limit",
+      "value" : "25"
+    }, {
+      "name" : "sort",
+      "value" : "-modified-date"
+    }, {
+      "name" : "space-id",
+      "value" : "47906917"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "authorId" : "account-1",
+          "parentType" : "page",
+          "parentId" : "47907152",
+          "ownerId" : "account-1",
+          "lastOwnerId" : null,
+          "createdAt" : "2026-12-09T02:18:06.322Z",
+          "position" : 1973,
+          "version" : {
+            "number" : 1,
+            "message" : "",
+            "minorEdit" : false,
+            "authorId" : "account-1",
+            "createdAt" : "2026-12-09T02:18:06.322Z",
+            "ncsStepVersion" : "1"
+          },
+          "spaceId" : "47906917",
+          "body" : {
+            "storage" : {
+              "representation" : "storage",
+              "value" : "<p>The trashed page of pipestream-live-change-20261209T015815Z-5c545e79.</p>"
+            }
+          },
+          "status" : "current",
+          "title" : "pipestream-live-change-20261209T015815Z-5c545e79 trashed",
+          "id" : "48496705",
+          "_links" : {
+            "editui" : "/spaces/LC5C545E79/pages/edit-v2/48496705",
+            "webui" : "/spaces/LC5C545E79/pages/48496705/pipestream-live-change-20261209T015815Z-5c545e79+trashed",
+            "edituiv2" : "/spaces/LC5C545E79/pages/edit-v2/48496705",
+            "tinyui" : "/x/QQDkAg"
+          }
+        }, {
+          "authorId" : "account-1",
+          "parentType" : "page",
+          "parentId" : "47907152",
+          "ownerId" : "account-1",
+          "lastOwnerId" : null,
+          "createdAt" : "2026-12-09T02:18:04.035Z",
+          "position" : 1290,
+          "version" : {
+            "number" : 1,
+            "message" : "",
+            "minorEdit" : false,
+            "authorId" : "account-1",
+            "createdAt" : "2026-12-09T02:18:04.035Z",
+            "ncsStepVersion" : "1"
+          },
+          "spaceId" : "47906917",
+          "body" : {
+            "storage" : {
+              "representation" : "storage",
+              "value" : "<p>The purged page of pipestream-live-change-20261209T015815Z-5c545e79.</p>"
+            }
+          },
+          "status" : "current",
+          "title" : "pipestream-live-change-20261209T015815Z-5c545e79 purged",
+          "id" : "48332888",
+          "_links" : {
+            "editui" : "/spaces/LC5C545E79/pages/edit-v2/48332888",
+            "webui" : "/spaces/LC5C545E79/pages/48332888/pipestream-live-change-20261209T015815Z-5c545e79+purged",
+            "edituiv2" : "/spaces/LC5C545E79/pages/edit-v2/48332888",
+            "tinyui" : "/x/WIDhAg"
+          }
+        }, {
+          "authorId" : "account-1",
+          "parentType" : "page",
+          "parentId" : "47907152",
+          "ownerId" : "account-1",
+          "lastOwnerId" : null,
+          "createdAt" : "2026-12-09T02:18:03.366Z",
+          "position" : 466,
+          "version" : {
+            "number" : 1,
+            "message" : "",
+            "minorEdit" : false,
+            "authorId" : "account-1",
+            "createdAt" : "2026-12-09T02:18:03.366Z",
+            "ncsStepVersion" : "1"
+          },
+          "spaceId" : "47906917",
+          "body" : {
+            "storage" : {
+              "representation" : "storage",
+              "value" : "<p>The kept page of pipestream-live-change-20261209T015815Z-5c545e79.</p>"
+            }
+          },
+          "status" : "current",
+          "title" : "pipestream-live-change-20261209T015815Z-5c545e79 kept",
+          "id" : "47972433",
+          "_links" : {
+            "editui" : "/spaces/LC5C545E79/pages/edit-v2/47972433",
+            "webui" : "/spaces/LC5C545E79/pages/47972433/pipestream-live-change-20261209T015815Z-5c545e79+kept",
+            "edituiv2" : "/spaces/LC5C545E79/pages/edit-v2/47972433",
+            "tinyui" : "/x/UQDcAg"
+          }
+        }, {
+          "authorId" : "account-1",
+          "parentType" : null,
+          "parentId" : null,
+          "ownerId" : "account-1",
+          "lastOwnerId" : null,
+          "createdAt" : "2026-12-09T02:11:35.583Z",
+          "position" : 548,
+          "version" : {
+            "number" : 1,
+            "message" : "",
+            "minorEdit" : false,
+            "authorId" : "account-1",
+            "createdAt" : "2026-12-09T02:11:35.583Z",
+            "ncsStepVersion" : null
+          },
+          "spaceId" : "47906917",
+          "body" : {
+            "storage" : {
+              "representation" : "storage",
+              "value" : "<ac:structured-macro ac:name=\"panel\" ac:schema-version=\"1\" ac:macro-id=\"bc82cb0f-6564-4928-a24c-f325fc29da0f\"><ac:parameter ac:name=\"bgColor\">#E3FCEF</ac:parameter><ac:rich-text-body>\n        <h2><strong>Welcome to your new space!</strong></h2>\n        <p>Spaces help your team structure, organize, and share work, so every team member has visibility into institutional knowledge and access to the information they need to do their best work.</p>\n    </ac:rich-text-body></ac:structured-macro>\n<p />\n<h2><strong>Get started with the basics</strong></h2>\n<fieldset>\n    <p><strong>Start editing this content:</strong></p>\n    <ac:task-list>\n<ac:task>\n<ac:task-id>11</ac:task-id>\n<ac:task-status>incomplete</ac:task-status>\n<ac:task-body><span class=\"placeholder-inline-tasks\">Click the pencil icon ✏️ or <code>e</code> on your keyboard to edit and start typing. You can edit anywhere.</span></ac:task-body>\n</ac:task>\n<ac:task>\n<ac:task-id>13</ac:task-id>\n<ac:task-status>incomplete</ac:task-status>\n<ac:task-body><span class=\"placeholder-inline-tasks\">Hit <code>/</code> to see all the types of content you can add to your page. Try <code>/image</code> or <code>/table</code></span></ac:task-body>\n</ac:task>\n<ac:task>\n<ac:task-id>14</ac:task-id>\n<ac:task-status>incomplete</ac:task-status>\n<ac:task-body><span class=\"placeholder-inline-tasks\">Use the toolbar at the top to play around with <em><u>font</u></em>, <strong><span style=\"color: rgb(54,179,126);\">c</span><span style=\"color: rgb(255,196,0);\">o</span><span style=\"color: rgb(101,84,192);\">l</span><span style=\"color: rgb(191,38,0);\">o</span><span style=\"color: rgb(76,154,255);\">r</span><span style=\"color: rgb(101,84,192);\">s</span></strong>, <sup>formatt</sup><sub>ing</sub>, and more</span></ac:task-body>\n</ac:task>\n<ac:task>\n<ac:task-id>15</ac:task-id>\n<ac:task-status>incomplete</ac:task-status>\n<ac:task-body><span class=\"placeholder-inline-tasks\">Click <code>close</code> to save your draft or <code>publish</code> when your page is ready to be shared</span></ac:task-body>\n</ac:task>\n</ac:task-list>\n</fieldset>\n<h3>\n    🪄 Need some inspiration?\n</h3>\n<ul>\n    <li>\n        <p>Check out our <a href=\"https://www.atlassian.com/software/confluence/guides/get-started/best-practices\">Confluence best practices guide</a>.</p>\n    </li>\n    <li>\n        <p>Get a quick intro into what spaces are and how to best use them at <a href=\"https://www.atlassian.com/software/confluence/guides/get-started/set-up\">Set up your site and spaces</a>.</p>\n    </li>\n    <li>\n        <p>Check out our guide for ideas on how to <a href=\"https://confluence.atlassian.com/confcloud/set-up-your-space-homepage-827106219.html\">set up your space overview</a>.</p>\n    </li>\n    <li>\n        <p>If starting from a blank space is daunting, try using one of the <a href=\"https://confluence.atlassian.com/display/ConfCloud/Create+a+Space+From+a+Template\">space templates</a> instead.</p>\n    </li>\n</ul>"
+            }
+          },
+          "status" : "current",
+          "title" : "pipestream-live-change-20261209T015815Z-5c545e79 Home",
+          "id" : "47907152",
+          "_links" : {
+            "editui" : "/spaces/LC5C545E79/pages/edit-v2/47907152",
+            "webui" : "/spaces/LC5C545E79/overview",
+            "edituiv2" : "/spaces/LC5C545E79/pages/edit-v2/47907152",
+            "tinyui" : "/x/UAHbAg"
+          }
+        } ],
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}
