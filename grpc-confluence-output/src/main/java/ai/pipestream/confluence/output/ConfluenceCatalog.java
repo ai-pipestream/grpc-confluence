@@ -307,23 +307,30 @@ public final class ConfluenceCatalog {
         return Instant.ofEpochSecond(timestamp.getSeconds(), timestamp.getNanos());
     }
 
-    private static String titleCase(String kind) {
+    /**
+     * The words of a {@code snake_case} kind, each capitalised and joined by
+     * one space; empty words (leading, trailing or doubled {@code '_'}) are
+     * skipped, and a null or blank kind is {@code "Entity"}.
+     */
+    static String titleCase(String kind) {
         if (kind == null || kind.isBlank()) {
             return "Entity";
         }
-        String[] parts = kind.split("_");
         StringBuilder out = new StringBuilder();
-        for (String part : parts) {
-            if (part.isEmpty()) {
-                continue;
+        int from = 0;
+        while (from <= kind.length()) {
+            int at = kind.indexOf('_', from);
+            int end = at < 0 ? kind.length() : at;
+            if (end > from) {
+                if (out.length() > 0) {
+                    out.append(' ');
+                }
+                out.append(Character.toUpperCase(kind.charAt(from)));
+                if (end - from > 1) {
+                    out.append(kind.substring(from + 1, end).toLowerCase(Locale.ROOT));
+                }
             }
-            if (out.length() > 0) {
-                out.append(' ');
-            }
-            out.append(Character.toUpperCase(part.charAt(0)));
-            if (part.length() > 1) {
-                out.append(part.substring(1).toLowerCase(Locale.ROOT));
-            }
+            from = end + 1;
         }
         return out.toString();
     }

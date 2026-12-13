@@ -170,9 +170,9 @@ final class ForgeEventQueue {
     /** Maps one Forge product event to the typed contract. */
     static ConfluenceEvent event(String key, JsonNode event) {
         String type = event.path("eventType").asString("");
-        String[] parts = type.split(":", -1);
-        String action = parts.length > 2 ? parts[2] : "";
-        String object = parts.length > 3 ? parts[3] : "";
+        List<String> parts = Strings.splitAll(type, ':');
+        String action = parts.size() > 2 ? parts.get(2) : "";
+        String object = parts.size() > 3 ? parts.get(3) : "";
         JsonNode subject = subject(event);
         ConfluenceEvent.Builder out = ConfluenceEvent.newBuilder()
                 .setEventId(key)

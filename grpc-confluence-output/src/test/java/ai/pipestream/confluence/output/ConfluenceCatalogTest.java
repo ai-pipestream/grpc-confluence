@@ -234,4 +234,27 @@ class ConfluenceCatalogTest {
         assertThat(ConfluenceCatalog.from(ConfluenceChange.newBuilder().setChangeId("x").build()))
                 .isEmpty();
     }
+
+    @Test
+    void titleCaseOfAKind() {
+        assertThat(ConfluenceCatalog.titleCase("page")).isEqualTo("Page");
+        assertThat(ConfluenceCatalog.titleCase("blog_post")).isEqualTo("Blog Post");
+        assertThat(ConfluenceCatalog.titleCase("SPACE_ROLE_ASSIGNMENT")).isEqualTo("Space Role Assignment");
+        assertThat(ConfluenceCatalog.titleCase("x")).isEqualTo("X");
+        assertThat(ConfluenceCatalog.titleCase("a_b")).isEqualTo("A B");
+    }
+
+    @Test
+    void titleCaseSkipsEmptyWords() {
+        assertThat(ConfluenceCatalog.titleCase("_page")).isEqualTo("Page");
+        assertThat(ConfluenceCatalog.titleCase("page_")).isEqualTo("Page");
+        assertThat(ConfluenceCatalog.titleCase("page__")).isEqualTo("Page");
+        assertThat(ConfluenceCatalog.titleCase("blog__post")).isEqualTo("Blog Post");
+        assertThat(ConfluenceCatalog.titleCase("_")).isEmpty();
+        assertThat(ConfluenceCatalog.titleCase("___")).isEmpty();
+        assertThat(ConfluenceCatalog.titleCase(" a_b ")).isEqualTo(" a B ");
+        assertThat(ConfluenceCatalog.titleCase("")).isEqualTo("Entity");
+        assertThat(ConfluenceCatalog.titleCase("  ")).isEqualTo("Entity");
+        assertThat(ConfluenceCatalog.titleCase(null)).isEqualTo("Entity");
+    }
 }
