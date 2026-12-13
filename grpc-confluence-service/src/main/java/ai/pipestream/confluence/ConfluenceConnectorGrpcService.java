@@ -285,7 +285,7 @@ public final class ConfluenceConnectorGrpcService
                 MessageDigest digest = sha256();
                 long sent = 0;
                 ConfluenceClient.StreamedBinary binary = site.client.openAttachmentStream(
-                        entity.getContent().getReference());
+                        site.mapper.siteRelative(entity.getContent().getReference()));
                 try (InputStream in = binary.body()) {
                     if (max > 0 && binary.contentLength() > max) {
                         throw ConnectorErrors.contentTooLarge("the download of " + what + " is "

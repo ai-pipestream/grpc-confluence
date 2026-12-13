@@ -721,7 +721,7 @@ public final class ConfluenceGrpcService
                 return; // the client cancelled; nothing left to answer
             }
             ConfluenceClient.StreamedBinary binary = session.client.openAttachmentStream(
-                    attachment.getDownloadUrl());
+                    session.mapper.siteRelative(attachment.getDownloadUrl()));
             try (java.io.InputStream in = binary.body()) {
                 if (max > 0 && binary.contentLength() > max) {
                     throw Status.FAILED_PRECONDITION
@@ -3477,7 +3477,7 @@ public final class ConfluenceGrpcService
         }
         byte[] bytes;
         ConfluenceClient.StreamedBinary binary = session.client.openAttachmentStream(
-                attachment.getDownloadUrl());
+                session.mapper.siteRelative(attachment.getDownloadUrl()));
         try (java.io.InputStream in = binary.body()) {
             if (binary.contentLength() > limit) {
                 throw tooLargeToInline(attachment,

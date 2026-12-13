@@ -788,6 +788,32 @@ class ConfluenceGrpcServiceTest {
     }
 
     @Test
+    void downloadAttachmentBehindAnApiGatewayFetchesThroughTheGateway() throws Exception {
+        server.shutdown();
+        channel.shutdownNow();
+        String gateway = "/ex/confluence/11111111-2222-3333-4444-555555555555";
+        ConfluenceConnectorConfig scoped = ConfluenceConnectorConfig.builder()
+                .baseUrl("https://example.atlassian.net/wiki")
+                .apiBaseUrl(fake.baseUrl().replace("/wiki", gateway + "/wiki"))
+                .email("bot@pipestream.ai").apiToken("token-123").build();
+        startServer(new ConfluenceGrpcService(scoped, new ConfluenceClient(scoped.apiBaseUrl(),
+                scoped.email(), scoped.apiToken(), Duration.ZERO),
+                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES));
+        fake.stub(gateway + "/wiki/api/v2/attachments/a1", ConfluenceFixtures.attachmentJson("a1", "200"));
+        fake.stub(gateway + "/wiki/download/attachments/a1/diagram.png", "png-bytes");
+
+        List<DownloadAttachmentResponse> parts = download(
+                DownloadAttachmentRequest.newBuilder().setId("a1").build());
+
+        assertThat(parts.get(0).getAttachment().getDownloadUrl())
+                .isEqualTo("https://example.atlassian.net/wiki/download/attachments/a1/diagram.png");
+        assertThat(parts.subList(1, parts.size()))
+                .extracting(p -> p.getData().toString(StandardCharsets.UTF_8))
+                .containsExactly("png-bytes");
+        assertThat(fake.requestsTo(gateway + "/wiki/download/attachments/a1/diagram.png")).hasSize(1);
+    }
+
+    @Test
     void downloadAttachmentUsesTheConfiguredChunkDefault() throws Exception {
         server.shutdown();
         channel.shutdownNow();

@@ -1920,6 +1920,22 @@ public final class ConfluenceMapper {
         return b.setStringValue(node.asString()).build();
     }
 
+    /**
+     * The path of a URL under the tenant base URL, so that a client whose
+     * REST calls go to another base (an API gateway) resolves it there. A URL
+     * outside the tenant base URL is returned unchanged.
+     *
+     * @param url an absolute or relative URL, or blank
+     * @return the part of {@code url} after the tenant base URL, starting with
+     *         {@code /}, or {@code url} itself
+     */
+    public String siteRelative(String url) {
+        if (url == null || !url.startsWith(baseUrl + "/")) {
+            return url;
+        }
+        return url.substring(baseUrl.length());
+    }
+
     private static boolean hasText(JsonNode node, String field) {
         JsonNode value = node.path(field);
         return value.isString() && !value.asString().isEmpty();
