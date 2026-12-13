@@ -1090,6 +1090,48 @@ jobs:
           [ "$SCOPED_EMAIL" = "$(printf '%s' "$SCOPED_EMAIL" | tr -d '[:space:]')" ] || echo "the scoped account email secret contains whitespace"
           [ "$SCOPED_TOKEN" = "$(printf '%s' "$SCOPED_TOKEN" | tr -d '[:space:]')" ] || echo "the scoped token secret contains whitespace"
           case "$SCOPED_TOKEN" in ATATT*) echo "the token has the API token prefix, length ${#SCOPED_TOKEN}" ;; *) echo "the token does not have the API token prefix" ;; esac
+      - name: Attachment routes through the gateway (temporary, CLAUDEGRPC only)
+        if: inputs.live_non_admin_token
+        env:
+          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
+          SCOPED_EMAIL: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
+          SCOPED_TOKEN: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+        shell: bash
+        run: |
+          site="${CONFLUENCE_BASE_URL:-https://pipestreamai.atlassian.net/wiki}"; site="${site%/}"
+          origin=$(python3 -c 'import sys,urllib.parse;u=urllib.parse.urlsplit(sys.argv[1]);print(u.scheme+"://"+u.netloc)' "$site")
+          cloud_id=$(curl -sSf "$origin/_edge/tenant_info" | jq -r '.cloudId // empty')
+          echo "::add-mask::$cloud_id"
+          for base in "https://api.atlassian.com/ex/confluence/$cloud_id/wiki" "$site"; do
+            [ "$base" = "$site" ] && where=site || where=gateway
+            auth=(-u "$SCOPED_EMAIL:$SCOPED_TOKEN")
+            space=$(curl -sS "${auth[@]}" -H 'Accept: application/json' "$base/api/v2/spaces?keys=CLAUDEGRPC" | jq -r '.results[0].id // empty')
+            page=$(curl -sS "${auth[@]}" -H 'Accept: application/json' -H 'Content-Type: application/json' -X POST "$base/api/v2/pages" \
+              -d "{\"spaceId\":\"$space\",\"status\":\"current\",\"title\":\"pipestream-probe-upload-$where-$GITHUB_RUN_ID\",\"body\":{\"representation\":\"storage\",\"value\":\"<p>probe</p>\"}}" | jq -r '.id // empty')
+            echo "$where: page created: $([ -n "$page" ] && echo yes || echo no)"
+            [ -n "$page" ] || continue
+            printf 'probe bytes' > "$RUNNER_TEMP/probe.txt"
+            status=$(curl -sS -o "$RUNNER_TEMP/up.json" -w '%{http_code}' "${auth[@]}" -H 'X-Atlassian-Token: no-check' -F "file=@$RUNNER_TEMP/probe.txt;filename=probe-length.txt" "$base/rest/api/content/$page/child/attachment")
+            echo "$where: upload with Content-Length: HTTP $status"
+            att=$(jq -r '.results[0].id // empty' "$RUNNER_TEMP/up.json" 2>/dev/null)
+            status=$(curl -sS -o /dev/null -w '%{http_code}' "${auth[@]}" -H 'X-Atlassian-Token: no-check' -H 'Transfer-Encoding: chunked' -F "file=@$RUNNER_TEMP/probe.txt;filename=probe-chunked.txt" "$base/rest/api/content/$page/child/attachment")
+            echo "$where: upload chunked: HTTP $status"
+            if [ -n "$att" ]; then
+              for route in "/rest/api/content/$page/child/attachment/$att/download" "/api/v2/attachments/$att"; do
+                curl -sS -o "$RUNNER_TEMP/dl.bin" -D "$RUNNER_TEMP/dl.h" "${auth[@]}" "$base$route" >/dev/null || true
+                loc=$(grep -i '^location:' "$RUNNER_TEMP/dl.h" | tr -d '\r' | sed -E 's|^[Ll]ocation: *(https?://[^/]*)?(/[^?]*)?.*|host=\1 path=\2|' | sed -E "s|$cloud_id|<cloud>|g; s|/[0-9]+|/<n>|g")
+                echo "$where: GET ${route//[0-9]/n}: $(head -1 "$RUNNER_TEMP/dl.h" | tr -d '\r') $loc"
+              done
+              link=$(curl -sS "${auth[@]}" -H 'Accept: application/json' "$base/api/v2/attachments/$att" | jq -r '._links.download // empty')
+              status=$(curl -sS -o /dev/null -w '%{http_code}' "${auth[@]}" "$base$link")
+              echo "$where: GET base + _links.download: HTTP $status"
+              status=$(curl -sS -o /dev/null -w '%{http_code}' -L "${auth[@]}" "$base/rest/api/content/$page/child/attachment/$att/download")
+              echo "$where: REST download followed to the end: HTTP $status"
+            fi
+            curl -sS -o /dev/null "${auth[@]}" -X DELETE "$base/api/v2/pages/$page"
+            status=$(curl -sS -o /dev/null -w '%{http_code}' "${auth[@]}" -X DELETE "$base/api/v2/pages/$page?purge=true")
+            echo "$where: page deleted, purge HTTP $status"
+          done
       - name: Report the account's rights (read-only)
         if: ${{ !inputs.live_non_admin_token }}
         env:
