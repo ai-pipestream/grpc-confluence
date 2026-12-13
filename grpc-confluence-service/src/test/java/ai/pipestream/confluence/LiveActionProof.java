@@ -1095,7 +1095,8 @@ final class LiveActionProof {
 
     /**
      * Refreshes the site's permission combinations through their action and
-     * waits for the task, then runs the two bulk transition actions on the
+     * waits for the task (a site on space roles refuses it with NOT_FOUND,
+     * a note), then runs the two bulk transition actions on the
      * run's space alone, with the first combination the site lists: each
      * waits for its task, and each receipt holds what Fetch reads.
      */
@@ -1109,7 +1110,12 @@ final class LiveActionProof {
         if (outcome.equals(OK)) {
             outcome = started == null ? "NO_RESULT" : transitioned(started.getTask().getTaskId());
         }
-        outcomes.put(generate, outcome);
+        if ("NOT_FOUND".equals(generated.failure()) && generated.frames().isEmpty()) {
+            notes.add("generate_space_permission_transition_combinations was refused with NOT_FOUND"
+                    + " and sent no frame");
+        } else {
+            outcomes.put(generate, outcome);
+        }
         List<BulkTransitionCombinationEntry> combinations = results("list_space_permission_transition_combinations",
                 ListSpacePermissionTransitionCombinationsRequest.getDefaultInstance(),
                 ListSpacePermissionTransitionCombinationsResponse.class).stream()

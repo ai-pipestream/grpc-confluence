@@ -2344,12 +2344,13 @@ final class WriteScenarios {
     }
 
     /**
-     * Refreshes the site's space permission combinations, then assigns a role
+     * Refreshes the site's space permission combinations (a site on space
+     * roles answers NOT_FOUND, a SKIPPED row), then assigns a role
      * for the first combination and removes its access, both in the run's own
      * space alone; each waits for its transition task.
      */
     private void ownSpaceTransitions(AtomicReference<Space> ownSpace) {
-        step("GenerateSpacePermissionTransitionCombinations", "GenerateSpacePermissionTransitionCombinations",
+        optional("GenerateSpacePermissionTransitionCombinations", "GenerateSpacePermissionTransitionCombinations",
                 () -> awaitTransition(stub().generateSpacePermissionTransitionCombinations(
                         GenerateSpacePermissionTransitionCombinationsRequest.getDefaultInstance()).getTask()
                         .getTaskId()));
