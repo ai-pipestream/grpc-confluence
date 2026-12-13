@@ -33,7 +33,7 @@ def main() -> None:
             raise SystemExit(f"probe failed: {probe.error_message}")
         print(f"connected; sample spaces: {list(probe.space_keys)}")
 
-        spaces = stub.ListSpaces(api.ListSpacesRequest()).spaces
+        spaces = [r.space for r in stub.StreamSpaces(api.StreamSpacesRequest())]
         for space in spaces:
             print(f"space {space.key!r} id={space.id} name={space.name!r}")
         if not spaces:

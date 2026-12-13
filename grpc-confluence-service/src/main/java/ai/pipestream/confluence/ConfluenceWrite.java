@@ -11,7 +11,6 @@ import ai.pipestream.confluence.v1.CommentKind;
 import ai.pipestream.confluence.v1.CommentUpdate;
 import ai.pipestream.confluence.v1.ContentBody;
 import ai.pipestream.confluence.v1.ContentStatus;
-import ai.pipestream.confluence.v1.CreateBlogPostRequest;
 import ai.pipestream.confluence.v1.DeleteAttachmentRequest;
 import ai.pipestream.confluence.v1.DeleteBlogPostRequest;
 import ai.pipestream.confluence.v1.DeleteDatabaseRequest;
@@ -33,7 +32,6 @@ import ai.pipestream.confluence.v1.UpdatePageRequest;
 import ai.pipestream.confluence.v1.UpdatePageTitleRequest;
 import ai.pipestream.confluence.v1.UploadAttachmentHeader;
 import ai.pipestream.integration.v1.ConnectionContext;
-import ai.pipestream.integration.v1.DeleteMode;
 import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.FetchRequest;
@@ -971,7 +969,7 @@ final class ConfluenceWrite {
 
     private Timestamp now() {
         Instant now = clock.instant();
-        return Timestamp.newBuilder().setSeconds(now.getEpochSecond()).setNanos(now.getNano()).build();
+        return ProtoTime.timestamp(now);
     }
 
     private static String label(EntityRef ref) {

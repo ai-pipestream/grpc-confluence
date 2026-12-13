@@ -69,18 +69,11 @@ class ConfluenceLiveChangeIT {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
-    private static String credential(String canonical, String alias) {
-        String value = env(canonical);
-        return value != null ? value : env(alias);
-    }
-
     @Test
     @Order(1)
     void everyChangeStepAgainstTheLiveSite() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         String queueUrl = env(ForgeEventQueue.ENV_URL);
         String queueSecret = env(ForgeEventQueue.ENV_SECRET);
         assumeTrue(email != null && token != null, "no live Confluence credentials; skipping");
@@ -207,10 +200,8 @@ class ConfluenceLiveChangeIT {
     @Test
     @Order(2)
     void watchesThroughTheConnectorPlatform() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         String queueUrl = env(ForgeEventQueue.ENV_URL);
         String queueSecret = env(ForgeEventQueue.ENV_SECRET);
         assumeTrue(email != null && token != null, "no live Confluence credentials; skipping");

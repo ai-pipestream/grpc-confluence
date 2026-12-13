@@ -89,19 +89,8 @@ final class ConfluenceRoutes {
 
     /** The v2 {@code {content-type}} path segment of a built-in content kind. */
     static String segment(ContentType type) {
-        return switch (type) {
-            case CONTENT_TYPE_PAGE -> "pages";
-            case CONTENT_TYPE_BLOG_POST -> "blogposts";
-            case CONTENT_TYPE_ATTACHMENT -> "attachments";
-            case CONTENT_TYPE_FOOTER_COMMENT -> "footer-comments";
-            case CONTENT_TYPE_INLINE_COMMENT -> "inline-comments";
-            case CONTENT_TYPE_CUSTOM_CONTENT -> "custom-content";
-            case CONTENT_TYPE_WHITEBOARD -> "whiteboards";
-            case CONTENT_TYPE_DATABASE -> "databases";
-            case CONTENT_TYPE_FOLDER -> "folders";
-            case CONTENT_TYPE_SMART_LINK -> "embeds";
-            case CONTENT_TYPE_UNSPECIFIED, UNRECOGNIZED -> throw invalid("content type is required");
-        };
+        return ContentKind.of(type).map(ContentKind::segment)
+                .orElseThrow(() -> invalid("content type is required"));
     }
 
     /**

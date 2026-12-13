@@ -28,6 +28,42 @@ import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import com.google.protobuf.Any;
+import com.google.protobuf.Descriptors;
+import com.google.protobuf.Timestamp;
+import com.google.rpc.RetryInfo;
+import io.grpc.BindableService;
+import io.grpc.Context;
+import io.grpc.ServerInterceptors;
+import io.grpc.ServerServiceDefinition;
+import io.grpc.StatusRuntimeException;
+import io.grpc.protobuf.StatusProto;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BooleanSupplier;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 import static ai.pipestream.confluence.ConfluenceRoutes.requireId;
@@ -53,7 +89,7 @@ import static ai.pipestream.confluence.ConfluenceRoutes.values;
  * cross-field rules the original proto options encoded.</p>
  */
 public final class ConfluenceGrpcService
-        implements ConfluenceServiceGrpc.AsyncService, io.grpc.BindableService, AutoCloseable {
+        implements ConfluenceServiceGrpc.AsyncService, BindableService, AutoCloseable {
 
     /**
      * The service definition, with every server-streaming rpc behind
@@ -63,8 +99,8 @@ public final class ConfluenceGrpcService
      * @return the bound service
      */
     @Override
-    public io.grpc.ServerServiceDefinition bindService() {
-        return io.grpc.ServerInterceptors.intercept(ConfluenceServiceGrpc.bindService(this),
+    public ServerServiceDefinition bindService() {
+        return ServerInterceptors.intercept(ConfluenceServiceGrpc.bindService(this),
                 new FlowControlInterceptor());
     }
 
@@ -112,8 +148,8 @@ public final class ConfluenceGrpcService
     static final int MUTATE_CONCURRENCY = 8;
 
     private static final ConfluenceValidator VALIDATOR = ConfluenceValidator.create();
-    private static final tools.jackson.databind.ObjectMapper JSON =
-            new tools.jackson.databind.ObjectMapper();
+    private static final ObjectMapper JSON =
+            new ObjectMapper();
 
     private static final Set<String> PAGE_INCLUDES = Set.of("include-labels",
             "include-properties", "include-operations", "include-likes", "include-versions",
@@ -146,20 +182,20 @@ public final class ConfluenceGrpcService
     private final ConfluenceLimits limits;
     /** The client of each catalog connection, by connection id. */
     private final Map<String, CatalogClient> catalogClients =
-            new java.util.concurrent.ConcurrentHashMap<>();
-    private final java.util.concurrent.atomic.AtomicInteger catalogClientsBuilt =
-            new java.util.concurrent.atomic.AtomicInteger();
-    private final java.util.concurrent.atomic.AtomicInteger httpClientsBuilt =
-            new java.util.concurrent.atomic.AtomicInteger();
+            new ConcurrentHashMap<>();
+    private final AtomicInteger catalogClientsBuilt =
+            new AtomicInteger();
+    private final AtomicInteger httpClientsBuilt =
+            new AtomicInteger();
     /** The catalog's row of each catalog connection, kept for {@link ConfluenceLimits#catalogCache()}. */
     private final Map<String, CatalogRow> catalogRows =
-            new java.util.concurrent.ConcurrentHashMap<>();
-    private final java.util.concurrent.atomic.AtomicInteger catalogReads =
-            new java.util.concurrent.atomic.AtomicInteger();
+            new ConcurrentHashMap<>();
+    private final AtomicInteger catalogReads =
+            new AtomicInteger();
     /** Time source of the catalog cache. */
-    private volatile java.time.Clock clock = java.time.Clock.systemUTC();
+    private volatile Clock clock = Clock.systemUTC();
     /** The HTTP client of every catalog connection and inline probe; built on first use. */
-    private java.net.http.HttpClient catalogHttp;
+    private HttpClient catalogHttp;
     private boolean closed;
 
     /**
@@ -333,7 +369,7 @@ public final class ConfluenceGrpcService
         this.downstream = downstream;
         this.connections = connections;
         this.ledgerSink = ledgerSink;
-        this.limits = java.util.Objects.requireNonNull(limits, "limits");
+        this.limits = Objects.requireNonNull(limits, "limits");
     }
 
     /** Shuts down the HTTP client of the catalog connections, if one was built. */
@@ -348,33 +384,6 @@ public final class ConfluenceGrpcService
     // ======================================================================
     // SPACES
     // ======================================================================
-
-    /**
-     * Serves the deprecated unary rpc for existing callers.
-     *
-     * @deprecated the contract deprecates {@code ListSpaces}; use {@link #streamSpaces}.
-     */
-    @Deprecated
-    @Override
-    public void listSpaces(ListSpacesRequest request,
-            StreamObserver<ListSpacesResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            Query query = spacesQuery(session.config.pageSize(), request.getKeysList(), request.getIdsList(),
-                    request.getType(), request.getStatus(), request.getLabelsList(),
-                    request.getFavoritedBy(), request.getNotFavoritedBy(), request.getSort(),
-                    request.getDescriptionFormat(), request.getIncludeIcon());
-            int cap = request.getLimit();
-            List<Space> spaces = new ArrayList<>();
-            walk(session, "/api/v2/spaces", query.map(), node -> {
-                if (cap <= 0 || spaces.size() < cap) {
-                    spaces.add(requireValid(session.mapper.toSpace(node)));
-                }
-            }, cap > 0 ? () -> spaces.size() >= cap : () -> false);
-            observer.onNext(ListSpacesResponse.newBuilder().addAllSpaces(spaces).build());
-            observer.onCompleted();
-        });
-    }
 
     @Override
     public void streamSpaces(StreamSpacesRequest request,
@@ -398,7 +407,7 @@ public final class ConfluenceGrpcService
         });
     }
 
-    /** {@code GET /spaces} query shared by ListSpaces, StreamSpaces and the connector's Discover. */
+    /** {@code GET /spaces} query shared by StreamSpaces and the connector's Discover. */
     static Query spacesQuery(int pageSize, List<String> keys, List<String> ids,
             SpaceType type, SpaceStatus status, List<String> labels, String favoritedBy,
             String notFavoritedBy, SortOrder sort, SpaceDescriptionFormat descriptionFormat,
@@ -722,7 +731,7 @@ public final class ConfluenceGrpcService
             }
             ConfluenceClient.StreamedBinary binary = session.client.openAttachmentStream(
                     attachment.getDownloadUrl());
-            try (java.io.InputStream in = binary.body()) {
+            try (InputStream in = binary.body()) {
                 if (max > 0 && binary.contentLength() > max) {
                     throw Status.FAILED_PRECONDITION
                             .withDescription("the download of attachment " + attachment.getId()
@@ -769,7 +778,7 @@ public final class ConfluenceGrpcService
             int chunk = chunkBytes(request.getChunkBytes());
             ConfluenceClient.StreamedBinary binary = session.client.openBinaryStream(
                     "/api/v2/attachments/" + id + "/thumbnail/download", query.map());
-            try (java.io.InputStream in = binary.body()) {
+            try (InputStream in = binary.body()) {
                 if (max > 0 && binary.contentLength() > max) {
                     throw Status.FAILED_PRECONDITION
                             .withDescription("thumbnail of attachment " + id + " is "
@@ -806,7 +815,7 @@ public final class ConfluenceGrpcService
      *
      * @return false when the client cancelled
      */
-    private static <T> boolean streamChunks(java.io.InputStream in, int chunk, long max,
+    private static <T> boolean streamChunks(InputStream in, int chunk, long max,
             String what, FlowControl<T> flow, Function<ByteString, T> wrap)
             throws IOException, InterruptedException {
         byte[] buffer = new byte[chunk];
@@ -840,7 +849,7 @@ public final class ConfluenceGrpcService
      */
     private static final class FlowControl<T> {
         private final StreamObserver<T> observer;
-        private final io.grpc.Context context = io.grpc.Context.current();
+        private final Context context = Context.current();
 
         private FlowControl(StreamObserver<T> observer) {
             this.observer = observer;
@@ -857,7 +866,7 @@ public final class ConfluenceGrpcService
             }
             try {
                 observer.onNext(message);
-            } catch (io.grpc.StatusRuntimeException e) {
+            } catch (StatusRuntimeException e) {
                 if (e.getStatus().getCode() == Status.Code.CANCELLED) {
                     return false;
                 }
@@ -922,7 +931,7 @@ public final class ConfluenceGrpcService
                 reject(resolution, "resolution_statuses", "GET /{kind}-comments/{id}/children");
             } else if (request.hasContainer()) {
                 ContentRef container = request.getContainer();
-                String base = ConfluenceRoutes.contentPath(container, java.util.EnumSet.of(
+                String base = ConfluenceRoutes.contentPath(container, EnumSet.of(
                         ContentType.CONTENT_TYPE_PAGE, ContentType.CONTENT_TYPE_BLOG_POST,
                         ContentType.CONTENT_TYPE_ATTACHMENT, ContentType.CONTENT_TYPE_CUSTOM_CONTENT),
                         "ListComments container");
@@ -1060,7 +1069,7 @@ public final class ConfluenceGrpcService
             }
             if (request.hasContainer()) {
                 ContentRef container = request.getContainer();
-                path = ConfluenceRoutes.contentPath(container, java.util.EnumSet.of(
+                path = ConfluenceRoutes.contentPath(container, EnumSet.of(
                         ContentType.CONTENT_TYPE_PAGE, ContentType.CONTENT_TYPE_BLOG_POST),
                         "ListCustomContent container (a space scope is space_id)") + "/custom-content";
                 route = "GET /" + ConfluenceRoutes.segment(container.getType()) + "/{id}/custom-content";
@@ -1209,7 +1218,7 @@ public final class ConfluenceGrpcService
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
             List<JsonNode> chain = new ArrayList<>();
-            java.util.Set<String> seen = new java.util.HashSet<>();
+            Set<String> seen = new HashSet<>();
             String path = ConfluenceRoutes.contentPath(request.getContent(), ConfluenceRoutes.TREE_NODES,
                     "ListAncestors");
             while (path != null) {
@@ -1238,14 +1247,8 @@ public final class ConfluenceGrpcService
 
     /** The route segment of an ancestor's {@code type}; null when unknown. */
     private static String ancestorSegment(String type) {
-        return switch (type) {
-            case "page" -> "pages";
-            case "whiteboard" -> "whiteboards";
-            case "database" -> "databases";
-            case "embed" -> "embeds";
-            case "folder" -> "folders";
-            default -> null;
-        };
+        return ContentKind.ofWire(type).filter(kind -> kind == ContentKind.PAGE || kind.tree())
+                .map(ContentKind::segment).orElse(null);
     }
 
     // ======================================================================
@@ -1400,7 +1403,7 @@ public final class ConfluenceGrpcService
                     prefixes = values("my", "team");
                 }
                 case CONTENT -> {
-                    path = ConfluenceRoutes.contentPath(request.getContent(), java.util.EnumSet.of(
+                    path = ConfluenceRoutes.contentPath(request.getContent(), EnumSet.of(
                             ContentType.CONTENT_TYPE_PAGE, ContentType.CONTENT_TYPE_BLOG_POST,
                             ContentType.CONTENT_TYPE_ATTACHMENT, ContentType.CONTENT_TYPE_CUSTOM_CONTENT),
                             "ListLabels") + "/labels";
@@ -1450,7 +1453,7 @@ public final class ConfluenceGrpcService
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
             ContentRef content = request.getContent();
-            String path = ConfluenceRoutes.contentPath(content, java.util.EnumSet.of(
+            String path = ConfluenceRoutes.contentPath(content, EnumSet.of(
                     ContentType.CONTENT_TYPE_PAGE, ContentType.CONTENT_TYPE_BLOG_POST,
                     ContentType.CONTENT_TYPE_ATTACHMENT, ContentType.CONTENT_TYPE_FOOTER_COMMENT,
                     ContentType.CONTENT_TYPE_INLINE_COMMENT, ContentType.CONTENT_TYPE_CUSTOM_CONTENT),
@@ -1507,7 +1510,7 @@ public final class ConfluenceGrpcService
 
     /** The task date filters are epoch milliseconds on the wire. */
     private static void epochMillis(Query query, String name, boolean set,
-            com.google.protobuf.Timestamp at) {
+            Timestamp at) {
         if (set) {
             query.put(name, String.valueOf(Math.addExact(Math.multiplyExact(at.getSeconds(), 1000L),
                     at.getNanos() / 1_000_000L)));
@@ -1535,8 +1538,8 @@ public final class ConfluenceGrpcService
             List<String> ids = distinctNonBlank(request.getAccountIdsList());
             BatchGetUsersResponse.Builder response = BatchGetUsersResponse.newBuilder();
             for (int from = 0; from < ids.size(); from += USERS_BULK_MAX_IDS) {
-                tools.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
-                tools.jackson.databind.node.ArrayNode accountIds = body.putArray("accountIds");
+                ObjectNode body = JSON.createObjectNode();
+                ArrayNode accountIds = body.putArray("accountIds");
                 ids.subList(from, Math.min(ids.size(), from + USERS_BULK_MAX_IDS))
                         .forEach(accountIds::add);
                 JsonNode result = session.client.post("/api/v2/users-bulk", body);
@@ -1557,7 +1560,7 @@ public final class ConfluenceGrpcService
 
     /** Request order kept, duplicates and blanks dropped. */
     private static List<String> distinctNonBlank(List<String> values) {
-        java.util.LinkedHashSet<String> distinct = new java.util.LinkedHashSet<>();
+        LinkedHashSet<String> distinct = new LinkedHashSet<>();
         for (String value : values) {
             if (value != null && !value.isBlank()) {
                 distinct.add(value);
@@ -1595,7 +1598,7 @@ public final class ConfluenceGrpcService
             switch (request.getTargetCase()) {
                 case CONTENT -> {
                     ContentRef content = request.getContent();
-                    path = ConfluenceRoutes.contentPath(content, java.util.EnumSet.of(
+                    path = ConfluenceRoutes.contentPath(content, EnumSet.of(
                             ContentType.CONTENT_TYPE_PAGE, ContentType.CONTENT_TYPE_BLOG_POST,
                             ContentType.CONTENT_TYPE_DATABASE, ContentType.CONTENT_TYPE_WHITEBOARD),
                             "GetClassificationLevel") + "/classification-level";
@@ -1671,7 +1674,7 @@ public final class ConfluenceGrpcService
                 // Both comment kinds share one properties route.
                 path = "/api/v2/comments/" + requireId(content.getId(), "content id");
             } else {
-                path = ConfluenceRoutes.contentPath(content, java.util.EnumSet.of(
+                path = ConfluenceRoutes.contentPath(content, EnumSet.of(
                         ContentType.CONTENT_TYPE_PAGE, ContentType.CONTENT_TYPE_BLOG_POST,
                         ContentType.CONTENT_TYPE_ATTACHMENT, ContentType.CONTENT_TYPE_CUSTOM_CONTENT,
                         ContentType.CONTENT_TYPE_WHITEBOARD, ContentType.CONTENT_TYPE_DATABASE,
@@ -1717,7 +1720,7 @@ public final class ConfluenceGrpcService
                     || request.getOperation() == ContentPermissionOperation.UNRECOGNIZED) {
                 throw invalid("operation must be READ or UPDATE");
             }
-            tools.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
+            ObjectNode body = JSON.createObjectNode();
             body.putObject("subject").put("type", type)
                     .put("identifier", requireId(request.getSubject().getPrincipalId(), "subject.principal_id"));
             body.put("operation", apiValue(request.getOperation(), "CONTENT_PERMISSION_OPERATION_"));
@@ -1946,7 +1949,7 @@ public final class ConfluenceGrpcService
         int pageSize = session.config.pageSize();
         for (int start = 0; ; ) {
             requireNotCancelled();
-            Map<String, String> params = new java.util.TreeMap<>(query);
+            Map<String, String> params = new TreeMap<>(query);
             params.put("start", String.valueOf(start));
             params.put("limit", String.valueOf(pageSize));
             JsonNode page = session.client.getList(path, params);
@@ -2518,7 +2521,7 @@ public final class ConfluenceGrpcService
                     .put("searchString", request.getSearchString()).put("format", format);
             ConfluenceClient.StreamedBinary binary = session.client.openBinaryStream(
                     "/rest/api/audit/export", query.map());
-            try (java.io.InputStream in = binary.body()) {
+            try (InputStream in = binary.body()) {
                 FlowControl<ExportAuditRecordsResponse> flow = FlowControl.of(observer);
                 if (!flow.send(ExportAuditRecordsResponse.newBuilder()
                         .setMediaType(binary.contentType()).build())) {
@@ -2534,7 +2537,7 @@ public final class ConfluenceGrpcService
     }
 
     /** A time as the audit routes take it: milliseconds since the epoch. */
-    private static String epochMillis(com.google.protobuf.Timestamp time, String field) {
+    private static String epochMillis(Timestamp time, String field) {
         return String.valueOf(ConfluenceWriter.epochMillis(time, field));
     }
 
@@ -2659,10 +2662,10 @@ public final class ConfluenceGrpcService
                 throw invalid("inputs must hold 1 to " + BULK_CONVERSION_MAX_INPUTS + " bodies, got "
                         + request.getInputsCount());
             }
-            tools.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
-            tools.jackson.databind.node.ArrayNode inputs = body.putArray("conversionInputs");
+            ObjectNode body = JSON.createObjectNode();
+            ArrayNode inputs = body.putArray("conversionInputs");
             for (BodyConversionInput input : request.getInputsList()) {
-                tools.jackson.databind.node.ObjectNode json = inputs.addObject();
+                ObjectNode json = inputs.addObject();
                 json.put("to", ConfluenceRoutes.representation(input.getTo()));
                 if (input.getAllowCache()) {
                     json.put("allowCache", true);
@@ -2836,7 +2839,7 @@ public final class ConfluenceGrpcService
 
     /** One count of the analytics routes; a count that is no number fails the read. */
     private static JsonNode analytics(Session session, String contentId, String what,
-            com.google.protobuf.Timestamp from) throws IOException, InterruptedException {
+            Timestamp from) throws IOException, InterruptedException {
         String path = "/rest/api/analytics/content/"
                 + ConfluenceWriter.pathId(contentId, "content_id") + "/" + what;
         JsonNode node = session.client.get(path, new Query().put("fromDate", from == null ? null
@@ -2878,7 +2881,7 @@ public final class ConfluenceGrpcService
         int sent = 0;
         for (int start = 0; ; ) {
             requireNotCancelled();
-            Map<String, String> params = new java.util.TreeMap<>(query);
+            Map<String, String> params = new TreeMap<>(query);
             params.put("start", String.valueOf(start));
             params.put("limit", String.valueOf(limit));
             JsonNode page = session.client.getList(path, params);
@@ -2912,46 +2915,15 @@ public final class ConfluenceGrpcService
             List<String> ids = distinctNonBlank(request.getIdsList());
             ResolveContentTypesResponse.Builder response = ResolveContentTypesResponse.newBuilder();
             for (int from = 0; from < ids.size(); from += CONVERT_IDS_MAX_IDS) {
-                tools.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
-                tools.jackson.databind.node.ArrayNode contentIds = body.putArray("contentIds");
+                ObjectNode body = JSON.createObjectNode();
+                ArrayNode contentIds = body.putArray("contentIds");
                 ids.subList(from, Math.min(ids.size(), from + CONVERT_IDS_MAX_IDS))
                         .forEach(contentIds::add);
-                JsonNode results = session.client.post("/api/v2/content/convert-ids-to-types", body)
-                        .path("results");
-                for (Map.Entry<String, JsonNode> entry : results.properties()) {
-                    String wire = entry.getValue().asString("");
-                    if (wire.isEmpty()) {
-                        continue;
-                    }
-                    ResolvedContentType.Builder resolved = ResolvedContentType.newBuilder()
-                            .setId(entry.getKey());
-                    ContentType type = contentType(wire);
-                    if (type == ContentType.CONTENT_TYPE_UNSPECIFIED) {
-                        resolved.setCustomType(wire);
-                    } else {
-                        resolved.setType(type);
-                    }
-                    response.addResults(resolved);
-                }
+                response.addAllResults(session.mapper.toResolvedContentTypes(
+                        session.client.post("/api/v2/content/convert-ids-to-types", body)));
             }
             reply(observer, response.build());
         });
-    }
-
-    /** A v2 content type string to the built-in kind; UNSPECIFIED for custom content types. */
-    static ContentType contentType(String wire) {
-        return switch (wire) {
-            case "page" -> ContentType.CONTENT_TYPE_PAGE;
-            case "blogpost" -> ContentType.CONTENT_TYPE_BLOG_POST;
-            case "attachment" -> ContentType.CONTENT_TYPE_ATTACHMENT;
-            case "footer-comment" -> ContentType.CONTENT_TYPE_FOOTER_COMMENT;
-            case "inline-comment" -> ContentType.CONTENT_TYPE_INLINE_COMMENT;
-            case "whiteboard" -> ContentType.CONTENT_TYPE_WHITEBOARD;
-            case "database" -> ContentType.CONTENT_TYPE_DATABASE;
-            case "folder" -> ContentType.CONTENT_TYPE_FOLDER;
-            case "embed" -> ContentType.CONTENT_TYPE_SMART_LINK;
-            default -> ContentType.CONTENT_TYPE_UNSPECIFIED;
-        };
     }
 
     // ======================================================================
@@ -2961,23 +2933,23 @@ public final class ConfluenceGrpcService
     // ======================================================================
 
     /** Content kinds with a {@code /versions/{version-number}} route. */
-    private static final Set<ContentType> VERSIONED = java.util.EnumSet.of(
+    private static final Set<ContentType> VERSIONED = EnumSet.of(
             ContentType.CONTENT_TYPE_PAGE, ContentType.CONTENT_TYPE_BLOG_POST,
             ContentType.CONTENT_TYPE_ATTACHMENT, ContentType.CONTENT_TYPE_FOOTER_COMMENT,
             ContentType.CONTENT_TYPE_INLINE_COMMENT, ContentType.CONTENT_TYPE_CUSTOM_CONTENT);
     /** Content kinds with {@code /likes/users} and {@code /likes/count} routes. */
-    private static final Set<ContentType> LIKEABLE = java.util.EnumSet.of(
+    private static final Set<ContentType> LIKEABLE = EnumSet.of(
             ContentType.CONTENT_TYPE_PAGE, ContentType.CONTENT_TYPE_BLOG_POST,
             ContentType.CONTENT_TYPE_FOOTER_COMMENT, ContentType.CONTENT_TYPE_INLINE_COMMENT);
     /** Content kinds with an {@code /operations} route (every built-in kind). */
-    private static final Set<ContentType> OPERABLE = java.util.EnumSet.of(
+    private static final Set<ContentType> OPERABLE = EnumSet.of(
             ContentType.CONTENT_TYPE_PAGE, ContentType.CONTENT_TYPE_BLOG_POST,
             ContentType.CONTENT_TYPE_ATTACHMENT, ContentType.CONTENT_TYPE_CUSTOM_CONTENT,
             ContentType.CONTENT_TYPE_FOOTER_COMMENT, ContentType.CONTENT_TYPE_INLINE_COMMENT,
             ContentType.CONTENT_TYPE_WHITEBOARD, ContentType.CONTENT_TYPE_DATABASE,
             ContentType.CONTENT_TYPE_FOLDER, ContentType.CONTENT_TYPE_SMART_LINK);
     /** Content kinds with a {@code /properties} route (comments share {@code /comments}). */
-    private static final Set<ContentType> PROPERTY_HOLDERS = java.util.EnumSet.of(
+    private static final Set<ContentType> PROPERTY_HOLDERS = EnumSet.of(
             ContentType.CONTENT_TYPE_PAGE, ContentType.CONTENT_TYPE_BLOG_POST,
             ContentType.CONTENT_TYPE_ATTACHMENT, ContentType.CONTENT_TYPE_CUSTOM_CONTENT,
             ContentType.CONTENT_TYPE_WHITEBOARD, ContentType.CONTENT_TYPE_DATABASE,
@@ -3089,8 +3061,8 @@ public final class ConfluenceGrpcService
             StreamObserver<GetAppPropertyResponse> observer) {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
-            String key = java.net.URLEncoder.encode(requireId(request.getKey(), "key"),
-                    java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+            String key = URLEncoder.encode(requireId(request.getKey(), "key"),
+                    StandardCharsets.UTF_8).replace("+", "%20");
             JsonNode node = session.client.get("/api/v2/app/properties/" + key);
             reply(observer, GetAppPropertyResponse.newBuilder()
                     .setProperty(requireValid(session.mapper.toAppProperty(node))).build());
@@ -3130,12 +3102,12 @@ public final class ConfluenceGrpcService
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
             String path = "/api/v2/space-permissions/transition/combinations";
-            Set<String> seen = new java.util.HashSet<>();
+            Set<String> seen = new HashSet<>();
             String cursor = null;
             do {
                 Query query = limit(session).put("cursor", cursor);
                 JsonNode page = session.client.getList(path, query.map());
-                com.google.protobuf.Timestamp generatedAt =
+                Timestamp generatedAt =
                         ConfluenceMapper.timestamp(page.path("generatedAt").asString(""));
                 for (JsonNode node : page.path("results")) {
                     ListSpacePermissionTransitionCombinationsResponse.Builder out =
@@ -3240,8 +3212,8 @@ public final class ConfluenceGrpcService
             List<String> emails = distinctNonBlank(request.getEmailsList());
             CheckAccessByEmailResponse.Builder response = CheckAccessByEmailResponse.newBuilder();
             for (int from = 0; from < emails.size(); from += CHECK_ACCESS_MAX_EMAILS) {
-                tools.jackson.databind.node.ObjectNode body = JSON.createObjectNode();
-                tools.jackson.databind.node.ArrayNode chunk = body.putArray("emails");
+                ObjectNode body = JSON.createObjectNode();
+                ArrayNode chunk = body.putArray("emails");
                 emails.subList(from, Math.min(emails.size(), from + CHECK_ACCESS_MAX_EMAILS))
                         .forEach(chunk::add);
                 JsonNode result = session.client.post("/api/v2/user/access/check-access-by-email", body);
@@ -3478,7 +3450,7 @@ public final class ConfluenceGrpcService
         byte[] bytes;
         ConfluenceClient.StreamedBinary binary = session.client.openAttachmentStream(
                 attachment.getDownloadUrl());
-        try (java.io.InputStream in = binary.body()) {
+        try (InputStream in = binary.body()) {
             if (binary.contentLength() > limit) {
                 throw tooLargeToInline(attachment,
                         "downloads as " + binary.contentLength() + " bytes, above " + bound);
@@ -3500,7 +3472,7 @@ public final class ConfluenceGrpcService
                 - length;
     }
 
-    private static io.grpc.StatusRuntimeException tooLargeToInline(Attachment attachment,
+    private static StatusRuntimeException tooLargeToInline(Attachment attachment,
             String why) {
         return Status.FAILED_PRECONDITION
                 .withDescription("attachment " + attachment.getId() + " " + why
@@ -4106,12 +4078,12 @@ public final class ConfluenceGrpcService
 
     /** One {@code Mutate} call: runs its operations concurrently and answers each once. */
     private final class MutateStream implements StreamObserver<MutateRequest> {
-        private static final com.google.protobuf.Descriptors.OneofDescriptor OPERATION =
+        private static final Descriptors.OneofDescriptor OPERATION =
                 MutateRequest.getDescriptor().getOneofs().get(0);
 
         private final StreamObserver<MutateResponse> observer;
-        private final java.util.concurrent.Semaphore slots =
-                new java.util.concurrent.Semaphore(MUTATE_CONCURRENCY);
+        private final Semaphore slots =
+                new Semaphore(MUTATE_CONCURRENCY);
         private boolean closed;
 
         private MutateStream(StreamObserver<MutateResponse> observer) {
@@ -4138,7 +4110,7 @@ public final class ConfluenceGrpcService
 
         private MutateResponse run(MutateRequest request) {
             try {
-                com.google.protobuf.Descriptors.FieldDescriptor arm =
+                Descriptors.FieldDescriptor arm =
                         request.getOneofFieldDescriptor(OPERATION);
                 if (arm == null) {
                     throw invalid("operation is required");
@@ -4198,7 +4170,7 @@ public final class ConfluenceGrpcService
         private final StreamObserver<UploadAttachmentResponse> observer;
         private Session session;
         private ChunkPipe pipe;
-        private java.util.concurrent.CompletableFuture<JsonNode> upload;
+        private CompletableFuture<JsonNode> upload;
         private long received;
         private boolean done;
 
@@ -4256,15 +4228,15 @@ public final class ConfluenceGrpcService
             if ((fileName + mediaType).indexOf('\r') >= 0 || (fileName + mediaType).indexOf('\n') >= 0) {
                 throw invalid("file_name and media_type must not contain line breaks");
             }
-            Map<String, String> fields = new java.util.LinkedHashMap<>();
+            Map<String, String> fields = new LinkedHashMap<>();
             if (!header.getComment().isEmpty()) {
                 fields.put("comment", header.getComment());
             }
             fields.put("minorEdit", String.valueOf(header.getMinorEdit()));
             String method = !byId && header.getReplaceExisting() ? "PUT" : "POST";
             ChunkPipe body = new ChunkPipe();
-            java.util.concurrent.CompletableFuture<JsonNode> response =
-                    new java.util.concurrent.CompletableFuture<>();
+            CompletableFuture<JsonNode> response =
+                    new CompletableFuture<>();
             Thread.startVirtualThread(() -> {
                 try {
                     response.complete(target.client().uploadMultipart(method, path, fields, fileName,
@@ -4285,7 +4257,7 @@ public final class ConfluenceGrpcService
             try {
                 JsonNode answer = upload.get();
                 stored = answer.path("results").isArray() ? answer.path("results").path(0) : answer;
-            } catch (java.util.concurrent.ExecutionException e) {
+            } catch (ExecutionException e) {
                 if (e.getCause() instanceof ConfluenceClient.ConfluenceApiException api
                         && api.status() == 500) {
                     throw Status.INTERNAL.withDescription("Confluence answered 500 to an upload of "
@@ -4461,7 +4433,7 @@ public final class ConfluenceGrpcService
     }
 
     private void walk(Session session, String path, Map<String, String> query,
-            Consumer<JsonNode> onNode, java.util.function.BooleanSupplier done)
+            Consumer<JsonNode> onNode, BooleanSupplier done)
             throws IOException, InterruptedException {
         String url = path;
         Map<String, String> params = query;
@@ -4500,7 +4472,7 @@ public final class ConfluenceGrpcService
 
     /** CANCELLED once the client has gone: stop paging instead of reading on for nobody. */
     private static void requireNotCancelled() {
-        if (io.grpc.Context.current().isCancelled()) {
+        if (Context.current().isCancelled()) {
             throw Status.CANCELLED.withDescription("the client cancelled the call")
                     .asRuntimeException();
         }
@@ -4574,15 +4546,15 @@ public final class ConfluenceGrpcService
 
     /** One catalog connection as last read, and when it is read again. */
     private final class CatalogRow {
-        private final java.util.concurrent.locks.ReentrantLock lock =
-                new java.util.concurrent.locks.ReentrantLock();
+        private final ReentrantLock lock =
+                new ReentrantLock();
         private Connection row;
-        private java.time.Instant expires;
+        private Instant expires;
 
         Connection get(String connectionId) {
             lock.lock();
             try {
-                java.time.Instant now = clock.instant();
+                Instant now = clock.instant();
                 if (row == null || !now.isBefore(expires)) {
                     row = readConnection(connectionId);
                     expires = plus(now, limits.catalogCache());
@@ -4594,12 +4566,12 @@ public final class ConfluenceGrpcService
         }
     }
 
-    /** {@code instant + ttl}, or {@link java.time.Instant#MAX} when that is past it. */
-    private static java.time.Instant plus(java.time.Instant instant, java.time.Duration ttl) {
+    /** {@code instant + ttl}, or {@link Instant#MAX} when that is past it. */
+    private static Instant plus(Instant instant, java.time.Duration ttl) {
         try {
             return instant.plus(ttl);
-        } catch (java.time.DateTimeException | ArithmeticException e) {
-            return java.time.Instant.MAX;
+        } catch (DateTimeException | ArithmeticException e) {
+            return Instant.MAX;
         }
     }
 
@@ -4617,8 +4589,8 @@ public final class ConfluenceGrpcService
      *
      * @param clock the time source
      */
-    void catalogClock(java.time.Clock clock) {
-        this.clock = java.util.Objects.requireNonNull(clock, "clock");
+    void catalogClock(Clock clock) {
+        this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     /** One catalog connection's client and the fingerprint of the credentials it was built for. */
@@ -4639,7 +4611,7 @@ public final class ConfluenceGrpcService
     private ConfluenceClient catalogClient(String connectionId, ConfluenceConnectorConfig resolved) {
         byte[] fingerprint = fingerprint(resolved);
         return catalogClients.compute(connectionId, (id, cached) -> {
-            if (cached != null && java.security.MessageDigest.isEqual(cached.fingerprint, fingerprint)) {
+            if (cached != null && MessageDigest.isEqual(cached.fingerprint, fingerprint)) {
                 return cached;
             }
             CatalogClient built = new CatalogClient(fingerprint, newClient(resolved));
@@ -4654,12 +4626,12 @@ public final class ConfluenceGrpcService
                 limits, catalogHttp());
     }
 
-    private synchronized java.net.http.HttpClient catalogHttp() {
+    private synchronized HttpClient catalogHttp() {
         if (closed) {
             throw Status.UNAVAILABLE.withDescription("the service is shut down").asRuntimeException();
         }
         if (catalogHttp == null) {
-            catalogHttp = java.net.http.HttpClient.newBuilder()
+            catalogHttp = HttpClient.newBuilder()
                     .connectTimeout(java.time.Duration.ofSeconds(20)).build();
             httpClientsBuilt.incrementAndGet();
         }
@@ -4668,15 +4640,15 @@ public final class ConfluenceGrpcService
 
     /** SHA-256 over the base URL, email and token of a connection, each with its length. */
     private static byte[] fingerprint(ConfluenceConnectorConfig resolved) {
-        java.security.MessageDigest digest;
+        MessageDigest digest;
         try {
-            digest = java.security.MessageDigest.getInstance("SHA-256");
-        } catch (java.security.NoSuchAlgorithmException e) {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
         for (String part : List.of(resolved.baseUrl(), resolved.email(), resolved.apiToken())) {
-            byte[] bytes = part.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            digest.update(java.nio.ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
+            byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
+            digest.update(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
             digest.update(bytes);
         }
         return digest.digest();
@@ -4733,7 +4705,7 @@ public final class ConfluenceGrpcService
                 output = connections.getSettings(GetSettingsRequest.getDefaultInstance())
                         .getSettings()
                         .getOutput();
-            } catch (io.grpc.StatusRuntimeException e) {
+            } catch (StatusRuntimeException e) {
                 // The catalog's own code is not this call's: its
                 // PERMISSION_DENIED would read as Confluence's.
                 Status status = switch (e.getStatus().getCode()) {
@@ -4753,8 +4725,8 @@ public final class ConfluenceGrpcService
         }
         try {
             return OutputChangeSink.from(output);
-        } catch (IllegalStateException | IllegalArgumentException | java.io.UncheckedIOException e) {
-            Throwable cause = e instanceof java.io.UncheckedIOException ? e.getCause() : e;
+        } catch (IllegalStateException | IllegalArgumentException | UncheckedIOException e) {
+            Throwable cause = e instanceof UncheckedIOException ? e.getCause() : e;
             throw Status.FAILED_PRECONDITION
                     .withDescription("the configured output could not be opened: "
                             + cause.getMessage())
@@ -4795,7 +4767,7 @@ public final class ConfluenceGrpcService
     }
 
     /** Takes the failure of an rpc body on the thread that ends the call with it, when bound. */
-    static final ScopedValue<java.util.function.Consumer<Failure>> FAILURE_TAP = ScopedValue.newInstance();
+    static final ScopedValue<Consumer<Failure>> FAILURE_TAP = ScopedValue.newInstance();
 
     private static void fail(StreamObserver<?> observer, Throwable t) {
         Failure failure = Failure.of(t);
@@ -4816,7 +4788,7 @@ public final class ConfluenceGrpcService
 
         /** Maps any failure of an rpc body. */
         static Failure of(Throwable t) {
-            if (t instanceof io.grpc.StatusRuntimeException e) {
+            if (t instanceof StatusRuntimeException e) {
                 return new Failure(e.getStatus(), 0, -1L);
             } else if (t instanceof ConfluenceClient.ConfluenceApiException e) {
                 // A redirect is not followed: the base URL names another
@@ -4875,16 +4847,16 @@ public final class ConfluenceGrpcService
         }
 
         /** The status as an exception, with {@code RetryInfo} when a wait was named. */
-        io.grpc.StatusRuntimeException toException() {
+        StatusRuntimeException toException() {
             if (retryAfterSeconds < 0) {
                 return status.asRuntimeException();
             }
-            return io.grpc.protobuf.StatusProto.toStatusRuntimeException(
+            return StatusProto.toStatusRuntimeException(
                     com.google.rpc.Status.newBuilder()
                             .setCode(status.getCode().value())
                             .setMessage(String.valueOf(status.getDescription()))
-                            .addDetails(com.google.protobuf.Any.pack(
-                                    com.google.rpc.RetryInfo.newBuilder()
+                            .addDetails(Any.pack(
+                                    RetryInfo.newBuilder()
                                             .setRetryDelay(com.google.protobuf.Duration.newBuilder()
                                                     .setSeconds(retryAfterSeconds))
                                             .build()))

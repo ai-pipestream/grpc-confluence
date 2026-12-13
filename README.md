@@ -80,7 +80,6 @@ CI checks out both repositories side by side and uses option 1.
 CONFLUENCE_BASE_URL=https://example.atlassian.net/wiki
 CONFLUENCE_EMAIL=bot@example.com
 CONFLUENCE_API_TOKEN=...
-# aliases: CONFLUENCE_USER / CONFLUENCE_TOKEN
 CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # optional: the site's attachment size limit; larger uploads are refused before they are sent
 # CONFLUENCE_MAX_ATTACHMENT_BYTES=104857600
@@ -151,7 +150,7 @@ site admin only for spaces, space roles and groups.
 [docs/permissions.md](docs/permissions.md) lists what each rpc needs, the plan
 it needs, and which of that is proven against a real site.
 
-RPCs: `ListSpaces`, `GetPage`, `GetBlogPost`, `ListPages`, `ListBlogPosts`,
+RPCs: `StreamSpaces`, `GetPage`, `GetBlogPost`, `ListPages`, `ListBlogPosts`,
 `GetAttachment` (`include_content`, optional `CONFLUENCE_ATTACHMENT_MAX_BYTES` cap), `ListAttachments` (stream),
 `SearchContent` and `SearchUsers` (CQL, streams; below), `Sync` (stream),
 `ProbeConnection`. Handlers run on virtual threads.
@@ -174,9 +173,7 @@ pass lists anything. It is not the newest modification time the pass saw:
 a crawl runs for a long time, and a page edited after it was listed would
 sit behind such a cursor and never be emitted. The next incremental pass
 emits again whatever changed inside the overlap, so consumers must treat a
-change as an upsert. A cursor stored by an older version may already be
-past edits that version skipped; one full `Sync` (empty `since_cursor`)
-picks them up.
+change as an upsert.
 
 CQL search goes through REST v1, since REST v2 has no CQL search:
 `SearchContent` reads `GET /rest/api/search` and `SearchUsers`
@@ -355,14 +352,15 @@ frontmatter, and their link on the collection page, and they get no
 fetched.
 
 ```
-OUTPUT_DIR=/data/okf/confluence-run   # alias: OKF_DIR
+OUTPUT_DIR=/data/okf/confluence-run
 # OUTPUT_STORE=filesystem             # default; set s3 when grpc-output-s3 is loaded
 # OUTPUT_FORMATS=okf                  # also: protobuf,json
 # OUTPUT_PREFIX=run-2026-08-23
 # OUTPUT_S3_BUCKET=knowledge
 # OUTPUT_S3_PREFIX=confluence
 # OUTPUT_S3_REGION=us-east-1
-# optional path-based OKF siblings when writing only the legacy OkfOutput:
+# without OUTPUT_DIR / OUTPUT_S3_BUCKET, OKF_DIR writes the OKF tree, zip and
+# WARC through OkfChangeSink; OKF_ZIP / OKF_WARC move the zip and WARC:
 # OKF_ZIP=/data/okf/confluence-run.zip
 # OKF_WARC=/data/okf/confluence-run.warc.gz
 ```
@@ -383,7 +381,7 @@ incremental `Sync` (`since_cursor` set), or a `Sync` of requested
 `space_keys`, cannot show that anything it did not emit is gone, so it merges
 its changes into the bundle of the last full crawl and rewrites the tree, zip
 and WARC. The process keeps that bundle in memory only for the output set
-through `OUTPUT_DIR` / `OKF_DIR`. When there is no full crawl to merge into
+through `OUTPUT_DIR` or `OKF_DIR`. When there is no full crawl to merge into
 (the process restarted, or the output comes from the catalog, which is opened
 for one `Sync` at a time), the pass writes its own changes as an increment
 and leaves the full bundle alone: under `{prefix}/increments/{run-id}/` in an
@@ -419,7 +417,7 @@ a `ConnectionContext` with the site's `ConnectorSettings` and
 |---|---|
 | `Describe` | One kind for each variant of `ConfluenceEntity`, with its role, its payload type and the proto files of every type. The platform's catalog registers it (`RegisterConnector` with this process as the endpoint). |
 | `Probe` | Reads the caller and the first spaces. A site that refuses the credentials or cannot be reached is `ok = false`, not a failed call. |
-| `Discover` | Streams spaces as entities; `DiscoverOptions` has every filter of `ListSpaces`. Without options a space is the envelope a pass sends for it; the plain description format or `include_icon` marks it partial. |
+| `Discover` | Streams spaces as entities; `DiscoverOptions` has every filter of `StreamSpaces`. Without options a space is the envelope a pass sends for it; the plain description format or `include_icon` marks it partial. |
 | `Extract` | One pass of the crawler behind `Sync`, sent as the platform's entities, scope markers and pass marker. See below. |
 | `Fetch` | One entity by id, read the way a pass reads it, then the bytes of an attachment when asked for. See below. |
 | `Write` | Creates, changes and deletes pages, blog posts, comments and attachments, and creates and deletes whiteboards, databases, folders and Smart Links, through the calls `ConfluenceService` makes. See below. |
@@ -840,7 +838,7 @@ SYNC_TABLE_JDBC_URL=jdbc:sqlite:/data/sync-table.db
 # or SYNC_TABLE_DB=/data/sync-table.db
 ```
 
-`connection_id` on Confluence `ListSpaces` / `Sync` / `ProbeConnection`
+`connection_id` on Confluence `StreamSpaces` / `Sync` / `ProbeConnection`
 selects the catalog row. Ledger `asset_id` is
 `{source}:{connection_id}:{kind}:{native_id}`. Env credentials still work
 as connection `default`.
@@ -939,7 +937,7 @@ credentials are in the environment:
 ./gradlew :grpc-confluence-service:liveSmokeTest
 ```
 
-It runs `ListSpaces` (limit 1), then the space homepage
+It runs `StreamSpaces` (limit 1), then the space homepage
 `GetPage` and `ListAttachments`. It never runs a full `Sync` and never
 downloads attachment bytes. It also registers the connector in the
 connector platform's catalog, creates a catalog connection with the live

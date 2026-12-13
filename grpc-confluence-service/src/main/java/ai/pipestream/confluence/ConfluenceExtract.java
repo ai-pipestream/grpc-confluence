@@ -17,7 +17,6 @@ import ai.pipestream.integration.v1.KindRole;
 import ai.pipestream.integration.v1.PassCompleted;
 import ai.pipestream.integration.v1.ScopeCompleted;
 import ai.pipestream.integration.v1.ScopeCursor;
-import com.google.protobuf.Timestamp;
 import io.grpc.Status;
 import java.io.IOException;
 import java.time.Instant;
@@ -35,6 +34,9 @@ import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import tools.jackson.databind.JsonNode;
+
+import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
+import static ai.pipestream.confluence.ProtoTime.timestamp;
 
 /**
  * One Extract pass of the connector platform: runs the crawler over the
@@ -317,14 +319,6 @@ final class ConfluenceExtract {
                     + ConfluenceKinds.CONNECTOR_ID + ", kind " + ConfluenceKinds.SPACE + ")");
         }
         return scope.getNativeId();
-    }
-
-    private static io.grpc.StatusRuntimeException invalid(String message) {
-        return Status.INVALID_ARGUMENT.withDescription(message).asRuntimeException();
-    }
-
-    private static Timestamp timestamp(Instant instant) {
-        return Timestamp.newBuilder().setSeconds(instant.getEpochSecond()).setNanos(instant.getNano()).build();
     }
 
     /** Takes what the crawler emits and sends the platform's events. */

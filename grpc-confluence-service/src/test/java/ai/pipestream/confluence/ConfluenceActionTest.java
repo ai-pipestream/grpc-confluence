@@ -174,14 +174,14 @@ class ConfluenceActionTest {
                 (changes ? changing : reading).add(rpc);
             }
         }
-        assertThat(reading).hasSize(107);
+        assertThat(reading).hasSize(106);
         // A changing rpc is an action once what it writes is known: one entity Fetch reads, or none.
         assertThat(ConfluenceActions.receipted()).hasSize(59).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
         assertThat(ConfluenceActions.NO_ENTITY).hasSize(28);
         Set<String> known = new TreeSet<>(ConfluenceActions.receipted());
         known.addAll(ConfluenceActions.NO_ENTITY);
         assertThat(changing).isEqualTo(known);
-        assertThat(declared).hasSize(194);
+        assertThat(declared).hasSize(193);
         Set<String> writes = new TreeSet<>(ConfluenceWriteRoutes.rpcs());
         writes.removeAll(ConfluenceWriteRoutes.STREAMING);
         assertThat(ConfluenceActions.MUTATING).as("the rpcs that change Confluence are the write rpcs")

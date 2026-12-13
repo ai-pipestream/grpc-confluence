@@ -65,6 +65,10 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+
+import static ai.pipestream.confluence.ProtoTime.timestamp;
 
 /**
  * The crawl orchestration: enumerate spaces (or the configured allowlist),
@@ -621,7 +625,7 @@ public final class ConfluenceCrawler {
         if (spaces.isEmpty()) {
             return;
         }
-        Map<String, String> keys = new java.util.HashMap<>();
+        Map<String, String> keys = new HashMap<>();
         spaces.forEach(space -> keys.put(space.getKey(), space.getId()));
         Instant sinceAt = Instant.ofEpochSecond(since.getSeconds(), since.getNanos());
         String cql = CqlChanges.query(sinceAt, searchZone(),
@@ -1215,7 +1219,7 @@ public final class ConfluenceCrawler {
         String segment = blogPost ? "blogposts" : "pages";
         JsonNode node = client.get("/api/v2/" + segment + "/" + id,
                 Map.of("body-format", config.bodyFormat()));
-        Map<String, Long> counts = new java.util.HashMap<>();
+        Map<String, Long> counts = new HashMap<>();
         if (blogPost) {
             crawlBlogPost(node, source, cursor, counts);
         } else {
@@ -1248,7 +1252,7 @@ public final class ConfluenceCrawler {
             throws IOException, InterruptedException {
         Space space = mapper.toSpace(client.get("/api/v2/spaces/" + id, Map.of()));
         AclCompleteness security = crawlSpaceSecurity(space, source, cursor,
-                new java.util.HashMap<>());
+                new HashMap<>());
         emit(entity(space.getId()).setSpace(space).setSecurityCompleteness(security).build(),
                 source, cursor);
     }
@@ -1274,7 +1278,7 @@ public final class ConfluenceCrawler {
     void readOne(String kind, String id) throws IOException, InterruptedException {
         ChangeSource source = ChangeSource.CHANGE_SOURCE_CRAWL;
         String cursor = UUID.randomUUID().toString();
-        Map<String, Long> counts = new java.util.HashMap<>();
+        Map<String, Long> counts = new HashMap<>();
         switch (kind) {
             case "space" -> {
                 Space space = mapper.toSpace(client.get("/api/v2/spaces/" + id,
@@ -1375,7 +1379,7 @@ public final class ConfluenceCrawler {
                 rereadGroup(id.substring(6, member), source, cursor);
             }
             case "user" -> {
-                Map<String, String> query = new java.util.LinkedHashMap<>();
+                Map<String, String> query = new LinkedHashMap<>();
                 query.put("accountId", id);
                 query.put("expand", "operations");
                 emit(entity(id).setUser(mapper.toUser(client.get("/rest/api/user", query))).build(), source, cursor);
@@ -1400,21 +1404,15 @@ public final class ConfluenceCrawler {
     void readAccess(String ownerKind, String ownerId) throws IOException, InterruptedException {
         ChangeSource source = ChangeSource.CHANGE_SOURCE_CRAWL;
         String cursor = UUID.randomUUID().toString();
-        Map<String, Long> counts = new java.util.HashMap<>();
+        Map<String, Long> counts = new HashMap<>();
         if (ownerKind.equals("space")) {
             Space space = mapper.toSpace(client.get("/api/v2/spaces/" + ownerId, Map.of()));
             readWithin(ChangeSink.Origin.ofSpace(space.getId()),
                     () -> readSpaceSecurity(space, source, cursor, counts));
             return;
         }
-        String segment = switch (ownerKind) {
-            case "page" -> "pages";
-            case "blogpost" -> "blogposts";
-            case "whiteboard" -> "whiteboards";
-            case "database" -> "databases";
-            case "folder" -> "folders";
-            default -> throw new IllegalArgumentException("no access control is read on a " + ownerKind);
-        };
+        String segment = ContentKind.ofWire(ownerKind).filter(ContentKind::restrictable).map(ContentKind::segment)
+                .orElseThrow(() -> new IllegalArgumentException("no access control is read on a " + ownerKind));
         String spaceId = client.get("/api/v2/" + segment + "/" + ownerId, Map.of()).path("spaceId").asString("");
         readWithin(ChangeSink.Origin.ofSpace(spaceId).on(ownerKind, ownerId),
                 () -> readSecurity(segment, ownerKind, ownerId, spaceId, source, cursor, counts));
@@ -1531,15 +1529,10 @@ public final class ConfluenceCrawler {
      */
     public void rereadTreeItem(String type, String id, ChangeSource source, String cursor)
             throws IOException, InterruptedException {
-        String segment = switch (type) {
-            case "whiteboard" -> "whiteboards";
-            case "database" -> "databases";
-            case "folder" -> "folders";
-            case "embed" -> "embeds";
-            default -> throw new IllegalArgumentException("not a tree item type: " + type);
-        };
+        String segment = ContentKind.ofWire(type).filter(ContentKind::tree).map(ContentKind::segment)
+                .orElseThrow(() -> new IllegalArgumentException("not a tree item type: " + type));
         JsonNode node = client.get("/api/v2/" + segment + "/" + id, Map.of());
-        Map<String, Long> counts = new java.util.HashMap<>();
+        Map<String, Long> counts = new HashMap<>();
         AclCompleteness security = "embed".equals(type)
                 ? AclCompleteness.ACL_COMPLETENESS_UNSPECIFIED
                 : crawlSecurity(segment, type, id, node.path("spaceId").asString(""), source, cursor,
@@ -1929,28 +1922,15 @@ public final class ConfluenceCrawler {
         return read.complete();
     }
 
-    /** The content kind of a tree node type as the API names it; null for others (Smart Links). */
+    /** The content kind of a restrictable type as the API names it; null for others (Smart Links). */
     private static ContentType contentType(String apiType) {
-        return switch (apiType) {
-            case "page" -> ContentType.CONTENT_TYPE_PAGE;
-            case "blogpost" -> ContentType.CONTENT_TYPE_BLOG_POST;
-            case "whiteboard" -> ContentType.CONTENT_TYPE_WHITEBOARD;
-            case "database" -> ContentType.CONTENT_TYPE_DATABASE;
-            case "folder" -> ContentType.CONTENT_TYPE_FOLDER;
-            default -> null;
-        };
+        return ContentKind.ofWire(apiType).filter(ContentKind::restrictable).map(ContentKind::type).orElse(null);
     }
 
-    /** The v2 route segment of a tree node kind. */
+    /** The v2 route segment of a restrictable kind. */
     private static String segmentOf(ContentType type) {
-        return switch (type) {
-            case CONTENT_TYPE_PAGE -> "pages";
-            case CONTENT_TYPE_WHITEBOARD -> "whiteboards";
-            case CONTENT_TYPE_DATABASE -> "databases";
-            case CONTENT_TYPE_FOLDER -> "folders";
-            case CONTENT_TYPE_BLOG_POST -> "blogposts";
-            default -> throw new IllegalArgumentException("no owner route for " + type);
-        };
+        return ContentKind.of(type).filter(ContentKind::restrictable).map(ContentKind::segment)
+                .orElseThrow(() -> new IllegalArgumentException("no owner route for " + type));
     }
 
     /**
@@ -1965,14 +1945,14 @@ public final class ConfluenceCrawler {
      */
     private void crawlPrincipals(ChangeSource source, String changeCursor)
             throws IOException, InterruptedException {
-        Map<String, JsonNode> listed = new java.util.TreeMap<>();
+        Map<String, JsonNode> listed = new TreeMap<>();
         for (JsonNode node : walkOffsets("/rest/api/group", "group directory").value()) {
             String id = node.path("id").asString("");
             if (!id.isEmpty()) {
                 listed.put(id, node);
             }
         }
-        Set<String> ids = new java.util.TreeSet<>(groupIds);
+        Set<String> ids = new TreeSet<>(groupIds);
         ids.addAll(listed.keySet());
         Set<String> memberIds = new HashSet<>();
         for (String groupId : ids) {
@@ -1991,11 +1971,11 @@ public final class ConfluenceCrawler {
                     : ConfluenceMapper.toGroup(node);
             memberIds.addAll(emitGroup(group, read, source, changeCursor));
         }
-        Set<String> users = new java.util.TreeSet<>(accountIds);
+        Set<String> users = new TreeSet<>(accountIds);
         users.addAll(memberIds);
         users.remove("");
         for (String accountId : users) {
-            Map<String, String> query = new java.util.LinkedHashMap<>();
+            Map<String, String> query = new LinkedHashMap<>();
             query.put("accountId", accountId);
             query.put("expand", "operations");
             SecurityRead<JsonNode> read = getSecurity("/rest/api/user", query, "user");
@@ -2062,13 +2042,9 @@ public final class ConfluenceCrawler {
                 this::treeIncomplete)) {
             String type = child.path("type").asString("");
             String childId = child.path("id").asString("");
-            String childSegment = switch (type) {
-                case "whiteboard" -> "whiteboards";
-                case "database" -> "databases";
-                case "folder" -> "folders";
-                case "embed" -> "embeds";
-                default -> null; // pages are crawled from the space list
-            };
+            // Pages are crawled from the space list.
+            String childSegment = ContentKind.ofWire(type).filter(ContentKind::tree).map(ContentKind::segment)
+                    .orElse(null);
             if (childSegment == null || childId.isEmpty() || !seenTree.add(type + ":" + childId)) {
                 continue;
             }
@@ -2404,13 +2380,6 @@ public final class ConfluenceCrawler {
             return "";
         }
         return Instant.ofEpochSecond(timestamp.getSeconds(), timestamp.getNanos()).toString();
-    }
-
-    private static Timestamp timestamp(Instant instant) {
-        return Timestamp.newBuilder()
-                .setSeconds(instant.getEpochSecond())
-                .setNanos(instant.getNano())
-                .build();
     }
 
     private static void awaitTermination(ExecutorService executor) throws InterruptedException {

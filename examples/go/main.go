@@ -46,17 +46,28 @@ func main() {
 	}
 	fmt.Printf("connected; sample spaces: %v\n", probe.GetSpaceKeys())
 
-	spaces, err := client.ListSpaces(ctx, &pb.ListSpacesRequest{})
+	spaceStream, err := client.StreamSpaces(ctx, &pb.StreamSpacesRequest{})
 	if err != nil {
-		log.Fatalf("list spaces: %v", err)
+		log.Fatalf("stream spaces: %v", err)
 	}
-	for _, space := range spaces.GetSpaces() {
+	var spaces []*pb.Space
+	for {
+		resp, err := spaceStream.Recv()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			log.Fatalf("stream spaces: %v", err)
+		}
+		spaces = append(spaces, resp.GetSpace())
+	}
+	for _, space := range spaces {
 		fmt.Printf("space %q id=%s name=%q\n", space.GetKey(), space.GetId(), space.GetName())
 	}
-	if len(spaces.GetSpaces()) == 0 {
+	if len(spaces) == 0 {
 		return
 	}
-	space := spaces.GetSpaces()[0]
+	space := spaces[0]
 
 	// Stream every page of the first space; keep the first page id.
 	pages, err := client.ListPages(ctx, &pb.ListPagesRequest{SpaceId: space.GetId()})

@@ -51,7 +51,6 @@ import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -65,6 +64,16 @@ import java.util.function.Consumer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
+import io.grpc.BindableService;
+import io.grpc.Context;
+import io.grpc.MethodDescriptor;
+import io.grpc.ServerInterceptors;
+import io.grpc.ServerServiceDefinition;
+import io.grpc.protobuf.StatusProto;
+import java.nio.ByteBuffer;
+import java.util.Objects;
+
+import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 
 /**
  * The connector platform's {@code ConnectorService} for Confluence Cloud.
@@ -73,7 +82,7 @@ import tools.jackson.databind.node.ObjectNode;
  * {@link ConfluenceActions}.
  */
 public final class ConfluenceConnectorGrpcService
-        implements ConnectorServiceGrpc.AsyncService, io.grpc.BindableService, AutoCloseable {
+        implements ConnectorServiceGrpc.AsyncService, BindableService, AutoCloseable {
 
     private static final System.Logger LOG = System.getLogger(ConfluenceConnectorGrpcService.class.getName());
     private static final int DEFAULT_EVIDENCE = 5;
@@ -92,7 +101,7 @@ public final class ConfluenceConnectorGrpcService
 
     /** One site as a connection reads it, kept while its address and credentials stay the same. */
     private record Site(byte[] fingerprint, ConfluenceConnectorConfig config, ConfluenceClient client,
-            ConfluenceMapper mapper, ForgeEventQueue queue, io.grpc.ServerServiceDefinition vendor) {
+            ConfluenceMapper mapper, ForgeEventQueue queue, ServerServiceDefinition vendor) {
     }
 
     /**
@@ -121,7 +130,7 @@ public final class ConfluenceConnectorGrpcService
     ConfluenceConnectorGrpcService(ConfluenceLimits limits, InstantSource clock, RereadRetry retry) {
         this.limits = limits;
         this.clock = clock;
-        this.retry = java.util.Objects.requireNonNull(retry, "retry");
+        this.retry = Objects.requireNonNull(retry, "retry");
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
         String version = ConfluenceConnectorGrpcService.class.getPackage().getImplementationVersion();
         this.descriptor = ConfluenceKinds.descriptor(version == null ? "" : version);
@@ -134,8 +143,8 @@ public final class ConfluenceConnectorGrpcService
      * @return the bound service
      */
     @Override
-    public io.grpc.ServerServiceDefinition bindService() {
-        return io.grpc.ServerInterceptors.intercept(ConnectorServiceGrpc.bindService(this),
+    public ServerServiceDefinition bindService() {
+        return ServerInterceptors.intercept(ConnectorServiceGrpc.bindService(this),
                 new FlowControlInterceptor());
     }
 
@@ -248,7 +257,7 @@ public final class ConfluenceConnectorGrpcService
         return ConfluenceEntities.toEntity(connection.getConnectionId(), ConfluenceEntity.newBuilder()
                 .setEntityId(space.getId())
                 .setSpace(space)
-                .setIngestedAt(Timestamp.newBuilder().setSeconds(now.getEpochSecond()).setNanos(now.getNano()))
+                .setIngestedAt(ProtoTime.timestamp(now))
                 .build(), ChangeSink.Origin.NONE, false, partial);
     }
 
@@ -282,7 +291,7 @@ public final class ConfluenceConnectorGrpcService
             observer.onNext(frame(FetchFrame.newBuilder().setEntity(entity)));
             FetchCompleted.Builder completed = FetchCompleted.newBuilder();
             if (content) {
-                MessageDigest digest = sha256();
+                MessageDigest digest = Sha256.digest();
                 long sent = 0;
                 ConfluenceClient.StreamedBinary binary = site.client.openAttachmentStream(
                         entity.getContent().getReference());
@@ -324,9 +333,9 @@ public final class ConfluenceConnectorGrpcService
     @Override
     public void invokeAction(InvokeActionRequest request, StreamObserver<InvokeActionResponse> observer) {
         try {
-            io.grpc.MethodDescriptor<?, ?> method = ConfluenceActions.method(request.getCustomActionId());
+            MethodDescriptor<?, ?> method = ConfluenceActions.method(request.getCustomActionId());
             if (method == null) {
-                throw io.grpc.protobuf.StatusProto.toStatusRuntimeException(ConnectorErrors.status(Status.Code.UNIMPLEMENTED,
+                throw StatusProto.toStatusRuntimeException(ConnectorErrors.status(Status.Code.UNIMPLEMENTED,
                         ConnectorErrors.ACTION_UNSUPPORTED, request.getCustomActionId().isEmpty()
                                 ? "custom_action_id is required"
                                 : "the connector declares no custom action " + request.getCustomActionId()));
@@ -344,7 +353,7 @@ public final class ConfluenceConnectorGrpcService
             String key = request.getIdempotencyKey();
             List<InvokeActionResponse> frames = key.isEmpty() ? change(site, connectionId, method, asked, key)
                     : actionDedupe.run(connectionId, key, request.getCustomActionId() + " "
-                            + HexFormat.of().formatHex(sha256().digest(asked.toByteArray())),
+                            + HexFormat.of().formatHex(Sha256.digest().digest(asked.toByteArray())),
                             () -> change(site, connectionId, method, asked, key));
             frames.forEach(observer::onNext);
             observer.onCompleted();
@@ -503,19 +512,9 @@ public final class ConfluenceConnectorGrpcService
             throw Status.NOT_FOUND.withDescription("Confluence knows no content item " + contentId)
                     .asRuntimeException();
         }
-        return switch (ConfluenceMapper.contentType(wire)) {
-            case CONTENT_TYPE_PAGE -> "page";
-            case CONTENT_TYPE_BLOG_POST -> "blog_post";
-            case CONTENT_TYPE_ATTACHMENT -> "attachment";
-            case CONTENT_TYPE_FOOTER_COMMENT, CONTENT_TYPE_INLINE_COMMENT -> "comment";
-            case CONTENT_TYPE_WHITEBOARD -> "whiteboard";
-            case CONTENT_TYPE_DATABASE -> "database";
-            case CONTENT_TYPE_FOLDER -> "folder";
-            case CONTENT_TYPE_SMART_LINK -> "smart_link";
-            default -> throw Status.FAILED_PRECONDITION.withDescription("content item " + contentId + " is a "
-                    + wire + ", which this connector does not read by id, so the action could send no receipt"
-                    + " for it").asRuntimeException();
-        };
+        return ContentKind.ofWire(wire).map(ContentKind::kind).orElseThrow(() -> Status.FAILED_PRECONDITION
+                .withDescription("content item " + contentId + " is a " + wire + ", which this connector does not"
+                        + " read by id, so the action could send no receipt for it").asRuntimeException());
     }
 
     /** The id of the label of a name on a page or blog post; empty when the item has none. */
@@ -570,7 +569,7 @@ public final class ConfluenceConnectorGrpcService
         Map<String, String> params = query;
         ConfluenceClient.CursorGuard guard = new ConfluenceClient.CursorGuard(url);
         while (url != null && !done.getAsBoolean()) {
-            if (io.grpc.Context.current().isCancelled()) {
+            if (Context.current().isCancelled()) {
                 throw Status.CANCELLED.withDescription("the caller cancelled").asRuntimeException();
             }
             ConfluenceClient.ResultPage page = site.client.getPage(url, params);
@@ -694,22 +693,14 @@ public final class ConfluenceConnectorGrpcService
 
     private static byte[] fingerprint(ConfluenceConnectorConfig config, String queueUrl, String queueSecret,
             String appUrl, String appSecret) {
-        MessageDigest digest = sha256();
+        MessageDigest digest = Sha256.digest();
         for (String part : List.of(config.baseUrl(), config.email(), config.apiToken(), queueUrl, queueSecret,
                 appUrl, appSecret)) {
             byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
-            digest.update(java.nio.ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
+            digest.update(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
             digest.update(bytes);
         }
         return digest.digest();
-    }
-
-    private static MessageDigest sha256() {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     private static <T extends Message> T unpack(Any any, Class<T> type, String field) {
@@ -722,9 +713,5 @@ public final class ConfluenceConnectorGrpcService
         } catch (InvalidProtocolBufferException e) {
             throw invalid(field + " does not parse as " + type.getSimpleName());
         }
-    }
-
-    private static io.grpc.StatusRuntimeException invalid(String message) {
-        return Status.INVALID_ARGUMENT.withDescription(message).asRuntimeException();
     }
 }

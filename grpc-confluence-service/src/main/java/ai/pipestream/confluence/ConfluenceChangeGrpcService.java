@@ -32,6 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static ai.pipestream.confluence.ProtoTime.timestamp;
+
 /**
  * The continuous Confluence change feed: Sync passes on a timer, and between
  * them the companion Forge app's queued events, each resolved by re-reading
@@ -685,10 +687,5 @@ public final class ConfluenceChangeGrpcService
 
     private static Duration duration(com.google.protobuf.Duration value) {
         return Duration.ofSeconds(value.getSeconds(), value.getNanos());
-    }
-
-    private static Timestamp timestamp(Instant instant) {
-        return Timestamp.newBuilder().setSeconds(instant.getEpochSecond()).setNanos(instant.getNano())
-                .build();
     }
 }

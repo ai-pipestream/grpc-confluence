@@ -760,19 +760,17 @@ final class ConfluenceActions {
         if (content.getId().isBlank()) {
             return null;
         }
-        return switch (content.getType()) {
-            case CONTENT_TYPE_UNSPECIFIED, UNRECOGNIZED -> null;
-            case CONTENT_TYPE_PAGE -> new Owner("page", content.getId());
-            case CONTENT_TYPE_BLOG_POST -> new Owner("blogpost", content.getId());
-            case CONTENT_TYPE_WHITEBOARD -> new Owner("whiteboard", content.getId());
-            case CONTENT_TYPE_DATABASE -> new Owner("database", content.getId());
-            case CONTENT_TYPE_FOLDER -> new Owner("folder", content.getId());
-            default -> throw Status.FAILED_PRECONDITION.withDescription("the " + id(rpc)
-                    + " action names an item of kind " + content.getType().name()
-                            .substring("CONTENT_TYPE_".length()).toLowerCase(Locale.ROOT)
-                    + ": a pass of this connector reads the access control of pages, blog posts, whiteboards,"
-                    + " databases and folders only, so the action could send no receipt").asRuntimeException();
-        };
+        ContentKind kind = ContentKind.of(content.getType()).orElse(null);
+        if (kind == null) {
+            return null;
+        }
+        if (!kind.restrictable()) {
+            throw Status.FAILED_PRECONDITION.withDescription("the " + id(rpc) + " action names an item of kind "
+                    + kind.kind() + ": a pass of this connector reads the access control of pages, blog posts,"
+                    + " whiteboards, databases and folders only, so the action could send no receipt")
+                    .asRuntimeException();
+        }
+        return new Owner(kind.wire(), content.getId());
     }
 
     /** The kind of the item a property rpc names; empty for a request that names no type, which the rpc refuses. */

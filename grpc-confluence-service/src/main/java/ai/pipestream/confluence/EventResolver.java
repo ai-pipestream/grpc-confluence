@@ -15,9 +15,10 @@ import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.Page;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.UnresolvedReason;
-import com.google.protobuf.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
+
+import static ai.pipestream.confluence.ProtoTime.timestamp;
 
 /**
  * Turns one queued Confluence event into changes: re-reads the object the
@@ -239,10 +240,5 @@ final class EventResolver {
                 .setEntity(entity.setIngestedAt(timestamp(Instant.now())))
                 .setCursor(cursor).setSource(ChangeSource.CHANGE_SOURCE_WEBHOOK)
                 .setOccurredAt(timestamp(Instant.now())).build();
-    }
-
-    private static Timestamp timestamp(Instant instant) {
-        return Timestamp.newBuilder().setSeconds(instant.getEpochSecond()).setNanos(instant.getNano())
-                .build();
     }
 }
