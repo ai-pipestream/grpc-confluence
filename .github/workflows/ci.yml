@@ -1121,6 +1121,32 @@ jobs:
           up h2-streamed-no-length --data-binary @- -H 'Content-Length:'
           up h11-chunked --http1.1 --data-binary @- -H 'Transfer-Encoding: chunked'
           up h11-with-length --http1.1 --data-binary "@$RUNNER_TEMP/body.bin"
+          cat > "$RUNNER_TEMP/Probe.java" <<'JAVA'
+          import java.net.URI;
+          import java.net.http.*;
+          import java.nio.charset.StandardCharsets;
+          import java.util.Base64;
+          public class Probe {
+              public static void main(String[] a) throws Exception {
+                  String url = a[0], auth = "Basic " + Base64.getEncoder().encodeToString((System.getenv("SCOPED_EMAIL") + ":" + System.getenv("SCOPED_TOKEN")).getBytes(StandardCharsets.UTF_8));
+                  for (HttpClient.Version v : HttpClient.Version.values()) {
+                      for (boolean streamed : new boolean[] {false, true}) {
+                          String b = "----java-probe";
+                          byte[] body = ("--" + b + "\r\nContent-Disposition: form-data; name=\"minorEdit\"\r\n\r\nfalse\r\n--" + b
+                                  + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"java-" + v + "-" + streamed + ".txt\"\r\nContent-Type: text/plain\r\n\r\nprobe bytes\r\n--" + b + "--\r\n").getBytes(StandardCharsets.UTF_8);
+                          HttpRequest.BodyPublisher pub = streamed ? HttpRequest.BodyPublishers.ofInputStream(() -> new java.io.ByteArrayInputStream(body)) : HttpRequest.BodyPublishers.ofByteArray(body);
+                          HttpClient c = HttpClient.newBuilder().version(v).build();
+                          HttpRequest r = HttpRequest.newBuilder(URI.create(url)).header("authorization", auth).header("accept", "application/json")
+                                  .header("content-type", "multipart/form-data; boundary=" + b).header("X-Atlassian-Token", "no-check").POST(pub).build();
+                          HttpResponse<String> res = c.send(r, HttpResponse.BodyHandlers.ofString());
+                          String msg = res.body().contains("cannot access") ? " (caller cannot access Confluence)" : "";
+                          System.out.println("gateway: upload java " + v + (streamed ? " streamed" : " with length") + ": HTTP " + res.statusCode() + " over " + res.version() + msg);
+                      }
+                  }
+              }
+          }
+          JAVA
+          java "$RUNNER_TEMP/Probe.java" "$base/rest/api/content/$page/child/attachment" 2>&1 | grep -v "^Picked up" | head -8
           att=$(curl -sS "${auth[@]}" -H 'Accept: application/json' "$base/rest/api/content/$page/child/attachment" | jq -r '.results[0].id // empty')
           if [ -n "$att" ]; then
             link=$(curl -sS "${auth[@]}" -H 'Accept: application/json' "$base/api/v2/attachments/$att" | jq -r '._links.download // empty')
