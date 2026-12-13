@@ -14,8 +14,8 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-write-20261207T183232Z-f43190e9 tree b",
-        "parentId" : "43221089",
+        "title" : "pipestream-live-write-20261213T221851Z-066e1400 tree b",
+        "parentId" : "55148762",
         "body" : {
           "representation" : "storage",
           "value" : "<p>page tree</p>"
@@ -30,36 +30,36 @@
     },
     "body" : {
       "json" : {
-        "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "43221089",
+        "parentType" : "page",
+        "spaceId" : "7798786",
+        "parentId" : "55148762",
         "ownerId" : "account-1",
-        "createdAt" : "2026-12-07T18:33:42.673Z",
+        "createdAt" : "2026-12-13T22:20:06.772Z",
         "lastOwnerId" : null,
-        "position" : 716,
+        "position" : 1515,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T18:33:42.673Z",
+          "createdAt" : "2026-12-13T22:20:06.772Z",
           "ncsStepVersion" : "1"
         },
-        "id" : "43876669",
-        "spaceId" : "7798786",
-        "status" : "current",
+        "id" : "55410974",
         "body" : {
           "storage" : {
             "representation" : "storage",
             "value" : "<p>page tree</p>"
           }
         },
-        "title" : "pipestream-live-write-20261207T183232Z-f43190e9 tree b",
+        "status" : "current",
+        "title" : "pipestream-live-write-20261213T221851Z-066e1400 tree b",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43876669",
-          "webui" : "/spaces/CLAUDEGRPC/pages/43876669/pipestream-live-write-20261207T183232Z-f43190e9+tree+b",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43876669",
-          "tinyui" : "/x/PYGdAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/55410974",
+          "webui" : "/spaces/CLAUDEGRPC/pages/55410974/pipestream-live-write-20261213T221851Z-066e1400+tree+b",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/55410974",
+          "tinyui" : "/x/HoFNAw",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/inline-comments/42762548",
+    "path" : "/wiki/api/v2/inline-comments/55214294",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -21,33 +21,33 @@
     },
     "body" : {
       "json" : {
-        "id" : "42762548",
+        "id" : "55214294",
         "status" : "current",
-        "title" : "Re: pipestream-live-write-20261207T183232Z-f43190e9 retitled",
-        "pageId" : "43188312",
+        "title" : "Re: pipestream-live-write-20261213T221851Z-066e1400 retitled",
+        "pageId" : "55410947",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T18:32:57.462Z",
+          "createdAt" : "2026-12-13T22:19:17.099Z",
           "contributorIds" : [ ]
         },
         "resolutionStatus" : "open",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>inline pipestream-live-write-20261207T183232Z-f43190e9</p>"
+            "value" : "<p>inline pipestream-live-write-20261213T221851Z-066e1400</p>"
           }
         },
         "properties" : {
-          "inlineMarkerRef" : "173f93b3-0ac8-4918-af71-c29de5b108dd",
+          "inlineMarkerRef" : "2c799db8-ac3e-4f5c-9da5-217ebc22d6e1",
           "inlineOriginalSelection" : "inlinetarget",
-          "inline-original-selection" : "inlinetarget",
-          "inline-marker-ref" : "173f93b3-0ac8-4918-af71-c29de5b108dd"
+          "inline-marker-ref" : "2c799db8-ac3e-4f5c-9da5-217ebc22d6e1",
+          "inline-original-selection" : "inlinetarget"
         },
         "_links" : {
-          "webui" : "/spaces/CLAUDEGRPC/pages/43188312/pipestream-live-write-20261207T183232Z-f43190e9+retitled?focusedCommentId=42762548",
+          "webui" : "/spaces/CLAUDEGRPC/pages/55410947/pipestream-live-write-20261213T221851Z-066e1400+retitled?focusedCommentId=55214294",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }
