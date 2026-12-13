@@ -656,7 +656,7 @@ public final class ConfluenceConnectorGrpcService
 
     private Site newSite(byte[] fingerprint, ConfluenceConnectorConfig config, String queueUrl, String queueSecret,
             ConfluenceClient.ForgeApp app) {
-        ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(), limits,
+        ConfluenceClient client = new ConfluenceClient(config.apiBaseUrl(), config.email(), config.apiToken(), limits,
                 http);
         // The connection names the site's app; the one of the process environment may be another site's.
         client.forgeAppOnly(app);

@@ -4650,7 +4650,7 @@ public final class ConfluenceGrpcService
 
     /** A client with its own request budget on the shared HTTP client. */
     private ConfluenceClient newClient(ConfluenceConnectorConfig resolved) {
-        return new ConfluenceClient(resolved.baseUrl(), resolved.email(), resolved.apiToken(),
+        return new ConfluenceClient(resolved.apiBaseUrl(), resolved.email(), resolved.apiToken(),
                 limits, catalogHttp());
     }
 

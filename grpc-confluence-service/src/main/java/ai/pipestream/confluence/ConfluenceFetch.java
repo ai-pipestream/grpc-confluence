@@ -67,7 +67,8 @@ final class ConfluenceFetch {
         }
         String bodyFormat = ConfluenceExtract.bodyFormat(options.getBodyFormat(), config.bodyFormat());
         ConfluenceConnectorConfig scope = new ConfluenceConnectorConfig(config.baseUrl(), config.email(),
-                config.apiToken(), config.spaces(), config.pageSize(), bodyFormat, config.maxAttachmentBytes());
+                config.apiToken(), config.spaces(), config.pageSize(), bodyFormat, config.maxAttachmentBytes(),
+                config.apiBaseUrl());
         Capture capture = new Capture(ref);
         ConfluenceCrawler crawler = new ConfluenceCrawler(scope, client, capture, clock);
         if (!request.getIncludeSecurity()) {

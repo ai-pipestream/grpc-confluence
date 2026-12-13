@@ -354,7 +354,7 @@ final class ConfluenceWatch implements StreamObserver<WatchChangesRequest> {
             this.otherFormat = !bodyFormat.equals(site.config().bodyFormat());
             this.config = new ConfluenceConnectorConfig(site.config().baseUrl(), site.config().email(),
                     site.config().apiToken(), site.config().spaces(), site.config().pageSize(), bodyFormat,
-                    site.config().maxAttachmentBytes());
+                    site.config().maxAttachmentBytes(), site.config().apiBaseUrl());
             this.covered = covered;
         }
 

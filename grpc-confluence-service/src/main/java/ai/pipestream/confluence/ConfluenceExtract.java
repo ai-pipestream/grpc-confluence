@@ -122,7 +122,7 @@ final class ConfluenceExtract {
             boolean everySpace = !narrowed && !config.hasSpaceAllowlist() && groups.size() == 1;
             ConfluenceConnectorConfig scope = new ConfluenceConnectorConfig(config.baseUrl(), config.email(),
                     config.apiToken(), everySpace ? List.of() : group.getValue().stream().map(Space::getKey).toList(),
-                    config.pageSize(), bodyFormat, config.maxAttachmentBytes());
+                    config.pageSize(), bodyFormat, config.maxAttachmentBytes(), config.apiBaseUrl());
             ConfluenceCrawler crawler = new ConfluenceCrawler(scope, client, sink, clock, crawlWorkers);
             if (!request.getIncludeSecurity()) {
                 crawler.withoutSecurity();
