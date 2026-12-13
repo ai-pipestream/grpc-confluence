@@ -1122,10 +1122,10 @@ public final class ConfluenceMapper {
     public List<ResolvedContentType> toResolvedContentTypes(JsonNode node) {
         List<ResolvedContentType> out = new ArrayList<>();
         for (Map.Entry<String, JsonNode> entry : node.path("results").properties()) {
-            if (!entry.getValue().isString()) {
+            String wire = entry.getValue().asString("");
+            if (wire.isEmpty()) {
                 continue;
             }
-            String wire = entry.getValue().asString();
             ContentType type = contentType(wire);
             ResolvedContentType.Builder b = ResolvedContentType.newBuilder()
                     .setId(entry.getKey())
@@ -1147,18 +1147,7 @@ public final class ConfluenceMapper {
      * @return the matching kind, {@code UNSPECIFIED} for custom content types
      */
     public static ContentType contentType(String wire) {
-        return switch (wire == null ? "" : wire) {
-            case "page" -> ContentType.CONTENT_TYPE_PAGE;
-            case "blogpost" -> ContentType.CONTENT_TYPE_BLOG_POST;
-            case "attachment" -> ContentType.CONTENT_TYPE_ATTACHMENT;
-            case "footer-comment" -> ContentType.CONTENT_TYPE_FOOTER_COMMENT;
-            case "inline-comment" -> ContentType.CONTENT_TYPE_INLINE_COMMENT;
-            case "whiteboard" -> ContentType.CONTENT_TYPE_WHITEBOARD;
-            case "database" -> ContentType.CONTENT_TYPE_DATABASE;
-            case "folder" -> ContentType.CONTENT_TYPE_FOLDER;
-            case "embed" -> ContentType.CONTENT_TYPE_SMART_LINK;
-            default -> ContentType.CONTENT_TYPE_UNSPECIFIED;
-        };
+        return ContentKind.ofWire(wire).map(ContentKind::type).orElse(ContentType.CONTENT_TYPE_UNSPECIFIED);
     }
 
     // ======================================================================

@@ -84,17 +84,10 @@ class ConfluenceLiveAppPropertyIT {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
-    private static String credential(String canonical, String alias) {
-        String value = env(canonical);
-        return value != null ? value : env(alias);
-    }
-
     @Test
     void everyAppPropertyRpcThroughTheForgeApp() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
                 "no live Confluence credentials in the environment; skipping");
         String triggerUrl = env(ConfluenceClient.ForgeApp.ENV_URL);
@@ -182,10 +175,8 @@ class ConfluenceLiveAppPropertyIT {
      */
     @Test
     void theAppPropertyActionsThroughTheForgeAppOfTheConnection() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
                 "no live Confluence credentials in the environment; skipping");
         String triggerUrl = env(ConfluenceClient.ForgeApp.ENV_URL);

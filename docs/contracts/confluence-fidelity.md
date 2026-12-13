@@ -1593,7 +1593,7 @@ which are app-defined objects by definition (the spec types `value` as
 | 89 | GET | `/pages/{page-id}/versions/{version-number}` | `getPageVersionDetails` | GetVersion (PAGE) - new | covered |
 | 90 | GET | `/custom-content/{custom-content-id}/versions` | `getCustomContentVersions` | ListVersions (CUSTOM_CONTENT) | covered |
 | 91 | GET | `/custom-content/{custom-content-id}/versions/{version-number}` | `getCustomContentVersionDetails` | GetVersion (CUSTOM_CONTENT) - new | covered |
-| 92 | GET | `/spaces` | `getSpaces` | StreamSpaces (deprecated unary ListSpaces) | covered |
+| 92 | GET | `/spaces` | `getSpaces` | StreamSpaces | covered |
 | 93 | GET | `/spaces/{id}` | `getSpaceById` | GetSpace | covered |
 | 94 | GET | `/spaces/{id}/blogposts` | `getBlogPostsInSpace` | ListBlogPosts (space_id) | covered |
 | 95 | GET | `/spaces/{id}/labels` | `getSpaceLabels` | ListLabels (space_id) | covered |

@@ -266,7 +266,7 @@ final class ForgeEventQueue {
     private static Timestamp timestamp(String text) {
         Instant at = instant(text);
         return at == null ? null
-                : Timestamp.newBuilder().setSeconds(at.getEpochSecond()).setNanos(at.getNano()).build();
+                : ProtoTime.timestamp(at);
     }
 
     private static Instant instant(String text) {

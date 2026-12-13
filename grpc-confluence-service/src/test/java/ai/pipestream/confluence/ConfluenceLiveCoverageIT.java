@@ -55,8 +55,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * ({@code build/live-coverage.md}, also printed to stdout).
  *
  * <p>Gated on the same credentials as {@link ConfluenceLiveSmokeIT}
- * ({@code CONFLUENCE_EMAIL} + {@code CONFLUENCE_API_TOKEN}, or the
- * {@code CONFLUENCE_USER} / {@code CONFLUENCE_TOKEN} aliases; base URL from
+ * ({@code CONFLUENCE_EMAIL} + {@code CONFLUENCE_API_TOKEN}; base URL from
  * {@code CONFLUENCE_BASE_URL}), optionally {@code CONFLUENCE_SPACES} to pick
  * the candidate spaces. Excluded from the default {@code test} task; run with
  * {@code ./gradlew :grpc-confluence-service:liveCoverageTest}.</p>
@@ -106,7 +105,6 @@ class ConfluenceLiveCoverageIT {
 
     /** The v2 route each rpc is served by (the main one, for the report). */
     private static final Map<String, String> ROUTES = Map.ofEntries(
-            Map.entry("ListSpaces", "GET /spaces"),
             Map.entry("StreamSpaces", "GET /spaces"),
             Map.entry("GetSpace", "GET /spaces/{id}"),
             Map.entry("GetPage", "GET /pages/{id}"),
@@ -242,20 +240,10 @@ class ConfluenceLiveCoverageIT {
     private String email;
     private String token;
 
-    private static String credential(String canonical, String alias) {
-        String value = System.getenv(canonical);
-        if (value == null || value.isBlank()) {
-            value = System.getenv(alias);
-        }
-        return value == null || value.isBlank() ? null : value;
-    }
-
     @Test
     void everyRpcAgainstTheLiveWorkspace() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
                 "no live Confluence credentials in the environment; skipping");
         String baseUrl = System.getenv(ConfluenceConnectorConfig.ENV_BASE_URL);
@@ -350,8 +338,7 @@ class ConfluenceLiveCoverageIT {
     // THE RUN
     // ======================================================================
 
-    // Exercises every rpc, the deprecated ListSpaces included.
-    @SuppressWarnings("deprecation")
+    // Exercises every rpc.
     private void exercise(List<String> spaceKeys) {
         // ------------------------------------------------------- spaces --
         int candidates = spaceKeys.isEmpty() ? SPACE_CANDIDATES : spaceKeys.size();
@@ -359,9 +346,6 @@ class ConfluenceLiveCoverageIT {
                 s -> s.streamSpaces(StreamSpacesRequest.newBuilder().addAllKeys(spaceKeys)
                         .setLimit(candidates).build()),
                 list -> "keys " + join(list, r -> r.getSpace().getKey()));
-        unary("ListSpaces", "ListSpaces (deprecated)",
-                s -> s.listSpaces(ListSpacesRequest.newBuilder().addAllKeys(spaceKeys).setLimit(1).build()),
-                r -> r.getSpacesCount() + " space(s)");
         if (spaceRows == null || spaceRows.isEmpty()) {
             skipAll("no space visible to the credentials");
             return;

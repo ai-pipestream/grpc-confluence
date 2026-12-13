@@ -42,6 +42,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 
+import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
+
 /**
  * One WatchChanges call of the connector platform: a pass at start and each
  * poll interval, and between passes the events of the connection's Forge
@@ -543,9 +545,5 @@ final class ConfluenceWatch implements StreamObserver<WatchChangesRequest> {
 
     private static Duration duration(com.google.protobuf.Duration value) {
         return Duration.ofSeconds(value.getSeconds(), value.getNanos());
-    }
-
-    private static io.grpc.StatusRuntimeException invalid(String message) {
-        return Status.INVALID_ARGUMENT.withDescription(message).asRuntimeException();
     }
 }

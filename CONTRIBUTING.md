@@ -27,8 +27,9 @@ https://buf.build or use the version CI pins (`1.76.0`).
   Connect's `SourceConnector` ServiceLoader entries. A sink that talks to
   `SyncTableService` lives in the caller and depends on `grpc-sync-api`
   only.
-- **Wire compatibility.** Proto packages and Java packages do not change.
-  `buf breaking` with `WIRE_JSON` against `main` should stay clean.
+- **No backward compatibility.** Nothing has been released. Change or
+  remove fields, rpcs and settings outright: no deprecated fields,
+  reserved numbers, aliases, fallbacks or legacy modes.
 - **Secrets stay out of git, logs, and PR text.** Live smokes read env /
   GitHub Actions secrets; they never print tokens.
 - **Buf COMMENTS is strict.** Every service, rpc, message, field, oneof,
@@ -40,7 +41,7 @@ https://buf.build or use the version CI pins (`1.76.0`).
   design; the servers run them on virtual threads. Do not introduce a
   platform-thread pool for I/O.
 - **Live tests are read-only.** No full `Sync` crawl in CI. The smoke is
-  `ListSpaces` / homepage / attachments. The one exception is
+  `StreamSpaces` / homepage / attachments. The one exception is
   `liveWriteTest`, which only runs with `CONFLUENCE_LIVE_WRITE=1` and keeps
   its writes under a parent page it creates and purges.
 

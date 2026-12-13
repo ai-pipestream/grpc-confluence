@@ -17,6 +17,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
+
 /**
  * One Fetch of the connector platform: reads one entity through the
  * crawler, the way a pass reads it, so that its envelope is the one Extract
@@ -134,10 +136,6 @@ final class ConfluenceFetch {
         Kept kept = new Kept(connectionId, Set.of(KindRole.KIND_ROLE_PRINCIPAL, KindRole.KIND_ROLE_MEMBERSHIP));
         new ConfluenceCrawler(config, client, kept, clock).readOne("group", groupId);
         return new LinkedHashMap<>(kept.read);
-    }
-
-    private static io.grpc.StatusRuntimeException invalid(String message) {
-        return Status.INVALID_ARGUMENT.withDescription(message).asRuntimeException();
     }
 
     /** Keeps every record of the given roles as the entity a pass sends for it. */

@@ -19,8 +19,6 @@ import ai.pipestream.confluence.v1.ListBlogPostsRequest;
 import ai.pipestream.confluence.v1.ListBlogPostsResponse;
 import ai.pipestream.confluence.v1.ListPagesRequest;
 import ai.pipestream.confluence.v1.ListPagesResponse;
-import ai.pipestream.confluence.v1.ListSpacesRequest;
-import ai.pipestream.confluence.v1.ListSpacesResponse;
 import ai.pipestream.confluence.v1.SortField;
 import ai.pipestream.confluence.v1.SortOrder;
 import ai.pipestream.confluence.v1.SpaceStatus;
@@ -117,10 +115,8 @@ class ConfluenceGrpcServiceTest {
     // READ RPCS
     // ======================================================================
 
-    // Covers the deprecated ListSpaces rpc, which the service still serves.
-    @SuppressWarnings("deprecation")
     @Test
-    void listSpacesReturnsAllOrFilteredByKeys() {
+    void streamSpacesReturnsAllOrFilteredByKeys() {
         fake.stub("/wiki/api/v2/spaces",
                 ConfluenceFixtures.spaceListJson(null,
                         ConfluenceFixtures.spaceJson("100", "ENG", "Engineering"),
@@ -131,15 +127,13 @@ class ConfluenceGrpcServiceTest {
                 ConfluenceFixtures.spaceListJson(null,
                         ConfluenceFixtures.spaceJson("100", "ENG", "Engineering")));
 
-        ListSpacesResponse all = stub.listSpaces(ListSpacesRequest.getDefaultInstance());
-        assertThat(all.getSpacesList()).extracting(s -> s.getKey())
-                .containsExactlyInAnyOrder("ENG", "DOCS");
-        all.getSpacesList().forEach(space -> assertThat(VALIDATOR.validate(space).violations())
+        List<Space> all = streamedSpaces(StreamSpacesRequest.getDefaultInstance());
+        assertThat(all).extracting(Space::getKey).containsExactlyInAnyOrder("ENG", "DOCS");
+        all.forEach(space -> assertThat(VALIDATOR.validate(space).violations())
                 .as("space %s validates", space.getKey()).isEmpty());
 
-        ListSpacesResponse filtered = stub.listSpaces(ListSpacesRequest.newBuilder()
-                .addKeys("ENG").build());
-        assertThat(filtered.getSpacesList()).extracting(s -> s.getKey()).containsExactly("ENG");
+        List<Space> filtered = streamedSpaces(StreamSpacesRequest.newBuilder().addKeys("ENG").build());
+        assertThat(filtered).extracting(Space::getKey).containsExactly("ENG");
         assertThat(fake.requestsTo("/wiki/api/v2/spaces").getLast().query()).contains("keys=ENG");
     }
 
@@ -356,14 +350,12 @@ class ConfluenceGrpcServiceTest {
         assertThat(fake.requests()).isEmpty();
     }
 
-    // Covers the deprecated ListSpaces rpc, which the service still serves.
-    @SuppressWarnings("deprecation")
     @Test
-    void listSpacesForwardsEveryFilter() {
+    void streamSpacesForwardsEveryFilter() {
         fake.stub("/wiki/api/v2/spaces", ConfluenceFixtures.spaceListJson(null,
                 ConfluenceFixtures.spaceJson("100", "ENG", "Engineering")));
 
-        stub.listSpaces(ListSpacesRequest.newBuilder()
+        streamedSpaces(StreamSpacesRequest.newBuilder()
                 .addKeys("ENG").addKeys("DOCS").addIds("100").addLabels("team")
                 .setType(SpaceType.SPACE_TYPE_GLOBAL).setStatus(SpaceStatus.SPACE_STATUS_ARCHIVED)
                 .setFavoritedBy("acc-1").setNotFavoritedBy("acc-2")
@@ -382,12 +374,16 @@ class ConfluenceGrpcServiceTest {
                 .containsExactlyInAnyOrderEntriesOf(expected);
     }
 
-    // Covers the deprecated ListSpaces rpc, which the service still serves.
-    @SuppressWarnings("deprecation")
     @Test
-    void listSpacesRejectsASortTheRouteDoesNotOffer() {
-        assertInvalid(() -> stub.listSpaces(ListSpacesRequest.newBuilder()
+    void streamSpacesRejectsASortTheRouteDoesNotOffer() {
+        assertInvalid(() -> streamedSpaces(StreamSpacesRequest.newBuilder()
                 .setSort(SortOrder.newBuilder().setField(SortField.SORT_FIELD_TITLE)).build()));
+    }
+
+    private List<Space> streamedSpaces(StreamSpacesRequest request) {
+        List<Space> spaces = new ArrayList<>();
+        stub.streamSpaces(request).forEachRemaining(response -> spaces.add(response.getSpace()));
+        return spaces;
     }
 
     @Test

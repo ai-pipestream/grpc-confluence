@@ -4,16 +4,17 @@ import ai.pipestream.confluence.v1.GetPageRequest;
 import ai.pipestream.confluence.v1.GetPageResponse;
 import ai.pipestream.confluence.v1.ListPagesRequest;
 import ai.pipestream.confluence.v1.ListPagesResponse;
-import ai.pipestream.confluence.v1.ListSpacesRequest;
 import ai.pipestream.confluence.v1.Page;
 import ai.pipestream.confluence.v1.ProbeConnectionRequest;
 import ai.pipestream.confluence.v1.ProbeConnectionResponse;
 import ai.pipestream.confluence.v1.Space;
+import ai.pipestream.confluence.v1.StreamSpacesRequest;
 import ai.pipestream.confluence.v1.SyncRequest;
 import ai.pipestream.confluence.v1.SyncResponse;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -46,8 +47,9 @@ public final class ConfluenceExample {
             }
             System.out.println("connected; sample spaces: " + probe.getSpaceKeysList());
 
-            List<Space> spaces = stub.listSpaces(ListSpacesRequest.getDefaultInstance())
-                    .getSpacesList();
+            List<Space> spaces = new ArrayList<>();
+            stub.streamSpaces(StreamSpacesRequest.getDefaultInstance())
+                    .forEachRemaining(response -> spaces.add(response.getSpace()));
             for (Space space : spaces) {
                 System.out.printf("space %s id=%s name=%s%n",
                         space.getKey(), space.getId(), space.getName());

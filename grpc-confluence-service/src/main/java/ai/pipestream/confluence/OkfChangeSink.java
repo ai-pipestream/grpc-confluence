@@ -153,7 +153,7 @@ public final class OkfChangeSink implements ChangeSink {
                         "grpc-confluence/okf-producer",
                         captured).write(dest);
                 LOG.log(System.Logger.Level.INFO,
-                        "confluence-proxy OKF wrote {0} concepts dir={1} zip={2} warc={3}"
+                        "grpc-confluence OKF wrote {0} concepts dir={1} zip={2} warc={3}"
                                 + " fullSweep={4}",
                         captured.size(), dest.directory(), dest.zip(), dest.warc(), fullSweep);
             } catch (IOException e) {

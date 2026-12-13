@@ -401,22 +401,14 @@ final class ConfluenceTreeAction {
 
     /** The platform's kind of a type of the content tree; empty for a type the connector has no kind for. */
     private static String kind(String type) {
-        return switch (type) {
-            case "page", "whiteboard", "database", "folder" -> type;
-            case "embed" -> "smart_link";
-            default -> "";
-        };
+        return ContentKind.ofWire(type).filter(kind -> kind == ContentKind.PAGE || kind.tree())
+                .map(ContentKind::kind).orElse("");
     }
 
     /** The v2 route segment of a kind of the content tree. */
     private static String segment(String kind) {
-        return switch (kind) {
-            case "page" -> "pages";
-            case "whiteboard" -> "whiteboards";
-            case "database" -> "databases";
-            case "folder" -> "folders";
-            case "smart_link" -> "embeds";
-            default -> throw new IllegalArgumentException("not a kind of the content tree: " + kind);
-        };
+        return ContentKind.ofKind(kind).filter(content -> content == ContentKind.PAGE || content.tree())
+                .map(ContentKind::segment)
+                .orElseThrow(() -> new IllegalArgumentException("not a kind of the content tree: " + kind));
     }
 }
