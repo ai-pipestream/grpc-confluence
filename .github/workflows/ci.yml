@@ -1090,6 +1090,26 @@ jobs:
           [ "$SCOPED_EMAIL" = "$(printf '%s' "$SCOPED_EMAIL" | tr -d '[:space:]')" ] || echo "the scoped account email secret contains whitespace"
           [ "$SCOPED_TOKEN" = "$(printf '%s' "$SCOPED_TOKEN" | tr -d '[:space:]')" ] || echo "the scoped token secret contains whitespace"
           case "$SCOPED_TOKEN" in ATATT*) echo "the token has the API token prefix, length ${#SCOPED_TOKEN}" ;; *) echo "the token does not have the API token prefix" ;; esac
+      - name: Remove the attachment probe pages (temporary, CLAUDEGRPC only)
+        if: inputs.live_non_admin_token
+        env:
+          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
+          ADMIN_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
+          ADMIN_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+        shell: bash
+        run: |
+          set +e +o pipefail
+          site="${CONFLUENCE_BASE_URL:-https://pipestreamai.atlassian.net/wiki}"; site="${site%/}"
+          auth=(-u "$ADMIN_EMAIL:$ADMIN_TOKEN" -H 'Accept: application/json')
+          space=$(curl -sS "${auth[@]}" "$site/api/v2/spaces?keys=CLAUDEGRPC" | jq -r '.results[0].id // empty')
+          for status in current trashed; do
+            for id in $(curl -sS "${auth[@]}" "$site/api/v2/spaces/$space/pages?status=$status&limit=250" | jq -r '.results[] | select(.title | startswith("pipestream-probe-upload-")) | .id'); do
+              [ "$status" = current ] && curl -sS -o /dev/null "${auth[@]}" -X DELETE "$site/api/v2/pages/$id"
+              echo "probe page ($status): purge HTTP $(curl -sS -o /dev/null -w '%{http_code}' "${auth[@]}" -X DELETE "$site/api/v2/pages/$id?purge=true")"
+            done
+          done
+          left=$(curl -sS "${auth[@]}" "$site/api/v2/spaces/$space/pages?status=current,trashed&limit=250" | jq '[.results[] | select(.title | startswith("pipestream-probe-upload-"))] | length')
+          echo "probe pages left: $left"
       - name: Report the account's rights (read-only)
         if: ${{ !inputs.live_non_admin_token }}
         env:
