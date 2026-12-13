@@ -562,7 +562,10 @@ class ConfluenceConnectorServiceTest {
                 context(settings().setPageSize(-1).build(), "token-123"),
                 context(settings().setMaxAttachmentBytes(-1).build(), "token-123"),
                 context(settings().setBodyFormat(BodyFormat.BODY_FORMAT_RENDERED_XHTML).build(), "token-123"),
-                context(settings().setBaseUrl("not a url").build(), "token-123"));
+                context(settings().setBaseUrl("not a url").build(), "token-123"),
+                context(settings().setApiBaseUrl("not a url").build(), "token-123"),
+                context(settings().setApiBaseUrl("ftp://api.example.invalid/wiki").build(), "token-123"),
+                context(settings().setApiBaseUrl("/ex/confluence/cloud/wiki").build(), "token-123"));
 
         for (ConnectionContext context : refused) {
             assertThat(code(() -> connector.probe(ProbeRequest.newBuilder().setConnection(context).build())))
@@ -574,6 +577,55 @@ class ConfluenceConnectorServiceTest {
                 .setConnection(context(settings().build(), "token-123")).setLimit(-1).build())))
                 .isEqualTo(Status.Code.INVALID_ARGUMENT);
         assertThat(fake.requests()).isEmpty();
+    }
+
+    @Test
+    void aConnectionWithAnApiBaseUrlSendsItsCallsThereAndKeepsItsLinksOnTheSite() {
+        String gateway = "/ex/confluence/11111111-2222-3333-4444-555555555555";
+        String site = "https://example.invalid/wiki";
+        fake.stub(gateway + CURRENT_USER, """
+                {"type": "known", "accountId": "acc-bot", "accountType": "atlassian", "displayName": "Bot"}
+                """);
+        fake.stub(gateway + SPACES, ConfluenceFixtures.spaceListJson(null,
+                ConfluenceFixtures.spaceJson("100", "ENG", "Engineering")));
+        Connection connection = connect(settings().setBaseUrl(site)
+                .setApiBaseUrl(fake.baseUrl().replace("/wiki", gateway + "/wiki/")).build(), "token-123");
+        ConnectionContext context = catalog.context(connection.getConnectionId());
+
+        ProbeResponse probe = connector.probe(ProbeRequest.newBuilder().setConnection(context).build());
+        List<Entity> entities = discover(DiscoverRequest.newBuilder().setConnection(context).build());
+
+        assertThat(probe.getErrorMessage()).isEmpty();
+        assertThat(probe.getOk()).isTrue();
+        assertThat(probe.getIdentity()).isEqualTo("acc-bot");
+        assertThat(entities).extracting(Entity::getSourceUri).containsExactly(site + "/spaces/ENG");
+        assertThat(fake.requests()).isNotEmpty().allSatisfy(request ->
+                assertThat(request.path()).startsWith(gateway + "/wiki/"));
+        assertThat(fake.lastTo(gateway + CURRENT_USER).authorization())
+                .isEqualTo(basic("bot@pipestream.ai", "token-123"));
+    }
+
+    @Test
+    void aChangedApiBaseUrlIsTheOneTheNextCallOfTheConnectionSends() {
+        String first = "/ex/confluence/first";
+        String second = "/ex/confluence/second";
+        for (String gateway : List.of(first, second)) {
+            fake.stub(gateway + CURRENT_USER, """
+                    {"type": "known", "accountId": "acc-bot", "accountType": "atlassian", "displayName": "Bot"}
+                    """);
+            fake.stub(gateway + SPACES, ConfluenceFixtures.spaceListJson(null));
+        }
+
+        for (String gateway : List.of(first, second)) {
+            ConnectionContext context = ConnectionContext.newBuilder(context(settings()
+                    .setApiBaseUrl(fake.baseUrl().replace("/wiki", gateway + "/wiki")).build(), "token-123"))
+                    .setConnectionId("one-connection").build();
+            assertThat(connector.probe(ProbeRequest.newBuilder().setConnection(context).build()).getOk())
+                    .as(gateway).isTrue();
+        }
+
+        assertThat(fake.requestsTo(first + CURRENT_USER)).hasSize(1);
+        assertThat(fake.requestsTo(second + CURRENT_USER)).hasSize(1);
     }
 
     @Test

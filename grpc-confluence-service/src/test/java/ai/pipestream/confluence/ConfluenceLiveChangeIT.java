@@ -32,6 +32,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -58,6 +59,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ConfluenceLiveChangeIT {
+
+    /** Where the connections of the run send their REST calls; empty = the site. */
+    private static final String API_BASE_URL =
+            Objects.requireNonNullElse(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL), "");
 
     /** Where the recording lives, relative to the module directory. */
     static final String DEFAULT_RECORDINGS = "src/test/resources/recordings/confluence-changes";
@@ -235,6 +240,7 @@ class ConfluenceLiveChangeIT {
         try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS,
                 retry); PlatformStack platform = PlatformStack.start(service)) {
             String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setApiBaseUrl(API_BASE_URL)
                     .setEmail(email).addSpaceKeys(spaceKey).setForgeQueueUrl(queueUrl).build(),
                     ConnectorSecrets.newBuilder().setApiToken(token).setForgeQueueSecret(queueSecret).build())
                     .getConnectionId();

@@ -416,6 +416,12 @@ contract of the connector platform in
 (`grpc-integration-api`). It needs no setting of its own: every call carries
 a `ConnectionContext` with the site's `ConnectorSettings` and
 `ConnectorSecrets` (`connector.proto`), which the platform's catalog keeps.
+`ConnectorSettings.api_base_url` is where a connection's REST calls go when
+it is not `base_url`, as `CONFLUENCE_API_BASE_URL` is for the process: a
+scoped API token is served only at
+`https://api.atlassian.com/ex/confluence/<cloudId>/wiki`. The links of an
+entity (`web_url`, `download_url`) stay on `base_url`. A value that is not
+an http or https URL is `INVALID_ARGUMENT`.
 
 | Call | State |
 |---|---|

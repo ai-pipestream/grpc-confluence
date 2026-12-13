@@ -51,6 +51,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -91,6 +92,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * and a Smart Link. It records nothing and deletes what it made.</p>
  */
 class ConfluenceLiveWriteIT {
+
+    /** Where the connections of the run send their REST calls; empty = the site. */
+    private static final String API_BASE_URL =
+            Objects.requireNonNullElse(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL), "");
 
     private static final String DEFAULT_BASE_URL = "https://pipestreamai.atlassian.net/wiki";
     private static final String DEFAULT_SPACE_KEY = "CLAUDEGRPC";
@@ -296,6 +301,7 @@ class ConfluenceLiveWriteIT {
             });
 
             String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setApiBaseUrl(API_BASE_URL)
                     .setEmail(email).addSpaceKeys(spaceKey).build(), token).getConnectionId();
             PassRecorder recorder = new PassRecorder(platform.ledgerWrite());
             ExtractRequest request = ExtractRequest.newBuilder()
@@ -377,6 +383,7 @@ class ConfluenceLiveWriteIT {
         try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
                 PlatformStack platform = PlatformStack.start(service)) {
             String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setApiBaseUrl(API_BASE_URL)
                     .setEmail(email).addSpaceKeys(spaceKey).build(), token).getConnectionId();
             EntityRef space = null;
             Iterator<DiscoverResponse> discovered = platform.connector().withDeadlineAfter(2, TimeUnit.MINUTES)
@@ -444,6 +451,7 @@ class ConfluenceLiveWriteIT {
         try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
                 PlatformStack platform = PlatformStack.start(service)) {
             String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setApiBaseUrl(API_BASE_URL)
                     .setEmail(email).addSpaceKeys(spaceKey).build(), token).getConnectionId();
             EntityRef space = null;
             Iterator<DiscoverResponse> discovered = platform.connector().withDeadlineAfter(2, TimeUnit.MINUTES)

@@ -597,6 +597,10 @@ public final class ConfluenceConnectorGrpcService
         if (!isHttpUrl(settings.getBaseUrl())) {
             throw invalid("connection.settings base_url must be an http or https URL");
         }
+        String apiBaseUrl = settings.getApiBaseUrl().strip();
+        if (!apiBaseUrl.isEmpty() && !isHttpUrl(apiBaseUrl)) {
+            throw invalid("connection.settings api_base_url must be an http or https URL");
+        }
         if (secrets.getApiToken().isBlank()) {
             throw invalid("connection.secrets needs api_token");
         }
@@ -605,6 +609,7 @@ public final class ConfluenceConnectorGrpcService
         }
         ConfluenceConnectorConfig.Builder config = ConfluenceConnectorConfig.builder()
                 .baseUrl(settings.getBaseUrl())
+                .apiBaseUrl(apiBaseUrl)
                 .email(settings.getEmail())
                 .apiToken(secrets.getApiToken())
                 .spaces(settings.getSpaceKeysList())
@@ -695,8 +700,8 @@ public final class ConfluenceConnectorGrpcService
     private static byte[] fingerprint(ConfluenceConnectorConfig config, String queueUrl, String queueSecret,
             String appUrl, String appSecret) {
         MessageDigest digest = sha256();
-        for (String part : List.of(config.baseUrl(), config.email(), config.apiToken(), queueUrl, queueSecret,
-                appUrl, appSecret)) {
+        for (String part : List.of(config.baseUrl(), config.apiBaseUrl(), config.email(), config.apiToken(),
+                queueUrl, queueSecret, appUrl, appSecret)) {
             byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
             digest.update(java.nio.ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
             digest.update(bytes);

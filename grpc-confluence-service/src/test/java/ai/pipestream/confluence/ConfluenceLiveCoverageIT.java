@@ -38,6 +38,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
@@ -70,6 +71,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * not failed. Credential values never reach the report or stdout.</p>
  */
 class ConfluenceLiveCoverageIT {
+
+    /** Where the connections of the run send their REST calls; empty = the site. */
+    private static final String API_BASE_URL =
+            Objects.requireNonNullElse(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL), "");
 
     private static final String DEFAULT_BASE_URL = "https://pipestreamai.atlassian.net/wiki";
     private static final ConfluenceValidator VALIDATOR = ConfluenceValidator.create();
@@ -1178,6 +1183,7 @@ class ConfluenceLiveCoverageIT {
         try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
                 PlatformStack platform = PlatformStack.start(service)) {
             String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setApiBaseUrl(API_BASE_URL)
                     .setEmail(email).addSpaceKeys(space.getKey()).build(), token).getConnectionId();
             PassRecorder recorder = new PassRecorder(platform.ledgerWrite());
             ExtractRequest request = ExtractRequest.newBuilder()
@@ -1425,6 +1431,7 @@ class ConfluenceLiveCoverageIT {
         try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
                 PlatformStack platform = PlatformStack.start(service)) {
             String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setApiBaseUrl(API_BASE_URL)
                     .setEmail(email).setPageSize(PROBE_PAGE_SIZE).build(), token).getConnectionId();
             Map<String, Integer> counts = shadow.counts();
             // The connection names no Forge app, so the actions Confluence serves to an app only are refused.
