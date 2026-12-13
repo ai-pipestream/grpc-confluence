@@ -1,6 +1,6 @@
 {
   "scenario" : "mutate",
-  "sequence" : 5,
+  "sequence" : 4,
   "unordered" : 1,
   "request" : {
     "method" : "POST",
@@ -15,8 +15,8 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-write-20261207T182003Z-7cfec426 mutate b",
-        "parentId" : "43417688",
+        "title" : "pipestream-live-write-20261213T221851Z-066e1400 mutate b",
+        "parentId" : "55247038",
         "body" : {
           "representation" : "storage",
           "value" : "<p>mutate b</p>"
@@ -33,19 +33,20 @@
       "json" : {
         "authorId" : "account-1",
         "parentType" : "page",
-        "parentId" : "43417688",
+        "parentId" : "55247038",
         "ownerId" : "account-1",
-        "createdAt" : "2026-12-07T18:21:30.101Z",
+        "createdAt" : "2026-12-13T22:19:55.556Z",
         "lastOwnerId" : null,
-        "position" : 1135,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T18:21:30.101Z",
+          "createdAt" : "2026-12-13T22:19:55.556Z",
           "ncsStepVersion" : "1"
         },
+        "id" : "55280249",
+        "position" : 1326,
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
@@ -54,13 +55,12 @@
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T182003Z-7cfec426 mutate b",
-        "id" : "43024506",
+        "title" : "pipestream-live-write-20261213T221851Z-066e1400 mutate b",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43024506",
-          "webui" : "/spaces/CLAUDEGRPC/pages/43024506/pipestream-live-write-20261207T182003Z-7cfec426+mutate+b",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43024506",
-          "tinyui" : "/x/eoCQAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/55280249",
+          "webui" : "/spaces/CLAUDEGRPC/pages/55280249/pipestream-live-write-20261213T221851Z-066e1400+mutate+b",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/55280249",
+          "tinyui" : "/x/eYJLAw",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

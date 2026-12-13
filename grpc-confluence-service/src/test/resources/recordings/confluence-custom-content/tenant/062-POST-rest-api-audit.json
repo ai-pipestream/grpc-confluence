@@ -1,6 +1,6 @@
 {
   "scenario" : "tenant",
-  "sequence" : 60,
+  "sequence" : 62,
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
@@ -18,11 +18,11 @@
           "displayName" : "User 1"
         },
         "remoteAddress" : "203.0.113.7",
-        "summary" : "Audit record of pipestream-live-write-20261207T182003Z-7cfec426",
+        "summary" : "Audit record of pipestream-live-write-20261213T221851Z-066e1400",
         "description" : "Created by a live test of the Confluence connector.",
         "category" : "Connector live test",
         "affectedObject" : {
-          "name" : "pipestream-live-write-20261207T182003Z-7cfec426",
+          "name" : "pipestream-live-write-20261213T221851Z-066e1400",
           "objectType" : "Page"
         },
         "changedValues" : [ {
@@ -54,14 +54,14 @@
           "externalCollaborator" : false
         },
         "remoteAddress" : "203.0.113.7",
-        "creationDate" : 1796667755147,
-        "summary" : "Audit record of pipestream-live-write-20261207T182003Z-7cfec426",
+        "creationDate" : 1797200437041,
+        "summary" : "Audit record of pipestream-live-write-20261213T221851Z-066e1400",
         "description" : "Created by a live test of the Confluence connector.",
         "category" : "Connector live test",
         "sysAdmin" : false,
         "superAdmin" : false,
         "affectedObject" : {
-          "name" : "pipestream-live-write-20261207T182003Z-7cfec426",
+          "name" : "pipestream-live-write-20261213T221851Z-066e1400",
           "objectType" : "Page"
         },
         "changedValues" : [ {

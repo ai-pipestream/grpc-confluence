@@ -1,10 +1,10 @@
 {
   "scenario" : "tenant",
-  "sequence" : 56,
+  "sequence" : 44,
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/audit/retention",
+    "path" : "/wiki/api/v2/spaces/55083170",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -12,14 +12,18 @@
     "authorized" : true
   },
   "response" : {
-    "status" : 200,
+    "status" : 404,
     "headers" : {
       "content-type" : "application/json"
     },
     "body" : {
       "json" : {
-        "number" : 1,
-        "units" : "YEARS"
+        "errors" : [ {
+          "status" : 404,
+          "code" : "NOT_FOUND",
+          "title" : "Cannot find a space with id [55083170]",
+          "detail" : null
+        } ]
       }
     }
   }

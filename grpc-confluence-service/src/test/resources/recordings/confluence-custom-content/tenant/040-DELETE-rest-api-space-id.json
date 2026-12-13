@@ -1,10 +1,10 @@
 {
   "scenario" : "tenant",
-  "sequence" : 48,
+  "sequence" : 40,
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/space-roles/89c9fb67-e73a-4fc0-a075-e9f82d3197ff",
+    "path" : "/wiki/rest/api/space/LW066E1400",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,7 +18,11 @@
     },
     "body" : {
       "json" : {
-        "taskId" : "42958998"
+        "id" : "55247119",
+        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/55247119",
+        "links" : {
+          "status" : "/rest/api/longtask/55247119"
+        }
       }
     }
   }

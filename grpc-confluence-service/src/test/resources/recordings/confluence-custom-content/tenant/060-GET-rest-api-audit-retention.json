@@ -1,10 +1,10 @@
 {
   "scenario" : "tenant",
-  "sequence" : 44,
+  "sequence" : 60,
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/space-roles/89c9fb67-e73a-4fc0-a075-e9f82d3197ff",
+    "path" : "/wiki/rest/api/audit/retention",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,11 +18,8 @@
     },
     "body" : {
       "json" : {
-        "id" : "89c9fb67-e73a-4fc0-a075-e9f82d3197ff",
-        "type" : "CUSTOM",
-        "name" : "lw-7cfec426",
-        "description" : "live write run",
-        "spacePermissions" : [ "read/space" ]
+        "number" : 1,
+        "units" : "YEARS"
       }
     }
   }

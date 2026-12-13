@@ -1,6 +1,6 @@
 {
   "scenario" : "tenant",
-  "sequence" : 43,
+  "sequence" : 46,
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
@@ -13,7 +13,7 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "name" : "lw-7cfec426",
+        "name" : "lw-066e1400",
         "description" : "live write run",
         "spacePermissions" : [ "read/space" ]
       }
@@ -26,9 +26,9 @@
     },
     "body" : {
       "json" : {
-        "id" : "89c9fb67-e73a-4fc0-a075-e9f82d3197ff",
+        "id" : "29ffebb0-27ce-4fa7-8cb8-9a51d68e2f4b",
         "type" : "CUSTOM",
-        "name" : "lw-7cfec426",
+        "name" : "lw-066e1400",
         "description" : "live write run",
         "spacePermissions" : [ "read/space" ]
       }

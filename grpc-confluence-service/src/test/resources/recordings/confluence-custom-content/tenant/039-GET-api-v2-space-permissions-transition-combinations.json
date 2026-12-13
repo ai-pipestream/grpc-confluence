@@ -1,11 +1,14 @@
 {
   "scenario" : "tenant",
-  "sequence" : 53,
+  "sequence" : 39,
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/admin-key",
-    "query" : [ ],
+    "path" : "/wiki/api/v2/space-permissions/transition/combinations",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    } ],
     "headers" : {
       "accept" : "application/json"
     },
@@ -18,8 +21,7 @@
     },
     "body" : {
       "json" : {
-        "accountId" : "account-1",
-        "expirationTime" : "2026-12-07T18:23:29.429Z"
+        "results" : [ ]
       }
     }
   }

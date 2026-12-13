@@ -1,6 +1,6 @@
 {
   "scenario" : "tenant",
-  "sequence" : 59,
+  "sequence" : 61,
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
@@ -25,19 +25,19 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "isExternalCollaborator" : false,
           "personalSpaceId" : "196610",
-          "accountType" : "atlassian",
+          "isExternalCollaborator" : false,
+          "accountId" : "account-1",
           "publicName" : "User 1",
           "email" : "user-1@example.invalid",
           "profilePicture" : {
             "path" : "/avatars/avatar-1.png",
             "isDefault" : false
           },
+          "accountType" : "atlassian",
           "accountStatus" : "active",
-          "timeZone" : "America/New_York",
           "displayName" : "User 1",
-          "accountId" : "account-1"
+          "timeZone" : "America/New_York"
         } ],
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki"

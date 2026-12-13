@@ -1,10 +1,10 @@
 {
   "scenario" : "tenant",
-  "sequence" : 49,
+  "sequence" : 52,
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/longtask/42958998",
+    "path" : "/wiki/rest/api/longtask/55345296",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,21 +18,21 @@
     },
     "body" : {
       "json" : {
-        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/42958998",
-        "id" : "42958998",
+        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/55345296",
+        "id" : "55345296",
         "name" : {
           "key" : "com.atlassian.confluence.api.impl.service.longtasks.security.BulkReassignRoleWithDeleteRoleTaskRunner",
           "args" : [ ]
         },
-        "elapsedTime" : 33,
-        "percentageComplete" : 0,
-        "successful" : false,
-        "finished" : false,
+        "elapsedTime" : 31,
+        "percentageComplete" : 100,
+        "successful" : true,
+        "finished" : true,
         "messages" : [ {
-          "translation" : "",
+          "translation" : "Task completed. Bulk role reassignment set for 29ffebb0-27ce-4fa7-8cb8-9a51d68e2f4b to null guestRoleId: null anonymousRoleId: null - 0 spaces updated.",
           "args" : [ ]
         } ],
-        "status" : "RUNNING",
+        "status" : "FINISH_SUCCESS",
         "errors" : [ ],
         "additionalDetails" : { },
         "_links" : {

@@ -1,8 +1,8 @@
 {
   "scenario" : "tenant",
-  "sequence" : 54,
+  "sequence" : 57,
   "request" : {
-    "method" : "DELETE",
+    "method" : "GET",
     "host" : "site-1.example.invalid",
     "path" : "/wiki/api/v2/admin-key",
     "query" : [ ],
@@ -12,7 +12,7 @@
     "authorized" : true
   },
   "response" : {
-    "status" : 204,
+    "status" : 404,
     "headers" : { }
   }
 }

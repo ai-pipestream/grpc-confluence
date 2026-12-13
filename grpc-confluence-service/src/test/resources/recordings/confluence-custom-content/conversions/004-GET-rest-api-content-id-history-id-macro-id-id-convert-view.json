@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/44040244/history/1/macro/id/686b2340-0365-439a-be96-b4b7d947d053/convert/view",
+    "path" : "/wiki/rest/api/content/55443518/history/1/macro/id/b286f945-b8d6-4af1-8f80-d9b94675e6d5/convert/view",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,13 +18,13 @@
     },
     "body" : {
       "json" : {
-        "value" : "<p>macro body of pipestream-live-write-20261207T182003Z-7cfec426</p>",
+        "value" : "<p>macro body of pipestream-live-write-20261213T221851Z-066e1400</p>",
         "representation" : "view",
         "_expandable" : {
           "webresource" : "",
           "embeddedContent" : "",
           "mediaToken" : "",
-          "content" : "/rest/api/content/44040244"
+          "content" : "/rest/api/content/55443518"
         },
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki",
