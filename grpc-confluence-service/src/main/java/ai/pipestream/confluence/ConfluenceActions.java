@@ -132,7 +132,8 @@ final class ConfluenceActions {
             "SetContentClassificationLevel", "ResetContentClassificationLevel",
             "UpdateSpaceDefaultClassificationLevel", "DeleteSpaceDefaultClassificationLevel",
             "CreateSpaceRole", "UpdateSpaceRole", "DeleteSpaceRole", "SetSpaceRoleAssignments",
-            "BulkAssignSpaceRoles", "BulkRemoveSpaceAccess", "InviteByEmail",
+            "GenerateSpacePermissionTransitionCombinations", "BulkAssignSpaceRoles", "BulkRemoveSpaceAccess",
+            "InviteByEmail",
             "CreateGroup", "DeleteGroup", "AddGroupMember", "RemoveGroupMember",
             "RedactPage", "RedactBlogPost",
             "EnableAdminKey", "DisableAdminKey",
@@ -280,7 +281,8 @@ final class ConfluenceActions {
             "ResetCustomLookAndFeel", "SetSpaceTheme", "ResetSpaceTheme", "UpdateSpaceSettings",
             "CreateRelation", "DeleteRelation", "AddSpaceLabels", "RemoveSpaceLabel", "SetAppProperty",
             "DeleteAppProperty", "CreateCustomContent", "UpdateCustomContent", "DeleteCustomContent",
-            "CreateSpaceRole", "UpdateSpaceRole", "DeleteSpaceRole");
+            "CreateSpaceRole", "UpdateSpaceRole", "DeleteSpaceRole",
+            "GenerateSpacePermissionTransitionCombinations");
 
     /**
      * The changing rpcs that rewrite the access control of the item or

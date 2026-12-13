@@ -60,6 +60,8 @@ import ai.pipestream.confluence.v1.DeleteSpaceRequest;
 import ai.pipestream.confluence.v1.DeleteSpaceResponse;
 import ai.pipestream.confluence.v1.DeleteSpaceRoleRequest;
 import ai.pipestream.confluence.v1.DeleteSpaceRoleResponse;
+import ai.pipestream.confluence.v1.GenerateSpacePermissionTransitionCombinationsRequest;
+import ai.pipestream.confluence.v1.GenerateSpacePermissionTransitionCombinationsResponse;
 import ai.pipestream.confluence.v1.GetAppPropertyRequest;
 import ai.pipestream.confluence.v1.GetPageRequest;
 import ai.pipestream.confluence.v1.GetPageResponse;
@@ -188,11 +190,11 @@ class ConfluenceActionTest {
         assertThat(reading).hasSize(107);
         // A changing rpc is an action once what it writes is known: one entity Fetch reads, or none.
         assertThat(ConfluenceActions.receipted()).hasSize(61).doesNotContainAnyElementsOf(ConfluenceActions.NO_ENTITY);
-        assertThat(ConfluenceActions.NO_ENTITY).hasSize(28);
+        assertThat(ConfluenceActions.NO_ENTITY).hasSize(29);
         Set<String> known = new TreeSet<>(ConfluenceActions.receipted());
         known.addAll(ConfluenceActions.NO_ENTITY);
         assertThat(changing).isEqualTo(known);
-        assertThat(declared).hasSize(196);
+        assertThat(declared).hasSize(197);
         Set<String> writes = new TreeSet<>(ConfluenceWriteRoutes.rpcs());
         writes.removeAll(ConfluenceWriteRoutes.STREAMING);
         assertThat(ConfluenceActions.MUTATING).as("the rpcs that change Confluence are the write rpcs")
@@ -219,7 +221,7 @@ class ConfluenceActionTest {
         CustomAction getPage = descriptor.getCustomActionsList().stream()
                 .filter(action -> action.getCustomActionId().equals("get_page")).findFirst().orElseThrow();
         assertThat(getPage.getMutating()).isFalse();
-        assertThat(descriptor.getCustomActionsList().stream().filter(CustomAction::getMutating)).hasSize(89)
+        assertThat(descriptor.getCustomActionsList().stream().filter(CustomAction::getMutating)).hasSize(90)
                 .anyMatch(action -> action.getCustomActionId().equals("create_page"));
         assertThat(getPage.getDisplayName()).isEqualTo("Get page");
         assertThat(getPage.getRequestType()).isEqualTo("ai.pipestream.confluence.v1.GetPageRequest");
@@ -762,6 +764,16 @@ class ConfluenceActionTest {
         assertThat(content.getFirst().getResult().is(DeleteCustomContentResponse.class)).isTrue();
         assertThat(role).hasSize(1);
         assertThat(role.getFirst().getResult().unpack(DeleteSpaceRoleResponse.class).getTaskId()).isEqualTo("task-1");
+
+        // The refresh of the site's permission combinations: its task's id, and no wait for the task.
+        fake.stub("POST", V2 + "space-permissions/transition/combinations", 202,
+                "{\"taskId\":\"tt3\",\"status\":\"IN_PROGRESS\"}");
+        List<InvokeActionResponse> generated = invoke("generate_space_permission_transition_combinations",
+                GenerateSpacePermissionTransitionCombinationsRequest.getDefaultInstance());
+        assertThat(generated).hasSize(1);
+        assertThat(generated.getFirst().getResult().unpack(GenerateSpacePermissionTransitionCombinationsResponse.class)
+                .getTask().getTaskId()).isEqualTo("tt3");
+        assertThat(fake.requestsTo(V2 + "space-permissions/transition/tasks/tt3")).isEmpty();
     }
 
     @Test

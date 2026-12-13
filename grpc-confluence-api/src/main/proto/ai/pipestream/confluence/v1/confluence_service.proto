@@ -916,6 +916,11 @@ service ConfluenceService {
   // v2: POST /spaces/{id}/role-assignments.
   rpc SetSpaceRoleAssignments(SetSpaceRoleAssignmentsRequest) returns (SetSpaceRoleAssignmentsResponse);
 
+  // Starts a task that refreshes the space permission combinations of the
+  // site, which ListSpacePermissionTransitionCombinations lists.
+  // v2: POST /space-permissions/transition/combinations.
+  rpc GenerateSpacePermissionTransitionCombinations(GenerateSpacePermissionTransitionCombinationsRequest) returns (GenerateSpacePermissionTransitionCombinationsResponse);
+
   // Starts a task that assigns roles to principals holding given permission
   // combinations.
   // v2: POST /space-permissions/transition/role-assignments.
@@ -4243,6 +4248,8 @@ message MutateRequest {
     SetSpaceThemeRequest set_space_theme = 104;
     // A ResetSpaceTheme operation.
     ResetSpaceThemeRequest reset_space_theme = 105;
+    // A GenerateSpacePermissionTransitionCombinations operation.
+    GenerateSpacePermissionTransitionCombinationsRequest generate_space_permission_transition_combinations = 106;
   }
 }
 
@@ -4446,5 +4453,7 @@ message MutateResponse {
     SetSpaceThemeResponse set_space_theme = 104;
     // The ResetSpaceTheme operation succeeded.
     ResetSpaceThemeResponse reset_space_theme = 105;
+    // The GenerateSpacePermissionTransitionCombinations operation succeeded.
+    GenerateSpacePermissionTransitionCombinationsResponse generate_space_permission_transition_combinations = 106;
   }
 }

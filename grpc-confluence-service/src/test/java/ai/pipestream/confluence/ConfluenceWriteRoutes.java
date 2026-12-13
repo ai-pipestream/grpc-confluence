@@ -150,6 +150,8 @@ final class ConfluenceWriteRoutes {
                     "DELETE /space-roles/{id}")),
             Map.entry("SetSpaceRoleAssignments", List.of(
                     "POST /spaces/{id}/role-assignments")),
+            Map.entry("GenerateSpacePermissionTransitionCombinations", List.of(
+                    "POST /space-permissions/transition/combinations")),
             Map.entry("BulkAssignSpaceRoles", List.of(
                     "POST /space-permissions/transition/role-assignments")),
             Map.entry("BulkRemoveSpaceAccess", List.of(

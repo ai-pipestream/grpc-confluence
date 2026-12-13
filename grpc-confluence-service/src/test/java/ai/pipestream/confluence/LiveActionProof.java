@@ -80,10 +80,14 @@ import ai.pipestream.confluence.v1.DeleteSpaceRequest;
 import ai.pipestream.confluence.v1.DeleteSpaceRoleRequest;
 import ai.pipestream.confluence.v1.DeleteUserPropertyRequest;
 import ai.pipestream.confluence.v1.DeleteWhiteboardRequest;
+import ai.pipestream.confluence.v1.GenerateSpacePermissionTransitionCombinationsRequest;
+import ai.pipestream.confluence.v1.GenerateSpacePermissionTransitionCombinationsResponse;
 import ai.pipestream.confluence.v1.GetCustomContentRequest;
 import ai.pipestream.confluence.v1.GetCustomContentResponse;
 import ai.pipestream.confluence.v1.GetLongRunningTaskRequest;
 import ai.pipestream.confluence.v1.GetLongRunningTaskResponse;
+import ai.pipestream.confluence.v1.GetSpacePermissionTransitionTaskRequest;
+import ai.pipestream.confluence.v1.GetSpacePermissionTransitionTaskResponse;
 import ai.pipestream.confluence.v1.GetUserPropertyRequest;
 import ai.pipestream.confluence.v1.GetUserPropertyResponse;
 import ai.pipestream.confluence.v1.InlineCommentSelection;
@@ -1017,6 +1021,35 @@ final class LiveActionProof {
         return outcome.equals(OK);
     }
 
+    /** Reads a space permission transition task through its action until it has ended; OK when it completed. */
+    private String transitioned(String taskId) {
+        for (int read = 0; read < 60; read++) {
+            List<GetSpacePermissionTransitionTaskResponse> answered = results("get_space_permission_transition_task",
+                    GetSpacePermissionTransitionTaskRequest.newBuilder().setTaskId(taskId).build(),
+                    GetSpacePermissionTransitionTaskResponse.class);
+            if (answered.isEmpty()) {
+                return "TASK_UNREAD";
+            }
+            switch (answered.getFirst().getTask().getStatus()) {
+                case BULK_TRANSITION_TASK_STATUS_COMPLETED -> {
+                    return OK;
+                }
+                case BULK_TRANSITION_TASK_STATUS_FAILED -> {
+                    return "TASK_FAILED";
+                }
+                default -> {
+                    try {
+                        TimeUnit.SECONDS.sleep(2);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return "INTERRUPTED";
+                    }
+                }
+            }
+        }
+        return "TASK_NOT_ENDED";
+    }
+
     /**
      * Takes one role assignment from the run's space and sets it again, or
      * makes one and takes it away when the space lists the caller's alone.
@@ -1061,11 +1094,22 @@ final class LiveActionProof {
     }
 
     /**
-     * Runs the two bulk transition actions on the run's space alone, with
-     * the first permission combination the site lists: each waits for its
-     * task, and each receipt holds what Fetch reads.
+     * Refreshes the site's permission combinations through their action and
+     * waits for the task, then runs the two bulk transition actions on the
+     * run's space alone, with the first combination the site lists: each
+     * waits for its task, and each receipt holds what Fetch reads.
      */
     private void bulk(String spaceId) {
+        String generate = "generate_space_permission_transition_combinations answers its result and no receipt";
+        Acted generated = act("generate_space_permission_transition_combinations",
+                GenerateSpacePermissionTransitionCombinationsRequest.getDefaultInstance(), "");
+        String outcome = resultOnly(generated);
+        GenerateSpacePermissionTransitionCombinationsResponse started =
+                generated.result(GenerateSpacePermissionTransitionCombinationsResponse.class);
+        if (outcome.equals(OK)) {
+            outcome = started == null ? "NO_RESULT" : transitioned(started.getTask().getTaskId());
+        }
+        outcomes.put(generate, outcome);
         List<BulkTransitionCombinationEntry> combinations = results("list_space_permission_transition_combinations",
                 ListSpacePermissionTransitionCombinationsRequest.getDefaultInstance(),
                 ListSpacePermissionTransitionCombinationsResponse.class).stream()

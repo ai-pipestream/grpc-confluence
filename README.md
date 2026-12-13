@@ -424,7 +424,7 @@ a `ConnectionContext` with the site's `ConnectorSettings` and
 | `Fetch` | One entity by id, read the way a pass reads it, then the bytes of an attachment when asked for. See below. |
 | `Write` | Creates, changes and deletes pages, blog posts, comments and attachments, and creates and deletes whiteboards, databases, folders and Smart Links, through the calls `ConfluenceService` makes. See below. |
 | `WatchChanges` | Passes of `Extract` on a timer and, when the connection names the Forge app's event queue, the changes its events stand for, removed from the queue once the caller acknowledges their frames. See below. |
-| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 89 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
+| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 90 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
 
 A failed call ends with the status the connector's own service would answer,
 with the contract's `google.rpc.ErrorInfo` reason where it names one:
@@ -667,8 +667,8 @@ revision than the full envelope of the same state.
 ### InvokeAction
 
 - Actions: `Describe` declares one custom action for each rpc of
-  `ConfluenceService` that reads Confluence, 107 of them, and for 72 of the
-  96 rpcs that change it (`mutating` is true for those; the list is below).
+  `ConfluenceService` that reads Confluence, 107 of them, and for 90 of the
+  97 rpcs that change it (`mutating` is true for those; the list is below).
   The id is the rpc's name in snake case (`GetPage` is `get_page`), and
   `request_type` and `response_type` are the rpc's own messages. A rpc that
   reads becomes an action with no further code when it is added to
@@ -811,7 +811,7 @@ revision than the full envelope of the same state.
   connection does not cover has no receipt. A task that failed ends the
   action with `ABORTED`, one that has not ended in time with
   `DEADLINE_EXCEEDED`, both with no frame.
-- With a result and no receipt, 28 actions that write nothing an entity of
+- With a result and no receipt, 29 actions that write nothing an entity of
   the connector carries: `add_watcher`, `remove_watcher`, the creates,
   updates and deletes of a content template and of a user property,
   `set_audit_retention_period`, `create_audit_record`,
@@ -824,7 +824,11 @@ revision than the full envelope of the same state.
   reads custom content), and `create_space_role`, `update_space_role` and
   `delete_space_role` (no pass sends a role; the last two answer the id of
   a task that writes after the rpc answered, and the permissions of the
-  spaces that use the role change with no receipt).
+  spaces that use the role change with no receipt), and
+  `generate_space_permission_transition_combinations` (it answers the id
+  of a task that refreshes the combinations
+  `list_space_permission_transition_combinations` lists; the action does
+  not wait for it).
 - `idempotency_key` of an action that changes Confluence: a second call of
   the same connection with the same key and the same request runs nothing
   and answers the frames of the first, its receipt with `replayed` set;
