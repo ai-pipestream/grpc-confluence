@@ -96,12 +96,6 @@ message Space {
   SpaceIcon icon = 12;
   // The labels attached to the space.
   repeated Label labels = 13;
-  // Deprecated: the v2 API returns *space* properties here (the
-  // `include-properties` expansion of GET /spaces/{id}), which carry
-  // created_at/created_by and a different version block than content
-  // properties. Use `space_properties`. Kept for wire compatibility; never
-  // populated.
-  repeated ContentProperty properties = 14 [deprecated = true];
   // The operations permitted on the space.
   repeated Operation operations = 15;
   // The space permission assignments in effect for the space.

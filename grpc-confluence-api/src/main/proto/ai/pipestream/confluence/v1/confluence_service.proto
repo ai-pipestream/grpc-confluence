@@ -73,16 +73,8 @@ service ConfluenceService {
   // -------------------------------------------------------------- spaces --
 
   // Every space the credentials can see, or only the requested keys/ids,
-  // optionally filtered by type, status and labels.
-  // v2: GET /spaces.
-  // Deprecated: use StreamSpaces. Kept unary for wire compatibility.
-  rpc ListSpaces(ListSpacesRequest) returns (ListSpacesResponse) {
-    option deprecated = true;
-  }
-
-  // Every space the credentials can see, or only the requested keys/ids,
   // optionally filtered by type, status and labels, as a stream; the stream
-  // hides the REST cursor pagination. Supersedes the unary ListSpaces.
+  // hides the REST cursor pagination.
   // v2: GET /spaces.
   rpc StreamSpaces(StreamSpacesRequest) returns (stream StreamSpacesResponse);
 
@@ -675,9 +667,8 @@ service ConfluenceService {
   // (PERMISSION_DENIED, INVALID_ARGUMENT, ...) and no resume cursor.
   rpc Sync(SyncRequest) returns (stream SyncResponse);
 
-  // Hit ListSpaces with a catalog connection (or inline credentials) and
-  // report whether the token works. A future UI uses this as "Test
-  // connection". Does not start a crawl.
+  // Lists one space (GET /spaces) with a catalog connection or inline
+  // credentials and reports whether the token works. Starts no crawl.
   rpc ProbeConnection(ProbeConnectionRequest) returns (ProbeConnectionResponse);
 
   // ---------------------------------------------------- content writes --
@@ -1257,45 +1248,7 @@ enum LabelPrefix {
 // SPACES
 // ============================================================================
 
-// Request to list spaces.
-message ListSpacesRequest {
-  // Space keys to include; empty = every space the credentials can see.
-  repeated string keys = 1;
-  // Maximum number of spaces to return; 0 = no cap (walks all REST pages).
-  int32 limit = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
-  // Space ids to include; combined with `keys` as the API combines them.
-  repeated string ids = 4;
-  // Only spaces of this type; UNSPECIFIED = any type.
-  SpaceType type = 5;
-  // Only spaces in this status; UNSPECIFIED = the API default (current).
-  SpaceStatus status = 6;
-  // Only spaces carrying all of these labels.
-  repeated string labels = 7;
-  // Only spaces favorited by this account id.
-  string favorited_by = 8;
-  // Only spaces NOT favorited by this account id.
-  string not_favorited_by = 9;
-  // Sort order; unset = the API default (id ascending).
-  SortOrder sort = 10;
-  // The description representation to fetch; UNSPECIFIED = none.
-  SpaceDescriptionFormat description_format = 11;
-  // Include each space's icon.
-  bool include_icon = 12;
-  // Extensible key-value metadata (extension-metadata map - see convention).
-  map<string, string> metadata = 99;
-}
-
-// The spaces the request matched.
-message ListSpacesResponse {
-  // The matched spaces.
-  repeated Space spaces = 1;
-  // Extensible key-value metadata (extension-metadata map - see convention).
-  map<string, string> metadata = 99;
-}
-
-// Request to stream spaces (same filters as ListSpacesRequest).
+// Request to stream spaces.
 message StreamSpacesRequest {
   // Space keys to include; empty = every space the credentials can see.
   repeated string keys = 1;
@@ -2672,9 +2625,9 @@ message ProbeConnectionRequest {
   int32 limit = 5;
 }
 
-// Result of a connection probe (ListSpaces succeeded or failed).
+// Result of a connection probe.
 message ProbeConnectionResponse {
-  // True when ListSpaces succeeded.
+  // True when listing a space succeeded.
   bool ok = 1;
   // Catalog id that was probed; empty for a purely inline probe.
   string connection_id = 2;

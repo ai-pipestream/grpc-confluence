@@ -19,7 +19,6 @@ import ai.pipestream.confluence.v1.SpaceIcon;
 import ai.pipestream.confluence.v1.SpaceStatus;
 import ai.pipestream.confluence.v1.SpaceType;
 import ai.pipestream.confluence.v1.User;
-import ai.pipestream.confluence.v1.UserKind;
 import ai.pipestream.confluence.v1.Version;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -44,6 +43,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+
+import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 
 /**
  * The REST v1 CQL search routes ({@code GET /rest/api/search} and
@@ -367,10 +368,6 @@ final class CqlSearch {
                     + "content_statuses");
         }
         return ConfluenceClient.writeJson(node);
-    }
-
-    private static StatusRuntimeException invalid(String description) {
-        return Status.INVALID_ARGUMENT.withDescription(description).asRuntimeException();
     }
 
     // ======================================================================

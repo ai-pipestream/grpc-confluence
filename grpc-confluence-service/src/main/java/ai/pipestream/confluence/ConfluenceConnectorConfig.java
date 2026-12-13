@@ -15,11 +15,9 @@ import java.util.Objects;
  *        suffix ({@code CONFLUENCE_BASE_URL}, e.g.
  *        {@code https://example.atlassian.net/wiki}); required
  * @param email the Atlassian account email for basic auth
- *        ({@code CONFLUENCE_EMAIL}, or the {@code CONFLUENCE_USER} alias;
- *        the canonical name wins when both are set); required
+ *        ({@code CONFLUENCE_EMAIL}); required
  * @param apiToken the Atlassian API token for basic auth
- *        ({@code CONFLUENCE_API_TOKEN}, or the {@code CONFLUENCE_TOKEN} alias;
- *        the canonical name wins when both are set); required, redacted
+ *        ({@code CONFLUENCE_API_TOKEN}); required, redacted
  *        everywhere
  * @param spaces space keys to crawl ({@code CONFLUENCE_SPACES},
  *        comma-separated); empty = every space the credentials can see
@@ -45,12 +43,8 @@ public record ConfluenceConnectorConfig(
     public static final String ENV_BASE_URL = "CONFLUENCE_BASE_URL";
     /** Environment variable for the basic-auth account email. */
     public static final String ENV_EMAIL = "CONFLUENCE_EMAIL";
-    /** Alias for {@link #ENV_EMAIL}; used only when the canonical name is unset. */
-    public static final String ENV_EMAIL_ALIAS = "CONFLUENCE_USER";
     /** Environment variable for the basic-auth API token. */
     public static final String ENV_API_TOKEN = "CONFLUENCE_API_TOKEN";
-    /** Alias for {@link #ENV_API_TOKEN}; used only when the canonical name is unset. */
-    public static final String ENV_API_TOKEN_ALIAS = "CONFLUENCE_TOKEN";
     /** Environment variable for the space-key allowlist (comma-separated). */
     public static final String ENV_SPACES = "CONFLUENCE_SPACES";
     /** Environment variable for the list-endpoint page size. */
@@ -132,8 +126,8 @@ public record ConfluenceConnectorConfig(
      */
     static java.util.Optional<ConfluenceConnectorConfig> tryFromEnvironment(Map<String, String> env) {
         String baseUrl = env.get(ENV_BASE_URL);
-        String email = firstNonBlank(env.get(ENV_EMAIL), env.get(ENV_EMAIL_ALIAS));
-        String token = firstNonBlank(env.get(ENV_API_TOKEN), env.get(ENV_API_TOKEN_ALIAS));
+        String email = env.get(ENV_EMAIL);
+        String token = env.get(ENV_API_TOKEN);
         if (baseUrl == null || baseUrl.isBlank() || email == null || email.isBlank()
                 || token == null || token.isBlank()) {
             return java.util.Optional.empty();
@@ -142,11 +136,7 @@ public record ConfluenceConnectorConfig(
     }
 
     /**
-     * Build the config from an explicit environment map; production calls
-     * {@link #fromEnvironment()}, tests call this. {@code CONFLUENCE_USER}
-     * and {@code CONFLUENCE_TOKEN} act as aliases for the canonical
-     * credential variables; the canonical names take precedence when both
-     * forms are set.
+     * Builds the config from an environment map.
      *
      * @param env the environment to read
      * @return the resolved config
@@ -154,8 +144,8 @@ public record ConfluenceConnectorConfig(
     static ConfluenceConnectorConfig fromEnvironment(Map<String, String> env) {
         return builder()
                 .baseUrl(env.get(ENV_BASE_URL))
-                .email(firstNonBlank(env.get(ENV_EMAIL), env.get(ENV_EMAIL_ALIAS)))
-                .apiToken(firstNonBlank(env.get(ENV_API_TOKEN), env.get(ENV_API_TOKEN_ALIAS)))
+                .email(env.get(ENV_EMAIL))
+                .apiToken(env.get(ENV_API_TOKEN))
                 .spaces(parseSpaces(env.get(ENV_SPACES)))
                 .pageSize(parsePageSize(env.get(ENV_PAGE_SIZE)))
                 .bodyFormat(env.get(ENV_BODY_FORMAT))
@@ -180,10 +170,6 @@ public record ConfluenceConnectorConfig(
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .toList();
-    }
-
-    private static String firstNonBlank(String canonical, String alias) {
-        return canonical == null || canonical.isBlank() ? alias : canonical;
     }
 
     private static long parseBytes(String value) {

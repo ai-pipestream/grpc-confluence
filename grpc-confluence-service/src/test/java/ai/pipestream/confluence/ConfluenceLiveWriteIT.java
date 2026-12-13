@@ -101,17 +101,10 @@ class ConfluenceLiveWriteIT {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
-    private static String credential(String canonical, String alias) {
-        String value = env(canonical);
-        return value != null ? value : env(alias);
-    }
-
     @Test
     void everyWriteRpcAgainstTheLiveWorkspace() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
                 "no live Confluence credentials in the environment; skipping");
         assumeTrue("1".equals(env("CONFLUENCE_LIVE_WRITE")),
@@ -203,10 +196,8 @@ class ConfluenceLiveWriteIT {
      */
     @Test
     void theKindsOnlyAWriteRunMakesThroughTheConnectorPlatform() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
                 "no live Confluence credentials in the environment; skipping");
         assumeTrue("1".equals(env("CONFLUENCE_LIVE_WRITE")),
@@ -354,10 +345,8 @@ class ConfluenceLiveWriteIT {
      */
     @Test
     void writesThroughTheConnectorPlatform() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
                 "no live Confluence credentials in the environment; skipping");
         assumeTrue("1".equals(env("CONFLUENCE_LIVE_WRITE")),
@@ -420,10 +409,8 @@ class ConfluenceLiveWriteIT {
      */
     @Test
     void changesThroughTheCustomActionsOfTheConnectorPlatform() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
                 "no live Confluence credentials in the environment; skipping");
         assumeTrue("1".equals(env("CONFLUENCE_LIVE_WRITE")),

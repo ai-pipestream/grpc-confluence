@@ -27,9 +27,8 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>Environment:</p>
  * <ul>
- *   <li>{@code CONFLUENCE_BASE_URL}, {@code CONFLUENCE_EMAIL} (or
- *   {@code CONFLUENCE_USER}), {@code CONFLUENCE_API_TOKEN} (or
- *   {@code CONFLUENCE_TOKEN}) and the rest of the crawler config, per
+ *   <li>{@code CONFLUENCE_BASE_URL}, {@code CONFLUENCE_EMAIL},
+ *   {@code CONFLUENCE_API_TOKEN} and the rest of the crawler config, per
  *   {@link ConfluenceConnectorConfig#fromEnvironment()}</li>
  *   <li>{@code CONFLUENCE_MAX_IN_FLIGHT}, {@code CONFLUENCE_REQUESTS_PER_SECOND},
  *   {@code CONFLUENCE_CRAWL_WORKERS}, {@code CONFLUENCE_CATALOG_CACHE_SECONDS} and
@@ -53,10 +52,13 @@ import java.util.concurrent.TimeUnit;
  *   every change a sync emits also publishes through {@link KafkaChangeSink}</li>
  *   <li>{@code SYNC_TABLE_TARGET} (plus optional {@code SYNC_TABLE_PLAINTEXT}):
  *   every change also upserts into the generic {@code SyncTableService}</li>
- *   <li>{@code OUTPUT_DIR} / {@code OKF_DIR} or {@code OUTPUT_S3_BUCKET}:
+ *   <li>{@code OUTPUT_DIR} or {@code OUTPUT_S3_BUCKET}:
  *   crawl artifacts through the output SPI (filesystem default, S3 when
  *   {@code grpc-output-s3} is loaded). {@code OUTPUT_FORMATS} selects
  *   protobuf, json, okf, microsoft-connector</li>
+ *   <li>{@code OKF_DIR} (plus optional {@code OKF_ZIP} / {@code OKF_WARC})
+ *   when no output SPI destination is set: the OKF tree, zip and WARC
+ *   through {@link OkfChangeSink}</li>
  * </ul>
  */
 public final class ConfluenceServer {
@@ -93,7 +95,7 @@ public final class ConfluenceServer {
             KafkaChangeSink kafka = KafkaChangeSink.fromEnvironment();
             sinks.add(kafka);
             closables.add(kafka);
-            LOG.log(System.Logger.Level.INFO, "confluence-proxy kafka sink active on {0}",
+            LOG.log(System.Logger.Level.INFO, "grpc-confluence kafka sink active on {0}",
                     System.getenv(KafkaChangeSink.ENV_BOOTSTRAP_SERVERS));
         }
         if (SyncTableChangeSink.enabled()) {
@@ -111,7 +113,7 @@ public final class ConfluenceServer {
             ledgerSink = new SyncTableChangeSink(catalog);
             closables.add(ledgerSink);
             seedDefaultConnection(connections, config);
-            LOG.log(System.Logger.Level.INFO, "confluence-proxy ConnectionService + ledger on {0}",
+            LOG.log(System.Logger.Level.INFO, "grpc-confluence ConnectionService + ledger on {0}",
                     target);
         }
         if (OutputChangeSink.enabled()) {
@@ -120,7 +122,7 @@ public final class ConfluenceServer {
             closables.add(output);
         } else if (OkfChangeSink.enabled()) {
             sinks.add(OkfChangeSink.fromEnvironment());
-            LOG.log(System.Logger.Level.INFO, "confluence-proxy OKF sink active dir={0} zip={1} warc={2}",
+            LOG.log(System.Logger.Level.INFO, "grpc-confluence OKF sink active dir={0} zip={1} warc={2}",
                     System.getenv(ai.pipestream.okf.OkfOutput.ENV_DIR),
                     System.getenv(ai.pipestream.okf.OkfOutput.ENV_ZIP),
                     System.getenv(ai.pipestream.okf.OkfOutput.ENV_WARC));
@@ -148,7 +150,7 @@ public final class ConfluenceServer {
         ForgeEventQueue queue = ForgeEventQueue.fromEnvironment(
                 java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(20)).build());
         if (queue != null) {
-            LOG.log(System.Logger.Level.INFO, "confluence-proxy Forge event queue on");
+            LOG.log(System.Logger.Level.INFO, "grpc-confluence Forge event queue on");
         }
         ConfluenceChangeGrpcService changes = new ConfluenceChangeGrpcService(service, queue,
                 java.time.Clock.systemUTC(), RereadRetry.fromEnvironment(System.getenv()),
@@ -173,9 +175,9 @@ public final class ConfluenceServer {
             } catch (Exception e) {
                 LOG.log(System.Logger.Level.WARNING, "sink close failed: {0}", e.toString());
             }
-        }, "confluence-proxy-shutdown"));
+        }, "grpc-confluence-shutdown"));
         LOG.log(System.Logger.Level.INFO,
-                "confluence-proxy listening on port {0} (base url {1}, spaces {2})",
+                "grpc-confluence listening on port {0} (base url {1}, spaces {2})",
                 server.getPort(),
                 config == null ? "catalog-only" : config.baseUrl(),
                 config == null ? "catalog" : (config.hasSpaceAllowlist() ? config.spaces() : "all"));

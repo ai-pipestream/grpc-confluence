@@ -143,7 +143,7 @@ public final class OutputChangeSink implements ChangeSink, AutoCloseable {
                         + OutputEnv.formats(env) + "; loaded=" + formats.ids());
             }
             LOG.log(System.Logger.Level.INFO,
-                    "confluence-proxy output store={0} loadedStores={1} formats={2} prefix={3}",
+                    "grpc-confluence output store={0} loadedStores={1} formats={2} prefix={3}",
                     store.id(), stores.ids(),
                     selected.stream().map(OutputFormat::id).toList(), OutputEnv.prefix(env));
             return new OutputChangeSink(store, selected, OutputEnv.prefix(env));
@@ -231,7 +231,7 @@ public final class OutputChangeSink implements ChangeSink, AutoCloseable {
                     format.complete(store, completed.values(), target);
                 }
                 LOG.log(System.Logger.Level.INFO,
-                        "confluence-proxy output wrote {0} records store={1} formats={2}"
+                        "grpc-confluence output wrote {0} records store={1} formats={2}"
                                 + " prefix={3} fullSweep={4}",
                         completed.values().size(), store.id(),
                         formats.stream().map(OutputFormat::id).toList(), target, fullSweep);

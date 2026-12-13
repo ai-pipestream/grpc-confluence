@@ -501,6 +501,11 @@ Answers to the open questions in §9. Where they disagree with earlier sections,
 
 1. **Streaming over unary.** `StreamSpaces` (server-streaming, same filters) is added and implemented. The unary `ListSpaces` is deprecated and kept for wire compatibility.
 2. **`Space.properties`** stays deprecated in favour of `space_properties`.
+
+Update (Kristian, 2026-12-13): the contract was never released, so the unary
+`ListSpaces` (decision 1) and `Space.properties` (decision 2) are removed
+rather than kept for wire compatibility.
+
 3. **Databases API** stays in `v1` even though it is experimental upstream.
 4. **`include-collaborators` / `include-webresources`.** Every Atlassian spec must be downloaded and vendored: see `docs/upstream/atlassian/`. The v2 document declares both flags but no response schema, so the shapes come from a live tenant run of `ConfluenceLiveSmokeIT` (2026-11-08): `collaborators` is `[{accountId}]`, and `webResources` (camelCase; there is no lowercase `webresources`) is `{tags, superbatch: {tags}}`. These are typed as `collaborator_account_ids` on Page, BlogPost, Attachment, CustomContent, Whiteboard, Database, SmartLink and Folder, and as `WebResources web_resources` on Page and BlogPost. Both are requested through `ContentIncludes.collaborators` / `web_resources`, which GetPage and GetBlogPost now honour. The REST v1 document is not vendored yet because the build sandbox cannot reach Atlassian's hosts.
 5. **Keyed by default, per-type when asked.** The `ContentRef`-keyed rpcs stay the default surface. A per-type twin (for example `ListPageVersions`) is added only when a caller has a concrete need for it, not wholesale.
