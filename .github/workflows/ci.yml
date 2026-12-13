@@ -1089,7 +1089,7 @@ jobs:
           [ "$SCOPED_EMAIL" = "$ADMIN_EMAIL" ] && echo "the scoped account email equals the admin account email" || echo "the scoped account email differs from the admin account email"
           [ "$SCOPED_EMAIL" = "$(printf '%s' "$SCOPED_EMAIL" | tr -d '[:space:]')" ] || echo "the scoped account email secret contains whitespace"
           [ "$SCOPED_TOKEN" = "$(printf '%s' "$SCOPED_TOKEN" | tr -d '[:space:]')" ] || echo "the scoped token secret contains whitespace"
-          case "$SCOPED_TOKEN" in ATATT*) echo "the token has the API token prefix, length ${#SCOPED_TOKEN}" ;; *) echo "the token does not have the API token prefix" ;; esac
+          case "$SCOPED_TOKEN" in ATATT*) echo "the token has the API token prefix" ;; *) echo "the token does not have the API token prefix" ;; esac
       - name: Report the account's rights (read-only)
         if: ${{ !inputs.live_non_admin_token }}
         env:
