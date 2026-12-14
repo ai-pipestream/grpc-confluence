@@ -57,6 +57,16 @@ final class AdfCodec {
         }
     }
 
+    /** Confluence answered an ADF body that the typed model does not hold. */
+    static final class UnreadableAdfException extends RuntimeException {
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        UnreadableAdfException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
     // ------------------------------------------------------------ to JSON --
 
     /**

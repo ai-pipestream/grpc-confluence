@@ -1,5 +1,6 @@
 package ai.pipestream.confluence.output;
 
+import ai.pipestream.confluence.v1.AdfNode;
 import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.BlogPost;
 import ai.pipestream.confluence.v1.Body;
@@ -272,10 +273,26 @@ public final class ConfluenceCatalog {
         if (!body.getStorage().getValue().isBlank()) {
             return body.getStorage().getValue();
         }
-        if (!body.getAtlasDocFormat().getValue().isBlank()) {
-            return "```json\n" + body.getAtlasDocFormat().getValue() + "\n```\n";
+        if (body.hasAtlasDocFormat()) {
+            StringBuilder text = new StringBuilder();
+            body.getAtlasDocFormat().getContentList().forEach(node -> adfText(node, text));
+            return text.toString().strip();
         }
         return "";
+    }
+
+    /** Appends the text of an ADF node: its text runs, a line break after each block. */
+    private static void adfText(AdfNode node, StringBuilder out) {
+        switch (node.getType()) {
+            case ADF_NODE_TYPE_TEXT -> out.append(node.getText());
+            case ADF_NODE_TYPE_HARD_BREAK -> out.append('\n');
+            default -> {
+                node.getContentList().forEach(child -> adfText(child, out));
+                if (node.getContentCount() > 0 && !out.isEmpty() && out.charAt(out.length() - 1) != '\n') {
+                    out.append('\n');
+                }
+            }
+        }
     }
 
     private static List<String> labelNames(List<Label> labels) {

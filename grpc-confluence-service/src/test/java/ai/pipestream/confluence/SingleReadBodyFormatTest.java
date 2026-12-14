@@ -1,5 +1,8 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.AdfDocument;
+import ai.pipestream.confluence.v1.AdfNode;
+import ai.pipestream.confluence.v1.AdfNodeType;
 import ai.pipestream.confluence.v1.Body;
 import ai.pipestream.confluence.v1.BodyFormat;
 import ai.pipestream.confluence.v1.BodyType;
@@ -26,6 +29,7 @@ import java.util.List;
 import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /**
@@ -73,7 +77,7 @@ class SingleReadBodyFormatTest {
 
     @ParameterizedTest
     @EnumSource(value = BodyFormat.class, names = {"BODY_FORMAT_STORAGE_XHTML",
-            "BODY_FORMAT_ATLAS_DOC_FORMAT", "BODY_FORMAT_RENDERED_XHTML", "BODY_FORMAT_EXPORT_XHTML",
+            "BODY_FORMAT_RENDERED_XHTML", "BODY_FORMAT_EXPORT_XHTML",
             "BODY_FORMAT_ANONYMOUS_EXPORT_XHTML", "BODY_FORMAT_STYLED_XHTML", "BODY_FORMAT_EDITOR"})
     void getPageReturnsTheBodyInEveryFormatItAccepts(BodyFormat format) {
         String key = ConfluenceRoutes.representation(format);
@@ -86,6 +90,37 @@ class SingleReadBodyFormatTest {
         assertThat(bodies(body)).as("the %s body of the page", key)
                 .containsExactly(BodyType.newBuilder().setFormat(format)
                         .setValue("<p>page as " + key + "</p>").build());
+    }
+
+    @Test
+    void getPageReturnsAnAtlasDocFormatBodyAsATypedDocument() {
+        fake.stub("/wiki/api/v2/pages/200", page("""
+                {"atlas_doc_format":{"representation":"atlas_doc_format","value":
+                 "{\\"type\\":\\"doc\\",\\"version\\":1,\\"content\\":[{\\"type\\":\\"paragraph\\",\\"content\\":[{\\"type\\":\\"text\\",\\"text\\":\\"page as ADF\\"}]}]}"}}"""));
+
+        Body body = stub.getPage(GetPageRequest.newBuilder().setId("200")
+                .setBodyFormat(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT).build()).getPage().getBody();
+
+        assertThat(fake.lastTo("/wiki/api/v2/pages/200").params()).containsEntry("body-format", "atlas_doc_format");
+        assertThat(body.getAllFields()).hasSize(1);
+        assertThat(body.getAtlasDocFormat()).isEqualTo(AdfDocument.newBuilder().setVersion(1)
+                .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_PARAGRAPH)
+                        .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_TEXT)
+                                .setText("page as ADF")))
+                .build());
+    }
+
+    @Test
+    void anAtlasDocFormatBodyThatIsNotAdfFailsTheRead() {
+        fake.stub("/wiki/api/v2/pages/200", page(body("atlas_doc_format", "<p>not ADF</p>")));
+
+        assertThatThrownBy(() -> stub.getPage(GetPageRequest.newBuilder().setId("200")
+                .setBodyFormat(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT).build()))
+                .isInstanceOfSatisfying(StatusRuntimeException.class, e -> {
+                    assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.INTERNAL);
+                    assertThat(e.getStatus().getDescription())
+                            .startsWith("Confluence answered an ADF body this connector cannot read");
+                });
     }
 
     @ParameterizedTest

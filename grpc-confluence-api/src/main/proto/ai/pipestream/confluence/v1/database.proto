@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package ai.pipestream.confluence.v1;
 
-import "ai/pipestream/confluence/v1/common.proto";
+import "ai/pipestream/confluence/v1/adf.proto";
 import "google/protobuf/timestamp.proto";
 
 option java_multiple_files = true;
@@ -16,8 +16,7 @@ option java_outer_classname = "DatabaseProto";
 // lives in content.proto; these messages are its tabular content.
 //
 // Upstream marks these endpoints experimental. Values are typed per field
-// kind (a oneof, never a JSON blob); rich text travels as a BodyType in
-// atlas_doc_format, consistent with every other body in this package.
+// kind (a oneof, never a JSON blob); rich text is a typed AdfDocument.
 // ============================================================================
 
 // The kind of a database field (column).
@@ -254,16 +253,16 @@ message DatabaseAiSummaryValueMetadata {
 message DatabaseTextValue {
   // The plain-text rendering.
   string plain = 1;
-  // The rich text as a serialized ADF document (format ATLAS_DOC_FORMAT).
-  BodyType rich = 2;
+  // The rich text as an ADF document.
+  AdfDocument rich = 2;
 }
 
 // An AI summary value.
 message DatabaseAiSummaryValue {
   // The plain-text rendering of the summary.
   string plain = 1;
-  // The rich summary as a serialized ADF document (format ATLAS_DOC_FORMAT).
-  BodyType rich = 2;
+  // The rich summary as an ADF document.
+  AdfDocument rich = 2;
   // Provenance of the summary.
   DatabaseAiSummaryValueMetadata summary_metadata = 3;
 }

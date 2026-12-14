@@ -15,6 +15,7 @@ import "ai/pipestream/confluence/v1/content_state.proto";
 import "ai/pipestream/confluence/v1/page.proto";
 import "ai/pipestream/confluence/v1/permission.proto";
 import "ai/pipestream/confluence/v1/property.proto";
+import "ai/pipestream/confluence/v1/property_value.proto";
 import "ai/pipestream/confluence/v1/redaction.proto";
 import "ai/pipestream/confluence/v1/relation.proto";
 import "ai/pipestream/confluence/v1/settings.proto";

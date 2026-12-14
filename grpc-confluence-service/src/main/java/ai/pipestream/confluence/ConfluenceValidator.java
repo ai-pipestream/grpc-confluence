@@ -517,9 +517,6 @@ public final class ConfluenceValidator {
         if (body.hasStorage()) {
             visitBodyType(child(prefix, "storage"), body.getStorage(), out);
         }
-        if (body.hasAtlasDocFormat()) {
-            visitBodyType(child(prefix, "atlas_doc_format"), body.getAtlasDocFormat(), out);
-        }
         if (body.hasView()) {
             visitBodyType(child(prefix, "view"), body.getView(), out);
         }

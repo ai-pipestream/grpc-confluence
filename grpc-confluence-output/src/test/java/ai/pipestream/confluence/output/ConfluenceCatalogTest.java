@@ -1,5 +1,8 @@
 package ai.pipestream.confluence.output;
 
+import ai.pipestream.confluence.v1.AdfDocument;
+import ai.pipestream.confluence.v1.AdfNode;
+import ai.pipestream.confluence.v1.AdfNodeType;
 import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.Body;
 import ai.pipestream.confluence.v1.BodyType;
@@ -155,17 +158,25 @@ class ConfluenceCatalogTest {
     }
 
     @Test
-    void atlasDocBodyIsFencedJson() {
+    void atlasDocBodyIsItsText() {
+        AdfNode paragraph = AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_PARAGRAPH)
+                .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_TEXT).setText("first"))
+                .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_HARD_BREAK))
+                .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_TEXT).setText("line"))
+                .build();
+        AdfNode heading = AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_HEADING)
+                .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_TEXT).setText("Title"))
+                .build();
         CatalogEntry entry = ConfluenceCatalog.from(ConfluenceEntity.newBuilder()
                 .setEntityId("200")
                 .setIngestedAt(ts())
                 .setPage(Page.newBuilder().setId("200").setTitle("Doc")
                         .setWebUrl("https://example/wiki/pages/200")
-                        .setBody(Body.newBuilder().setAtlasDocFormat(
-                                BodyType.newBuilder().setValue("{\"type\":\"doc\"}"))))
+                        .setBody(Body.newBuilder().setAtlasDocFormat(AdfDocument.newBuilder()
+                                .setVersion(1).addContent(heading).addContent(paragraph))))
                 .build());
-        assertThat(new String(entry.resourceBody())).contains("```json")
-                .contains("{\"type\":\"doc\"}");
+        assertThat(new String(entry.resourceBody())).contains("Title\nfirst\nline")
+                .doesNotContain("```");
     }
 
     @Test

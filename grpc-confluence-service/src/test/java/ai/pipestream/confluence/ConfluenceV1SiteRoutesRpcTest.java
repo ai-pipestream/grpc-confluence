@@ -1,6 +1,9 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.FakeConfluenceServer.RecordedRequest;
+import ai.pipestream.confluence.v1.AdfDocument;
+import ai.pipestream.confluence.v1.AdfNode;
+import ai.pipestream.confluence.v1.AdfNodeType;
 import ai.pipestream.confluence.v1.*;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Timestamp;
@@ -345,6 +348,20 @@ class ConfluenceV1SiteRoutesRpcTest {
     // ======================================================================
     // BODY CONVERSION, MACROS, ANALYTICS
     // ======================================================================
+
+    @Test
+    void aBodyConvertedToAtlasDocFormatIsATypedDocument() {
+        fake.stub("/wiki/rest/api/contentbody/convert/async/task-3", "{\"representation\":\"atlas_doc_format\","
+                + "\"value\":\"{\\\"type\\\":\\\"doc\\\",\\\"version\\\":1,\\\"content\\\":[{\\\"type\\\":\\\"rule\\\"}]}\","
+                + "\"renderTaskId\":\"task-3\",\"status\":\"COMPLETED\"}");
+
+        ConvertedBody body = stub.getBodyConversion(GetBodyConversionRequest.newBuilder()
+                .setAsyncId("task-3").build()).getConversion().getBody();
+
+        assertThat(body.hasBody()).isFalse();
+        assertThat(body.getAdf()).isEqualTo(AdfDocument.newBuilder().setVersion(1)
+                .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_RULE)).build());
+    }
 
     @Test
     void aBodyConversionIsStartedAndRead() throws Exception {
