@@ -176,7 +176,7 @@ final class BodyConversionHandlers extends ConfluenceHandlers {
     private static String asyncId(String route, JsonNode node) throws IOException {
         String id = node.path("asyncId").asString("");
         if (id.isEmpty()) {
-            throw ConfluenceClient.MalformedResponseException.missing(route, "asyncId", node);
+            throw MalformedResponseException.missing(route, "asyncId", node);
         }
         return id;
     }

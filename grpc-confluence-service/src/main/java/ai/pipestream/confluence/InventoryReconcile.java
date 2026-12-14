@@ -65,7 +65,7 @@ final class InventoryReconcile extends CrawlerBase {
             passState.inventory.apply(plan, ContentInventory.Outcome.none());
             return;
         }
-        ConfluenceClient.Usage usage = client.measure();
+        RequestUsage usage = client.measure();
         Set<String> repaired = new HashSet<>();
         Set<String> read = new HashSet<>();
         List<ContentInventory.Candidate> deleted = new ArrayList<>();
@@ -207,7 +207,7 @@ final class InventoryReconcile extends CrawlerBase {
                     .asString("current");
             return status.equals("current") || status.equals("archived") ? Confirmed.EXISTS
                     : Confirmed.GONE;
-        } catch (ConfluenceClient.ConfluenceApiException e) {
+        } catch (ConfluenceApiException e) {
             if (e.status() == 404) {
                 return Confirmed.GONE;
             }
@@ -255,7 +255,7 @@ final class InventoryReconcile extends CrawlerBase {
                 }
             }
             return true;
-        } catch (ConfluenceClient.ConfluenceApiException e) {
+        } catch (ConfluenceApiException e) {
             if (e.status() == 404 || e.status() == 403) {
                 LOG.log(System.Logger.Level.INFO, "{0} {1} is listed but its read answered {2}; "
                         + "it is not sent", repair.kind(), id, String.valueOf(e.status()));
@@ -286,7 +286,7 @@ final class InventoryReconcile extends CrawlerBase {
         }
         List<ContentInventory.Container> window = running.window(Set.copyOf(fullyCrawled));
         AtomicReference<Throwable> failure = new AtomicReference<>();
-        ConfluenceClient.Usage usage = client.measure();
+        RequestUsage usage = client.measure();
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             for (ContentInventory.Container container : window) {
                 if (failure.get() != null) {
@@ -329,14 +329,14 @@ final class InventoryReconcile extends CrawlerBase {
                 for (JsonNode node : listAll(path + "/" + route, query)) {
                     String id = node.path("id").asString("");
                     if (id.isEmpty()) {
-                        throw ConfluenceClient.MalformedResponseException.missing(
+                        throw MalformedResponseException.missing(
                                 path + "/" + route, "id", node);
                     }
                     listed.add(id);
                 }
                 ids.put(route, listed);
             }
-        } catch (ConfluenceClient.ConfluenceApiException e) {
+        } catch (ConfluenceApiException e) {
             if (e.status() != 404) {
                 throw e;
             }

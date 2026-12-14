@@ -250,7 +250,7 @@ class ConfluenceWriteRpcTest {
                 });
 
         StatusRuntimeException mapped = ConfluenceHandlers.Failure.of(
-                new ConfluenceClient.ConfluenceApiException(429, "slow down", 7)).toException();
+                new ConfluenceApiException(429, "slow down", 7)).toException();
         assertThat(StatusProto.fromThrowable(mapped).getDetails(0).unpack(RetryInfo.class)
                 .getRetryDelay().getSeconds()).isEqualTo(7);
     }

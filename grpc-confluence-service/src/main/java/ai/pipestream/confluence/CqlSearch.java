@@ -128,12 +128,12 @@ final class CqlSearch {
         String url = route;
         Map<String, String> params = first;
         String pageCursor = cursor;
-        ConfluenceClient.CursorGuard guard = new ConfluenceClient.CursorGuard("GET " + route);
+        CursorGuard guard = new CursorGuard("GET " + route);
         while (url != null) {
-            ConfluenceClient.ResultPage answer;
+            ResultPage answer;
             try {
                 answer = client.getPage(url, params);
-            } catch (ConfluenceClient.ConfluenceApiException e) {
+            } catch (ConfluenceApiException e) {
                 if (e.status() == 400) {
                     throw Status.INVALID_ARGUMENT.withDescription(
                             "cql: Confluence could not run the query: " + message(e))
@@ -157,7 +157,7 @@ final class CqlSearch {
     }
 
     /** The message Confluence put in an error answer, or the answer itself. */
-    static String message(ConfluenceClient.ConfluenceApiException e) {
+    static String message(ConfluenceApiException e) {
         String body = e.body();
         try {
             JsonNode node = ConfluenceClient.parse(JSON, body);
@@ -379,26 +379,26 @@ final class CqlSearch {
      * document marks required must be there: a missing one fails as a
      * malformed answer naming it, not as a 0.
      *
-     * @throws ConfluenceClient.MalformedResponseException when a required member is missing,
+     * @throws MalformedResponseException when a required member is missing,
      *     or an integer member does not fit its typed field
      */
     static SearchPage toPage(JsonNode body, String route, String pageCursor, String nextCursor)
-            throws ConfluenceClient.MalformedResponseException {
+            throws MalformedResponseException {
         for (String number : List.of("start", "limit", "size", "totalSize", "searchDuration")) {
             if (!body.path(number).isIntegralNumber()) {
-                throw ConfluenceClient.MalformedResponseException.missing(route, number, body);
+                throw MalformedResponseException.missing(route, number, body);
             }
         }
         for (String number : List.of("start", "limit", "size", "totalSize")) {
             if (!body.path(number).canConvertToInt()) {
-                throw ConfluenceClient.MalformedResponseException.outOfRange(route, number, "int", body);
+                throw MalformedResponseException.outOfRange(route, number, "int", body);
             }
         }
         if (!body.path("searchDuration").canConvertToLong()) {
-            throw ConfluenceClient.MalformedResponseException.outOfRange(route, "searchDuration", "long", body);
+            throw MalformedResponseException.outOfRange(route, "searchDuration", "long", body);
         }
         if (!body.path("cqlQuery").isString()) {
-            throw ConfluenceClient.MalformedResponseException.missing(route, "cqlQuery", body);
+            throw MalformedResponseException.missing(route, "cqlQuery", body);
         }
         SearchPage.Builder page = SearchPage.newBuilder()
                 .setStart(body.path("start").asInt())
@@ -411,7 +411,7 @@ final class CqlSearch {
                 .setPageCursor(pageCursor);
         if (body.path("archivedResultCount").isNumber()) {
             if (!body.path("archivedResultCount").canConvertToInt()) {
-                throw ConfluenceClient.MalformedResponseException.outOfRange(route, "archivedResultCount",
+                throw MalformedResponseException.outOfRange(route, "archivedResultCount",
                         "int", body);
             }
             page.setArchivedResultCount(body.path("archivedResultCount").asInt());

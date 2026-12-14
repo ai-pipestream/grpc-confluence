@@ -31,7 +31,7 @@ final class PeopleWrites {
         body.put("name", requireId(request.getName(), "name"));
         JsonNode node = session.client().post("/rest/api/group", NO_QUERY, body);
         if (node.path("id").asString("").isEmpty()) {
-            throw ConfluenceClient.MalformedResponseException.missing("/rest/api/group", "id", node);
+            throw MalformedResponseException.missing("/rest/api/group", "id", node);
         }
         return CreateGroupResponse.newBuilder().setGroup(PeopleMapper.toGroup(node)).build();
     }

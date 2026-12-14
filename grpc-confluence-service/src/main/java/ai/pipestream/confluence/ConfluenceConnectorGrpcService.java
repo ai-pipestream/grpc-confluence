@@ -294,7 +294,7 @@ public final class ConfluenceConnectorGrpcService
             if (content) {
                 MessageDigest digest = Sha256.digest();
                 long sent = 0;
-                ConfluenceClient.StreamedBinary binary = site.client.openAttachmentStream(
+                StreamedBinary binary = site.client.openAttachmentStream(
                         entity.getContent().getReference());
                 try (InputStream in = binary.body()) {
                     if (max > 0 && binary.contentLength() > max) {
@@ -595,12 +595,12 @@ public final class ConfluenceConnectorGrpcService
             throws IOException, InterruptedException {
         String url = "/api/v2/spaces";
         Map<String, String> params = query;
-        ConfluenceClient.CursorGuard guard = new ConfluenceClient.CursorGuard(url);
+        CursorGuard guard = new CursorGuard(url);
         while (url != null && !done.getAsBoolean()) {
             if (Context.current().isCancelled()) {
                 throw Status.CANCELLED.withDescription("the caller cancelled").asRuntimeException();
             }
-            ConfluenceClient.ResultPage page = site.client.getPage(url, params);
+            ResultPage page = site.client.getPage(url, params);
             page.body().path("results").forEach(onNode);
             url = guard.check(page.nextUrl());
             params = Map.of();
@@ -669,7 +669,7 @@ public final class ConfluenceConnectorGrpcService
         if (!appUrl.isEmpty() && !isQueueUrl(appUrl)) {
             throw invalid("connection.settings forge_app_url must be an https URL");
         }
-        ConfluenceClient.ForgeApp app = appUrl.isEmpty() ? null : new ConfluenceClient.ForgeApp(appUrl, appSecret);
+        ForgeApp app = appUrl.isEmpty() ? null : new ForgeApp(appUrl, appSecret);
         byte[] fingerprint = fingerprint(built, queueUrl, queueUrl.isEmpty() ? "" : queueSecret, appUrl,
                 appUrl.isEmpty() ? "" : appSecret);
         if (connection.getConnectionId().isEmpty()) {
@@ -682,7 +682,7 @@ public final class ConfluenceConnectorGrpcService
     }
 
     private Site newSite(byte[] fingerprint, ConfluenceConnectorConfig config, String queueUrl, String queueSecret,
-            ConfluenceClient.ForgeApp app) {
+            ForgeApp app) {
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(), limits,
                 http);
         // The connection names the site's app; the one of the process environment may be another site's.

@@ -135,7 +135,7 @@ final class PrincipalCrawl extends CrawlerBase {
             try {
                 page = client.getList(path, Map.of("start", String.valueOf(start),
                         "limit", String.valueOf(pageSize)));
-            } catch (ConfluenceClient.ConfluenceApiException e) {
+            } catch (ConfluenceApiException e) {
                 if (!unserved(e)) {
                     throw e;
                 }

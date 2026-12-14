@@ -141,11 +141,11 @@ final class PageWrites {
             throws IOException, InterruptedException {
         String id = copy.path("id").asString("");
         if (id.isEmpty()) {
-            throw ConfluenceClient.MalformedResponseException.missing(path, "id", copy);
+            throw MalformedResponseException.missing(path, "id", copy);
         }
         try {
             return session.mapper().toPage(session.client().get("/api/v2/pages/" + id));
-        } catch (ConfluenceClient.ConfluenceApiException e) {
+        } catch (ConfluenceApiException e) {
             if (e.status() != 404) {
                 throw e;
             }
@@ -204,7 +204,7 @@ final class PageWrites {
     private static String taskId(String path, JsonNode task) throws IOException {
         String id = task.path("id").asString("");
         if (id.isEmpty()) {
-            throw ConfluenceClient.MalformedResponseException.missing(path, "id", task);
+            throw MalformedResponseException.missing(path, "id", task);
         }
         return id;
     }

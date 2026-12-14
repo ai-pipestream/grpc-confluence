@@ -70,7 +70,7 @@ final class CqlChangeCrawl extends CrawlerBase {
         CqlSearch search = new CqlSearch(client, mapper);
         Set<String> seen = new HashSet<>();
         AtomicReference<Throwable> failure = new AtomicReference<>();
-        ConfluenceClient.Usage usage = client.measure();
+        RequestUsage usage = client.measure();
         long[] hits = {0, 0};
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             try {
@@ -137,11 +137,11 @@ final class CqlChangeCrawl extends CrawlerBase {
     }
 
     /** One result of the CQL step, with every field the step relies on. */
-    private static CqlHit cqlHit(JsonNode result) throws ConfluenceClient.MalformedResponseException {
+    private static CqlHit cqlHit(JsonNode result) throws MalformedResponseException {
         JsonNode content = result.path("content");
         String route = CqlSearch.CONTENT_ROUTE;
         if (!content.isObject()) {
-            throw ConfluenceClient.MalformedResponseException.missing(route, "content", result);
+            throw MalformedResponseException.missing(route, "content", result);
         }
         String id = content.path("id").asString("");
         String type = content.path("type").asString("");
@@ -153,14 +153,14 @@ final class CqlChangeCrawl extends CrawlerBase {
                 {"content.space.key", spaceKey}, {"content.container.id", containerId},
                 {"content.container.type", containerType}}) {
             if (required[1].isEmpty()) {
-                throw ConfluenceClient.MalformedResponseException.missing(route, required[0], result);
+                throw MalformedResponseException.missing(route, required[0], result);
             }
         }
         if (modified == null) {
-            throw ConfluenceClient.MalformedResponseException.missing(route, "lastModified", result);
+            throw MalformedResponseException.missing(route, "lastModified", result);
         }
         if (!CqlChanges.TYPES.contains(type)) {
-            throw ConfluenceClient.MalformedResponseException.missing(route,
+            throw MalformedResponseException.missing(route,
                     "content.type comment or attachment", result);
         }
         return new CqlHit(id, type, spaceKey, containerId, containerType, modified,
@@ -175,7 +175,7 @@ final class CqlChangeCrawl extends CrawlerBase {
             JsonNode node;
             try {
                 node = client.get("/api/v2/attachments/" + hit.id(), Map.of());
-            } catch (ConfluenceClient.ConfluenceApiException e) {
+            } catch (ConfluenceApiException e) {
                 if (e.status() != 404) {
                     throw e;
                 }
@@ -199,7 +199,7 @@ final class CqlChangeCrawl extends CrawlerBase {
             try {
                 node = client.get("/api/v2/" + route + "/" + hit.id(),
                         Map.of("body-format", config.bodyFormat()));
-            } catch (ConfluenceClient.ConfluenceApiException e) {
+            } catch (ConfluenceApiException e) {
                 if (e.status() != 404) {
                     throw e;
                 }

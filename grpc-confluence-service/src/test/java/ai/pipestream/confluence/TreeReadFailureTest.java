@@ -88,7 +88,7 @@ class TreeReadFailureTest {
     void aForbiddenChildListFailsTheCrawl() {
         fake.stub("/wiki/api/v2/pages/200/direct-children", refusal(403));
 
-        ConfluenceClient.ConfluenceApiException failure = crawlFailure();
+        ConfluenceApiException failure = crawlFailure();
 
         assertThat(failure).as("a crawl whose direct-children read answered 403").isNotNull();
         assertThat(failure.status()).isEqualTo(403);
@@ -100,7 +100,7 @@ class TreeReadFailureTest {
     void aRevokedTokenOnAChildReadFailsTheCrawl() {
         fake.stub("/wiki/api/v2/whiteboards/w1", refusal(401));
 
-        ConfluenceClient.ConfluenceApiException failure = crawlFailure();
+        ConfluenceApiException failure = crawlFailure();
 
         assertThat(failure).as("a crawl whose whiteboard read answered 401").isNotNull();
         assertThat(failure.status()).isEqualTo(401);
@@ -111,7 +111,7 @@ class TreeReadFailureTest {
     void aRefusedDatabaseEntryListFailsTheCrawl() {
         fake.stub("/wiki/api/v2/databases/d1/entries", refusal(400));
 
-        ConfluenceClient.ConfluenceApiException failure = crawlFailure();
+        ConfluenceApiException failure = crawlFailure();
 
         assertThat(failure).as("a crawl whose database entries read answered 400").isNotNull();
         assertThat(failure.status()).isEqualTo(400);
@@ -123,7 +123,7 @@ class TreeReadFailureTest {
     void aRefusedDatabaseFieldListFailsTheCrawl() {
         fake.stub("/wiki/api/v2/databases/d1/fields", refusal(403));
 
-        ConfluenceClient.ConfluenceApiException failure = crawlFailure();
+        ConfluenceApiException failure = crawlFailure();
 
         assertThat(failure).as("a crawl whose database fields read answered 403").isNotNull();
         assertThat(failure.status()).isEqualTo(403);
@@ -136,7 +136,7 @@ class TreeReadFailureTest {
                 "/wiki/api/v2/pages/200/direct-children", child("w1", "whiteboard")));
         fake.stub("/wiki/api/v2/pages/200/direct-children?cursor=p2", refusal(404));
 
-        ConfluenceClient.ConfluenceApiException failure = crawlFailure();
+        ConfluenceApiException failure = crawlFailure();
 
         assertThat(failure).as("a crawl whose direct-children walk broke on page two").isNotNull();
         assertThat(failure.status()).isEqualTo(404);
@@ -192,8 +192,8 @@ class TreeReadFailureTest {
                 .doesNotContain("database:d1/field/fld1", "database:d1/entry/row1");
     }
 
-    private ConfluenceClient.ConfluenceApiException crawlFailure() {
-        return catchThrowableOfType(ConfluenceClient.ConfluenceApiException.class,
+    private ConfluenceApiException crawlFailure() {
+        return catchThrowableOfType(ConfluenceApiException.class,
                 () -> crawler().crawl());
     }
 

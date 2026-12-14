@@ -120,7 +120,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
             JsonNode node = session.client().get(path,
                     CollaborationWrites.watcher(request.getAccountId()));
             if (!node.path("watching").isBoolean()) {
-                throw ConfluenceClient.MalformedResponseException.missing(path, "watching", node);
+                throw MalformedResponseException.missing(path, "watching", node);
             }
             reply(observer, GetWatchStatusResponse.newBuilder()
                     .setWatching(node.path("watching").booleanValue()).build());
@@ -308,7 +308,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
         JsonNode node = session.client().get(path, new Query().put("fromDate", from == null ? null
                 : SiteWrites.instant(from, "from_date").toString()).map());
         if (!node.path("count").isNumber()) {
-            throw ConfluenceClient.MalformedResponseException.missing(path, "count", node);
+            throw MalformedResponseException.missing(path, "count", node);
         }
         return node;
     }

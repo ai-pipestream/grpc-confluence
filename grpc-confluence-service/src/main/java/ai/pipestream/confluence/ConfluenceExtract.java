@@ -282,9 +282,9 @@ final class ConfluenceExtract {
         Map<String, String> query = new TreeMap<>(filter);
         query.put("limit", String.valueOf(config.pageSize()));
         String url = "/api/v2/spaces";
-        ConfluenceClient.CursorGuard guard = new ConfluenceClient.CursorGuard("GET /spaces");
+        CursorGuard guard = new CursorGuard("GET /spaces");
         while (url != null) {
-            ConfluenceClient.ResultPage page = client.getPage(url, query);
+            ResultPage page = client.getPage(url, query);
             for (JsonNode node : page.body().path("results")) {
                 Space space = mapper.toSpace(node);
                 found.putIfAbsent(space.getId(), space);

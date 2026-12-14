@@ -233,7 +233,7 @@ final class WriteHandlers extends ConfluenceHandlers {
                 JsonNode answer = upload.get();
                 stored = answer.path("results").isArray() ? answer.path("results").path(0) : answer;
             } catch (ExecutionException e) {
-                if (e.getCause() instanceof ConfluenceClient.ConfluenceApiException api
+                if (e.getCause() instanceof ConfluenceApiException api
                         && api.status() == 500) {
                     throw Status.INTERNAL.withDescription("Confluence answered 500 to an upload of "
                             + received + " bytes; it answers this way to a file over the site's"
@@ -287,7 +287,7 @@ final class WriteHandlers extends ConfluenceHandlers {
             try {
                 return session.mapper().toAttachment(
                         session.client().get("/api/v2/attachments/" + candidate));
-            } catch (ConfluenceClient.ConfluenceApiException e) {
+            } catch (ConfluenceApiException e) {
                 if (e.status() != 404) {
                     throw e;
                 }

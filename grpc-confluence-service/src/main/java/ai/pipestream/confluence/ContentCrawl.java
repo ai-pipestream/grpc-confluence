@@ -13,7 +13,6 @@ import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.Page;
 import ai.pipestream.sync.v1.AclCompleteness;
 import ai.pipestream.confluence.v1.Space;
-import ai.pipestream.confluence.ConfluenceClient.CursorGuard;
 import tools.jackson.databind.JsonNode;
 import com.google.protobuf.Timestamp;
 import java.io.IOException;
@@ -69,7 +68,7 @@ final class ContentCrawl extends CrawlerBase {
             boolean reachedCursor = false;
             CursorGuard guard = new CursorGuard("GET /" + segment);
             while (url != null && !reachedCursor && failure.get() == null) {
-                ConfluenceClient.ResultPage resultPage = client.getPage(url, params);
+                ResultPage resultPage = client.getPage(url, params);
                 url = guard.check(resultPage.nextUrl());
                 params = Map.of(); // the next URL already carries cursor and query
                 for (JsonNode node : resultPage.body().path("results")) {
@@ -122,7 +121,7 @@ final class ContentCrawl extends CrawlerBase {
         Map<String, String> params = query;
         CursorGuard guard = new CursorGuard("GET /" + segment + " (security re-read)");
         while (url != null && failure.get() == null) {
-            ConfluenceClient.ResultPage resultPage = client.getPage(url, params);
+            ResultPage resultPage = client.getPage(url, params);
             url = guard.check(resultPage.nextUrl());
             params = Map.of();
             for (JsonNode node : resultPage.body().path("results")) {

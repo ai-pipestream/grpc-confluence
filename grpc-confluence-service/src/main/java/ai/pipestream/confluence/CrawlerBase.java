@@ -8,7 +8,6 @@ import ai.pipestream.confluence.v1.ConfluenceChange;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.RestrictionState;
 import ai.pipestream.sync.v1.AclCompleteness;
-import ai.pipestream.confluence.ConfluenceClient.CursorGuard;
 import tools.jackson.databind.JsonNode;
 import com.google.protobuf.Timestamp;
 import java.io.IOException;
@@ -206,7 +205,7 @@ abstract class CrawlerBase {
     }
 
     /** A 4xx other than 429: the tenant does not serve the route (or this item) to us. */
-    static boolean unserved(ConfluenceClient.ConfluenceApiException e) {
+    static boolean unserved(ConfluenceApiException e) {
         return e.status() >= 400 && e.status() < 500 && e.status() != 429;
     }
 
@@ -238,10 +237,10 @@ abstract class CrawlerBase {
         CursorGuard guard = new CursorGuard(path);
         boolean first = true;
         while (url != null) {
-            ConfluenceClient.ResultPage page;
+            ResultPage page;
             try {
                 page = client.getPage(url, params);
-            } catch (ConfluenceClient.ConfluenceApiException e) {
+            } catch (ConfluenceApiException e) {
                 if (!unserved(e)) {
                     throw e;
                 }
@@ -273,7 +272,7 @@ abstract class CrawlerBase {
             throws IOException, InterruptedException {
         try {
             return new SecurityRead<>(client.get(path, query), true);
-        } catch (ConfluenceClient.ConfluenceApiException e) {
+        } catch (ConfluenceApiException e) {
             if (!unserved(e)) {
                 throw e;
             }
@@ -304,10 +303,10 @@ abstract class CrawlerBase {
         CursorGuard guard = new CursorGuard(path);
         boolean first = true;
         while (url != null) {
-            ConfluenceClient.ResultPage page;
+            ResultPage page;
             try {
                 page = client.getPage(url, params);
-            } catch (ConfluenceClient.ConfluenceApiException e) {
+            } catch (ConfluenceApiException e) {
                 if (first && e.status() == 404) {
                     LOG.log(System.Logger.Level.INFO, "{0} not served at {1}: HTTP 404", what, path);
                     notServed.run();
@@ -331,7 +330,7 @@ abstract class CrawlerBase {
     JsonNode getOptional(String path, String what) throws IOException, InterruptedException {
         try {
             return client.get(path);
-        } catch (ConfluenceClient.ConfluenceApiException e) {
+        } catch (ConfluenceApiException e) {
             if (e.status() == 404) {
                 LOG.log(System.Logger.Level.INFO, "{0} not served at {1}: HTTP 404", what, path);
                 return null;
@@ -362,7 +361,7 @@ abstract class CrawlerBase {
         String url = path;
         Map<String, String> params = query;
         while (url != null) {
-            ConfluenceClient.ResultPage page = client.getPage(url, params);
+            ResultPage page = client.getPage(url, params);
             page.body().path("results").forEach(results::add);
             url = guard.check(page.nextUrl());
             params = Map.of();

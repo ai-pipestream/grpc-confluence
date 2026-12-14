@@ -169,7 +169,7 @@ final class ItemReread extends CrawlerBase {
                             return;
                         }
                     }
-                    throw new ConfluenceClient.ConfluenceApiException(404, named.ownerKind() + " "
+                    throw new ConfluenceApiException(404, named.ownerKind() + " "
                             + named.ownerId() + " has no label " + named.id());
                 });
             }
@@ -321,7 +321,7 @@ final class ItemReread extends CrawlerBase {
         try {
             return mapper.toComment(client.get("/api/v2/footer-comments/" + id, query),
                     CommentKind.COMMENT_KIND_FOOTER);
-        } catch (ConfluenceClient.ConfluenceApiException e) {
+        } catch (ConfluenceApiException e) {
             if (e.status() != 404) {
                 throw e;
             }

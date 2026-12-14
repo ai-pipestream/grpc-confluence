@@ -163,7 +163,7 @@ final class SiteHandlers extends ConfluenceHandlers {
                     .put("startDate", request.hasStartDate() ? epochMillis(request.getStartDate(), "start_date") : null)
                     .put("endDate", request.hasEndDate() ? epochMillis(request.getEndDate(), "end_date") : null)
                     .put("searchString", request.getSearchString()).put("format", format);
-            ConfluenceClient.StreamedBinary binary = session.client().openBinaryStream(
+            StreamedBinary binary = session.client().openBinaryStream(
                     "/rest/api/audit/export", query.map());
             try (InputStream in = binary.body()) {
                 FlowControl<ExportAuditRecordsResponse> flow = FlowControl.of(observer);

@@ -40,7 +40,7 @@ final class SiteWrites {
 
     static SetAppPropertyResponse setAppProperty(Session session, SetAppPropertyRequest request)
             throws IOException, InterruptedException {
-        ConfluenceClient.JsonResponse response = session.client().exchange("PUT",
+        JsonResponse response = session.client().exchange("PUT",
                 appProperty(request.getKey()), NO_QUERY,
                 PropertyJson.toJson(request.getValue(), "value"));
         return SetAppPropertyResponse.newBuilder().setCreated(response.status() == 201).build();

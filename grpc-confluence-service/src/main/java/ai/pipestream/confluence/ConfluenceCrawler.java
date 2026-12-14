@@ -5,7 +5,6 @@ import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 import ai.pipestream.sync.v1.AclCompleteness;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.SpaceProperty;
-import ai.pipestream.confluence.ConfluenceClient.CursorGuard;
 import tools.jackson.databind.JsonNode;
 import com.google.protobuf.Timestamp;
 import java.io.IOException;
@@ -408,7 +407,7 @@ public final class ConfluenceCrawler extends CrawlerBase {
      */
     private void crawlSpace(Space space, String runId, ChangeSource source, Timestamp stopAt,
             String changeCursor, Timestamp resume) throws IOException, InterruptedException {
-        ConfluenceClient.Usage usage = client.measure();
+        RequestUsage usage = client.measure();
         try {
             sweepSpace(space, runId, source, stopAt, changeCursor, resume);
         } finally {
