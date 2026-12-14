@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.List;
+import com.google.protobuf.Any;
+import java.util.ArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -66,8 +68,8 @@ class ConnectorErrorsTest {
         if (status == null) {
             return List.of();
         }
-        List<String> reasons = new java.util.ArrayList<>();
-        for (com.google.protobuf.Any detail : status.getDetailsList()) {
+        List<String> reasons = new ArrayList<>();
+        for (Any detail : status.getDetailsList()) {
             if (detail.is(ErrorInfo.class)) {
                 ErrorInfo info = detail.unpack(ErrorInfo.class);
                 assertThat(info.getDomain()).isEqualTo("integration.pipestream.ai");

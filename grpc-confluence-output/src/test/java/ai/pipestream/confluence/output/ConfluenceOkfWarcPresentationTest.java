@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipFile;
+import ai.pipestream.okf.warc.WarcArchive;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -128,7 +129,7 @@ class OkfWarcPresentationTest {
         List<String> liveUris = entries.stream().map(CatalogEntry::targetUri).toList();
         assertThat(resources).extracting(WarcParse.Record::targetUri)
                 .containsAll(liveUris)
-                .contains(ai.pipestream.okf.warc.WarcArchive.COLLECTION_URI);
+                .contains(WarcArchive.COLLECTION_URI);
 
         for (int i = 0; i < entries.size(); i++) {
             WarcParse.Record resource = records.get(1 + i * 2);

@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.function.UnaryOperator;
+import java.io.Serial;
 
 /**
  * The answers of the writes that ran under an idempotency key, kept in
@@ -53,7 +54,7 @@ final class WriteDedupe<T> {
     WriteDedupe(int capacity, UnaryOperator<T> replayed) {
         this.replayed = replayed;
         this.entries = new LinkedHashMap<>() {
-            @java.io.Serial
+            @Serial
             private static final long serialVersionUID = 1L;
 
             @Override

@@ -91,6 +91,9 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # CONFLUENCE_CATALOG_CACHE_SECONDS=900
 # optional: seconds an action of the connector platform waits for a background task of Confluence to end
 # CONFLUENCE_ACTION_TASK_WAIT_SECONDS=600
+# optional: milliseconds between two reads of that task; the wait doubles from FIRST up to MAX
+# CONFLUENCE_TASK_POLL_FIRST_MILLIS=500
+# CONFLUENCE_TASK_POLL_MAX_MILLIS=2000
 # optional: a Forge app's web trigger; the app property rpcs are served to a Forge app only
 # CONFLUENCE_FORGE_APP_URL=https://...
 # CONFLUENCE_FORGE_APP_SECRET=...

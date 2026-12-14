@@ -19,47 +19,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import ai.pipestream.okf.OkfOutput;
+import java.net.http.HttpClient;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Objects;
 
 /**
- * Standalone Confluence gRPC proxy. Config comes from the environment; the
- * facade sits on Netty with reflection and health on, handlers on virtual
- * threads.
- *
- * <p>Environment:</p>
- * <ul>
- *   <li>{@code CONFLUENCE_BASE_URL}, {@code CONFLUENCE_EMAIL},
- *   {@code CONFLUENCE_API_TOKEN} and the rest of the crawler config, per
- *   {@link ConfluenceConnectorConfig#fromEnvironment()}</li>
- *   <li>{@code CONFLUENCE_MAX_IN_FLIGHT}, {@code CONFLUENCE_REQUESTS_PER_SECOND},
- *   {@code CONFLUENCE_CRAWL_WORKERS}, {@code CONFLUENCE_CATALOG_CACHE_SECONDS} and
- *   {@code CONFLUENCE_ACTION_TASK_WAIT_SECONDS}: the request budget of each
- *   connection's client, the crawl worker limit, how long a catalog
- *   connection is kept and how long an action waits for a background task, per
- *   {@link ConfluenceLimits#fromEnvironment}</li>
- *   <li>{@code CONFLUENCE_CHANGE_RETRY_INITIAL_SECONDS},
- *   {@code CONFLUENCE_CHANGE_RETRY_MAX_DELAY_SECONDS} and
- *   {@code CONFLUENCE_CHANGE_RETRY_MAX_ATTEMPTS}: when the change feed tries a
- *   failed re-read of a queued event again, per {@link RereadRetry#fromEnvironment}</li>
- *   <li>{@code CONFLUENCE_GRPC_PORT}: listen port, default 9095</li>
- *   <li>{@code CONFLUENCE_ATTACHMENT_MAX_BYTES}: optional inline attachment
- *   cap in bytes; unset or 0 means no cap</li>
- *   <li>{@code CONFLUENCE_DOWNLOAD_MAX_CHUNK_BYTES}: the most bytes in one
- *   message of a download stream, which a larger {@code chunk_bytes} is
- *   lowered to; unset means
- *   {@link ConfluenceGrpcService#DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES}</li>
- *   <li>{@code CONFLUENCE_KAFKA_BOOTSTRAP_SERVERS} (plus optional
- *   {@code CONFLUENCE_KAFKA_TOPIC} / {@code CONFLUENCE_KAFKA_SNAPSHOTS_TOPIC}):
- *   every change a sync emits also publishes through {@link KafkaChangeSink}</li>
- *   <li>{@code SYNC_TABLE_TARGET} (plus optional {@code SYNC_TABLE_PLAINTEXT}):
- *   every change also upserts into the generic {@code SyncTableService}</li>
- *   <li>{@code OUTPUT_DIR} or {@code OUTPUT_S3_BUCKET}:
- *   crawl artifacts through the output SPI (filesystem default, S3 when
- *   {@code grpc-output-s3} is loaded). {@code OUTPUT_FORMATS} selects
- *   protobuf, json, okf, microsoft-connector</li>
- *   <li>{@code OKF_DIR} (plus optional {@code OKF_ZIP} / {@code OKF_WARC})
- *   when no output SPI destination is set: the OKF tree, zip and WARC
- *   through {@link OkfChangeSink}</li>
- * </ul>
+ * The standalone Confluence gRPC server: reads its configuration from the environment (listed in
+ * the README's "Confluence proxy" section), serves on Netty with reflection and health, and runs
+ * handlers on virtual threads.
  */
 public final class ConfluenceServer {
 
@@ -87,49 +56,10 @@ public final class ConfluenceServer {
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig
                 .tryFromEnvironment(System.getenv()).orElse(null);
         List<AutoCloseable> closables = new ArrayList<>();
-        ChangeSink downstream = null;
-        List<ChangeSink> sinks = new ArrayList<>();
-        SyncTableChangeSink ledgerSink = null;
-        ConnectionServiceGrpc.ConnectionServiceBlockingStub connections = null;
-        if (KafkaChangeSink.enabled()) {
-            KafkaChangeSink kafka = KafkaChangeSink.fromEnvironment();
-            sinks.add(kafka);
-            closables.add(kafka);
-            LOG.log(System.Logger.Level.INFO, "grpc-confluence kafka sink active on {0}",
-                    System.getenv(KafkaChangeSink.ENV_BOOTSTRAP_SERVERS));
-        }
-        if (SyncTableChangeSink.enabled()) {
-            String target = System.getenv(SyncTableChangeSink.ENV_TARGET);
-            boolean plaintext = !"false".equalsIgnoreCase(
-                    java.util.Objects.toString(System.getenv(SyncTableChangeSink.ENV_PLAINTEXT),
-                            "true"));
-            ManagedChannelBuilder<?> builder = ManagedChannelBuilder.forTarget(target.trim());
-            if (plaintext) {
-                builder.usePlaintext();
-            }
-            ManagedChannel catalog = builder.build();
-            closables.add(catalog::shutdownNow);
-            connections = ConnectionServiceGrpc.newBlockingStub(catalog);
-            ledgerSink = new SyncTableChangeSink(catalog);
-            closables.add(ledgerSink);
-            seedDefaultConnection(connections, config);
-            LOG.log(System.Logger.Level.INFO, "grpc-confluence ConnectionService + ledger on {0}",
-                    target);
-        }
-        if (OutputChangeSink.enabled()) {
-            OutputChangeSink output = OutputChangeSink.fromEnvironment();
-            sinks.add(output);
-            closables.add(output);
-        } else if (OkfChangeSink.enabled()) {
-            sinks.add(OkfChangeSink.fromEnvironment());
-            LOG.log(System.Logger.Level.INFO, "grpc-confluence OKF sink active dir={0} zip={1} warc={2}",
-                    System.getenv(ai.pipestream.okf.OkfOutput.ENV_DIR),
-                    System.getenv(ai.pipestream.okf.OkfOutput.ENV_ZIP),
-                    System.getenv(ai.pipestream.okf.OkfOutput.ENV_WARC));
-        }
-        if (!sinks.isEmpty()) {
-            downstream = sinks.size() == 1 ? sinks.get(0) : new CompositeChangeSink(sinks);
-        }
+        Sinks sinks = sinks(config, closables);
+        ChangeSink downstream = sinks.downstream();
+        SyncTableChangeSink ledgerSink = sinks.ledgerSink();
+        ConnectionServiceGrpc.ConnectionServiceBlockingStub connections = sinks.connections();
         if (config == null && connections == null) {
             throw new IllegalStateException("CONFLUENCE_BASE_URL or SYNC_TABLE_TARGET is required");
         }
@@ -152,18 +82,86 @@ public final class ConfluenceServer {
             closables.add(client);
         }
         ForgeEventQueue queue = ForgeEventQueue.fromEnvironment(
-                java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(20)).build());
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build());
         if (queue != null) {
             LOG.log(System.Logger.Level.INFO, "grpc-confluence Forge event queue on");
         }
         ConfluenceChangeGrpcService changes = new ConfluenceChangeGrpcService(service, queue,
-                java.time.Clock.systemUTC(), RereadRetry.fromEnvironment(System.getenv()),
+                Clock.systemUTC(), RereadRetry.fromEnvironment(System.getenv()),
                 ContentInventory.Settings.fromEnvironment(System.getenv()));
         ConfluenceConnectorGrpcService connector = new ConfluenceConnectorGrpcService(limits,
                 RereadRetry.fromEnvironment(System.getenv()));
         closables.add(connector);
         Server server = startNetty(intSetting(System.getenv(), ENV_GRPC_PORT, DEFAULT_GRPC_PORT),
                 service, changes, connector);
+        closeOnShutdown(server, closables);
+        LOG.log(System.Logger.Level.INFO,
+                "grpc-confluence listening on port {0} (base url {1}, spaces {2})",
+                server.getPort(),
+                config == null ? "catalog-only" : config.baseUrl(),
+                config == null ? "catalog" : (config.hasSpaceAllowlist() ? config.spaces() : "all"));
+        server.awaitTermination();
+    }
+
+    /** Where every change a sync emits goes, and the catalog of connections, as the environment sets them. */
+    private record Sinks(ChangeSink downstream, SyncTableChangeSink ledgerSink,
+            ConnectionServiceGrpc.ConnectionServiceBlockingStub connections) {
+    }
+
+    /**
+     * Opens the sinks the environment sets: Kafka, the sync table ledger with its catalog of
+     * connections, and the output SPI or OKF. Each opened resource is added to {@code closables}.
+     */
+    private static Sinks sinks(ConfluenceConnectorConfig config, List<AutoCloseable> closables)
+            throws Exception {
+        List<ChangeSink> sinks = new ArrayList<>();
+        SyncTableChangeSink ledgerSink = null;
+        ConnectionServiceGrpc.ConnectionServiceBlockingStub connections = null;
+        if (KafkaChangeSink.enabled()) {
+            KafkaChangeSink kafka = KafkaChangeSink.fromEnvironment();
+            sinks.add(kafka);
+            closables.add(kafka);
+            LOG.log(System.Logger.Level.INFO, "grpc-confluence kafka sink active on {0}",
+                    System.getenv(KafkaChangeSink.ENV_BOOTSTRAP_SERVERS));
+        }
+        if (SyncTableChangeSink.enabled()) {
+            String target = System.getenv(SyncTableChangeSink.ENV_TARGET);
+            boolean plaintext = !"false".equalsIgnoreCase(
+                    Objects.toString(System.getenv(SyncTableChangeSink.ENV_PLAINTEXT),
+                            "true"));
+            ManagedChannelBuilder<?> builder = ManagedChannelBuilder.forTarget(target.trim());
+            if (plaintext) {
+                builder.usePlaintext();
+            }
+            ManagedChannel catalog = builder.build();
+            closables.add(catalog::shutdownNow);
+            connections = ConnectionServiceGrpc.newBlockingStub(catalog);
+            ledgerSink = new SyncTableChangeSink(catalog);
+            closables.add(ledgerSink);
+            seedDefaultConnection(connections, config);
+            LOG.log(System.Logger.Level.INFO, "grpc-confluence ConnectionService + ledger on {0}",
+                    target);
+        }
+        if (OutputChangeSink.enabled()) {
+            OutputChangeSink output = OutputChangeSink.fromEnvironment();
+            sinks.add(output);
+            closables.add(output);
+        } else if (OkfChangeSink.enabled()) {
+            sinks.add(OkfChangeSink.fromEnvironment());
+            LOG.log(System.Logger.Level.INFO, "grpc-confluence OKF sink active dir={0} zip={1} warc={2}",
+                    System.getenv(OkfOutput.ENV_DIR),
+                    System.getenv(OkfOutput.ENV_ZIP),
+                    System.getenv(OkfOutput.ENV_WARC));
+        }
+        ChangeSink downstream = null;
+        if (!sinks.isEmpty()) {
+            downstream = sinks.size() == 1 ? sinks.get(0) : new CompositeChangeSink(sinks);
+        }
+        return new Sinks(downstream, ledgerSink, connections);
+    }
+
+    /** Stops {@code server} and closes {@code closables} when the process shuts down. */
+    private static void closeOnShutdown(Server server, List<AutoCloseable> closables) {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             server.shutdown();
             try {
@@ -180,12 +178,6 @@ public final class ConfluenceServer {
                 LOG.log(System.Logger.Level.WARNING, "sink close failed: {0}", e.toString());
             }
         }, "grpc-confluence-shutdown"));
-        LOG.log(System.Logger.Level.INFO,
-                "grpc-confluence listening on port {0} (base url {1}, spaces {2})",
-                server.getPort(),
-                config == null ? "catalog-only" : config.baseUrl(),
-                config == null ? "catalog" : (config.hasSpaceAllowlist() ? config.spaces() : "all"));
-        server.awaitTermination();
     }
 
     private static void seedDefaultConnection(

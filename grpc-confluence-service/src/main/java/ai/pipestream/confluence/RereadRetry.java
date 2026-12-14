@@ -2,6 +2,7 @@ package ai.pipestream.confluence;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * When the change feed tries a failed re-read of a queued event again, and
@@ -41,8 +42,8 @@ public record RereadRetry(Duration initialDelay, Duration maxDelay, int maxAttem
 
     /** Validates the fields. */
     public RereadRetry {
-        java.util.Objects.requireNonNull(initialDelay, "initialDelay");
-        java.util.Objects.requireNonNull(maxDelay, "maxDelay");
+        Objects.requireNonNull(initialDelay, "initialDelay");
+        Objects.requireNonNull(maxDelay, "maxDelay");
         if (initialDelay.compareTo(Duration.ofSeconds(1)) < 0) {
             throw new IllegalArgumentException(ENV_INITIAL_SECONDS + " must be at least 1");
         }

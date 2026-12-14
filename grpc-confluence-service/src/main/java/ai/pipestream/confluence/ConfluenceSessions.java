@@ -22,6 +22,7 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
+import java.time.Duration;
 
 /**
  * The connections the service answers for: the process-default connection and
@@ -184,7 +185,7 @@ final class ConfluenceSessions implements AutoCloseable {
     }
 
     /** {@code instant + ttl}, or {@link Instant#MAX} when that is past it. */
-    private static Instant plus(Instant instant, java.time.Duration ttl) {
+    private static Instant plus(Instant instant, Duration ttl) {
         try {
             return instant.plus(ttl);
         } catch (DateTimeException | ArithmeticException e) {
@@ -249,7 +250,7 @@ final class ConfluenceSessions implements AutoCloseable {
         }
         if (catalogHttp == null) {
             catalogHttp = HttpClient.newBuilder()
-                    .connectTimeout(java.time.Duration.ofSeconds(20)).build();
+                    .connectTimeout(Duration.ofSeconds(20)).build();
             httpClientsBuilt.incrementAndGet();
         }
         return catalogHttp;

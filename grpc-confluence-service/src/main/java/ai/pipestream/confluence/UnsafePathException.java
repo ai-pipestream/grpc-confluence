@@ -1,5 +1,7 @@
 package ai.pipestream.confluence;
 
+import java.io.Serial;
+
 /**
  * A route path that a request id spliced into is not a single literal
  * route: it carries a query, fragment, backslash, whitespace, a dot
@@ -8,7 +10,7 @@ package ai.pipestream.confluence;
  */
 public final class UnsafePathException extends IllegalArgumentException {
     /** Serialization identifier. */
-    @java.io.Serial
+    @Serial
     private static final long serialVersionUID = 1L;
 
     UnsafePathException(String message) {

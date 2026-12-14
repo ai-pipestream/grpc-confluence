@@ -16,6 +16,8 @@ import ai.pipestream.okf.OkfConcept;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Timestamp;
 import org.junit.jupiter.api.Test;
+import ai.pipestream.confluence.v1.ContentProperty;
+import ai.pipestream.confluence.v1.SpaceProperty;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -135,7 +137,7 @@ class ConfluenceCatalogTest {
         CatalogEntry contentProperty = ConfluenceCatalog.from(ConfluenceEntity.newBuilder()
                 .setEntityId("p1")
                 .setIngestedAt(ts())
-                .setContentProperty(ai.pipestream.confluence.v1.ContentProperty.newBuilder()
+                .setContentProperty(ContentProperty.newBuilder()
                         .setId("p1")
                         .setCustomKey("score"))
                 .build());
@@ -145,7 +147,7 @@ class ConfluenceCatalogTest {
         CatalogEntry spaceProperty = ConfluenceCatalog.from(ConfluenceEntity.newBuilder()
                 .setEntityId("sp1")
                 .setIngestedAt(ts())
-                .setSpaceProperty(ai.pipestream.confluence.v1.SpaceProperty.newBuilder()
+                .setSpaceProperty(SpaceProperty.newBuilder()
                         .setId("sp1"))
                 .build());
         assertThat(spaceProperty.path()).isEqualTo("properties/space/sp1.md");

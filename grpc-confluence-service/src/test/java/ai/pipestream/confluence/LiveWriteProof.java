@@ -67,6 +67,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import ai.pipestream.integration.v1.FetchResponse;
+import com.google.protobuf.InvalidProtocolBufferException;
+import java.security.NoSuchAlgorithmException;
 
 /**
  * The live proof of the connector platform's Write: makes, changes and
@@ -544,7 +547,7 @@ final class LiveWriteProof {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             long count = 0;
             String completed = "";
-            Iterator<ai.pipestream.integration.v1.FetchResponse> frames = platform.connector()
+            Iterator<FetchResponse> frames = platform.connector()
                     .withDeadlineAfter(5, TimeUnit.MINUTES).fetch(FetchRequest.newBuilder()
                             .setConnection(platform.context(connectionId)).setRef(ref).setIncludeContent(true)
                             .build());
@@ -562,7 +565,7 @@ final class LiveWriteProof {
                     : !read.equals(completed) ? "DIGEST" : OK;
         } catch (StatusRuntimeException e) {
             return e.getStatus().getCode().name();
-        } catch (java.security.NoSuchAlgorithmException e) {
+        } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
     }
@@ -641,7 +644,7 @@ final class LiveWriteProof {
             if (detail.is(ErrorInfo.class)) {
                 try {
                     return code + " " + detail.unpack(ErrorInfo.class).getReason();
-                } catch (com.google.protobuf.InvalidProtocolBufferException e) {
+                } catch (InvalidProtocolBufferException e) {
                     return code + " UNREADABLE_REASON";
                 }
             }
@@ -673,7 +676,7 @@ final class LiveWriteProof {
     private static String sha256(byte[] bytes) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (java.security.NoSuchAlgorithmException e) {
+        } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
     }

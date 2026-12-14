@@ -26,6 +26,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.io.ByteArrayInputStream;
+import java.util.LinkedHashMap;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -171,7 +175,7 @@ class ConfluenceClientTest {
         fake.stub("/wiki/api/v2/pages", "{}");
 
         assertThatThrownBy(() -> client.post("/api/v2/pages", Map.of(),
-                tools.jackson.databind.node.JsonNodeFactory.instance.objectNode()))
+                JsonNodeFactory.instance.objectNode()))
                 .isInstanceOf(ConfluenceApiException.class)
                 .hasMessageContaining("500");
         assertThat(fake.requestsTo("/wiki/api/v2/pages")).hasSize(1);
@@ -189,7 +193,7 @@ class ConfluenceClientTest {
 
     /** Reads an attachment stream to its end and closes it. */
     private static byte[] read(StreamedBinary binary) throws Exception {
-        try (java.io.InputStream in = binary.body()) {
+        try (InputStream in = binary.body()) {
             return in.readAllBytes();
         }
     }
@@ -198,7 +202,7 @@ class ConfluenceClientTest {
     void streamsAttachmentBytesFromRelativeUrl() throws Exception {
         byte[] png = new byte[]{1, 2, 3, 4};
         fake.stub("/wiki/download/attachments/a1/diagram.png",
-                new FakeConfluenceServer.Stub(200, new String(png, java.nio.charset.StandardCharsets.ISO_8859_1), Map.of()));
+                new FakeConfluenceServer.Stub(200, new String(png, StandardCharsets.ISO_8859_1), Map.of()));
 
         StreamedBinary binary =
                 client.openAttachmentStream("/download/attachments/a1/diagram.png");
@@ -238,7 +242,7 @@ class ConfluenceClientTest {
                     "/rest/api/content/p1/child/attachment/a1/download");
 
             assertThat(binary.contentLength()).isEqualTo("png-bytes".length());
-            assertThat(new String(read(binary), java.nio.charset.StandardCharsets.ISO_8859_1))
+            assertThat(new String(read(binary), StandardCharsets.ISO_8859_1))
                     .isEqualTo("png-bytes");
             assertThat(fake.requestsTo("/wiki/rest/api/content/p1/child/attachment/a1/download")
                     .getFirst().authorization()).startsWith("Basic ");
@@ -252,7 +256,7 @@ class ConfluenceClientTest {
                 new FakeConfluenceServer.Stub(302, "", Map.of("Location", "/wiki/loop")));
 
         assertThatThrownBy(() -> client.openAttachmentStream("/loop"))
-                .isInstanceOf(java.io.IOException.class)
+                .isInstanceOf(IOException.class)
                 .hasMessageContaining("redirects");
         // The first request and each of the five redirects it may follow.
         assertThat(fake.requestsTo("/wiki/loop")).hasSize(6);
@@ -282,7 +286,7 @@ class ConfluenceClientTest {
         assertThatThrownBy(() -> {
             ResultPage page = client.getPage("/api/v2/pages", Map.of());
             client.getPage(page.nextUrl(), Map.of());
-        }).isInstanceOf(java.io.IOException.class).hasMessageContaining("refusing");
+        }).isInstanceOf(IOException.class).hasMessageContaining("refusing");
     }
 
     @Test
@@ -304,7 +308,7 @@ class ConfluenceClientTest {
         fake.stub("PUT", "/wiki/api/v2/pages/5", 200, "{\"id\":\"5\"}");
         fake.stub("DELETE", "/wiki/api/v2/pages/5", 204, "");
         fake.stub("POST", "/wiki/api/v2/pages", 201, "{\"id\":\"6\"}");
-        tools.jackson.databind.node.ObjectNode body =
+        ObjectNode body =
                 ConfluenceClient.responseJson().createObjectNode().put("title", "t");
 
         assertThat(client.put("/api/v2/pages/5", Map.of(), body).path("id").asString()).isEqualTo("5");
@@ -404,11 +408,11 @@ class ConfluenceClientTest {
     @Test
     void multipartUploadsStreamTheFileOnce() throws Exception {
         fake.stub("POST", "/wiki/rest/api/content/5/child/attachment", 200, "{\"results\":[]}");
-        java.util.Map<String, String> fields = new java.util.LinkedHashMap<>();
+        Map<String, String> fields = new LinkedHashMap<>();
         fields.put("minorEdit", "true");
 
         client.uploadMultipart("POST", "/rest/api/content/5/child/attachment", fields, "a.txt",
-                "text/plain", new java.io.ByteArrayInputStream("hello".getBytes()));
+                "text/plain", new ByteArrayInputStream("hello".getBytes()));
 
         FakeConfluenceServer.RecordedRequest request =
                 fake.lastTo("POST", "/wiki/rest/api/content/5/child/attachment");
@@ -418,7 +422,7 @@ class ConfluenceClientTest {
                 .contains("filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\nhello\r\n");
         assertThatThrownBy(() -> client.uploadMultipart("POST",
                 "/rest/api/content/5/child/attachment", fields, "a\nb", "text/plain",
-                new java.io.ByteArrayInputStream(new byte[0])))
+                new ByteArrayInputStream(new byte[0])))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -606,7 +610,7 @@ class ConfluenceClientTest {
             assertThatThrownBy(() -> bounded.get("/api/v2/pages/999"))
                     .isInstanceOf(ConfluenceApiException.class);
             assertThatThrownBy(() -> bounded.uploadMultipart("POST", upload, Map.of(), "a.txt",
-                    "text/plain", new java.io.ByteArrayInputStream("hello".getBytes())))
+                    "text/plain", new ByteArrayInputStream("hello".getBytes())))
                     .isInstanceOf(ConfluenceApiException.class);
             assertThatThrownBy(() -> bounded.uploadMultipart("POST", upload, Map.of(), "a.txt",
                     "text/plain", new InputStream() {

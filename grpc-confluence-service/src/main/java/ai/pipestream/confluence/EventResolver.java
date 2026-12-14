@@ -17,6 +17,10 @@ import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.UnresolvedReason;
 import java.time.Instant;
 import java.util.UUID;
+import ai.pipestream.confluence.v1.Database;
+import ai.pipestream.confluence.v1.Folder;
+import ai.pipestream.confluence.v1.SmartLink;
+import ai.pipestream.confluence.v1.Whiteboard;
 
 import static ai.pipestream.confluence.ProtoTime.timestamp;
 
@@ -25,6 +29,9 @@ import static ai.pipestream.confluence.ProtoTime.timestamp;
  * event names and emits what it holds, or a delete when it is gone.
  */
 final class EventResolver {
+
+    /** The source of every change an event resolves to. */
+    private static final ChangeSource SOURCE = ChangeSource.CHANGE_SOURCE_WEBHOOK;
 
     /** Takes what one event resolves to. */
     interface Output extends ChangeSink {
@@ -52,123 +59,156 @@ final class EventResolver {
      */
     static void resolve(ConfluenceEvent event, ConfluenceCrawler crawler, Output sink, boolean passEnvelope)
             throws Exception {
-        String id = event.getContentId();
         boolean gone = event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_TRASHED
                 || event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_DELETED;
-        String cursor = event.getEventId();
-        ChangeSource source = ChangeSource.CHANGE_SOURCE_WEBHOOK;
         switch (event.getObject()) {
-            case CONFLUENCE_EVENT_OBJECT_PAGE, CONFLUENCE_EVENT_OBJECT_BLOG_POST -> {
-                boolean blog = event.getObject()
-                        == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_BLOG_POST;
-                if (gone) {
-                    sink.emit(delete(blog ? ConfluenceEntity.newBuilder().setEntityId(id)
+            case CONFLUENCE_EVENT_OBJECT_PAGE, CONFLUENCE_EVENT_OBJECT_BLOG_POST ->
+                    resolveContent(event, crawler, sink, gone);
+            case CONFLUENCE_EVENT_OBJECT_ATTACHMENT, CONFLUENCE_EVENT_OBJECT_COMMENT,
+                    CONFLUENCE_EVENT_OBJECT_LABEL -> resolveAttached(event, crawler, sink, gone);
+            case CONFLUENCE_EVENT_OBJECT_SPACE -> resolveSpace(event, crawler, sink, gone, passEnvelope);
+            case CONFLUENCE_EVENT_OBJECT_TASK -> resolveTask(event, crawler, sink);
+            case CONFLUENCE_EVENT_OBJECT_WHITEBOARD, CONFLUENCE_EVENT_OBJECT_DATABASE,
+                    CONFLUENCE_EVENT_OBJECT_FOLDER, CONFLUENCE_EVENT_OBJECT_EMBED ->
+                    resolveTreeItem(event, crawler, sink, gone);
+            case CONFLUENCE_EVENT_OBJECT_GROUP -> resolveGroup(event, crawler, sink, gone);
+            default -> sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+        }
+    }
+
+    /** Reads again, or deletes, the page or blog post an event names. */
+    private static void resolveContent(ConfluenceEvent event, ConfluenceCrawler crawler, Output sink,
+            boolean gone) throws Exception {
+        String id = event.getContentId();
+        String cursor = event.getEventId();
+        boolean blog = event.getObject()
+                == ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_BLOG_POST;
+        if (gone) {
+            sink.emit(delete(blog ? ConfluenceEntity.newBuilder().setEntityId(id)
+                    .setBlogPost(BlogPost.newBuilder().setId(id))
+                    : ConfluenceEntity.newBuilder().setEntityId(id)
+                            .setPage(Page.newBuilder().setId(id)), cursor));
+        } else {
+            rereadOrDelete(() -> crawler.reread(blog, id, SOURCE, cursor), sink,
+                    blog ? ConfluenceEntity.newBuilder().setEntityId(id)
                             .setBlogPost(BlogPost.newBuilder().setId(id))
                             : ConfluenceEntity.newBuilder().setEntityId(id)
-                                    .setPage(Page.newBuilder().setId(id)), cursor));
+                                    .setPage(Page.newBuilder().setId(id)), cursor);
+        }
+    }
+
+    /** Deletes the attachment, comment or label an event names when it is gone, and reads its page or blog post again. */
+    private static void resolveAttached(ConfluenceEvent event, ConfluenceCrawler crawler, Output sink,
+            boolean gone) throws Exception {
+        String id = event.getContentId();
+        String cursor = event.getEventId();
+        boolean attachment = event.getObject()
+                == ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_ATTACHMENT;
+        boolean comment = event.getObject()
+                == ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_COMMENT;
+        String owner = labelOwner(event);
+        if (owner != null) {
+            sink.emit(delete(ConfluenceEntity.newBuilder()
+                    .setEntityId(owner + "/label/" + event.getLabelId())
+                    .setLabel(Label.newBuilder()
+                            .setId(event.getLabelId()).setName(event.getLabelName())),
+                    cursor));
+        }
+        if (gone && attachment) {
+            sink.emit(delete(ConfluenceEntity.newBuilder().setEntityId(id)
+                    .setAttachment(Attachment.newBuilder().setId(id)), cursor));
+        } else if (gone && comment) {
+            sink.emit(delete(ConfluenceEntity.newBuilder().setEntityId(id)
+                    .setComment(Comment.newBuilder().setId(id)), cursor));
+        }
+        String container = container(event);
+        if (container.isBlank()) {
+            sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+        } else {
+            boolean blog = event.getContentType().equals("blogpost")
+                    || containerType(event).equals("blogpost");
+            rereadOrDelete(() -> crawler.reread(blog, container, SOURCE, cursor), sink,
+                    null, cursor);
+        }
+    }
+
+    /** Reads again, or deletes, the space an event names. */
+    private static void resolveSpace(ConfluenceEvent event, ConfluenceCrawler crawler, Output sink,
+            boolean gone, boolean passEnvelope) throws Exception {
+        String id = event.getContentId();
+        String cursor = event.getEventId();
+        String spaceId = event.getSpaceId().isBlank() ? id : event.getSpaceId();
+        if (gone) {
+            sink.emit(delete(ConfluenceEntity.newBuilder().setEntityId(spaceId)
+                    .setSpace(Space.newBuilder().setId(spaceId)), cursor));
+        } else {
+            rereadOrDelete(() -> {
+                if (passEnvelope) {
+                    crawler.readOne("space", spaceId);
                 } else {
-                    rereadOrDelete(() -> crawler.reread(blog, id, source, cursor), sink,
-                            blog ? ConfluenceEntity.newBuilder().setEntityId(id)
-                                    .setBlogPost(BlogPost.newBuilder().setId(id))
-                                    : ConfluenceEntity.newBuilder().setEntityId(id)
-                                            .setPage(Page.newBuilder().setId(id)), cursor);
+                    crawler.rereadSpace(spaceId, SOURCE, cursor);
                 }
+            }, sink,
+                    ConfluenceEntity.newBuilder().setEntityId(spaceId)
+                            .setSpace(Space.newBuilder().setId(spaceId)), cursor);
+        }
+    }
+
+    /** Reads again the page or blog post that holds the task an event names. */
+    private static void resolveTask(ConfluenceEvent event, ConfluenceCrawler crawler, Output sink) throws Exception {
+        String cursor = event.getEventId();
+        String container = container(event);
+        if (container.isBlank()) {
+            sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+        } else {
+            boolean blog = containerType(event).equals("blogpost");
+            rereadOrDelete(() -> crawler.reread(blog, container, SOURCE, cursor), sink,
+                    null, cursor);
+        }
+    }
+
+    /** Reads again, or deletes, the whiteboard, database, folder or Smart Link an event names. */
+    private static void resolveTreeItem(ConfluenceEvent event, ConfluenceCrawler crawler, Output sink,
+            boolean gone) throws Exception {
+        String id = event.getContentId();
+        String cursor = event.getEventId();
+        String type = switch (event.getObject()) {
+            case CONFLUENCE_EVENT_OBJECT_WHITEBOARD -> "whiteboard";
+            case CONFLUENCE_EVENT_OBJECT_DATABASE -> "database";
+            case CONFLUENCE_EVENT_OBJECT_FOLDER -> "folder";
+            default -> "embed";
+        };
+        ConfluenceEntity.Builder item = treeItem(type, id);
+        if (id.isBlank()) {
+            sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+        } else if (gone) {
+            sink.emit(delete(item, cursor));
+        } else {
+            rereadOrDelete(() -> crawler.rereadTreeItem(type, id, SOURCE, cursor), sink,
+                    item, cursor);
+        }
+    }
+
+    /** Reads again, or deletes, the group an event names. */
+    private static void resolveGroup(ConfluenceEvent event, ConfluenceCrawler crawler, Output sink,
+            boolean gone) throws Exception {
+        String id = event.getContentId();
+        String cursor = event.getEventId();
+        ConfluenceEntity.Builder group = ConfluenceEntity.newBuilder().setEntityId(id)
+                .setGroup(Group.newBuilder().setId(id).setName(event.getTitle()));
+        if (id.isBlank()) {
+            sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+        } else if (gone) {
+            sink.emit(delete(group, cursor));
+        } else {
+            try {
+                crawler.rereadGroup(id, SOURCE, cursor);
+            } catch (ConfluenceApiException e) {
+                if (e.status() != 400 && e.status() != 404) {
+                    throw e;
+                }
+                sink.emit(delete(group, cursor));
             }
-            case CONFLUENCE_EVENT_OBJECT_ATTACHMENT, CONFLUENCE_EVENT_OBJECT_COMMENT,
-                    CONFLUENCE_EVENT_OBJECT_LABEL -> {
-                boolean attachment = event.getObject()
-                        == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_ATTACHMENT;
-                boolean comment = event.getObject()
-                        == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_COMMENT;
-                String owner = labelOwner(event);
-                if (owner != null) {
-                    sink.emit(delete(ConfluenceEntity.newBuilder()
-                            .setEntityId(owner + "/label/" + event.getLabelId())
-                            .setLabel(Label.newBuilder()
-                                    .setId(event.getLabelId()).setName(event.getLabelName())),
-                            cursor));
-                }
-                if (gone && attachment) {
-                    sink.emit(delete(ConfluenceEntity.newBuilder().setEntityId(id)
-                            .setAttachment(Attachment.newBuilder().setId(id)), cursor));
-                } else if (gone && comment) {
-                    sink.emit(delete(ConfluenceEntity.newBuilder().setEntityId(id)
-                            .setComment(Comment.newBuilder().setId(id)), cursor));
-                }
-                String container = container(event);
-                if (container.isBlank()) {
-                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
-                } else {
-                    boolean blog = event.getContentType().equals("blogpost")
-                            || containerType(event).equals("blogpost");
-                    rereadOrDelete(() -> crawler.reread(blog, container, source, cursor), sink,
-                            null, cursor);
-                }
-            }
-            case CONFLUENCE_EVENT_OBJECT_SPACE -> {
-                String spaceId = event.getSpaceId().isBlank() ? id : event.getSpaceId();
-                if (gone) {
-                    sink.emit(delete(ConfluenceEntity.newBuilder().setEntityId(spaceId)
-                            .setSpace(Space.newBuilder().setId(spaceId)), cursor));
-                } else {
-                    rereadOrDelete(() -> {
-                        if (passEnvelope) {
-                            crawler.readOne("space", spaceId);
-                        } else {
-                            crawler.rereadSpace(spaceId, source, cursor);
-                        }
-                    }, sink,
-                            ConfluenceEntity.newBuilder().setEntityId(spaceId)
-                                    .setSpace(Space.newBuilder().setId(spaceId)), cursor);
-                }
-            }
-            case CONFLUENCE_EVENT_OBJECT_TASK -> {
-                String container = container(event);
-                if (container.isBlank()) {
-                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
-                } else {
-                    boolean blog = containerType(event).equals("blogpost");
-                    rereadOrDelete(() -> crawler.reread(blog, container, source, cursor), sink,
-                            null, cursor);
-                }
-            }
-            case CONFLUENCE_EVENT_OBJECT_WHITEBOARD, CONFLUENCE_EVENT_OBJECT_DATABASE,
-                    CONFLUENCE_EVENT_OBJECT_FOLDER, CONFLUENCE_EVENT_OBJECT_EMBED -> {
-                String type = switch (event.getObject()) {
-                    case CONFLUENCE_EVENT_OBJECT_WHITEBOARD -> "whiteboard";
-                    case CONFLUENCE_EVENT_OBJECT_DATABASE -> "database";
-                    case CONFLUENCE_EVENT_OBJECT_FOLDER -> "folder";
-                    default -> "embed";
-                };
-                ConfluenceEntity.Builder item = treeItem(type, id);
-                if (id.isBlank()) {
-                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
-                } else if (gone) {
-                    sink.emit(delete(item, cursor));
-                } else {
-                    rereadOrDelete(() -> crawler.rereadTreeItem(type, id, source, cursor), sink,
-                            item, cursor);
-                }
-            }
-            case CONFLUENCE_EVENT_OBJECT_GROUP -> {
-                ConfluenceEntity.Builder group = ConfluenceEntity.newBuilder().setEntityId(id)
-                        .setGroup(Group.newBuilder().setId(id).setName(event.getTitle()));
-                if (id.isBlank()) {
-                    sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
-                } else if (gone) {
-                    sink.emit(delete(group, cursor));
-                } else {
-                    try {
-                        crawler.rereadGroup(id, source, cursor);
-                    } catch (ConfluenceApiException e) {
-                        if (e.status() != 400 && e.status() != 404) {
-                            throw e;
-                        }
-                        sink.emit(delete(group, cursor));
-                    }
-                }
-            }
-            default -> sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
         }
     }
 
@@ -177,11 +217,11 @@ final class EventResolver {
         ConfluenceEntity.Builder entity = ConfluenceEntity.newBuilder().setEntityId(id);
         return switch (type) {
             case "whiteboard" -> entity.setWhiteboard(
-                    ai.pipestream.confluence.v1.Whiteboard.newBuilder().setId(id));
+                    Whiteboard.newBuilder().setId(id));
             case "database" -> entity.setDatabase(
-                    ai.pipestream.confluence.v1.Database.newBuilder().setId(id));
-            case "folder" -> entity.setFolder(ai.pipestream.confluence.v1.Folder.newBuilder().setId(id));
-            default -> entity.setSmartLink(ai.pipestream.confluence.v1.SmartLink.newBuilder().setId(id));
+                    Database.newBuilder().setId(id));
+            case "folder" -> entity.setFolder(Folder.newBuilder().setId(id));
+            default -> entity.setSmartLink(SmartLink.newBuilder().setId(id));
         };
     }
 

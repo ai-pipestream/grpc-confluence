@@ -129,6 +129,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import com.google.protobuf.ByteString;
+import io.grpc.Context;
+import java.io.IOException;
+import org.assertj.core.api.Assertions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -272,7 +276,7 @@ class ConfluenceActionTest {
             stub.getSpace(GetSpaceRequest.newBuilder().setId("100").build());
             stub.listPages(ListPagesRequest.newBuilder().setSpaceId("100").build()).forEachRemaining(page -> { });
             // A caller that stops after the first page.
-            io.grpc.Context.CancellableContext context = io.grpc.Context.current().withCancellation();
+            Context.CancellableContext context = Context.current().withCancellation();
             context.run(() -> stub.listPages(ListPagesRequest.newBuilder().setSpaceId("100").build()).next());
             context.cancel(null);
             assertThat(code(() -> stub.getPage(GetPageRequest.newBuilder().setId("999").build())))
@@ -885,7 +889,7 @@ class ConfluenceActionTest {
                 + "\"errors\":[{\"translation\":\"no permission\"}]}");
         try {
             invoke("delete_space", DeleteSpaceRequest.newBuilder().setKey("ENG").build());
-            org.assertj.core.api.Assertions.fail("the action answered frames");
+            Assertions.fail("the action answered frames");
         } catch (StatusRuntimeException e) {
             assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.ABORTED);
             assertThat(e.getStatus().getDescription()).contains("task t4", "no permission");
@@ -897,14 +901,14 @@ class ConfluenceActionTest {
         fake.stub("/wiki/rest/api/longtask/t5", "{\"id\":\"t5\",\"finished\":false,\"percentageComplete\":10}");
         try (ConfluenceClient client = new ConfluenceClient(fake.baseUrl(), "bot@pipestream.ai", "token-123",
                 ConfluenceLimits.DEFAULTS.withRequestGap(Duration.ZERO))) {
-            ConfluenceTreeAction action = new ConfluenceTreeAction(client, 250, Duration.ZERO);
+            ConfluenceTreeAction action = new ConfluenceTreeAction(client, 250, TaskPoller.of(ConfluenceLimits.DEFAULTS.withActionTaskWait(Duration.ZERO)));
             ConfluenceTreeAction.Before before = new ConfluenceTreeAction.Before(List.of(), Map.of(), "100");
 
             assertThat(code(() -> {
                 try {
                     action.after("DeleteSpace", DeleteSpaceRequest.newBuilder().setKey("ENG").build(),
                             Any.pack(DeleteSpaceResponse.newBuilder().setTaskId("t5").build()), before);
-                } catch (java.io.IOException | InterruptedException e) {
+                } catch (IOException | InterruptedException e) {
                     throw new IllegalStateException(e);
                 }
             })).isEqualTo(Status.Code.DEADLINE_EXCEEDED);
@@ -981,13 +985,13 @@ class ConfluenceActionTest {
         try (ConfluenceClient client = new ConfluenceClient(fake.baseUrl(), "bot@pipestream.ai", "token-123",
                 ConfluenceLimits.DEFAULTS.withRequestGap(Duration.ZERO))) {
             ConfluenceTransition wait = new ConfluenceTransition(client, new ConfluenceMapper(fake.baseUrl()),
-                    Duration.ZERO);
+                    TaskPoller.of(ConfluenceLimits.DEFAULTS.withActionTaskWait(Duration.ZERO)));
             int before = fake.requestsTo(task).size();
             assertThat(code(() -> {
                 try {
                     wait.await("BulkRemoveSpaceAccess", request, Any.pack(BulkRemoveSpaceAccessResponse.newBuilder()
                             .setTask(BulkTransitionTask.newBuilder().setTaskId("tt2")).build()));
-                } catch (java.io.IOException | InterruptedException e) {
+                } catch (IOException | InterruptedException e) {
                     throw new IllegalStateException(e);
                 }
             })).isEqualTo(Status.Code.DEADLINE_EXCEEDED);
@@ -1005,7 +1009,7 @@ class ConfluenceActionTest {
         fake.stub(V2 + "pages/310/descendants", ConfluenceFixtures.listJson(null, "", descendant("311", "310", 1)));
         try (ConfluenceClient client = new ConfluenceClient(fake.baseUrl(), "bot@pipestream.ai", "token-123",
                 ConfluenceLimits.DEFAULTS.withRequestGap(Duration.ZERO))) {
-            ConfluenceTreeAction.Before before = new ConfluenceTreeAction(client, 250, Duration.ZERO)
+            ConfluenceTreeAction.Before before = new ConfluenceTreeAction(client, 250, TaskPoller.of(ConfluenceLimits.DEFAULTS.withActionTaskWait(Duration.ZERO)))
                     .before(DeletePageTreeRequest.newBuilder().setPageId("300").build(), null);
 
             assertThat(before.roots()).extracting(ConfluenceTreeAction.Node::id).containsExactly("300");
@@ -1197,7 +1201,7 @@ class ConfluenceActionTest {
                 getPage.clone().setRequest(Any.pack(GetSpaceRequest.newBuilder().setId("100").build())).build(),
                 getPage.clone().setRequest(Any.newBuilder().setTypeUrl(
                         "type.googleapis.com/ai.pipestream.confluence.v1.GetPageRequest")
-                        .setValue(com.google.protobuf.ByteString.copyFromUtf8("\u0000not a message"))).build(),
+                        .setValue(ByteString.copyFromUtf8("\u0000not a message"))).build(),
                 getPage.clone().setRequest(Any.pack(GetPageRequest.newBuilder().setId("200")
                         .setConnectionId("another").build())).build(),
                 getPage.clone().setRequest(Any.pack(GetPageRequest.newBuilder().setId("200").build()))

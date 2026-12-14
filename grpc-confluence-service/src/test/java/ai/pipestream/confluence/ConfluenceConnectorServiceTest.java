@@ -69,6 +69,9 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import ai.pipestream.integration.v1.ListConnectorsRequest;
+import com.google.protobuf.InvalidProtocolBufferException;
+import io.grpc.BindableService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -126,10 +129,10 @@ class ConfluenceConnectorServiceTest {
         fake.close();
     }
 
-    private void serve(String name, io.grpc.BindableService... services) throws Exception {
+    private void serve(String name, BindableService... services) throws Exception {
         InProcessServerBuilder builder = InProcessServerBuilder.forName(prefix + name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor());
-        for (io.grpc.BindableService one : services) {
+        for (BindableService one : services) {
             builder.addService(one);
         }
         servers.add(builder.build().start());
@@ -255,7 +258,7 @@ class ConfluenceConnectorServiceTest {
         ConnectorRegistration again = catalogStub.registerConnector(RegisterConnectorRequest.newBuilder()
                 .setEndpoint(ENDPOINT).setReplace(true).build()).getRegistration();
         assertThat(again.getSchemaFingerprint()).isEqualTo(first.getSchemaFingerprint());
-        assertThat(catalogStub.listConnectors(ai.pipestream.integration.v1.ListConnectorsRequest
+        assertThat(catalogStub.listConnectors(ListConnectorsRequest
                 .getDefaultInstance()).getConnectorsList()).extracting(c -> c.getConnector().getConnectorId())
                 .containsExactly("confluence");
     }
@@ -645,7 +648,7 @@ class ConfluenceConnectorServiceTest {
     private static Space unpack(Entity entity) {
         try {
             return entity.getPayload().unpack(Space.class);
-        } catch (com.google.protobuf.InvalidProtocolBufferException e) {
+        } catch (InvalidProtocolBufferException e) {
             throw new AssertionError(e);
         }
     }

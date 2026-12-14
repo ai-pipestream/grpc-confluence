@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.Executors;
+import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
@@ -52,7 +53,7 @@ class KafkaDeliveryFailureTest {
         fake.stub("/wiki/api/v2/blogposts", ConfluenceFixtures.emptyListJson());
         fake.stub("/wiki/api/v2/pages", ConfluenceFixtures.pageListJson(null,
                 ConfluenceFixtures.pageJson("201", "100", "Runbook",
-                        java.time.Instant.now().toString())));
+                        Instant.now().toString())));
         for (String sub : List.of("footer-comments", "inline-comments", "attachments", "labels",
                 "properties")) {
             fake.stub("/wiki/api/v2/pages/201/" + sub, ConfluenceFixtures.emptyListJson());
@@ -119,7 +120,7 @@ class KafkaDeliveryFailureTest {
     @Test
     void anIncrementalSyncWhoseChangesDidNotReachTheTopicFails() {
         List<SyncResponse> responses = new ArrayList<>();
-        String since = java.time.Instant.now().minus(Duration.ofHours(1)).toString();
+        String since = Instant.now().minus(Duration.ofHours(1)).toString();
 
         StatusRuntimeException failure = catchThrowableOfType(StatusRuntimeException.class,
                 () -> stub.sync(SyncRequest.newBuilder().setSinceCursor(since).build())

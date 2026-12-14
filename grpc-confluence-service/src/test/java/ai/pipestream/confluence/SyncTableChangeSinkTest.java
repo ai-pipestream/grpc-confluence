@@ -11,6 +11,9 @@ import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.sync.v1.Asset;
 import com.google.protobuf.Timestamp;
 import org.junit.jupiter.api.Test;
+import ai.pipestream.confluence.v1.ContentPermission;
+import ai.pipestream.confluence.v1.ContentPermissionOperation;
+import ai.pipestream.sync.v1.AssetPhase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -31,7 +34,7 @@ class SyncTableChangeSinkTest {
         Asset pageAsset = SyncTableChangeSink.toAsset(page);
         assertThat(pageAsset.getAssetId()).isEqualTo("confluence:default:page:200");
         assertThat(pageAsset.getConnectionId()).isEqualTo("default");
-        assertThat(pageAsset.getPhase()).isEqualTo(ai.pipestream.sync.v1.AssetPhase.ASSET_PHASE_INITIAL_CRAWL);
+        assertThat(pageAsset.getPhase()).isEqualTo(AssetPhase.ASSET_PHASE_INITIAL_CRAWL);
         assertThat(pageAsset.getAttachment()).isFalse();
 
         ConfluenceChange attachment = ConfluenceChange.newBuilder()
@@ -52,7 +55,7 @@ class SyncTableChangeSinkTest {
         Asset file = SyncTableChangeSink.toAsset(attachment);
         assertThat(file.getAttachment()).isTrue();
         assertThat(file.getParentAssetId()).isEqualTo("confluence:default:page:200");
-        assertThat(file.getPhase()).isEqualTo(ai.pipestream.sync.v1.AssetPhase.ASSET_PHASE_UPDATE);
+        assertThat(file.getPhase()).isEqualTo(AssetPhase.ASSET_PHASE_UPDATE);
         assertThat(file.getContentBytes()).isEqualTo(12);
     }
 
@@ -66,8 +69,8 @@ class SyncTableChangeSinkTest {
                 .setEntity(ConfluenceEntity.newBuilder()
                         .setEntityId("page:200/permission/read/user/abc")
                         .setIngestedAt(Timestamp.newBuilder().setSeconds(1))
-                        .setContentPermission(ai.pipestream.confluence.v1.ContentPermission.newBuilder()
-                                .setOperation(ai.pipestream.confluence.v1.ContentPermissionOperation
+                        .setContentPermission(ContentPermission.newBuilder()
+                                .setOperation(ContentPermissionOperation
                                         .CONTENT_PERMISSION_OPERATION_READ)))
                 .build();
         Asset asset = SyncTableChangeSink.toAsset(restriction);
@@ -106,7 +109,7 @@ class SyncTableChangeSinkTest {
                                 .setTitle("Release notes")))
                 .build());
         assertThat(blog.getKind()).isEqualTo("blog_post");
-        assertThat(blog.getPhase()).isEqualTo(ai.pipestream.sync.v1.AssetPhase.ASSET_PHASE_UPDATE);
+        assertThat(blog.getPhase()).isEqualTo(AssetPhase.ASSET_PHASE_UPDATE);
 
         Asset deleted = SyncTableChangeSink.toAsset(ConfluenceChange.newBuilder()
                 .setChangeId("c5")
@@ -117,6 +120,6 @@ class SyncTableChangeSinkTest {
                         .setEntityId("200")
                         .setPage(Page.newBuilder().setId("200").setSpaceId("100")))
                 .build());
-        assertThat(deleted.getPhase()).isEqualTo(ai.pipestream.sync.v1.AssetPhase.ASSET_PHASE_DELETE);
+        assertThat(deleted.getPhase()).isEqualTo(AssetPhase.ASSET_PHASE_DELETE);
     }
 }

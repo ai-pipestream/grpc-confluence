@@ -366,15 +366,6 @@ abstract class CrawlerBase {
         }
     }
 
-    Map<String, String> spacesQuery() {
-        Map<String, String> query = new TreeMap<>();
-        query.put("limit", String.valueOf(config.pageSize()));
-        query.put("description-format", "view");
-        if (config.hasSpaceAllowlist()) {
-            query.put("keys", String.join(",", config.spaces()));
-        }
-        return query;
-    }
 
     /** Walks a cursor-paginated list endpoint to exhaustion, following _links.next. */
     List<JsonNode> listAll(String path, Map<String, String> query)

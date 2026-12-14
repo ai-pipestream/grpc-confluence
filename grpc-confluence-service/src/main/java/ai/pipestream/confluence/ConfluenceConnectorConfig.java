@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Everything the Confluence crawler needs from the outside world, in one value
@@ -124,15 +125,15 @@ public record ConfluenceConnectorConfig(
      * @param env environment
      * @return config, or empty when base URL / email / token are missing
      */
-    static java.util.Optional<ConfluenceConnectorConfig> tryFromEnvironment(Map<String, String> env) {
+    static Optional<ConfluenceConnectorConfig> tryFromEnvironment(Map<String, String> env) {
         String baseUrl = env.get(ENV_BASE_URL);
         String email = env.get(ENV_EMAIL);
         String token = env.get(ENV_API_TOKEN);
         if (baseUrl == null || baseUrl.isBlank() || email == null || email.isBlank()
                 || token == null || token.isBlank()) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
-        return java.util.Optional.of(fromEnvironment(env));
+        return Optional.of(fromEnvironment(env));
     }
 
     /**

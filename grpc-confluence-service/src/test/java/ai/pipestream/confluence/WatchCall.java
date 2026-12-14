@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
+import java.util.concurrent.TimeUnit;
 
 /** One WatchChanges call of the connector platform, as its caller sees it. */
 final class WatchCall implements AutoCloseable {
@@ -178,7 +179,7 @@ final class WatchCall implements AutoCloseable {
      * @return the status it ended with
      */
     Status awaitEnd() throws Exception {
-        return ended.get(PATIENCE.toSeconds(), java.util.concurrent.TimeUnit.SECONDS);
+        return ended.get(PATIENCE.toSeconds(), TimeUnit.SECONDS);
     }
 
     /** The status the call ended with; null while it runs. */

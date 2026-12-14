@@ -15,6 +15,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Predicate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -57,7 +60,7 @@ class ConfluenceChangeReplayTest {
                 .addService(read).addService(service).build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
         String[] current = {""};
-        java.util.Set<String> lost = new java.util.HashSet<>();
+        Set<String> lost = new HashSet<>();
         run.path("outcomes").forEach(row -> {
             if (row.path("outcome").asString().equals("LOST")) {
                 lost.add(row.path("step").asString());
@@ -67,7 +70,7 @@ class ConfluenceChangeReplayTest {
                 run.path("spaceKey").asString(), run.path("run").asString(),
                 run.path("groupMembers").asBoolean(), new ChangeScenarios.Events() {
                     @Override
-                    public void await(java.util.function.Predicate<ConfluenceEvent> match,
+                    public void await(Predicate<ConfluenceEvent> match,
                             Duration wait) {
                         // The recorded take answers already hold the event, unless it was lost.
                         if (lost.contains(current[0])) {
@@ -81,7 +84,7 @@ class ConfluenceChangeReplayTest {
                     }
 
                     @Override
-                    public void pause(java.time.Duration time) {
+                    public void pause(Duration time) {
                         // Replay does not wait.
                     }
                 }, queue, second, passes, tape);

@@ -13,6 +13,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
+import ai.pipestream.confluence.v1.ConfluenceEntity;
+import java.io.OutputStream;
+import java.nio.file.Files;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -70,20 +73,20 @@ class ConfluenceAclReplayTest {
         assertThat(tape.violations()).as("requests that differ from the recording").isEmpty();
         // The replayed Sync records (scrubbed, as the recording is), for consumers' mapping tests.
         Path records = Path.of("build", "acl-sync", "confluence-sync-records.binpb");
-        java.nio.file.Files.createDirectories(records.getParent());
-        try (java.io.OutputStream out = java.nio.file.Files.newOutputStream(records)) {
-            for (ai.pipestream.confluence.v1.ConfluenceEntity entity : scenarios.syncRecords()) {
+        Files.createDirectories(records.getParent());
+        try (OutputStream out = Files.newOutputStream(records)) {
+            for (ConfluenceEntity entity : scenarios.syncRecords()) {
                 entity.writeDelimitedTo(out);
             }
         }
-        try (java.io.OutputStream out = java.nio.file.Files.newOutputStream(
+        try (OutputStream out = Files.newOutputStream(
                 records.resolveSibling("confluence-private-sync-records.binpb"))) {
-            for (ai.pipestream.confluence.v1.ConfluenceEntity entity : scenarios.privateSyncRecords()) {
+            for (ConfluenceEntity entity : scenarios.privateSyncRecords()) {
                 entity.writeDelimitedTo(out);
             }
         }
         // Confluence's own permission answers, as delimited request and response pairs.
-        try (java.io.OutputStream out = java.nio.file.Files.newOutputStream(
+        try (OutputStream out = Files.newOutputStream(
                 records.resolveSibling("confluence-permission-checks.binpb"))) {
             for (AclScenarios.Check check : scenarios.checks()) {
                 check.request().writeDelimitedTo(out);

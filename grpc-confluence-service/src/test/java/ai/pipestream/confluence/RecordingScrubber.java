@@ -17,6 +17,7 @@ import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.net.URI;
 
 /**
  * Replaces the site, account and credential values of a recording with
@@ -70,7 +71,7 @@ final class RecordingScrubber {
 
     /** Names the Forge app trigger URL of the run; its host and path are replaced. */
     void forgeTrigger(String url) {
-        java.net.URI trigger = java.net.URI.create(url);
+        URI trigger = URI.create(url);
         String host = "forge-app." + PLACEHOLDER_DOMAIN;
         String path = "/x1/forge-trigger";
         issued.add(host);

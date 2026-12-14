@@ -14,6 +14,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.time.DateTimeException;
 
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 import static ai.pipestream.confluence.ConfluenceRoutes.requireId;
@@ -215,7 +216,7 @@ final class SiteWrites {
     static Instant instant(Timestamp time, String field) {
         try {
             return Instant.ofEpochSecond(time.getSeconds(), time.getNanos());
-        } catch (java.time.DateTimeException | ArithmeticException e) {
+        } catch (DateTimeException | ArithmeticException e) {
             throw invalid(field + " is not a valid time");
         }
     }
