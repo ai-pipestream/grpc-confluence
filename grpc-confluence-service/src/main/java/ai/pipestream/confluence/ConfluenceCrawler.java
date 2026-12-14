@@ -354,16 +354,7 @@ public final class ConfluenceCrawler extends CrawlerBase {
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
     List<Space> listedSpaces() throws IOException, InterruptedException {
-        List<Space> spaces = new ArrayList<>();
-        for (JsonNode spaceNode : listAll("/api/v2/spaces", spacesQuery(),
-                new CursorGuard("GET /spaces"))) {
-            Space space = mapper.toSpace(spaceNode);
-            if (config.hasSpaceAllowlist() && !config.spaces().contains(space.getKey())) {
-                continue;
-            }
-            spaces.add(space);
-        }
-        return spaces;
+        return SpaceListing.list(config, client, mapper);
     }
 
     /**

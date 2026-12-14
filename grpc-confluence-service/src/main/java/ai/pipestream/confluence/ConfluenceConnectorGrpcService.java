@@ -407,9 +407,10 @@ public final class ConfluenceConnectorGrpcService
             @Override
             public List<ConfluenceActions.InScope> spaces() throws InterruptedException {
                 try {
-                    return new ConfluenceCrawler(site.config, site.client, new InMemoryChangeSink(), clock)
-                            .listedSpaces().stream().map(space -> new ConfluenceActions.InScope(space.getId(),
-                                    space.getKey(), space.getType() == SpaceType.SPACE_TYPE_PERSONAL)).toList();
+                    return SpaceListing.list(site.config, site.client, site.mapper).stream()
+                            .map(space -> new ConfluenceActions.InScope(space.getId(), space.getKey(),
+                                    space.getType() == SpaceType.SPACE_TYPE_PERSONAL))
+                            .toList();
                 } catch (IOException e) {
                     throw ConnectorErrors.of(e);
                 }
