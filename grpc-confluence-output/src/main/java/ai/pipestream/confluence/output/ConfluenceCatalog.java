@@ -294,16 +294,16 @@ public final class ConfluenceCatalog {
         switch (node.getType()) {
             case ADF_NODE_TYPE_TEXT -> out.append(node.getText());
             case ADF_NODE_TYPE_HARD_BREAK -> out.append('\n');
-            case ADF_NODE_TYPE_MENTION -> out.append(node.getMention().hasText() ? node.getMention().getText()
+            case ADF_NODE_TYPE_MENTION -> out.append(!node.getMention().getText().isBlank() ? node.getMention().getText()
                     : "@" + node.getMention().getId());
-            case ADF_NODE_TYPE_EMOJI -> out.append(node.getEmoji().hasText() ? node.getEmoji().getText()
+            case ADF_NODE_TYPE_EMOJI -> out.append(!node.getEmoji().getText().isBlank() ? node.getEmoji().getText()
                     : node.getEmoji().getShortName());
             case ADF_NODE_TYPE_STATUS -> out.append(node.getStatus().getText());
             case ADF_NODE_TYPE_PLACEHOLDER -> out.append(node.getPlaceholder().getText());
             case ADF_NODE_TYPE_DATE -> out.append(adfDate(node.getDate().getTimestamp()));
-            case ADF_NODE_TYPE_INLINE_CARD -> out.append(node.getInlineCard().hasUrl() ? node.getInlineCard().getUrl()
+            case ADF_NODE_TYPE_INLINE_CARD -> out.append(!node.getInlineCard().getUrl().isBlank() ? node.getInlineCard().getUrl()
                     : linkedDataText(node.getInlineCard().getData()));
-            case ADF_NODE_TYPE_BLOCK_CARD -> out.append(node.getBlockCard().hasUrl() ? node.getBlockCard().getUrl()
+            case ADF_NODE_TYPE_BLOCK_CARD -> out.append(!node.getBlockCard().getUrl().isBlank() ? node.getBlockCard().getUrl()
                     : linkedDataText(node.getBlockCard().getData())).append('\n');
             case ADF_NODE_TYPE_EMBED_CARD -> out.append(node.getEmbedCard().getUrl()).append('\n');
             case ADF_NODE_TYPE_MEDIA -> out.append(node.getMedia().getAlt());
