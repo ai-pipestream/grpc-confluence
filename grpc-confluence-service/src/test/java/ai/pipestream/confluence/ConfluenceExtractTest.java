@@ -67,7 +67,7 @@ class ConfluenceExtractTest {
     /** The resume cursor of a pass that began at {@link #PASS_START}. */
     private static final String PASS_CURSOR = PASS_START.minus(ConfluenceCrawler.CURSOR_OVERLAP).toString();
 
-    private static final List<String> SWEPT_CONTENT = List.of("page", "blog_post", "attachment", "label",
+    private static final List<String> SWEPT_CONTENT = List.of("page", "blog_post", "comment", "attachment", "label",
             "content_property", "space_property");
     private static final List<String> SWEPT_TREE = List.of("whiteboard", "database", "folder", "smart_link");
     private static final List<String> SWEPT_DATABASE_DATA = List.of("database_entry", "database_field_definition");
@@ -309,7 +309,6 @@ class ConfluenceExtractTest {
         assertThat(space.getSnapshotId()).isNotBlank();
         assertThat(space.getEnumeratedKindsList()).containsExactlyInAnyOrderElementsOf(
                 join(SWEPT_CONTENT, SWEPT_TREE, SWEPT_DATABASE_DATA, SWEPT_SECURITY));
-        assertThat(space.getEnumeratedKindsList()).as("a sweep lists root comments only").doesNotContain("comment");
         assertThat(space.getEntityCountsMap()).containsOnly(
                 Map.entry("page", 2L), Map.entry("blog_post", 1L), Map.entry("comment", 2L),
                 Map.entry("attachment", 1L), Map.entry("label", 1L), Map.entry("content_property", 1L),
@@ -366,6 +365,30 @@ class ConfluenceExtractTest {
     }
 
     @Test
+    void aPassListsEveryCommentWithItsRepliesAndInlineCommentsOfEveryResolutionStatus() throws Exception {
+        fake.stub("/wiki/api/v2/footer-comments/c1/children", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.footerCommentJson("c3", "200").replace("\"pageId\": \"200\",",
+                        "\"parentCommentId\": \"c1\",")));
+        fake.stub("/wiki/api/v2/footer-comments/c3/children", ConfluenceFixtures.emptyListJson());
+        fake.stub("/wiki/api/v2/inline-comments/c2/children", ConfluenceFixtures.emptyListJson());
+
+        PassRecorder.Pass pass = pass(request());
+
+        assertThat(pass.entities()).extracting(ConfluenceExtractTest::withParents)
+                .contains("comment c1 <- [page 200]", "comment c2 <- [page 200]", "comment c3 <- [comment c1]");
+        Comment reply = byLabel(pass).get("comment c3").getPayload().unpack(Comment.class);
+        assertThat(reply.getPageId()).as("set from the page the reply was listed under").isEqualTo("200");
+        assertThat(reply.getParentCommentId()).isEqualTo("c1");
+        assertThat(spaceMarker(pass, "100").getEnumeratedKindsList()).contains("comment");
+        assertThat(spaceMarker(pass, "100").getEntityCountsMap()).containsEntry("comment", 3L);
+        assertThat(fake.lastTo(PAGES + "/200/inline-comments").query())
+                .contains("resolution-status=resolved%2Copen%2Cdangling%2Creopened");
+        assertThat(fake.lastTo(PAGES + "/200/footer-comments").query()).doesNotContain("resolution-status");
+        assertThat(fake.lastTo("/wiki/api/v2/footer-comments/c3/children").query())
+                .doesNotContain("resolution-status");
+    }
+
+    @Test
     void aPassOfSomeKindsSendsCountsAndListsOnlyThose() {
         PassRecorder.Pass pass = pass(request().setIncludeSecurity(true)
                 .addKinds("page").addKinds("comment").addKinds("user"));
@@ -373,7 +396,7 @@ class ConfluenceExtractTest {
         assertThat(pass.entities()).extracting(ConfluenceExtractTest::label).containsExactlyInAnyOrder(
                 "page 200", "page 201", "comment c1", "comment c2", "user abc", "user m1");
         ScopeCompleted space = spaceMarker(pass, "100");
-        assertThat(space.getEnumeratedKindsList()).containsExactly("page");
+        assertThat(space.getEnumeratedKindsList()).containsExactly("page", "comment");
         assertThat(space.getEntityCountsMap()).containsOnly(Map.entry("page", 2L), Map.entry("comment", 2L));
         ScopeCompleted connection = connectionMarker(pass);
         assertThat(connection.getEnumeratedKindsList()).as("the spaces were not sent").isEmpty();

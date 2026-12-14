@@ -57,7 +57,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * is read again and sent as an upsert, at most {@link Settings#repairReads}
  * per pass; until then it stays unknown, so a later pass tries again. A
  * comment or attachment is a repair only under a page or blog post whose
- * comments and attachments (or inline comments) an earlier pass listed, so
+ * comments and attachments an earlier pass listed, so
  * the first listing of a page learns its comments without reading them.
  * Reads of due items and of repairs are spent in the order of their last
  * read, items never read first, so each one is read within a bounded number
@@ -75,13 +75,12 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * <p>Pages and blog posts are listed space by space in every pass, and the
  * non-page tree below every page; spaces come from the space listing. The
- * root comments and attachments of a page or blog post are listed when the
- * pass crawls it in full, and otherwise when it falls in the pass's window:
- * at most {@link Settings#window} pages and blog posts per pass, in id
- * order, continuing where the previous pass stopped; for a page or blog post
- * the pass crawled in full the window lists only its inline comments. Inline
- * comments count as listed in full only from the window's listing, which
- * names every resolution status. Comment replies are not tracked.</p>
+ * comments, replies included, and attachments of a page or blog post are
+ * listed when the pass crawls it in full, and otherwise when it falls in the
+ * pass's window: at most {@link Settings#window} pages and blog posts per
+ * pass that the pass did not crawl in full, in id order, continuing where
+ * the previous pass stopped. Inline comments are listed with every
+ * resolution status.</p>
  *
  * <p>The state lives in memory. Thread-safe.</p>
  */
@@ -224,9 +223,9 @@ final class ContentInventory {
         FOLDER,
         /** A Smart Link in the content tree. */
         EMBED,
-        /** A root footer comment of a page or blog post. */
+        /** A footer comment of a page or blog post, or a reply to one. */
         FOOTER_COMMENT,
-        /** A root inline comment of a page or blog post. */
+        /** An inline comment of a page or blog post, or a reply to one. */
         INLINE_COMMENT,
         /** An attachment of a page or blog post. */
         ATTACHMENT;
@@ -269,10 +268,8 @@ final class ContentInventory {
      *
      * @param id the content id
      * @param blogPost true for a blog post
-     * @param inlineOnly true when the pass crawled it in full, so only its
-     *        inline comments are listed
      */
-    record Container(String id, boolean blogPost, boolean inlineOnly) {
+    record Container(String id, boolean blogPost) {
     }
 
     /**
@@ -378,10 +375,8 @@ final class ContentInventory {
     private final Map<String, Map<String, Kind>> children = new HashMap<>();
     /** The container of each known comment and attachment. */
     private final Map<String, String> containerOf = new HashMap<>();
-    /** The pages and blog posts whose footer comments and attachments a pass listed. */
+    /** The pages and blog posts whose comments and attachments a pass listed. */
     private final Set<String> listedContainers = new HashSet<>();
-    /** The pages and blog posts whose inline comments a pass listed in full. */
-    private final Set<String> inlineContainers = new HashSet<>();
     /** The ids a completed pass that checked them did not list. */
     private final Set<String> suspects = new HashSet<>();
     /** The repairs of the last pass not done yet. */
@@ -464,7 +459,6 @@ final class ContentInventory {
         children.clear();
         containerOf.clear();
         listedContainers.clear();
-        inlineContainers.clear();
         suspects.clear();
         pendingRepairs.clear();
         lastRead.clear();
@@ -474,7 +468,7 @@ final class ContentInventory {
 
     /**
      * Learns from one change the feed sent: an upsert of a space, page, blog
-     * post, tree item, root comment or attachment of a page or blog post
+     * post, tree item, comment or attachment of a page or blog post
      * makes it known and clears it as a suspect; a delete forgets it.
      */
     synchronized void sent(ConfluenceChange change) {
@@ -554,7 +548,6 @@ final class ContentInventory {
         content.remove(id);
         suspects.remove(id);
         listedContainers.remove(id);
-        inlineContainers.remove(id);
         Map<String, Kind> own = children.remove(id);
         if (own != null) {
             own.keySet().forEach(child -> {
@@ -586,7 +579,7 @@ final class ContentInventory {
     /** How many ids the inventory tracks. */
     synchronized long size() {
         return (long) spaces.size() + content.size() + containerOf.size() + suspects.size()
-                + listedContainers.size() + inlineContainers.size() + pendingRepairs.size()
+                + listedContainers.size() + pendingRepairs.size()
                 + lastRead.size();
     }
 
@@ -648,8 +641,7 @@ final class ContentInventory {
                     continue;
                 }
                 boolean listed = pass.childIds.containsKey(id);
-                boolean checked = listed || listing != null && (child.getValue()
-                        != Kind.INLINE_COMMENT || pass.inlineComplete.contains(container));
+                boolean checked = listed || listing != null;
                 if (checked && check(id, listed, nextSuspects)) {
                     due.add(new Candidate(id, child.getValue(), "", container, false));
                 } else if (!listed && dueContainers.contains(container)) {
@@ -687,10 +679,7 @@ final class ContentInventory {
             if (containerOf.containsKey(id)) {
                 return;
             }
-            boolean before = listing.kind() == Kind.INLINE_COMMENT
-                    ? inlineContainers.contains(listing.container())
-                    : listedContainers.contains(listing.container());
-            if (before) {
+            if (listedContainers.contains(listing.container())) {
                 out.add(new Repair(id, listing.kind()));
             }
         });
@@ -756,20 +745,14 @@ final class ContentInventory {
             if (before != null) {
                 // Known children this listing did not show stay until a check deletes them.
                 before.forEach((id, kind) -> {
-                    if (suspects.contains(id) || kind == Kind.INLINE_COMMENT
-                            && !pass.inlineComplete.contains(container)) {
+                    if (suspects.contains(id)) {
                         after.putIfAbsent(id, kind);
                     }
                 });
                 before.keySet().forEach(id -> containerOf.remove(id, container));
             }
             after.forEach((id, kind) -> learnChild(container, id, kind));
-            if (pass.footerComplete.contains(container)) {
-                listedContainers.add(container);
-            }
-            if (pass.inlineComplete.contains(container)) {
-                inlineContainers.add(container);
-            }
+            listedContainers.add(container);
         }
         for (String id : outcome.read()) {
             lastRead.put(id, passes);
@@ -796,8 +779,9 @@ final class ContentInventory {
             if (out.size() == settings.window()) {
                 break;
             }
-            out.add(new Container(id, pass.content.get(id).kind() == Kind.BLOG_POST,
-                    crawledInFull.contains(id)));
+            if (!crawledInFull.contains(id)) {
+                out.add(new Container(id, pass.content.get(id).kind() == Kind.BLOG_POST));
+            }
         }
         pass.windowLast = out.isEmpty() ? null : out.getLast().id();
         return out;
@@ -822,10 +806,6 @@ final class ContentInventory {
         private final Map<String, Item> tree = new ConcurrentHashMap<>();
         /** The comments and attachments of each page or blog post listed in full. */
         private final Map<String, Map<String, Kind>> children = new ConcurrentHashMap<>();
-        /** The pages and blog posts whose footer comments and attachments were listed. */
-        private final Set<String> footerComplete = ConcurrentHashMap.newKeySet();
-        /** The pages and blog posts whose inline comments were listed with every resolution status. */
-        private final Set<String> inlineComplete = ConcurrentHashMap.newKeySet();
         /** Every comment and attachment listed, with where. */
         private final Map<String, Listed> childIds = new ConcurrentHashMap<>();
         /** How many tree listings or tree node reads answered 404. */
@@ -874,15 +854,12 @@ final class ContentInventory {
         }
 
         /**
-         * Listings of the root comments and attachments of one page or blog
-         * post: {@code footerAndAttachments} when its footer comments and
-         * attachments were listed in full, {@code inlineInFull} when its
-         * inline comments were listed with every resolution status. A second
-         * call for the same page or blog post adds to the first.
+         * The listings of every comment, replies included, inline ones with
+         * every resolution status, and every attachment of one page or blog
+         * post.
          */
         void children(String container, Collection<String> footer, Collection<String> inline,
-                Collection<String> attachments, boolean footerAndAttachments,
-                boolean inlineInFull) {
+                Collection<String> attachments) {
             Map<String, Kind> listed = new HashMap<>();
             footer.forEach(id -> listed.put(id, Kind.FOOTER_COMMENT));
             inline.forEach(id -> listed.put(id, Kind.INLINE_COMMENT));
@@ -893,12 +870,6 @@ final class ContentInventory {
                 both.putAll(b);
                 return both;
             });
-            if (footerAndAttachments) {
-                footerComplete.add(container);
-            }
-            if (inlineInFull) {
-                inlineComplete.add(container);
-            }
         }
 
         /** How many ids this pass listed that {@code inventory} does not know yet. */
@@ -923,8 +894,8 @@ final class ContentInventory {
          * The pages and blog posts listed this pass whose comments and
          * attachments the pass lists now: at most {@link Settings#window}, in
          * id order after the last one of the previous window, wrapping
-         * around. For one in {@code crawledInFull} only the inline comments
-         * are listed.
+         * around. One in {@code crawledInFull} is left out: its crawl listed
+         * them.
          */
         List<Container> window(Set<String> crawledInFull) {
             return ContentInventory.this.window(this, crawledInFull);

@@ -33,9 +33,6 @@ final class InventoryReconcile extends CrawlerBase {
         this.itemReread = itemReread;
     }
 
-    /** Every resolution status of an inline comment, as the v2 listings name them. */
-    private static final String INLINE_RESOLUTIONS = "resolved,open,dangling,reopened";
-
     /**
      * The deletes by absence of a pass that has listed everything it covers
      * and read its principals: asks the inventory for its plan, reads again
@@ -309,32 +306,28 @@ final class InventoryReconcile extends CrawlerBase {
         }
     }
 
-    /**
-     * The comment and attachment listings of one page or blog post of the
-     * window; only the inline comments of one the pass crawled in full.
-     */
+    /** The comment, replies included, and attachment listings of one page or blog post of the window. */
     private void listContainer(ContentInventory.Pass running, ContentInventory.Container container)
             throws IOException, InterruptedException {
         String path = "/api/v2/" + (container.blogPost() ? "blogposts" : "pages") + "/"
                 + container.id();
-        String limit = String.valueOf(config.pageSize());
-        Map<String, List<String>> ids = new TreeMap<>();
+        Map<String, String> query = Map.of("limit", String.valueOf(config.pageSize()));
+        List<String> footer = new ArrayList<>();
+        List<String> inline = new ArrayList<>();
+        List<String> attachments = new ArrayList<>();
         try {
-            for (String route : container.inlineOnly() ? List.of("inline-comments")
-                    : List.of("footer-comments", "inline-comments", "attachments")) {
-                Map<String, String> query = route.equals("inline-comments")
-                        ? Map.of("limit", limit, "resolution-status", INLINE_RESOLUTIONS)
-                        : Map.of("limit", limit);
-                List<String> listed = new ArrayList<>();
-                for (JsonNode node : listAll(path + "/" + route, query)) {
-                    String id = node.path("id").asString("");
-                    if (id.isEmpty()) {
-                        throw MalformedResponseException.missing(
-                                path + "/" + route, "id", node);
-                    }
-                    listed.add(id);
+            for (JsonNode node : listComments(path, true, query)) {
+                footer.add(node.path("id").asString(""));
+            }
+            for (JsonNode node : listComments(path, false, query)) {
+                inline.add(node.path("id").asString(""));
+            }
+            for (JsonNode node : listAll(path + "/attachments", query)) {
+                String id = node.path("id").asString("");
+                if (id.isEmpty()) {
+                    throw MalformedResponseException.missing(path + "/attachments", "id", node);
                 }
-                ids.put(route, listed);
+                attachments.add(id);
             }
         } catch (ConfluenceApiException e) {
             if (e.status() != 404) {
@@ -344,8 +337,6 @@ final class InventoryReconcile extends CrawlerBase {
                     + "comments and attachments are listed in a later pass", path);
             return;
         }
-        running.children(container.id(), ids.getOrDefault("footer-comments", List.of()),
-                ids.get("inline-comments"), ids.getOrDefault("attachments", List.of()),
-                !container.inlineOnly(), true);
+        running.children(container.id(), footer, inline, attachments);
     }
 }

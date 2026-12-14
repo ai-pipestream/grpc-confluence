@@ -151,12 +151,11 @@ final class ContentCrawl extends CrawlerBase {
             emit(entity(page.getId()).setPage(page).setSecurityCompleteness(security).build(), source,
                     changeCursor);
             count(counts, "page");
-            CommentIds comments = crawlComments("/api/v2/pages/" + page.getId(), source,
+            CommentIds comments = crawlComments(false, page.getId(), source,
                     changeCursor, counts);
             List<String> attachments = crawlSubEntities("/api/v2/pages/" + page.getId(),
                     "page:" + page.getId(), source, changeCursor, counts);
-            observe(p -> p.children(page.getId(), comments.footer(), comments.inline(), attachments,
-                    true, false));
+            observe(p -> p.children(page.getId(), comments.footer(), comments.inline(), attachments));
             crawlTreeChildren("pages", page.getId(), page.getSpaceId(), source, changeCursor, counts,
                     seenTree, stopAt);
         });
@@ -171,41 +170,48 @@ final class ContentCrawl extends CrawlerBase {
             emit(entity(blogPost.getId()).setBlogPost(blogPost).setSecurityCompleteness(security)
                     .build(), source, changeCursor);
             count(counts, "blogpost");
-            CommentIds comments = crawlComments("/api/v2/blogposts/" + blogPost.getId(), source,
+            CommentIds comments = crawlComments(true, blogPost.getId(), source,
                     changeCursor, counts);
             List<String> attachments = crawlSubEntities("/api/v2/blogposts/" + blogPost.getId(),
                     "blogpost:" + blogPost.getId(), source, changeCursor, counts);
             observe(p -> p.children(blogPost.getId(), comments.footer(), comments.inline(),
-                    attachments, true, false));
+                    attachments));
         });
     }
 
     /**
-     * The ids of the root comments one crawl of a page or blog post listed.
+     * The ids of the comments one crawl of a page or blog post listed.
      *
-     * @param footer the footer comments
-     * @param inline the inline comments, as the listing's default resolution statuses show them
+     * @param footer the footer comments and their replies
+     * @param inline the inline comments, with every resolution status, and their replies
      */
     record CommentIds(List<String> footer, List<String> inline) {
     }
 
-    /** Footer plus inline comments of one page or blog post; their ids. */
-    CommentIds crawlComments(String contentPath, ChangeSource source,
+    /**
+     * Every footer and inline comment of one page or blog post, replies
+     * included; their ids. A reply is listed without the id of the page or
+     * blog post, which is set from {@code containerId}.
+     */
+    CommentIds crawlComments(boolean blogPost, String containerId, ChangeSource source,
             String changeCursor, Map<String, Long> counts)
             throws IOException, InterruptedException {
         CommentIds ids = new CommentIds(new ArrayList<>(), new ArrayList<>());
-        for (CommentKind commentKind : List.of(CommentKind.COMMENT_KIND_FOOTER,
-                CommentKind.COMMENT_KIND_INLINE)) {
-            String route = commentKind == CommentKind.COMMENT_KIND_FOOTER
-                    ? "footer-comments" : "inline-comments";
-            for (JsonNode node : listAll(contentPath + "/" + route,
-                    Map.of("body-format", config.bodyFormat(),
-                            "limit", String.valueOf(config.pageSize())))) {
-                Comment comment = mapper.toComment(node, commentKind);
+        String contentPath = "/api/v2/" + (blogPost ? "blogposts/" : "pages/") + containerId;
+        Map<String, String> query = Map.of("body-format", config.bodyFormat(),
+                "limit", String.valueOf(config.pageSize()));
+        for (boolean footer : new boolean[] {true, false}) {
+            CommentKind kind = footer ? CommentKind.COMMENT_KIND_FOOTER : CommentKind.COMMENT_KIND_INLINE;
+            for (JsonNode node : listComments(contentPath, footer, query)) {
+                Comment.Builder comment = mapper.toComment(node, kind).toBuilder();
+                if (blogPost) {
+                    comment.setBlogPostId(containerId);
+                } else {
+                    comment.setPageId(containerId);
+                }
                 emit(entity(comment.getId()).setComment(comment).build(), source, changeCursor);
                 count(counts, "comment");
-                (commentKind == CommentKind.COMMENT_KIND_FOOTER ? ids.footer() : ids.inline())
-                        .add(comment.getId());
+                (footer ? ids.footer() : ids.inline()).add(comment.getId());
             }
         }
         return ids;

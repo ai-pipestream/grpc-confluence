@@ -113,6 +113,42 @@ class ConfluenceFetchTest {
     }
 
     @Test
+    void aReplyAPassListsWithoutItsPageIsTheEnvelopeFetchReadsById() {
+        // The reply listings name no page; a read by id does.
+        fake.stub(V2 + "footer-comments/c1/children", ConfluenceFixtures.listJson(null, "",
+                reply(ConfluenceFixtures.footerCommentJson("c3", "200"), "c1")));
+        fake.stub(V2 + "footer-comments/c3/children", ConfluenceFixtures.listJson(null, "",
+                reply(ConfluenceFixtures.footerCommentJson("c4", "200"), "c3")));
+        fake.stub(V2 + "inline-comments/c2/children", ConfluenceFixtures.listJson(null, "",
+                reply(ConfluenceFixtures.inlineCommentJson("i9", "200"), "c2")));
+        fake.stub(V2 + "footer-comments/c3", withParent(ConfluenceFixtures.footerCommentJson("c3", "200"), "c1"));
+        fake.stub(V2 + "footer-comments/c4", withParent(ConfluenceFixtures.footerCommentJson("c4", "200"), "c3"));
+        fake.stub(V2 + "inline-comments/i9", withParent(ConfluenceFixtures.inlineCommentJson("i9", "200"), "c2"));
+
+        Map<String, Entity> sent = pass(false);
+
+        for (String label : List.of("comment c3", "comment c4", "comment i9")) {
+            assertThat(sent).containsKey(label);
+            Fetched fetched = fetch(request(label));
+
+            assertThat(fetched.entity().toBuilder().clearObservedAt().build()).as(label)
+                    .isEqualTo(sent.get(label).toBuilder().clearObservedAt().build());
+            assertThat(recorder.recordOne(fetched.entity()).getWritten()).as(label + " is a replay").isFalse();
+        }
+    }
+
+    /** A comment as a reply listing serves it: under {@code parent}, with no page. */
+    private static String reply(String comment, String parent) {
+        return withParent(comment, parent).replace("\"pageId\": \"200\",", "");
+    }
+
+    /** A comment as a read by id serves a reply: under {@code parent}. */
+    private static String withParent(String comment, String parent) {
+        return comment.replace("\"status\": \"current\",",
+                "\"status\": \"current\", \"parentCommentId\": \"" + parent + "\",");
+    }
+
+    @Test
     void aLabelAndAPropertyAreReadThroughTheItemOrSpaceTheirNativeIdNames() {
         Map<String, Entity> sent = pass(true);
 

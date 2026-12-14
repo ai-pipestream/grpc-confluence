@@ -217,7 +217,7 @@ refused or unreadable page of the search fails the pass.
 memory what each connection and space scope's streams sent and what their
 passes' listings showed (spaces, pages and blog posts per space, the
 whiteboards, databases, folders and Smart Links below every page, and the
-root comments and attachments of each page or blog post). Once a pass has
+comments, replies included, and attachments of each page or blog post). Once a pass has
 listed everything it covers and read its principals, a known item it would
 have listed and did not becomes a suspect, and a suspect that the next pass
 which checks it does not list either is due. A due item is deleted only
@@ -270,18 +270,18 @@ here, so run a full `Sync`.
 
 Comments and attachments are listed for the pages and blog posts the pass
 crawls in full and, for the rest, in a window of at most
-`CONFLUENCE_RECONCILE_CONTAINERS` (default 100) per pass, three list calls
-each (the inline comments with every resolution status), continuing in id
-order where the last pass stopped; for a page the pass crawled in full the
-window lists only its inline comments, the only listing that checks inline
-comments. With 100,000 pages, the default window and the default 15-minute
+`CONFLUENCE_RECONCILE_CONTAINERS` (default 100) per pass, continuing in id
+order where the last pass stopped. Each listing of a page or blog post
+takes three list calls (the inline comments with every resolution status)
+and one more for the replies of each comment and of each reply
+(`GET /footer-comments/{id}/children`, `/inline-comments/{id}/children`).
+With 100,000 pages, the default window and the default 15-minute
 poll, a page comes round every 1,000 passes, about 10 days, so a comment or
 attachment deleted from an unchanged page is sent as a delete after about
 10 to 20 days; raise the window to shorten that. A tree listing or tree
 item read that answers 404 keeps the pass from checking tree items, logged
 at WARN with the count. A live doc is not deleted by absence: the v2 page
-listing does not document whether it lists live docs. Comment replies are
-not tracked. The v2 document gives no default for the `status` of
+listing does not document whether it lists live docs. The v2 document gives no default for the `status` of
 `GET /spaces` either; if it leaves archived spaces out, their content is
 read every other pass and found to exist, which the order of reads keeps
 from delaying any real delete by more than a few passes.
@@ -481,7 +481,9 @@ revision than the full envelope of the same state.
   `UNAVAILABLE`. Without it no permission, restriction or ancestor route is
   read.
 - Scope markers: a full sweep of a space lists in full `page`, `blog_post`,
-  `attachment`, `label`, `content_property` and `space_property`; the tree
+  `comment` (every comment, replies included, inline ones with every
+  resolution status), `attachment`, `label`, `content_property` and
+  `space_property`; the tree
   kinds when every tree route answered; the database records when every
   database route answered too; the access controls when security was read,
   nothing was refused and the tree is whole. A pass from a cursor lists no
@@ -490,9 +492,8 @@ revision than the full envelope of the same state.
 - `metadata_only` leaves page, blog post and comment bodies out and marks
   every entity partial. `ExtractOptions.body_format` other than the
   connection's marks the entities with a body partial.
-- Not there yet: `comment` is never listed in full (a sweep reads root
-  comments; replies come with `cql_change_step`), nor are `user`, `group`
-  and `group_member`, so the platform does not delete those by absence. A
+- Not there yet: `user`, `group` and `group_member` are never listed in
+  full, so the platform does not delete those by absence. A
   read that fails fails the pass; no `EntityError` is sent.
 
 ### Fetch

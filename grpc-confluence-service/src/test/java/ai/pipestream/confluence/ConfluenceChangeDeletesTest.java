@@ -197,6 +197,24 @@ class ConfluenceChangeDeletesTest {
     }
 
     @Test
+    void aReplyTwoPassesInARowNoLongerListIsDeletedOnceAReadConfirmsIt() throws Exception {
+        // Comment c1 has a reply r1 under it; from pass 2 the reply is gone.
+        fake.stub("/wiki/api/v2/footer-comments/c1/children", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.footerCommentJson("r1", "200").replace("\"pageId\": \"200\",",
+                        "\"parentCommentId\": \"c1\",")));
+        fake.stub("/wiki/api/v2/footer-comments/r1/children", ConfluenceFixtures.emptyListJson());
+        from(2, "/wiki/api/v2/footer-comments/c1/children", EMPTY);
+
+        Watch watch = watch(service, 3);
+
+        assertThat(watch.failure()).isNull();
+        assertThat(deletes(watch.messages())).extracting(c -> c.getEntity().getEntityId())
+                .containsExactly("r1");
+        assertThat(fake.requestsTo("/wiki/api/v2/footer-comments/r1")).as("the read that confirms it")
+                .isNotEmpty();
+    }
+
+    @Test
     void aPageMissingFromTheListingThatAReadShowsIsKept() throws Exception {
         page201Gone(FakeConfluenceServer.Stub.json(
                 ConfluenceFixtures.pageJson("201", "100", "Notes", OLD)));

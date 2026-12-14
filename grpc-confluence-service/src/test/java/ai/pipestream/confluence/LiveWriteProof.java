@@ -90,6 +90,8 @@ final class LiveWriteProof {
     /** The revision of the last receipt of each entity the run wrote and has not deleted. */
     private final Map<EntityRef, String> revisions = new LinkedHashMap<>();
     private int writes;
+    /** Whether the last pass named comment among the kinds it listed in full for the run's space. */
+    private boolean commentsListed;
 
     /**
      * Creates the proof.
@@ -158,6 +160,12 @@ final class LiveWriteProof {
                 .setInline(CreateInlineCommentRequest.newBuilder().setBody(storage("<p>inline " + run + "</p>"))
                         .setSelection(InlineCommentSelection.newBuilder().setTextSelection("inlinetarget")
                                 .setTextSelectionMatchCount(1).setTextSelectionMatchIndex(0))).build()));
+        WriteReceipt footerReply = footer == null ? null : step("create a reply to the footer comment",
+                create(footer.getEntity(), CommentCreate.newBuilder().setFooter(CreateFooterCommentRequest.newBuilder()
+                        .setBody(storage("<p>footer reply " + run + "</p>"))).build()));
+        WriteReceipt inlineReply = inline == null ? null : step("create a reply to the inline comment",
+                create(inline.getEntity(), CommentCreate.newBuilder().setInline(CreateInlineCommentRequest.newBuilder()
+                        .setBody(storage("<p>inline reply " + run + "</p>"))).build()));
         WriteReceipt blog = step("create a blog post in the space", create(space, CreateBlogPostRequest.newBuilder()
                 .setTitle(run + " blog").setBody(storage("<p>blog " + run + "</p>")).build()));
         WriteReceipt whiteboard = step("create a whiteboard under the page", create(pageRef,
@@ -282,6 +290,8 @@ final class LiveWriteProof {
         // The echo rule on the pass path: one pass of the space sends the revision of every receipt.
         outcomes.put("the next Extract pass sends the revision of the last receipt of every entity written",
                 pass());
+        outcomes.put("that pass names comment among the kinds it listed in full for the space", commentsListed
+                ? OK : "NOT_LISTED");
 
         // A space and a group of the run's own: tenant-level, so in an admin run alone.
         if (admin) {
@@ -307,6 +317,12 @@ final class LiveWriteProof {
         if (spaceProperty != null) {
             gone("delete the space's property", spaceProperty.getEntity(), DeleteMode.DELETE_MODE_PERMANENT);
             outcomes.put("the deleted property of the space is no longer read", missing(spaceProperty.getEntity()));
+        }
+        for (WriteReceipt reply : new WriteReceipt[] {footerReply, inlineReply}) {
+            if (reply != null) {
+                gone("delete the reply to the " + (reply == footerReply ? "footer" : "inline") + " comment for good",
+                        reply.getEntity(), DeleteMode.DELETE_MODE_PERMANENT);
+            }
         }
         if (footer != null) {
             outcomes.put("a comment has no trash: DELETE_MODE_RECYCLE is WRITE_UNSUPPORTED",
@@ -516,8 +532,14 @@ final class LiveWriteProof {
         // A listing can lag a write by a few seconds.
         for (int attempt = 1; attempt <= 3; attempt++) {
             sent.clear();
+            commentsListed = false;
             platform.connector().withDeadlineAfter(30, TimeUnit.MINUTES).extract(ExtractRequest.newBuilder()
                     .setConnection(platform.context(connectionId)).build()).forEachRemaining(response -> {
+                        if (response.getEvent().hasScopeCompleted()
+                                && response.getEvent().getScopeCompleted().getScope().equals(space)) {
+                            commentsListed = response.getEvent().getScopeCompleted().getEnumeratedKindsList()
+                                    .contains("comment");
+                        }
                         if (response.getEvent().hasChange()) {
                             Entity entity = response.getEvent().getChange().getEntity();
                             sent.put(entity.getRef(), entity.getRevisionId());

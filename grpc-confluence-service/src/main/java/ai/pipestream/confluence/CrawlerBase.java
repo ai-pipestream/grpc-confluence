@@ -15,6 +15,7 @@ import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
@@ -347,6 +348,63 @@ abstract class CrawlerBase {
             query.put("keys", String.join(",", config.spaces()));
         }
         return query;
+    }
+
+    /** Every resolution status of an inline comment, as the v2 listings name them. */
+    static final String INLINE_RESOLUTIONS = "resolved,open,dangling,reopened";
+
+    /**
+     * The footer or inline comments of one page or blog post: each root
+     * comment, inline ones with every resolution status, followed by the
+     * replies under it, depth first. A reply listing that answers 404 holds
+     * nothing: its comment went away after it was listed.
+     *
+     * @param contentPath the v2 path of the page or blog post
+     * @param footer true for the footer comments, false for the inline ones
+     * @param query the query of each listing, without a resolution status
+     */
+    List<JsonNode> listComments(String contentPath, boolean footer, Map<String, String> query)
+            throws IOException, InterruptedException {
+        Map<String, String> roots = new TreeMap<>(query);
+        if (!footer) {
+            roots.put("resolution-status", INLINE_RESOLUTIONS);
+        }
+        String rootPath = contentPath + (footer ? "/footer-comments" : "/inline-comments");
+        String replies = footer ? "/api/v2/footer-comments/" : "/api/v2/inline-comments/";
+        List<JsonNode> comments = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (JsonNode root : listAll(rootPath, roots)) {
+            addWithReplies(root, rootPath, replies, query, seen, comments);
+        }
+        return comments;
+    }
+
+    /** Adds {@code comment} and, depth first, the replies under it. */
+    private void addWithReplies(JsonNode comment, String listedAt, String replies, Map<String, String> query,
+            Set<String> seen, List<JsonNode> comments) throws IOException, InterruptedException {
+        String id = comment.path("id").asString("");
+        if (id.isEmpty()) {
+            throw MalformedResponseException.missing(listedAt, "id", comment);
+        }
+        if (!seen.add(id)) {
+            return;
+        }
+        comments.add(comment);
+        String path = replies + id + "/children";
+        List<JsonNode> children;
+        try {
+            children = listAll(path, query);
+        } catch (ConfluenceApiException e) {
+            if (e.status() != 404) {
+                throw e;
+            }
+            LOG.log(System.Logger.Level.INFO, "{0} answered 404: the comment went away after it was listed",
+                    path);
+            return;
+        }
+        for (JsonNode child : children) {
+            addWithReplies(child, path, replies, query, seen, comments);
+        }
     }
 
     /** Walks a cursor-paginated list endpoint to exhaustion, following _links.next. */

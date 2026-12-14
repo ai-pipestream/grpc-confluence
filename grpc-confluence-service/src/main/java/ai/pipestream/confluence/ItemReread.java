@@ -65,12 +65,12 @@ final class ItemReread extends CrawlerBase {
                         page.getSpaceId(), source, cursor, counts);
                 emit(entity(page.getId()).setPage(page).setSecurityCompleteness(security).build(),
                         source, cursor);
-                CommentIds comments = contentCrawl.crawlComments("/api/v2/pages/" + page.getId(), source, cursor,
+                CommentIds comments = contentCrawl.crawlComments(false, page.getId(), source, cursor,
                         counts);
                 List<String> attachments = contentCrawl.crawlSubEntities("/api/v2/pages/" + page.getId(),
                         "page:" + page.getId(), source, cursor, counts);
                 observe(p -> p.children(page.getId(), comments.footer(), comments.inline(),
-                        attachments, true, false));
+                        attachments));
             });
         }
     }

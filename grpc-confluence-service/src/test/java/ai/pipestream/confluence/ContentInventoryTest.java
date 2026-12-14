@@ -66,7 +66,7 @@ class ContentInventoryTest {
         listing.pages.forEach(id -> pass.listed(id, false, "1", false));
         listing.tree.forEach(id -> pass.treeItem(id, ContentInventory.Kind.WHITEBOARD, "1"));
         listing.children.forEach((page, lists) -> pass.children(page, lists.get(0), lists.get(1),
-                lists.get(2), true, true));
+                lists.get(2)));
         if (listing.treeMissing) {
             pass.treeIncomplete();
         }
@@ -332,29 +332,18 @@ class ContentInventoryTest {
         run(inventory, noChildren);
         assertThat(due(run(inventory, noChildren))).isEmpty();
 
-        // A crawl's inline listing does not name every resolution status, so it checks no inline comment.
-        ContentInventory.Pass crawl = inventory.begin();
-        crawl.spaces(List.of(space("1")));
-        crawl.listed("200", false, "1", false);
-        crawl.listed("201", false, "1", false);
-        crawl.treeItem("w1", ContentInventory.Kind.WHITEBOARD, "1");
-        crawl.children("200", List.of("c1", "c2"), List.of(), List.of("a1"), true, false);
-        crawl.finish();
-        inventory.apply(inventory.plan(crawl), ContentInventory.Outcome.none());
-        assertThat(inventory.suspects("i1")).isFalse();
-        assertThat(inventory.knows("i1")).isTrue();
-
-        // The window's inline listing of the same page, added to the crawl's, does check it.
-        ContentInventory.Pass both = inventory.begin();
-        both.spaces(List.of(space("1")));
-        both.listed("200", false, "1", false);
-        both.listed("201", false, "1", false);
-        both.treeItem("w1", ContentInventory.Kind.WHITEBOARD, "1");
-        both.children("200", List.of("c1", "c2"), List.of(), List.of("a1"), true, false);
-        both.children("200", List.of(), List.of(), List.of(), false, true);
-        both.finish();
-        inventory.apply(inventory.plan(both), ContentInventory.Outcome.none());
+        // A listing of the page names every comment, replies and every resolution status included, so
+        // a comment it no longer names is suspected, inline or footer.
+        ContentInventory.Pass listed = inventory.begin();
+        listed.spaces(List.of(space("1")));
+        listed.listed("200", false, "1", false);
+        listed.listed("201", false, "1", false);
+        listed.treeItem("w1", ContentInventory.Kind.WHITEBOARD, "1");
+        listed.children("200", List.of("c1"), List.of(), List.of("a1"));
+        listed.finish();
+        inventory.apply(inventory.plan(listed), ContentInventory.Outcome.none());
         assertThat(inventory.suspects("i1")).isTrue();
+        assertThat(inventory.suspects("c2")).isTrue();
         assertThat(inventory.suspects("c1")).isFalse();
     }
 
@@ -469,14 +458,14 @@ class ContentInventoryTest {
             inventory.apply(inventory.plan(pass), ContentInventory.Outcome.none());
         }
 
-        // Page 11 was crawled in full, so the window lists only its inline comments.
+        // Page 11 was crawled in full, so its crawl listed its comments and attachments: no window takes it.
         assertThat(windows).containsExactly(
-                List.of(new ContentInventory.Container("10", false, false),
-                        new ContentInventory.Container("11", false, true)),
-                List.of(new ContentInventory.Container("12", false, false),
-                        new ContentInventory.Container("13", false, false)),
-                List.of(new ContentInventory.Container("20", true, false),
-                        new ContentInventory.Container("10", false, false)));
+                List.of(new ContentInventory.Container("10", false),
+                        new ContentInventory.Container("12", false)),
+                List.of(new ContentInventory.Container("13", false),
+                        new ContentInventory.Container("20", true)),
+                List.of(new ContentInventory.Container("10", false),
+                        new ContentInventory.Container("12", false)));
     }
 
     @Test
