@@ -211,7 +211,9 @@ is still sent); a new stream, a resume included, starts without that memory. A l
 `lastmodified`, so CQL cannot see it: `WatchChanges` gets labels from the
 Forge `avi:confluence:added:label` and `removed:label` events, and a removed
 label is sent as a delete of its `page:<id>/label/<label id>` record. Any
-refused or unreadable page of the search fails the pass.
+refused or unreadable page of the search fails the pass; a comment or
+attachment of a hit that cannot be read is an `EntityError`, and the pass
+goes on.
 
 `WatchChanges` finds deletes without the Forge app. The server keeps in
 memory what each connection and space scope's streams sent and what their
@@ -488,12 +490,14 @@ revision than the full envelope of the same state.
   content kind in full.
 - `EntityError`: a page or blog post the walk cannot read (an answer of
   Confluence other than 401 and 429, or a response the connector cannot
-  read, on any route of the item) is sent as an `EntityError` with the
-  item's ref and the mapped status, and the pass goes on. Its space then
-  lists in full only `page`, `blog_post` and `space_property`, since what
-  hangs on the item may be missing, and the pass sends no cursor for the
-  space, so the next pass reads it again from the cursor it had.
-  `PassCompleted.errors` counts them. A 401 or 429, and a failed listing
+  read, on any route of the item), or a comment or attachment of the CQL
+  change step, is sent as an `EntityError` with the item's ref and the
+  mapped status, and the pass goes on. Its space then lists in full only
+  `page`, `blog_post` and `space_property`, since what hangs on the item
+  may be missing. After a full sweep the space's cursor is empty, so the
+  next pass sweeps it in full again; after a pass from a cursor the pass
+  sends no cursor for the space, so the next pass reads from the cursor it
+  had. `PassCompleted.errors` counts the errors sent. A 401 or 429, and a failed listing
   of the space's pages or blog posts, fail the pass. The connection-level marker lists `space` unless
   the request named spaces.
 - `metadata_only` leaves page, blog post and comment bodies out and marks

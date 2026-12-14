@@ -96,13 +96,14 @@ public interface ChangeSink {
     }
 
     /**
-     * A page or blog post of the running pass could not be read. Its walk
-     * ended there: what hangs on it (comments, attachments, labels,
+     * A content item of the running pass could not be read: a page or blog
+     * post of the walk, or a comment or attachment of the CQL change step.
+     * Its read ended there: what hangs on it (comments, attachments, labels,
      * properties, its tree and its access controls) may be missing from the
      * sweep. The default refuses it, so the pass fails.
      *
      * @param origin the space the item is in
-     * @param kind {@code page} or {@code blog_post}
+     * @param kind the platform kind: {@code page}, {@code blog_post}, {@code comment} or {@code attachment}
      * @param id the item's id
      * @param cause what Confluence answered, or the response the connector could not read
      * @return whether the sink took the failure and the pass goes on

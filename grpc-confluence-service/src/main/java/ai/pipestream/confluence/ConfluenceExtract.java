@@ -123,6 +123,7 @@ final class ConfluenceExtract {
                 !bodyFormat.equals(config.bodyFormat()), out, cancelled);
         PassCompleted.Builder pass = PassCompleted.newBuilder().setStartedAt(timestamp(started)).setFull(true);
         List<String> swept = new ArrayList<>();
+        List<String> resweep = new ArrayList<>();
         String resume = "";
         for (Map.Entry<String, List<Space>> group : groups.entrySet()) {
             boolean everySpace = !narrowed && !config.hasSpaceAllowlist() && groups.size() == 1;
@@ -148,13 +149,24 @@ final class ConfluenceExtract {
                 if (resume.isEmpty()) {
                     resume = ended;
                 }
-                // A space with an item that could not be read keeps its cursor, so the item is read again.
-                sink.swept().stream().filter(spaceId -> !sink.failedIn(spaceId)).forEach(swept::add);
+                for (String spaceId : sink.swept()) {
+                    if (!sink.failedIn(spaceId)) {
+                        swept.add(spaceId);
+                    } else if (since.isEmpty()) {
+                        // An item a full sweep could not read: the next pass sweeps the space in full again.
+                        resweep.add(spaceId);
+                    }
+                    // From a cursor, the space keeps the cursor it had, so the item is read again.
+                }
             }
         }
         for (String spaceId : swept) {
             pass.addCursors(ScopeCursor.newBuilder()
                     .setScope(ConfluenceEntities.space(connectionId, spaceId)).setCursor(resume));
+        }
+        for (String spaceId : resweep) {
+            pass.addCursors(ScopeCursor.newBuilder()
+                    .setScope(ConfluenceEntities.space(connectionId, spaceId)).setCursor(""));
         }
         sink.completeConnection(started, clock.instant(), !narrowed);
         out.accept(ExtractEvent.newBuilder().setPassCompleted(pass
@@ -345,7 +357,7 @@ final class ConfluenceExtract {
         private final Set<String> treeGaps = new HashSet<>();
         private final Set<String> dataGaps = new HashSet<>();
         private final Set<String> securityGaps = new HashSet<>();
-        /** The spaces with a page or blog post that could not be read. */
+        /** The spaces with a content item that could not be read. */
         private final Set<String> itemGaps = new HashSet<>();
         private int errors;
         /** The spaces the running crawl emitted, in order. */
@@ -434,8 +446,8 @@ final class ConfluenceExtract {
             com.google.rpc.Status status = StatusProto.fromThrowable(ConnectorErrors.of(cause));
             synchronized (lock) {
                 itemGaps.add(origin.spaceId());
-                errors++;
                 if (kinds.isEmpty() || kinds.contains(kind)) {
+                    errors++;
                     out.accept(ExtractEvent.newBuilder().setEntityError(EntityError.newBuilder()
                             .setRef(ConfluenceEntities.item(connectionId, kind, id))
                             .setStatus(status)).build());
@@ -444,7 +456,7 @@ final class ConfluenceExtract {
             return true;
         }
 
-        /** Whether a page or blog post of a space could not be read in this pass. */
+        /** Whether a content item of a space could not be read in this pass. */
         boolean failedIn(String spaceId) {
             synchronized (lock) {
                 return itemGaps.contains(spaceId);

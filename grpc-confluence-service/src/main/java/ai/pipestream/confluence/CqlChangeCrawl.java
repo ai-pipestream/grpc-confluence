@@ -88,8 +88,9 @@ final class CqlChangeCrawl extends CrawlerBase {
                         hits[1]++;
                         ChangeSink.Origin container = ChangeSink.Origin.ofSpace(keys.get(hit.spaceKey()))
                                 .on(hit.containerType(), hit.containerId());
-                        submitWorker(executor, failure,
-                                () -> within(container, () -> emitCqlHit(hit, changeCursor)));
+                        submitWorker(executor, failure, () -> walkItem(keys.get(hit.spaceKey()),
+                                "attachment".equals(hit.type()) ? "attachment" : "comment", hit.id(),
+                                () -> within(container, () -> emitCqlHit(hit, changeCursor))));
                     }
                     return failure.get() == null;
                 });

@@ -188,15 +188,15 @@ abstract class CrawlerBase {
     }
 
     /**
-     * Runs the walk of one page or blog post. A failure that belongs to the
+     * Runs the read of one content item. A failure that belongs to the
      * item alone (an answer of Confluence other than 401 and 429, or a
      * response the connector cannot read) ends the walk and is handed to the
      * sink; the pass goes on when the sink takes it.
      *
      * @param spaceId the space the item is in
-     * @param kind {@code page} or {@code blog_post}
+     * @param kind the item's platform kind
      * @param id the item's id
-     * @param walk the walk
+     * @param walk the read
      * @throws IOException when the walk failed and the sink did not take it
      * @throws InterruptedException when the calling thread is interrupted
      */

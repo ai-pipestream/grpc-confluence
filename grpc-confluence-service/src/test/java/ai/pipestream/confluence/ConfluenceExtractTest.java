@@ -614,10 +614,45 @@ class ConfluenceExtractTest {
         assertThat(pass.deleted()).isEmpty();
         assertThat(status("label", "page:200/label/l1")).isNotEqualTo(AssetStatus.ASSET_STATUS_DELETED);
         assertThat(status("content_property", "page:200/property/p1")).isNotEqualTo(AssetStatus.ASSET_STATUS_DELETED);
-        // The space keeps the cursor it had, so the next pass reads the page again.
+        // An empty cursor: the next pass sweeps the space in full again and reads the page.
         assertThat(pass.completed().getErrors()).isEqualTo(1);
-        assertThat(pass.completed().getCursorsList()).isEmpty();
-        assertThat(pass.checkpoint().getCursorsList()).containsExactly(cursor("100", PASS_CURSOR));
+        assertThat(pass.completed().getCursorsList()).containsExactly(cursor("100", ""));
+        assertThat(pass.checkpoint().getCursorsList()).containsExactly(cursor("100", ""));
+        fake.stub(PAGES + "/200/labels", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.labelJson("l1", "design")));
+        PassRecorder.Pass again = pass(request().setIncludeSecurity(true).addAllSince(pass.checkpoint()
+                .getCursorsList()));
+        assertThat(again.completed().getFull()).isTrue();
+        assertThat(again.errors()).isEmpty();
+        assertThat(again.completed().getCursorsList()).containsExactly(cursor("100", PASS_CURSOR));
+
+        // A pass of other kinds counts no error it did not send.
+        fake.stub(PAGES + "/200/labels", new FakeConfluenceServer.Stub(403, "{}", Map.of()));
+        PassRecorder.Pass attachments = pass(request().addKinds("attachment"));
+        assertThat(attachments.errors()).isEmpty();
+        assertThat(attachments.completed().getErrors()).isZero();
+    }
+
+    @Test
+    void aCommentTheChangeStepCannotReadIsAnEntityErrorAndTheSpaceKeepsItsCursor() {
+        PassRecorder.Pass first = pass(request());
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        fake.stub("/wiki/rest/api/user/current", "{\"type\":\"known\",\"timeZone\":\"UTC\"}");
+        fake.stub("/wiki/rest/api/search", CqlSearchFixtures.page(null, CqlSearchFixtures.hit("c9", "comment",
+                "200", "page", PASS_START.plus(Duration.ofMinutes(10)).toString(), "footer")));
+        fake.stub("/wiki/api/v2/footer-comments/c9", new FakeConfluenceServer.Stub(403, "{}", Map.of()));
+
+        PassRecorder.Pass second = pass(request().addAllSince(first.completed().getCursorsList())
+                .setOptions(Any.pack(ExtractOptions.newBuilder().setCqlChangeStep(true).build())));
+
+        assertThat(second.errors()).singleElement().satisfies(error -> {
+            assertThat(error.getRef()).isEqualTo(ref("comment", "c9"));
+            assertThat(Status.fromCodeValue(error.getStatus().getCode()).getCode())
+                    .isEqualTo(Status.Code.PERMISSION_DENIED);
+        });
+        // The space keeps the cursor it had, so the next pass finds the comment again.
+        assertThat(second.completed().getCursorsList()).isEmpty();
+        assertThat(checkpoint()).containsExactly(cursor("100", PASS_CURSOR));
     }
 
     @Test
