@@ -108,7 +108,7 @@ final class SpaceHandlers extends ConfluenceHandlers {
             Query query = limit(session).put("key", request.getKey());
             stream(session, "/api/v2/spaces/" + requireId(request.getSpaceId(), "space_id")
                     + "/properties", query, observer, node -> ListSpacePropertiesResponse.newBuilder()
-                    .setProperty(requireValid(session.mapper().toSpaceProperty(node))).build());
+                    .setProperty(requireValid(ContentMetadataMapper.toSpaceProperty(node))).build());
         });
     }
 
@@ -117,9 +117,9 @@ final class SpaceHandlers extends ConfluenceHandlers {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
             String key = request.getSpaceKey();
-            JsonNode node = session.client().get(ConfluenceWriter.spacePath(key) + "/settings");
+            JsonNode node = session.client().get(WriteRequests.spacePath(key) + "/settings");
             reply(observer, GetSpaceSettingsResponse.newBuilder()
-                    .setSettings(ConfluenceMapper.toSpaceSettings(node, key)).build());
+                    .setSettings(ContentMetadataMapper.toSpaceSettings(node, key)).build());
         });
     }
 
@@ -130,7 +130,7 @@ final class SpaceHandlers extends ConfluenceHandlers {
             JsonNode node = session.client().get("/api/v2/spaces/" + requireId(request.getSpaceId(), "space_id")
                     + "/properties/" + requireId(request.getPropertyId(), "property_id"));
             reply(observer, GetSpacePropertyResponse.newBuilder()
-                    .setProperty(requireValid(session.mapper().toSpaceProperty(node))).build());
+                    .setProperty(requireValid(ContentMetadataMapper.toSpaceProperty(node))).build());
         });
     }
 }

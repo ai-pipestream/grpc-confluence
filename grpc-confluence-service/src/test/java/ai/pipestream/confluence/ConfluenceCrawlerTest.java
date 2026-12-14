@@ -432,7 +432,7 @@ class ConfluenceCrawlerTest {
                 new FakeConfluenceServer.Stub(500, "{\"message\":\"boom\"}", Map.of()));
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> crawler(config()).crawl())
-                .isInstanceOf(ConfluenceClient.ConfluenceApiException.class);
+                .isInstanceOf(ConfluenceApiException.class);
     }
 
     @Test
@@ -558,7 +558,7 @@ class ConfluenceCrawlerTest {
         fake.stub("/wiki/api/v2/spaces?cursor=again", ConfluenceFixtures.spaceListJson("again"));
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> crawler(config()).crawl())
-                .isInstanceOf(ConfluenceClient.RepeatedCursorException.class);
+                .isInstanceOf(RepeatedCursorException.class);
     }
 
     @Test

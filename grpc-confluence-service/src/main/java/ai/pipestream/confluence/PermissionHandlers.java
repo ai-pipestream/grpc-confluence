@@ -43,7 +43,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
             JsonNode levels = body.isArray() ? body : body.path("results");
             ListClassificationLevelsResponse.Builder response = ListClassificationLevelsResponse.newBuilder();
             levels.forEach(node -> response.addLevels(requireValid(
-                    session.mapper().toClassificationLevel(node))));
+                    PermissionMapper.toClassificationLevel(node))));
             reply(observer, response.build());
         });
     }
@@ -86,7 +86,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
                         .asRuntimeException();
             }
             reply(observer, GetClassificationLevelResponse.newBuilder()
-                    .setLevel(requireValid(session.mapper().toClassificationLevel(node))).build());
+                    .setLevel(requireValid(PermissionMapper.toClassificationLevel(node))).build());
         });
     }
 
@@ -111,7 +111,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
             Session session = session(request.getConnectionId());
             JsonNode node = session.client().get("/api/v2/data-policies/metadata");
             reply(observer, GetDataPolicyMetadataResponse.newBuilder()
-                    .setDataPolicyMetadata(session.mapper().toDataPolicyMetadata(node)).build());
+                    .setDataPolicyMetadata(PermissionMapper.toDataPolicyMetadata(node)).build());
         });
     }
 
@@ -159,7 +159,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
             JsonNode node = session.client().get(ConfluenceRoutes.contentPath(request.getContent(),
                     ConfluenceRoutes.PERMISSION_TARGETS, "GetRestrictionState") + "/restriction-state");
             reply(observer, GetRestrictionStateResponse.newBuilder()
-                    .setRestrictionState(session.mapper().toRestrictionState(node)).build());
+                    .setRestrictionState(PermissionMapper.toRestrictionState(node)).build());
         });
     }
 
@@ -182,7 +182,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
             }
             query.put("principal-id", request.getPrincipalId());
             stream(session, path, query, observer, node -> ListContentPermissionsResponse.newBuilder()
-                    .setPermission(session.mapper().toContentPermission(node)).build());
+                    .setPermission(PermissionMapper.toContentPermission(node)).build());
         });
     }
 
@@ -193,7 +193,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
             stream(session, "/api/v2/spaces/" + requireId(request.getSpaceId(), "space_id")
                     + "/permissions", limit(session), observer, node ->
                     ListSpacePermissionAssignmentsResponse.newBuilder()
-                            .setAssignment(session.mapper().toSpacePermissionAssignment(node)).build());
+                            .setAssignment(PermissionMapper.toSpacePermissionAssignment(node)).build());
         });
     }
 
@@ -205,7 +205,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
             roleFilters(query, request.getRoleType(), request.hasPrincipal(), request.getPrincipal());
             stream(session, "/api/v2/space-roles", query, observer, node ->
                     ListSpaceRolesResponse.newBuilder()
-                            .setRole(session.mapper().toSpaceRole(node)).build());
+                            .setRole(PermissionMapper.toSpaceRole(node)).build());
         });
     }
 
@@ -218,7 +218,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
             stream(session, "/api/v2/spaces/" + requireId(request.getSpaceId(), "space_id")
                     + "/role-assignments", query, observer, node ->
                     ListSpaceRoleAssignmentsResponse.newBuilder()
-                            .setAssignment(session.mapper().toSpaceRoleAssignment(node)).build());
+                            .setAssignment(PermissionMapper.toSpaceRoleAssignment(node)).build());
         });
     }
 
@@ -238,10 +238,10 @@ final class PermissionHandlers extends ConfluenceHandlers {
                     .setSpaceId(spaceId);
             walk(session, "/api/v2/spaces/" + spaceId + "/permissions",
                     Map.of("limit", String.valueOf(MAX_LIMIT)), node ->
-                    response.addSpacePermissions(session.mapper().toSpacePermissionAssignment(node)));
+                    response.addSpacePermissions(PermissionMapper.toSpacePermissionAssignment(node)));
             walkIfFound(session, "/api/v2/spaces/" + spaceId + "/role-assignments",
                     Map.of("limit", String.valueOf(MAX_LIMIT)), node ->
-                    response.addSpaceRoleAssignments(session.mapper().toSpaceRoleAssignment(node)));
+                    response.addSpaceRoleAssignments(PermissionMapper.toSpaceRoleAssignment(node)));
             List<ContentRef> owners = new ArrayList<>();
             owners.add(content);
             if (ConfluenceRoutes.TREE_NODES.contains(content.getType())) {
@@ -259,13 +259,13 @@ final class PermissionHandlers extends ConfluenceHandlers {
             for (ContentRef owner : owners) {
                 String ownerPath = ConfluenceRoutes.contentPath(owner, ConfluenceRoutes.PERMISSION_TARGETS,
                         "GetContentAccess");
-                RestrictionState state = session.mapper().toRestrictionState(
+                RestrictionState state = PermissionMapper.toRestrictionState(
                         session.client().get(ownerPath + "/restriction-state"));
                 ContentAccessOwner.Builder entry = ContentAccessOwner.newBuilder().setContent(owner)
                         .setRestrictionState(state);
                 if (state.getState() != ContentRestrictionState.CONTENT_RESTRICTION_STATE_OPEN) {
                     walk(session, ownerPath + "/permissions", Map.of("limit", String.valueOf(MAX_LIMIT)),
-                            node -> entry.addPermissions(session.mapper().toContentPermission(node)));
+                            node -> entry.addPermissions(PermissionMapper.toContentPermission(node)));
                 }
                 response.addOwners(entry);
             }
@@ -330,7 +330,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
             Session session = session(request.getConnectionId());
             JsonNode node = session.client().get("/api/v2/space-role-mode");
             reply(observer, GetSpaceRoleModeResponse.newBuilder()
-                    .setMode(ConfluenceMapper.toSpaceRoleMode(node)).build());
+                    .setMode(PermissionMapper.toSpaceRoleMode(node)).build());
         });
     }
 
@@ -339,7 +339,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
             Session session = session(request.getConnectionId());
             JsonNode node = session.client().get("/api/v2/space-roles/" + requireId(request.getId(), "id"));
             reply(observer, GetSpaceRoleResponse.newBuilder()
-                    .setRole(session.mapper().toSpaceRole(node)).build());
+                    .setRole(PermissionMapper.toSpaceRole(node)).build());
         });
     }
 
@@ -349,7 +349,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
             Session session = session(request.getConnectionId());
             stream(session, "/api/v2/space-permissions", limit(session), observer, node ->
                     ListSpacePermissionsResponse.newBuilder()
-                            .setPermission(session.mapper().toSpacePermission(node)).build());
+                            .setPermission(PermissionMapper.toSpacePermission(node)).build());
         });
     }
 
@@ -370,11 +370,11 @@ final class PermissionHandlers extends ConfluenceHandlers {
                 Query query = limit(session).put("cursor", cursor);
                 JsonNode page = session.client().getList(path, query.map());
                 Timestamp generatedAt =
-                        ConfluenceMapper.timestamp(page.path("generatedAt").asString(""));
+                        MapperSupport.timestamp(page.path("generatedAt").asString(""));
                 for (JsonNode node : page.path("results")) {
                     ListSpacePermissionTransitionCombinationsResponse.Builder out =
                             ListSpacePermissionTransitionCombinationsResponse.newBuilder()
-                                    .setCombination(session.mapper().toBulkTransitionCombination(node));
+                                    .setCombination(PermissionMapper.toBulkTransitionCombination(node));
                     if (generatedAt != null) {
                         out.setGeneratedAt(generatedAt);
                     }
@@ -398,7 +398,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
             JsonNode node = session.client().get("/api/v2/space-permissions/transition/tasks/"
                     + requireId(request.getTaskId(), "task_id"));
             reply(observer, GetSpacePermissionTransitionTaskResponse.newBuilder()
-                    .setTask(requireValid(session.mapper().toBulkTransitionTaskStatus(node))).build());
+                    .setTask(requireValid(PermissionMapper.toBulkTransitionTaskStatus(node))).build());
         });
     }
 }

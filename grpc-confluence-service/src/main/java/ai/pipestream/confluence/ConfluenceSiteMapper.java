@@ -34,7 +34,7 @@ final class ConfluenceSiteMapper {
                 .setSysAdmin(node.path("sysAdmin").asBoolean(false))
                 .setSuperAdmin(node.path("superAdmin").asBoolean(false));
         if (node.path("author").isObject()) {
-            record.setAuthor(mapper.toV1User(node.path("author")));
+            record.setAuthor(PeopleMapper.toV1User(node.path("author")));
         }
         if (node.path("creationDate").isNumber()) {
             record.setCreatedAt(millis(node.path("creationDate").asLong()));
@@ -61,7 +61,7 @@ final class ConfluenceSiteMapper {
     /** A v1 {@code RetentionPeriod}. */
     static AuditRetentionPeriod toRetentionPeriod(JsonNode node) {
         return AuditRetentionPeriod.newBuilder().setNumber(node.path("number").asInt(0))
-                .setUnits(ConfluenceMapper.wireEnum(AuditTimeUnit.class, "AUDIT_TIME_UNIT_",
+                .setUnits(MapperSupport.wireEnum(AuditTimeUnit.class, "AUDIT_TIME_UNIT_",
                         text(node, "units"), AuditTimeUnit.AUDIT_TIME_UNIT_UNSPECIFIED)).build();
     }
 
@@ -80,7 +80,7 @@ final class ConfluenceSiteMapper {
         Theme.Builder theme = Theme.newBuilder().setThemeKey(text(node, "themeKey"))
                 .setName(text(node, "name")).setDescription(text(node, "description"));
         if (node.path("icon").isObject()) {
-            theme.setIcon(ConfluenceMapper.toIcon(node.path("icon")));
+            theme.setIcon(PeopleMapper.toIcon(node.path("icon")));
         }
         return theme.build();
     }
@@ -113,7 +113,7 @@ final class ConfluenceSiteMapper {
 
     /** A look and feel selection as Confluence names it. */
     static LookAndFeelType toLookAndFeelType(String wire) {
-        return ConfluenceMapper.wireEnum(LookAndFeelType.class, "LOOK_AND_FEEL_TYPE_", wire,
+        return MapperSupport.wireEnum(LookAndFeelType.class, "LOOK_AND_FEEL_TYPE_", wire,
                 LookAndFeelType.LOOK_AND_FEEL_TYPE_UNSPECIFIED);
     }
 
@@ -305,7 +305,7 @@ final class ConfluenceSiteMapper {
     static BodyConversion toBodyConversion(JsonNode node) {
         BodyConversion.Builder conversion = BodyConversion.newBuilder()
                 .setAsyncId(text(node, "renderTaskId"))
-                .setStatus(ConfluenceMapper.wireEnum(BodyConversionStatus.class,
+                .setStatus(MapperSupport.wireEnum(BodyConversionStatus.class,
                         "BODY_CONVERSION_STATUS_", text(node, "status"),
                         BodyConversionStatus.BODY_CONVERSION_STATUS_UNSPECIFIED))
                 .setError(text(node, "error"));
@@ -317,7 +317,7 @@ final class ConfluenceSiteMapper {
 
     /** A v1 {@code ContentBody} with what a conversion expands. */
     static ConvertedBody toConvertedBody(JsonNode node) {
-        BodyFormat format = ConfluenceMapper.bodyFormat(text(node, "representation"));
+        BodyFormat format = MapperSupport.bodyFormat(text(node, "representation"));
         if (format == BodyFormat.BODY_FORMAT_UNSPECIFIED && node.path("value").isString()) {
             throw Status.INTERNAL.withDescription("Confluence answered a converted body in "
                     + "representation \"" + text(node, "representation") + "\", one BodyFormat "
@@ -330,7 +330,7 @@ final class ConfluenceSiteMapper {
                     .setEntityId(embedded.path("entityId").asLong(0L))
                     .setEntityType(text(embedded, "entityType"));
             if (!embedded.path("entity").isMissingNode()) {
-                content.setEntity(ConfluenceMapper.toPropertyValue(embedded.path("entity")));
+                content.setEntity(MapperSupport.toPropertyValue(embedded.path("entity")));
             }
             body.addEmbeddedContent(content);
         });
@@ -353,9 +353,9 @@ final class ConfluenceSiteMapper {
         JsonNode token = node.path("mediaToken");
         if (token.isObject()) {
             MediaToken.Builder media = MediaToken.newBuilder()
-                    .setContentId(ConfluenceMapper.scalar(token.path("contentId")))
+                    .setContentId(MapperSupport.scalar(token.path("contentId")))
                     .setToken(text(token, "token"));
-            Timestamp expires = ConfluenceMapper.timestamp(text(token, "expiryDateTime"));
+            Timestamp expires = MapperSupport.timestamp(text(token, "expiryDateTime"));
             if (expires != null) {
                 media.setExpiresAt(expires);
             }
@@ -384,7 +384,7 @@ final class ConfluenceSiteMapper {
         MacroInstance.Builder macro = MacroInstance.newBuilder().setName(text(node, "name"))
                 .setBody(text(node, "body"));
         if (node.path("parameters").isObject()) {
-            macro.setParameters(ConfluenceMapper.toPropertyValue(node.path("parameters"))
+            macro.setParameters(MapperSupport.toPropertyValue(node.path("parameters"))
                     .getObjectValue());
         }
         return macro.build();

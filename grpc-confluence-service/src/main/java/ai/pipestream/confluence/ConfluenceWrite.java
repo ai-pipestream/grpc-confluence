@@ -176,7 +176,7 @@ final class ConfluenceWrite {
         if (failure instanceof Refused refused) {
             return refused.status();
         }
-        if (failure instanceof ConfluenceClient.ConfluenceApiException api) {
+        if (failure instanceof ConfluenceApiException api) {
             String message = String.valueOf(api.getMessage());
             switch (api.status()) {
                 case 400:
@@ -265,7 +265,7 @@ final class ConfluenceWrite {
                 }
                 Counted counted = new Counted(content);
                 Attachment stored = upload(patch.getReplaceExisting() ? "PUT" : "POST",
-                        ConfluenceWriter.attachmentUploadPath(parent.getNativeId()), patch, patch.getFileName(),
+                        WriteRequests.attachmentUploadPath(parent.getNativeId()), patch, patch.getFileName(),
                         mediaType(patch.getMediaType(), header, ""), counted);
                 receipt.setContentBytes(counted.count);
                 given = new Given("", null);
@@ -552,8 +552,8 @@ final class ConfluenceWrite {
             same(upload, "content_id", container);
             same(upload, "attachment_id", id);
             return new Change(null, Given.NONE, upload,
-                    ConfluenceWriter.attachmentUploadPath(container) + "/"
-                            + ConfluenceWriter.pathId(id, "target.native_id") + "/data",
+                    WriteRequests.attachmentUploadPath(container) + "/"
+                            + WriteRequests.pathId(id, "target.native_id") + "/data",
                     upload.getFileName().isEmpty() ? now.getTitle() : upload.getFileName(),
                     mediaType(upload.getMediaType(), header, now.getMediaType()));
         }
@@ -827,7 +827,7 @@ final class ConfluenceWrite {
                 return read(kind, id);
             } catch (IOException | RuntimeException e) {
                 last = e;
-                boolean notYet = e instanceof ConfluenceClient.ConfluenceApiException api && api.status() == 404
+                boolean notYet = e instanceof ConfluenceApiException api && api.status() == 404
                         || e instanceof StatusRuntimeException status
                                 && status.getStatus().getCode() == Status.Code.NOT_FOUND;
                 if (!notYet || attempt == READ_BACK_WAITS.size()) {
@@ -941,7 +941,7 @@ final class ConfluenceWrite {
         }
         try {
             return read(ref.getKind(), ref.getNativeId());
-        } catch (ConfluenceClient.ConfluenceApiException e) {
+        } catch (ConfluenceApiException e) {
             if (e.status() != 404) {
                 throw e;
             }

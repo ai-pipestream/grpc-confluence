@@ -223,7 +223,7 @@ final class ContentHandlers extends ConfluenceHandlers {
             }
             query.put("sort", ConfluenceRoutes.sort(request.getSort(), ConfluenceRoutes.LABEL_SORT, route));
             Consumer<JsonNode> emit = node -> observer.onNext(ListLabelsResponse.newBuilder()
-                    .setLabel(requireValid(session.mapper().toLabel(node))).build());
+                    .setLabel(requireValid(ContentMetadataMapper.toLabel(node))).build());
             if (path.equals("/api/v2/labels")) {
                 query.list("label-id", request.getLabelIdsList()).list("prefix", wirePrefixes);
                 walk(session, path, query.map(), emit);
@@ -267,7 +267,7 @@ final class ContentHandlers extends ConfluenceHandlers {
                                 ? ConfluenceRoutes.CUSTOM_BODY : ConfluenceRoutes.PRIMARY_BODY, route);
             }
             stream(session, path, query, observer, node -> ListVersionsResponse.newBuilder()
-                    .setVersion(requireValid(session.mapper().toVersionEntry(node))).build());
+                    .setVersion(requireValid(ContentMetadataMapper.toVersionEntry(node))).build());
         });
     }
 
@@ -297,7 +297,7 @@ final class ContentHandlers extends ConfluenceHandlers {
                     request.getCompletedAtFrom());
             epochMillis(query, "completed-at-to", request.hasCompletedAtTo(), request.getCompletedAtTo());
             stream(session, "/api/v2/tasks", query, observer, node -> ListTasksResponse.newBuilder()
-                    .setTask(requireValid(session.mapper().toTask(node))).build());
+                    .setTask(requireValid(ContentMetadataMapper.toTask(node))).build());
         });
     }
 
@@ -309,7 +309,7 @@ final class ContentHandlers extends ConfluenceHandlers {
             JsonNode node = session.client().get("/api/v2/tasks/" + requireId(request.getId(), "id"),
                     query.map());
             reply(observer, GetTaskResponse.newBuilder()
-                    .setTask(requireValid(session.mapper().toTask(node))).build());
+                    .setTask(requireValid(ContentMetadataMapper.toTask(node))).build());
         });
     }
 
@@ -336,7 +336,7 @@ final class ContentHandlers extends ConfluenceHandlers {
                             "GET /{content-type}/{id}/properties"));
             stream(session, path + "/properties", query, observer, node ->
                     ListContentPropertiesResponse.newBuilder()
-                            .setProperty(requireValid(session.mapper().toContentProperty(node))).build());
+                            .setProperty(requireValid(ContentMetadataMapper.toContentProperty(node))).build());
         });
     }
 
@@ -351,7 +351,7 @@ final class ContentHandlers extends ConfluenceHandlers {
                 ArrayNode contentIds = body.putArray("contentIds");
                 ids.subList(from, Math.min(ids.size(), from + CONVERT_IDS_MAX_IDS))
                         .forEach(contentIds::add);
-                response.addAllResults(session.mapper().toResolvedContentTypes(
+                response.addAllResults(ContentMetadataMapper.toResolvedContentTypes(
                         session.client().post("/api/v2/content/convert-ids-to-types", body)));
             }
             reply(observer, response.build());
@@ -386,7 +386,7 @@ final class ContentHandlers extends ConfluenceHandlers {
             String path = ConfluenceRoutes.contentPath(request.getContent(), VERSIONED, "GetVersion")
                     + "/versions/" + request.getNumber();
             reply(observer, GetVersionResponse.newBuilder().setVersion(requireValid(
-                    session.mapper().toDetailedVersion(session.client().get(path)))).build());
+                    ContentMetadataMapper.toDetailedVersion(session.client().get(path)))).build());
         });
     }
 
@@ -401,7 +401,7 @@ final class ContentHandlers extends ConfluenceHandlers {
                 case TARGET_NOT_SET -> throw invalid("content or space_id is required");
             };
             reply(observer, ListOperationsResponse.newBuilder().addAllOperations(
-                    session.mapper().toOperations(session.client().get(path + "/operations"))).build());
+                    ContentMetadataMapper.toOperations(session.client().get(path + "/operations"))).build());
         });
     }
 
@@ -421,7 +421,7 @@ final class ContentHandlers extends ConfluenceHandlers {
             JsonNode node = session.client().get(path + "/properties/"
                     + requireId(request.getPropertyId(), "property_id"));
             reply(observer, GetContentPropertyResponse.newBuilder()
-                    .setProperty(requireValid(session.mapper().toContentProperty(node))).build());
+                    .setProperty(requireValid(ContentMetadataMapper.toContentProperty(node))).build());
         });
     }
 
