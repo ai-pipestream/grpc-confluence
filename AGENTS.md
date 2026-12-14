@@ -35,11 +35,33 @@ build. Do not change how tests are run.
 | Module | What |
 |---|---|
 | `grpc-confluence-api` | `ai.pipestream.confluence.v1`. `confluence_service.proto` is the service; `write.proto` the write messages; `adf.proto` the typed ADF document model; `property.proto` typed property values (no `Struct`); `permission.proto`, `access.proto` (ACL records); `change_feed.proto` and `events.proto` (the change stream); `connector.proto` (the settings, secrets and action options the connector platform carries for this connector). |
-| `grpc-confluence-service` | The process (port 9095). `ConfluenceGrpcService` (the rpc entry point, delegating to one `*Handlers` class per area over the shared `ConfluenceHandlers` plumbing and `ConfluenceSessions`), `ConfluenceClient` (REST, retries; `RequestBudget` holds its in-flight slots, rate limit and 429 pause, and its exceptions and answers such as `ConfluenceApiException` and `ResultPage` are top-level classes), `ConfluenceRoutes`, `ConfluenceMapper` and the `*Mapper` classes (JSON to proto), `ConfluenceWriter` (the registry of writes), the `*Writes` classes and `WriteRequests` (proto to JSON, one class per subject), `AdfCodec`, `ConfluenceValidator`, `ConfluenceCrawler` (`Sync`: runs the passes over `CrawlerBase`, with the steps `ContentCrawl`, `SecurityCrawl`, `PrincipalCrawl`, `CqlChangeCrawl`, `ItemReread` and `InventoryReconcile`), the change sinks (`SyncTableChangeSink`, `KafkaChangeSink`, `OutputChangeSink`, `OkfChangeSink`), `ConfluenceChangeGrpcService`, `ForgeEventQueue`, `ContentInventory` (deletes by absence), `ConfluenceConnectorGrpcService` (the platform's `ConnectorService`), `ConfluenceKinds` (what `Describe` answers: a new `ConfluenceEntity` variant needs a role there), `ConfluenceExtract` (one `Extract` pass over the crawler), `ConfluenceFetch` (one entity by id through the crawler's `readOne`), `ConfluenceWriteStream` (the frames of one `Write` call: uploads, dependencies, how many writes run at a time), `ConfluenceWrite` (one write: its checks, the `ConfluenceWriter` calls it makes and its receipt), `WriteDedupe` (idempotency keys, in memory), `ConfluenceWatch` (one `WatchChanges` call: its passes, the events of the connection's Forge queue and their acks), `EventResolver` (what is read again for one Forge event; `ConfluenceChangeGrpcService` and `ConfluenceWatch` both call it), `ConfluenceActions` (the custom actions `Describe` declares and `InvokeAction` runs: each rpc of `ConfluenceService` that is in neither `GENERIC` nor `MUTATING`, and each rpc of `MUTATING` that is in `WRITES`, which names the entity the rpc wrote for its receipt, in `NO_ENTITY`, in `ACCESS`, in `TASKS` or in `TRANSITIONS`; a new rpc that changes Confluence must be added to `MUTATING`, and is an action once it is in one of the five), `ConfluenceTreeAction` (the receipts of an action whose rpc starts a background task of Confluence, and of what is under an item an action deletes), `ConfluenceTransition` (the wait for the task of a bulk space permission transition), `ConnectorErrors` (the contract's error reasons) and `ConfluenceEntities` (a crawled record as the platform's `Entity`; `ChangeSink.Origin` tells it the space and owner the crawler read the record under). |
+| `grpc-confluence-service` | The process (port 9095); its classes are listed below the table. |
 | `grpc-confluence-forge` | Forge app with no UI: product events into Forge KVS, `event-queue` and `app-api` web triggers behind a shared-secret header. `npm test`. |
 | `grpc-confluence-output` | Store keys and OKF catalog mapping (`OkfCatalogSource`). |
 | `grpc-confluence-mcp` | `confluence_*` tools for the combined MCP server. |
 | `grpc-confluence-connect` | Kafka Connect source. |
+
+### `grpc-confluence-service`
+
+- rpc entry: `ConfluenceGrpcService` delegates each rpc to one `*Handlers` class per subject, over `ConfluenceHandlers` (shared plumbing) and `ConfluenceSessions` (the connection a request names).
+- REST: `ConfluenceClient` (sending, paging, retries, downloads, the Forge route), `RequestBudget` (in-flight slots, rate limit, 429 pause), `ConfluenceRoutes`. Its exceptions and answers (`ConfluenceApiException`, `ResultPage`, ...) are top-level classes.
+- JSON to proto: `ConfluenceMapper` (answers that carry a link) and the static `*Mapper` classes, over `MapperSupport`.
+- Proto to JSON: `ConfluenceWriter` (the registry of writes), one `*Writes` class per subject, `WriteRequests`, `AdfCodec`. `ConfluenceValidator` checks outgoing messages.
+- `Sync`: `ConfluenceCrawler` runs the passes over `CrawlerBase`, with the steps `ContentCrawl`, `SecurityCrawl`, `PrincipalCrawl`, `CqlChangeCrawl`, `ItemReread` and `InventoryReconcile`. `ContentInventory` finds deletes by absence.
+- Change sinks: `SyncTableChangeSink`, `KafkaChangeSink`, `OutputChangeSink`, `OkfChangeSink`.
+- Change feed: `ConfluenceChangeGrpcService`, `ForgeEventQueue`, `EventResolver` (what is read again for one Forge event; `ConfluenceChangeGrpcService` and `ConfluenceWatch` both call it).
+- The platform's `ConnectorService`: `ConfluenceConnectorGrpcService`, with
+  - `ConfluenceKinds`: what `Describe` answers. A new `ConfluenceEntity` variant needs a role there.
+  - `ConfluenceExtract`: one `Extract` pass over the crawler.
+  - `ConfluenceFetch`: one entity by id through the crawler's `readOne`.
+  - `ConfluenceWriteStream`: the frames of one `Write` call (uploads, dependencies, how many writes run at a time).
+  - `ConfluenceWrite`: one write (its checks, the writes it makes and its receipt). `WriteDedupe` keeps idempotency keys in memory.
+  - `ConfluenceWatch`: one `WatchChanges` call (its passes, the events of the connection's Forge queue and their acks).
+  - `ConfluenceActions`: the custom actions `Describe` declares and `InvokeAction` runs. Each rpc of `ConfluenceService` that is in neither `GENERIC` nor `MUTATING` is one, and so is each rpc of `MUTATING` that is in `WRITES` (which names the entity the rpc wrote, for its receipt), `NO_ENTITY`, `ACCESS`, `TASKS` or `TRANSITIONS`. A new rpc that changes Confluence must be added to `MUTATING`, and is an action once it is in one of those five.
+  - `ConfluenceTreeAction`: the receipts of an action whose rpc starts a background task of Confluence, and of what is under an item an action deletes.
+  - `ConfluenceTransition`: the wait for the task of a bulk space permission transition.
+  - `ConnectorErrors`: the contract's error reasons.
+  - `ConfluenceEntities`: a crawled record as the platform's `Entity`. `ChangeSink.Origin` tells it the space and owner the crawler read the record under.
 
 ## Contract references
 
