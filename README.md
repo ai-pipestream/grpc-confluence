@@ -211,7 +211,9 @@ is still sent); a new stream, a resume included, starts without that memory. A l
 `lastmodified`, so CQL cannot see it: `WatchChanges` gets labels from the
 Forge `avi:confluence:added:label` and `removed:label` events, and a removed
 label is sent as a delete of its `page:<id>/label/<label id>` record. Any
-refused or unreadable page of the search fails the pass.
+refused or unreadable page of the search fails the pass; a comment or
+attachment of a hit that cannot be read is an `EntityError`, and the pass
+goes on.
 
 `WatchChanges` finds deletes without the Forge app. The server keeps in
 memory what each connection and space scope's streams sent and what their
@@ -485,7 +487,18 @@ revision than the full envelope of the same state.
   kinds when every tree route answered; the database records when every
   database route answered too; the access controls when security was read,
   nothing was refused and the tree is whole. A pass from a cursor lists no
-  content kind in full. The connection-level marker lists `space` unless
+  content kind in full.
+- `EntityError`: a page or blog post the walk cannot read (an answer of
+  Confluence other than 401 and 429, or a response the connector cannot
+  read, on any route of the item), or a comment or attachment of the CQL
+  change step, is sent as an `EntityError` with the item's ref and the
+  mapped status, and the pass goes on. Its space then lists in full only
+  `page`, `blog_post` and `space_property`, since what hangs on the item
+  may be missing. After a full sweep the space's cursor is empty, so the
+  next pass sweeps it in full again; after a pass from a cursor the pass
+  sends no cursor for the space, so the next pass reads from the cursor it
+  had. `PassCompleted.errors` counts the errors sent. A 401 or 429, and a failed listing
+  of the space's pages or blog posts, fail the pass. The connection-level marker lists `space` unless
   the request named spaces.
 - `metadata_only` leaves page, blog post and comment bodies out and marks
   every entity partial. `ExtractOptions.body_format` other than the
@@ -493,7 +506,8 @@ revision than the full envelope of the same state.
 - Not there yet: `comment` is never listed in full (a sweep reads root
   comments; replies come with `cql_change_step`), nor are `user`, `group`
   and `group_member`, so the platform does not delete those by absence. A
-  read that fails fails the pass; no `EntityError` is sent.
+  failed read of a space, a principal or a listing fails the pass; only a
+  page or blog post is an `EntityError`.
 
 ### Fetch
 
@@ -683,7 +697,8 @@ revision than the full envelope of the same state.
   absence between passes; the failed reads of an event are counted for one
   stream, and a new stream starts the count again; at most 100 events wait
   for their ack at a time, and the queue is not read further until an ack
-  arrives; no `EntityError` is sent, so a pass that fails ends the stream.
+  arrives; a pass sends an `EntityError` for a page or blog post it cannot
+  read, as Extract does, and any other failure ends the stream.
 
 ### InvokeAction
 

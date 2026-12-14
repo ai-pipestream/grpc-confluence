@@ -187,6 +187,33 @@ abstract class CrawlerBase {
         }
     }
 
+    /**
+     * Runs the read of one content item. A failure that belongs to the
+     * item alone (an answer of Confluence other than 401 and 429, or a
+     * response the connector cannot read) ends the walk and is handed to the
+     * sink; the pass goes on when the sink takes it.
+     *
+     * @param spaceId the space the item is in
+     * @param kind the item's platform kind
+     * @param id the item's id
+     * @param walk the read
+     * @throws IOException when the walk failed and the sink did not take it
+     * @throws InterruptedException when the calling thread is interrupted
+     */
+    void walkItem(String spaceId, String kind, String id, ContentWalk walk)
+            throws IOException, InterruptedException {
+        try {
+            walk.run();
+        } catch (ConfluenceApiException | MalformedResponseException e) {
+            boolean ofItem = !(e instanceof ConfluenceApiException api) || api.status() != 401 && api.status() != 429;
+            if (!ofItem || id.isEmpty() || !sink.failed(ChangeSink.Origin.ofSpace(spaceId), kind, id, e)) {
+                throw e;
+            }
+            LOG.log(System.Logger.Level.WARNING, "{0} {1} could not be read and the pass goes on without it: {2}",
+                    kind, id, e.getMessage());
+        }
+    }
+
     /** The content kind of a restrictable type as the API names it; null for others (Smart Links). */
     static ContentType contentType(String apiType) {
         return ContentKind.ofWire(apiType).filter(ContentKind::restrictable).map(ContentKind::type).orElse(null);

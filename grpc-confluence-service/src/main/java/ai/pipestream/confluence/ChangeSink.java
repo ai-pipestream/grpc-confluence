@@ -1,5 +1,7 @@
 package ai.pipestream.confluence;
 
+import java.io.IOException;
+
 import ai.pipestream.confluence.v1.ConfluenceChange;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 
@@ -91,6 +93,23 @@ public interface ChangeSink {
      * @param gap what is missing
      */
     default void skipped(Origin origin, Gap gap) {
+    }
+
+    /**
+     * A content item of the running pass could not be read: a page or blog
+     * post of the walk, or a comment or attachment of the CQL change step.
+     * Its read ended there: what hangs on it (comments, attachments, labels,
+     * properties, its tree and its access controls) may be missing from the
+     * sweep. The default refuses it, so the pass fails.
+     *
+     * @param origin the space the item is in
+     * @param kind the platform kind: {@code page}, {@code blog_post}, {@code comment} or {@code attachment}
+     * @param id the item's id
+     * @param cause what Confluence answered, or the response the connector could not read
+     * @return whether the sink took the failure and the pass goes on
+     */
+    default boolean failed(Origin origin, String kind, String id, IOException cause) {
+        return false;
     }
 
     /**

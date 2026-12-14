@@ -118,6 +118,18 @@ final class ConfluenceEntities {
     }
 
     /**
+     * The platform identity of a content item or principal by its kind and id.
+     *
+     * @param connectionId the catalog connection
+     * @param kind the platform kind
+     * @param id the item's id
+     * @return its entity ref
+     */
+    static EntityRef item(String connectionId, String kind, String id) {
+        return ref(connectionId, kind, id);
+    }
+
+    /**
      * The platform identity of a space.
      *
      * @param connectionId the catalog connection

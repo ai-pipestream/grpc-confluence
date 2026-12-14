@@ -10,6 +10,7 @@ import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.integration.v1.Change;
 import ai.pipestream.integration.v1.ChangeSource;
 import ai.pipestream.integration.v1.Entity;
+import ai.pipestream.integration.v1.EntityError;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.ExtractEvent;
 import ai.pipestream.integration.v1.ExtractRequest;
@@ -18,6 +19,7 @@ import ai.pipestream.integration.v1.PassCompleted;
 import ai.pipestream.integration.v1.ScopeCompleted;
 import ai.pipestream.integration.v1.ScopeCursor;
 import io.grpc.Status;
+import io.grpc.protobuf.StatusProto;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -52,6 +54,8 @@ final class ConfluenceExtract {
     /** The content kinds a full sweep of a space lists in full. */
     private static final List<String> SWEPT = List.of("page", "blog_post", "attachment", "label",
             "content_property", "space_property");
+    /** The kinds a full sweep lists in full when a page or blog post could not be read. */
+    private static final List<String> SWEPT_ITEMS = List.of("page", "blog_post", "space_property");
     /** The kinds a full sweep lists in full when every tree route answered. */
     private static final List<String> SWEPT_TREE = List.of("whiteboard", "database", "folder", "smart_link");
     /** The kinds a full sweep lists in full when every database route answered too. */
@@ -119,6 +123,7 @@ final class ConfluenceExtract {
                 !bodyFormat.equals(config.bodyFormat()), out, cancelled);
         PassCompleted.Builder pass = PassCompleted.newBuilder().setStartedAt(timestamp(started)).setFull(true);
         List<String> swept = new ArrayList<>();
+        List<String> resweep = new ArrayList<>();
         String resume = "";
         for (Map.Entry<String, List<Space>> group : groups.entrySet()) {
             boolean everySpace = !narrowed && !config.hasSpaceAllowlist() && groups.size() == 1;
@@ -144,16 +149,29 @@ final class ConfluenceExtract {
                 if (resume.isEmpty()) {
                     resume = ended;
                 }
-                swept.addAll(sink.swept());
+                for (String spaceId : sink.swept()) {
+                    if (!sink.failedIn(spaceId)) {
+                        swept.add(spaceId);
+                    } else if (since.isEmpty()) {
+                        // An item a full sweep could not read: the next pass sweeps the space in full again.
+                        resweep.add(spaceId);
+                    }
+                    // From a cursor, the space keeps the cursor it had, so the item is read again.
+                }
             }
         }
         for (String spaceId : swept) {
             pass.addCursors(ScopeCursor.newBuilder()
                     .setScope(ConfluenceEntities.space(connectionId, spaceId)).setCursor(resume));
         }
+        for (String spaceId : resweep) {
+            pass.addCursors(ScopeCursor.newBuilder()
+                    .setScope(ConfluenceEntities.space(connectionId, spaceId)).setCursor(""));
+        }
         sink.completeConnection(started, clock.instant(), !narrowed);
         out.accept(ExtractEvent.newBuilder().setPassCompleted(pass
                 .putAllEntityCounts(sink.totals())
+                .setErrors(sink.errors())
                 .setCompletedAt(timestamp(clock.instant()))).build());
     }
 
@@ -339,6 +357,9 @@ final class ConfluenceExtract {
         private final Set<String> treeGaps = new HashSet<>();
         private final Set<String> dataGaps = new HashSet<>();
         private final Set<String> securityGaps = new HashSet<>();
+        /** The spaces with a content item that could not be read. */
+        private final Set<String> itemGaps = new HashSet<>();
+        private int errors;
         /** The spaces the running crawl emitted, in order. */
         private final List<String> swept = new ArrayList<>();
         private Instant began = Instant.EPOCH;
@@ -418,6 +439,38 @@ final class ConfluenceExtract {
         }
 
         @Override
+        public boolean failed(Origin origin, String kind, String id, IOException cause) {
+            if (cancelled.getAsBoolean()) {
+                throw Status.CANCELLED.withDescription("the caller cancelled").asRuntimeException();
+            }
+            com.google.rpc.Status status = StatusProto.fromThrowable(ConnectorErrors.of(cause));
+            synchronized (lock) {
+                itemGaps.add(origin.spaceId());
+                if (kinds.isEmpty() || kinds.contains(kind)) {
+                    errors++;
+                    out.accept(ExtractEvent.newBuilder().setEntityError(EntityError.newBuilder()
+                            .setRef(ConfluenceEntities.item(connectionId, kind, id))
+                            .setStatus(status)).build());
+                }
+            }
+            return true;
+        }
+
+        /** Whether a content item of a space could not be read in this pass. */
+        boolean failedIn(String spaceId) {
+            synchronized (lock) {
+                return itemGaps.contains(spaceId);
+            }
+        }
+
+        /** The entity errors sent. */
+        int errors() {
+            synchronized (lock) {
+                return errors;
+            }
+        }
+
+        @Override
         public void skipped(Origin origin, Gap gap) {
             synchronized (lock) {
                 (gap == Gap.TREE ? treeGaps : dataGaps).add(origin.spaceId());
@@ -433,8 +486,9 @@ final class ConfluenceExtract {
                     throw new IllegalStateException("the sweep of space " + snapshot.getSpaceKey()
                             + " ended before the space was emitted");
                 }
-                List<String> listed = new ArrayList<>(SWEPT);
-                if (!treeGaps.contains(spaceId)) {
+                // Past an item that could not be read, only the items and the space's properties are whole.
+                List<String> listed = new ArrayList<>(itemGaps.contains(spaceId) ? SWEPT_ITEMS : SWEPT);
+                if (!treeGaps.contains(spaceId) && !itemGaps.contains(spaceId)) {
                     listed.addAll(SWEPT_TREE);
                     if (!dataGaps.contains(spaceId)) {
                         listed.addAll(SWEPT_DATABASE_DATA);
