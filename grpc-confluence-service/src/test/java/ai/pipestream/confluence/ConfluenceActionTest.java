@@ -259,8 +259,9 @@ class ConfluenceActionTest {
                 .email("bot@pipestream.ai").apiToken("token-123").build();
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name).executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, new ConfluenceClient(config),
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, new ConfluenceClient(config))
+                        .build())
                 .build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
         ActionShadow shadow = new ActionShadow();

@@ -74,8 +74,9 @@ class ConfluenceLiveSmokeIT {
                 .apiToken(token)
                 .pageSize(10)
                 .build();
-        ConfluenceGrpcService service = new ConfluenceGrpcService(config,
-                new ConfluenceClient(config), ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES);
+        ConfluenceGrpcService service = ConfluenceGrpcService.builder()
+                .defaultConnection(config, new ConfluenceClient(config))
+                .build();
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())

@@ -136,13 +136,17 @@ public final class ConfluenceServer {
         ConfluenceLimits limits = ConfluenceLimits.fromEnvironment(System.getenv());
         ConfluenceClient client = config == null ? null
                 : new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(), limits);
-        ConfluenceGrpcService service = new ConfluenceGrpcService(config, client,
-                longSetting(System.getenv(), ENV_ATTACHMENT_MAX_BYTES,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES),
-                downstream, connections, ledgerSink,
-                ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES,
-                intSetting(System.getenv(), ENV_DOWNLOAD_MAX_CHUNK_BYTES,
-                        ConfluenceGrpcService.DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES), limits);
+        ConfluenceGrpcService service = ConfluenceGrpcService.builder()
+                .defaultConnection(config, client)
+                .attachmentMaxBytes(longSetting(System.getenv(), ENV_ATTACHMENT_MAX_BYTES,
+                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .downstream(downstream)
+                .catalog(connections)
+                .ledgerSink(ledgerSink)
+                .downloadMaxChunkBytes(intSetting(System.getenv(), ENV_DOWNLOAD_MAX_CHUNK_BYTES,
+                        ConfluenceGrpcService.DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES))
+                .limits(limits)
+                .build();
         closables.add(service);
         if (client != null) {
             closables.add(client);

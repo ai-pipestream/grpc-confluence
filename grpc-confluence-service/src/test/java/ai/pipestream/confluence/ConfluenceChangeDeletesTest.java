@@ -136,8 +136,9 @@ class ConfluenceChangeDeletesTest {
     private ConfluenceGrpcService service(ConfluenceConnectorConfig settings) {
         ConfluenceClient client = new ConfluenceClient(settings.baseUrl(), settings.email(),
                 settings.apiToken(), Duration.ZERO);
-        return new ConfluenceGrpcService(settings, client,
-                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES);
+        return ConfluenceGrpcService.builder()
+                .defaultConnection(settings, client)
+                .build();
     }
 
     /** Answers {@code path} with {@code stub} from pass {@code number} on. */

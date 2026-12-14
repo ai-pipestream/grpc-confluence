@@ -225,8 +225,9 @@ class ExchangeTapeTest {
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build())
                 .build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
         try {
@@ -343,8 +344,9 @@ class ExchangeTapeTest {
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build())
                 .build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
         try {

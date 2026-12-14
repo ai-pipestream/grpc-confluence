@@ -819,14 +819,14 @@ class ConfluenceWriteTest {
     void aStreamHoldsAsManyOpenUploadsAsItRunsWritesAtATime() throws Exception {
         Any patch = Any.pack(UploadAttachmentHeader.newBuilder().setFileName("a.bin").build());
         List<WriteRequest> frames = new java.util.ArrayList<>();
-        for (int upload = 0; upload < ConfluenceGrpcService.MUTATE_CONCURRENCY; upload++) {
+        for (int upload = 0; upload < WriteHandlers.MUTATE_CONCURRENCY; upload++) {
             frames.add(frame(header("upload-" + upload).setOperation(WriteOperation.WRITE_OPERATION_CREATE)
                     .setParent(ref("page", "200")).setPatch(patch).setDryRun(true)
                     .setContent(Content.getDefaultInstance())));
         }
         frames.add(update("one-more", ref("page", "200"), UpdatePageRequest.newBuilder().setTitle("Design Doc")
                 .build()));
-        for (int upload = 0; upload < ConfluenceGrpcService.MUTATE_CONCURRENCY; upload++) {
+        for (int upload = 0; upload < WriteHandlers.MUTATE_CONCURRENCY; upload++) {
             frames.add(end("upload-" + upload, ""));
         }
         frames.add(update("after", ref("page", "200"), UpdatePageRequest.newBuilder().setTitle("Design Doc")
@@ -837,7 +837,7 @@ class ConfluenceWriteTest {
         assertThat(code(answers.get("one-more"))).isEqualTo(Status.Code.RESOURCE_EXHAUSTED);
         assertThat(answers.get("upload-0").hasAck()).isTrue();
         assertThat(ack(answers.get("after")).getUnchanged()).isTrue();
-        assertThat(answers).hasSize(ConfluenceGrpcService.MUTATE_CONCURRENCY + 2);
+        assertThat(answers).hasSize(WriteHandlers.MUTATE_CONCURRENCY + 2);
     }
 
     // ======================================================================

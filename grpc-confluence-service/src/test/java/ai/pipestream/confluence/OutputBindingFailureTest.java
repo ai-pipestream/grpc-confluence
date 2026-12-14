@@ -95,11 +95,11 @@ class OutputBindingFailureTest {
                 // The service blocks on outbound flow control, as in production:
                 // a direct executor would run it on the client thread and stall.
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config,
-                        new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
-                                Duration.ZERO),
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES, null,
-                        ConnectionServiceGrpc.newBlockingStub(catalogChannel), null))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
+                                Duration.ZERO))
+                        .catalog(ConnectionServiceGrpc.newBlockingStub(catalogChannel))
+                        .build())
                 .build()
                 .start();
         channel = InProcessChannelBuilder.forName(name).directExecutor().build();

@@ -73,8 +73,9 @@ class ConfluenceWriteRpcTest {
                 config.apiToken(), Duration.ZERO);
         server = InProcessServerBuilder.forName("confluence-write-test")
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build())
                 .build().start();
         channel = InProcessChannelBuilder.forName("confluence-write-test").build();
         stub = ConfluenceServiceGrpc.newBlockingStub(channel);
@@ -248,7 +249,7 @@ class ConfluenceWriteRpcTest {
                             .anySatisfy(detail -> assertThat(detail.is(RetryInfo.class)).isTrue());
                 });
 
-        StatusRuntimeException mapped = ConfluenceGrpcService.Failure.of(
+        StatusRuntimeException mapped = ConfluenceHandlers.Failure.of(
                 new ConfluenceClient.ConfluenceApiException(429, "slow down", 7)).toException();
         assertThat(StatusProto.fromThrowable(mapped).getDetails(0).unpack(RetryInfo.class)
                 .getRetryDelay().getSeconds()).isEqualTo(7);

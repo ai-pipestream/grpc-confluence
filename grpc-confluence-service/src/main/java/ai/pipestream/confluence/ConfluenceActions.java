@@ -633,10 +633,10 @@ final class ConfluenceActions {
                 (ServerMethodDefinition<Q, R>) vendor.getMethod(method.getFullMethodName());
         @SuppressWarnings("unchecked")
         Q typed = (Q) request;
-        AtomicReference<ConfluenceGrpcService.Failure> failure = new AtomicReference<>();
+        AtomicReference<ConfluenceHandlers.Failure> failure = new AtomicReference<>();
         Call<Q, R> call = new Call<>(method, observer, failure);
         try {
-            ScopedValue.where(ConfluenceGrpcService.FAILURE_TAP, failure::set).run(() -> {
+            ScopedValue.where(ConfluenceHandlers.FAILURE_TAP, failure::set).run(() -> {
                 ServerCall.Listener<Q> listener = definition.getServerCallHandler().startCall(call, new Metadata());
                 listener.onMessage(typed);
                 listener.onHalfClose();
@@ -919,11 +919,11 @@ final class ConfluenceActions {
 
         private final MethodDescriptor<Q, R> method;
         private final StreamObserver<InvokeActionResponse> observer;
-        private final AtomicReference<ConfluenceGrpcService.Failure> failure;
+        private final AtomicReference<ConfluenceHandlers.Failure> failure;
         private volatile boolean closed;
 
         Call(MethodDescriptor<Q, R> method, StreamObserver<InvokeActionResponse> observer,
-                AtomicReference<ConfluenceGrpcService.Failure> failure) {
+                AtomicReference<ConfluenceHandlers.Failure> failure) {
             this.method = method;
             this.observer = observer;
             this.failure = failure;
@@ -951,7 +951,7 @@ final class ConfluenceActions {
                 observer.onCompleted();
                 return;
             }
-            ConfluenceGrpcService.Failure mapped = failure.get();
+            ConfluenceHandlers.Failure mapped = failure.get();
             observer.onError(mapped != null && mapped.status().getCode() == status.getCode()
                     ? ConnectorErrors.of(mapped) : status.asRuntimeException(trailers));
         }

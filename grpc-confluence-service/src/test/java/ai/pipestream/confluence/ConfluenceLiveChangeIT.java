@@ -134,8 +134,9 @@ class ConfluenceLiveChangeIT {
                 .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
                 config.apiToken(), Duration.ofMillis(100), tape);
-        ConfluenceGrpcService read = new ConfluenceGrpcService(config, client,
-                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES);
+        ConfluenceGrpcService read = ConfluenceGrpcService.builder()
+                .defaultConnection(config, client)
+                .build();
         ForgeEventQueue recorded = new ForgeEventQueue(queueUrl, queueSecret, tape);
         ConfluenceChangeGrpcService service = new ConfluenceChangeGrpcService(read, recorded,
                 Clock.systemUTC());

@@ -282,12 +282,14 @@ class ConfluenceLiveCoverageIT {
         String probeName = InProcessServerBuilder.generateName();
         String syncName = InProcessServerBuilder.generateName();
         Server probeServer = InProcessServerBuilder.forName(probeName).executor(executor)
-                .addService(new ConfluenceGrpcService(probeConfig, new ConfluenceClient(probeConfig),
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(probeConfig, new ConfluenceClient(probeConfig))
+                        .build())
                 .build().start();
         Server syncServer = InProcessServerBuilder.forName(syncName).executor(executor)
-                .addService(new ConfluenceGrpcService(syncConfig, new ConfluenceClient(syncConfig),
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(syncConfig, new ConfluenceClient(syncConfig))
+                        .build())
                 .build().start();
         ManagedChannel probeChannel = InProcessChannelBuilder.forName(probeName).build();
         ManagedChannel syncChannel = InProcessChannelBuilder.forName(syncName).build();

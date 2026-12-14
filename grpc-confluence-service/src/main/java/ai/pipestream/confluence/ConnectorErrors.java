@@ -54,7 +54,7 @@ final class ConnectorErrors {
         if (failure instanceof StatusRuntimeException status) {
             return status;
         }
-        return of(ConfluenceGrpcService.Failure.of(failure));
+        return of(ConfluenceHandlers.Failure.of(failure));
     }
 
     /**
@@ -63,7 +63,7 @@ final class ConnectorErrors {
      * @param mapped the failure, with what Confluence answered
      * @return the status to end the call with
      */
-    static StatusRuntimeException of(ConfluenceGrpcService.Failure mapped) {
+    static StatusRuntimeException of(ConfluenceHandlers.Failure mapped) {
         Status status = mapped.status();
         String reason = "";
         if (mapped.httpStatus() == 401) {
