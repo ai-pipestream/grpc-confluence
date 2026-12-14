@@ -275,11 +275,12 @@ class IncrementalOutputRunTest {
                 // The service blocks on outbound flow control, as in production:
                 // a direct executor would run it on the client thread and stall.
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config,
-                        new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
-                                Duration.ZERO),
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES, downstream,
-                        connections, null))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
+                                Duration.ZERO))
+                        .downstream(downstream)
+                        .catalog(connections)
+                        .build())
                 .build()
                 .start());
         ManagedChannel channel = InProcessChannelBuilder.forName(name).directExecutor().build();

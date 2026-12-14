@@ -1,6 +1,6 @@
 package ai.pipestream.confluence;
 
-import ai.pipestream.confluence.ConfluenceGrpcService.Session;
+import ai.pipestream.confluence.ConfluenceHandlers.Session;
 import ai.pipestream.confluence.ConfluenceRoutes.Query;
 import ai.pipestream.confluence.v1.*;
 import tools.jackson.databind.JsonNode;
@@ -72,7 +72,7 @@ final class ConfluenceWriter {
             ContentType.CONTENT_TYPE_BLOG_POST, ContentType.CONTENT_TYPE_DATABASE,
             ContentType.CONTENT_TYPE_WHITEBOARD);
     /** {@code POST /user/access/invite-by-email} takes at most this many emails per call. */
-    private static final int INVITE_MAX_EMAILS = ConfluenceGrpcService.CHECK_ACCESS_MAX_EMAILS;
+    private static final int INVITE_MAX_EMAILS = ContentDetailHandlers.CHECK_ACCESS_MAX_EMAILS;
 
     private ConfluenceWriter() {
     }
@@ -1005,7 +1005,7 @@ final class ConfluenceWriter {
                 + id(request.getContentId(), "content_id") + "/child/attachment/" + attachmentId,
                 NO_QUERY, body);
         return UpdateAttachmentPropertiesResponse.newBuilder()
-                .setAttachment(valid(ConfluenceGrpcService.storedAttachment(session, node))).build();
+                .setAttachment(valid(WriteHandlers.storedAttachment(session, node))).build();
     }
 
     // ======================================================================
@@ -1170,7 +1170,7 @@ final class ConfluenceWriter {
                 request.getLabelsList(), request.getSpaceKey(), "CreateContentTemplate");
         JsonNode node = session.client().post("/rest/api/template", NO_QUERY, body);
         return CreateContentTemplateResponse.newBuilder()
-                .setTemplate(valid(ConfluenceGrpcService.toTemplate(session, node))).build();
+                .setTemplate(valid(V1ContentHandlers.toTemplate(session, node))).build();
     }
 
     static UpdateContentTemplateResponse updateContentTemplate(Session session,
@@ -1181,7 +1181,7 @@ final class ConfluenceWriter {
         body.put("templateId", templateId);
         JsonNode node = session.client().put("/rest/api/template", NO_QUERY, body);
         return UpdateContentTemplateResponse.newBuilder()
-                .setTemplate(valid(ConfluenceGrpcService.toTemplate(session, node))).build();
+                .setTemplate(valid(V1ContentHandlers.toTemplate(session, node))).build();
     }
 
     static DeleteContentTemplateResponse deleteContentTemplate(Session session,
@@ -1225,7 +1225,7 @@ final class ConfluenceWriter {
                 relationPath(request.getRelationName(), source, target),
                 relationQuery(source, target).map(), null);
         return CreateRelationResponse.newBuilder().setRelation(valid(
-                ConfluenceGrpcService.toRelation(session, node, source.getType(), target.getType())))
+                V1ContentHandlers.toRelation(session, node, source.getType(), target.getType())))
                 .build();
     }
 

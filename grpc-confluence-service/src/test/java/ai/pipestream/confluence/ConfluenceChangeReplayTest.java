@@ -40,8 +40,9 @@ class ConfluenceChangeReplayTest {
                 .pageSize(25).build();
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
                 config.apiToken(), Duration.ZERO, tape);
-        ConfluenceGrpcService read = new ConfluenceGrpcService(config, client,
-                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES);
+        ConfluenceGrpcService read = ConfluenceGrpcService.builder()
+                .defaultConnection(config, client)
+                .build();
         ForgeEventQueue queue = new ForgeEventQueue(run.path("queueUrl").asString(), "replay", tape,
                 time -> { });
         ConfluenceChangeGrpcService service = new ConfluenceChangeGrpcService(read, queue,

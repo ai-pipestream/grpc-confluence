@@ -328,7 +328,7 @@ public final class ConfluenceConnectorGrpcService
         return new ConfluenceWriteStream(observer, connection -> {
             Site site = site(connection);
             return new ConfluenceWrite(connection.getConnectionId(), site.config, site.client, site.mapper, clock);
-        }, dedupe, ConfluenceGrpcService.MUTATE_CONCURRENCY);
+        }, dedupe, WriteHandlers.MUTATE_CONCURRENCY);
     }
 
     @Override
@@ -583,7 +583,7 @@ public final class ConfluenceConnectorGrpcService
             throw invalid("options name a space type or status this connector does not know");
         }
         List<String> keys = options.getSpaceKeysList().isEmpty() ? site.config.spaces() : options.getSpaceKeysList();
-        return ConfluenceGrpcService.spacesQuery(site.config.pageSize(), keys, options.getSpaceIdsList(),
+        return SpaceHandlers.spacesQuery(site.config.pageSize(), keys, options.getSpaceIdsList(),
                 options.getType(), options.getStatus(), options.getLabelsList(), options.getFavoritedBy(),
                 options.getNotFavoritedBy(), options.getSort(),
                 options.getDescriptionFormat() == SpaceDescriptionFormat.SPACE_DESCRIPTION_FORMAT_UNSPECIFIED
@@ -689,9 +689,10 @@ public final class ConfluenceConnectorGrpcService
         client.forgeAppOnly(app);
         return new Site(fingerprint, config, client, new ConfluenceMapper(config.baseUrl()),
                 queueUrl.isEmpty() ? null : new ForgeEventQueue(queueUrl, queueSecret, http),
-                new ConfluenceGrpcService(config, client, ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES, null,
-                        null, null, ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES,
-                        ConfluenceGrpcService.DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES, limits).bindService());
+                ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .limits(limits)
+                        .build().bindService());
     }
 
     /** Whether a URL is one a Forge web trigger is called at: https, or http to this host. */

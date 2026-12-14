@@ -2022,7 +2022,7 @@ public final class ConfluenceCrawler {
             }
             JsonNode batch = page.path("results");
             batch.forEach(results::add);
-            if (ConfluenceGrpcService.lastOffsetPage(page, pageSize)) {
+            if (ConfluenceHandlers.lastOffsetPage(page, pageSize)) {
                 return new SecurityRead<>(results, true);
             }
             start += batch.size();

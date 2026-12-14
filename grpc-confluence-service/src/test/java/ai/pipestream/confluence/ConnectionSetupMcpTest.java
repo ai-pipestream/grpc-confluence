@@ -91,9 +91,10 @@ class ConnectionSetupMcpTest {
         var connections = ConnectionServiceGrpc.newBlockingStub(channel);
         var syncTable = SyncTableServiceGrpc.newBlockingStub(channel);
 
-        ConfluenceGrpcService confluence = new ConfluenceGrpcService(null, null,
-                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES, null, connections,
-                new SyncTableChangeSink(channel, "unused"));
+        ConfluenceGrpcService confluence = ConfluenceGrpcService.builder()
+                .catalog(connections)
+                .ledgerSink(new SyncTableChangeSink(channel, "unused"))
+                .build();
         Server confluenceServer = InProcessServerBuilder.forName(name + "-cf")
                 // The service blocks on outbound flow control, as in production:
                 // a direct executor would run it on the client thread and stall.

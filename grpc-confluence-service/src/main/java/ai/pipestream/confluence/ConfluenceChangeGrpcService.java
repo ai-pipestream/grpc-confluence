@@ -202,7 +202,7 @@ public final class ConfluenceChangeGrpcService
             observer.onError(Status.CANCELLED.withDescription("watch interrupted").asRuntimeException());
         } catch (Throwable t) {
             if (!context.isCancelled()) {
-                observer.onError(ConfluenceGrpcService.Failure.of(t).toException());
+                observer.onError(ConfluenceHandlers.Failure.of(t).toException());
             }
         } finally {
             if (ownsLease) {
@@ -543,7 +543,7 @@ public final class ConfluenceChangeGrpcService
         public void emit(ConfluenceChange change) {
             ConfluenceChange stamped = change.toBuilder().setEvent(event).build();
             ConfluenceChange message = scope.getIncludeBodies() ? stamped
-                    : ConfluenceGrpcService.stripBodies(stamped);
+                    : SyncHandlers.stripBodies(stamped);
             send(() -> out.change(message));
         }
 

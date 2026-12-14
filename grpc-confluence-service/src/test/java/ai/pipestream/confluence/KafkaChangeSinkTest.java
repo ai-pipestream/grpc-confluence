@@ -164,11 +164,11 @@ class KafkaChangeSinkTest {
                 new KafkaChangeSink.DeliveryFailedException(1, "changes", "c1",
                         new RecordTooLargeException("too large"));
 
-        assertThat(ConfluenceGrpcService.Failure.of(retriable).status().getCode())
+        assertThat(ConfluenceHandlers.Failure.of(retriable).status().getCode())
                 .isEqualTo(Status.Code.UNAVAILABLE);
-        assertThat(ConfluenceGrpcService.Failure.of(refused).status().getCode())
+        assertThat(ConfluenceHandlers.Failure.of(refused).status().getCode())
                 .isEqualTo(Status.Code.INTERNAL);
-        assertThat(ConfluenceGrpcService.Failure.of(refused).status().getDescription())
+        assertThat(ConfluenceHandlers.Failure.of(refused).status().getDescription())
                 .contains("kafka", "changes", "c1");
     }
 

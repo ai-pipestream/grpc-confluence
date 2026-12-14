@@ -53,8 +53,9 @@ class ConfluenceAuthErrorMappingTest {
                 config.apiToken(), Duration.ZERO);
         server = InProcessServerBuilder.forName("confluence-auth-mapping-test")
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build())
                 .build().start();
         channel = InProcessChannelBuilder.forName("confluence-auth-mapping-test").build();
         stub = ConfluenceServiceGrpc.newBlockingStub(channel);

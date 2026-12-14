@@ -146,8 +146,9 @@ class ConfluenceLiveWriteIT {
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build())
                 .build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
         WriteScenarios scenarios = new WriteScenarios(channel, backend);
@@ -216,9 +217,10 @@ class ConfluenceLiveWriteIT {
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, new ConfluenceClient(config.baseUrl(),
-                        config.email(), config.apiToken(), Duration.ofMillis(100)),
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, new ConfluenceClient(config.baseUrl(),
+                        config.email(), config.apiToken(), Duration.ofMillis(100)))
+                        .build())
                 .build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
         ConfluenceServiceGrpc.ConfluenceServiceBlockingStub calls = ConfluenceServiceGrpc.newBlockingStub(channel);
@@ -448,8 +450,9 @@ class ConfluenceLiveWriteIT {
                 String name = InProcessServerBuilder.generateName();
                 Server server = InProcessServerBuilder.forName(name)
                         .executor(Executors.newVirtualThreadPerTaskExecutor())
-                        .addService(new ConfluenceGrpcService(config, new ConfluenceClient(config),
-                                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                        .addService(ConfluenceGrpcService.builder()
+                                .defaultConnection(config, new ConfluenceClient(config))
+                                .build())
                         .build().start();
                 ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
                 try {

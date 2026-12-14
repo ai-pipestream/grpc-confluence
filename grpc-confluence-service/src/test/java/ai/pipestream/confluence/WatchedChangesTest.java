@@ -62,10 +62,10 @@ class WatchedChangesTest {
         fake.stub(QUEUE, USER_EVENT);
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
                 .baseUrl(fake.baseUrl()).email("bot@pipestream.ai").apiToken("token-123").build();
-        ConfluenceGrpcService read = new ConfluenceGrpcService(config,
-                new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
-                        Duration.ZERO),
-                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES);
+        ConfluenceGrpcService read = ConfluenceGrpcService.builder()
+                .defaultConnection(config, new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
+                        Duration.ZERO))
+                .build();
         service = new ConfluenceChangeGrpcService(read,
                 new ForgeEventQueue(fake.baseUrl().replace("/wiki", "") + QUEUE, "secret",
                         HttpClient.newHttpClient()),
