@@ -28,72 +28,15 @@ import java.io.Serial;
 import static ai.pipestream.confluence.ProtoTime.timestamp;
 
 /**
- * The crawl orchestration: enumerate spaces (or the configured allowlist),
- * then per space sweep pages and blog posts - bodies in the configured
- * format - plus each item's footer and inline comments, attachments
- * (metadata; bytes come from {@link ConfluenceClient#openAttachmentStream}
- * on demand), labels, and properties. Every entity leaves as a
- * {@code ConfluenceChange{UPSERT}} and each completed space leaves one
- * {@code ConfluenceSnapshot} with per-kind counts and the resume cursor.
- *
- * <p>Full crawls emit {@code source=CRAWL} with the run id as the change
- * cursor. {@link #crawlIncremental(String)} lists pages and blog posts with
- * {@code sort=-modified-date} (a v2 list-endpoint parameter per the spec's
- * PageSortOrder/BlogPostSortOrder), walks newest-first, stops at the stored
- * cursor timestamp, and emits {@code source=CQL_INCREMENTAL}. Comments and
- * attachments do not change the version of the page or blog post they are
- * on, so with the CQL step ({@link #crawlIncremental(String, boolean)}) the
- * pass then runs a CQL search ({@link CqlChanges}) for the
- * comments and attachments modified since the cursor and re-reads each one
- * whose page or blog post the walk did not crawl in full. A label add or
- * removal changes no version and no {@code lastmodified}, so neither CQL
- * nor the walk sees it: labels reach the change feed through the Forge
- * {@code avi:confluence:added:label} and {@code removed:label} events.</p>
- *
- * <p>The resume cursor of a pass is the time the pass began, less
- * {@link #CURSOR_OVERLAP}, read before the first list call. It is never
- * taken from the modification times the pass saw: a pass runs for a long
- * time, and an edit made to an item after the pass listed it is older than
- * a later edit the pass did see, so a cursor at the newest time seen would
- * put that edit behind it for good. The next pass therefore emits again
- * whatever changed inside the overlap; consumers already treat every change
- * as an upsert.</p>
- *
- * <p>Security-trimming data rides along: per space its permission
- * assignments and (role-based-access tenants) role assignments, per page,
- * blog post, whiteboard, database and folder its restriction state and
- * direct content permissions. The non-page content of the tree
- * (whiteboards, databases, folders, Smart Links) is discovered through
- * the direct children of each crawled page, recursively through the
- * non-page nodes, and every crawled database also emits its field
- * definitions and entries. These sub-entities have no id of their own,
- * so their {@code entity_id} is composed from the owner and the item's
- * identity, for example {@code page:123/permission/read/user/abc}. Each
- * owner also gets its owner chain ({@code page:123/access}: the item, then
- * its restrictable ancestors, nearest first, each with its restriction
- * state and direct permissions, read once per run), each space its grants
- * in one record ({@code space:<id>/access}), and every group of the site's
- * group directory and every group a permission names is emitted with its
- * members ({@code group:<id>/member/<account id>}), and every named user with
- * what the API shows of them, email included.</p>
- *
- * <p>Security data fails closed: each owner is emitted with a
- * {@link AclCompleteness} on its envelope, and every security read
- * also emits the owner's {@code restriction-state} record carrying the
- * same marker. A security route answering 404 is not served (complete,
- * nothing to emit); any other 4xx, on the first page or a later one,
- * marks the owner UNAVAILABLE (logged at WARN) and keeps what was read.
- * Non-security routes a tenant does not serve (direct children, the
- * experimental database routes) are logged at WARN and skipped.</p>
- *
- * <p>Work fans out on virtual threads, at most {@code crawlWorkers} pages
- * and blog posts at a time ({@link ConfluenceLimits}); the sink must be
- * thread-safe. Each space sweep logs the request budget it used.</p>
+ * Crawls a Confluence site into a {@link ChangeSink}. A full or incremental pass lists the spaces
+ * in scope, sweeps the pages and blog posts of each with what hangs on them and their security
+ * data, then emits the principals and the deletes by absence, and returns a resume cursor.
  *
  * <p>This class runs the passes and sweeps each space. The steps of a pass live in their own
  * classes over the state {@link CrawlerBase} shares: {@link ContentCrawl} (the walk of pages and
  * blog posts), {@link SecurityCrawl}, {@link PrincipalCrawl}, {@link CqlChangeCrawl},
- * {@link ItemReread} (one item by id) and {@link InventoryReconcile} (deletes by absence).</p>
+ * {@link ItemReread} (one item by id) and {@link InventoryReconcile} (deletes by absence). Why
+ * cursors, the CQL step and security data work as they do is in {@code docs/design/crawl.md}.</p>
  */
 public final class ConfluenceCrawler extends CrawlerBase {
 
@@ -242,35 +185,10 @@ public final class ConfluenceCrawler extends CrawlerBase {
     }
 
     /**
-     * An incremental sync: only pages and blog posts (and their sub-entities)
-     * modified after {@code sinceRfc3339} are emitted in full, walking the v2
-     * list endpoints newest-first via {@code sort=-modified-date} and
-     * stopping at the cursor.
-     *
-     * <p>A comment or attachment added to or changed on unchanged content
-     * does not bump that content's version either. With
-     * the CQL step ({@link #crawlIncremental(String, boolean)}) the pass then
-     * searches with CQL for the comments and attachments
-     * modified at or after the cursor ({@link CqlChanges}) and emits each
-     * one, read again through REST v2, unless its page or blog post was
-     * crawled in full this pass. Each such change carries the hit's
-     * {@code lastModified} in {@code modified_at}. CQL answers current
-     * content only, so a removal is found only when the search index still
-     * lists a hit whose REST v2 read answers 404 (sent as a delete); other
-     * removals reach the feed through the Forge delete and trash events or
-     * a full {@code Sync}. Labels change no {@code lastmodified} and are not
-     * found this way.</p>
-     *
-     * <p>Security-trimming data does not bump a content version, so every
-     * run also re-reads it for every in-scope owner: the space (permission
-     * and role assignments, emitted with the space), and each page and blog
-     * post through one extra metadata-only list walk per space and kind
-     * (no bodies), with two reads per item ({@code restriction-state} and
-     * the {@code permissions} pages). Under each page the non-page tree is
-     * revisited: one {@code direct-children} walk per page and one read per
-     * whiteboard, database, folder or Smart Link, which is re-emitted (and,
-     * for databases, its fields and entries re-read) only when its version
-     * is newer than the cursor; its security data is re-read every run.</p>
+     * An incremental pass: emits in full the pages and blog posts (and what hangs on them)
+     * modified after {@code sinceRfc3339}, walking the v2 lists newest first and stopping at the
+     * cursor, and reads the security data of every owner in scope again. See
+     * {@code docs/design/crawl.md} ("Incremental passes and the CQL step").
      *
      * @param sinceRfc3339 the cursor a previous pass returned (an RFC3339
      *        timestamp)

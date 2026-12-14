@@ -32,21 +32,11 @@ import java.util.UUID;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * A thin authorized client for the Confluence Cloud REST API: JSON in, JSON
- * out, basic auth from the account email plus API token, and the service's
- * throttling contract honored. No Atlassian SDK: the crawler needs a
- * handful of read routes, and the whole client stays inspectable.
- *
- * <p>One client holds one request budget ({@link ConfluenceLimits}), shared
- * by every thread that calls it: at most {@code maxInFlight} requests are in
- * flight, a token bucket caps the requests started per second, and a 429
- * answer stops every caller until its {@code Retry-After} (plus jitter) has
- * passed, after which the throttled request is retried. An in-flight slot is
- * held until the response headers arrive, and through the body unless the
- * body is handed back as a stream.</p>
- *
- * <p>All calls are blocking and virtual-thread friendly: run them on virtual
- * threads and the waits park instead of pinning.</p>
+ * A client for the Confluence Cloud REST API: JSON in, JSON out, basic auth from the account email
+ * and API token, no Atlassian SDK. Every thread that calls one client shares its
+ * {@link RequestBudget}. A 429 is retried once its pause has passed; a 500, 502 or 504 to a GET,
+ * PUT or DELETE, and the 409 of Confluence's storage, are retried a few times. Calls block; run
+ * them on virtual threads.
  */
 public final class ConfluenceClient implements AutoCloseable {
 

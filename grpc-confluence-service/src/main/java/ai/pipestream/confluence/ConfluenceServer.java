@@ -26,46 +26,9 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Standalone Confluence gRPC proxy. Config comes from the environment; the
- * facade sits on Netty with reflection and health on, handlers on virtual
- * threads.
- *
- * <p>Environment:</p>
- * <ul>
- *   <li>{@code CONFLUENCE_BASE_URL}, {@code CONFLUENCE_EMAIL},
- *   {@code CONFLUENCE_API_TOKEN} and the rest of the crawler config, per
- *   {@link ConfluenceConnectorConfig#fromEnvironment()}</li>
- *   <li>{@code CONFLUENCE_MAX_IN_FLIGHT}, {@code CONFLUENCE_REQUESTS_PER_SECOND},
- *   {@code CONFLUENCE_CRAWL_WORKERS}, {@code CONFLUENCE_CATALOG_CACHE_SECONDS},
- *   {@code CONFLUENCE_ACTION_TASK_WAIT_SECONDS}, {@code CONFLUENCE_TASK_POLL_FIRST_MILLIS} and
- *   {@code CONFLUENCE_TASK_POLL_MAX_MILLIS}: the request budget of each
- *   connection's client, the crawl worker limit, how long a catalog
- *   connection is kept, and how long and how often an action reads a background task, per
- *   {@link ConfluenceLimits#fromEnvironment}</li>
- *   <li>{@code CONFLUENCE_CHANGE_RETRY_INITIAL_SECONDS},
- *   {@code CONFLUENCE_CHANGE_RETRY_MAX_DELAY_SECONDS} and
- *   {@code CONFLUENCE_CHANGE_RETRY_MAX_ATTEMPTS}: when the change feed tries a
- *   failed re-read of a queued event again, per {@link RereadRetry#fromEnvironment}</li>
- *   <li>{@code CONFLUENCE_GRPC_PORT}: listen port, default 9095</li>
- *   <li>{@code CONFLUENCE_ATTACHMENT_MAX_BYTES}: optional inline attachment
- *   cap in bytes; unset or 0 means no cap</li>
- *   <li>{@code CONFLUENCE_DOWNLOAD_MAX_CHUNK_BYTES}: the most bytes in one
- *   message of a download stream, which a larger {@code chunk_bytes} is
- *   lowered to; unset means
- *   {@link ConfluenceGrpcService#DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES}</li>
- *   <li>{@code CONFLUENCE_KAFKA_BOOTSTRAP_SERVERS} (plus optional
- *   {@code CONFLUENCE_KAFKA_TOPIC} / {@code CONFLUENCE_KAFKA_SNAPSHOTS_TOPIC}):
- *   every change a sync emits also publishes through {@link KafkaChangeSink}</li>
- *   <li>{@code SYNC_TABLE_TARGET} (plus optional {@code SYNC_TABLE_PLAINTEXT}):
- *   every change also upserts into the generic {@code SyncTableService}</li>
- *   <li>{@code OUTPUT_DIR} or {@code OUTPUT_S3_BUCKET}:
- *   crawl artifacts through the output SPI (filesystem default, S3 when
- *   {@code grpc-output-s3} is loaded). {@code OUTPUT_FORMATS} selects
- *   protobuf, json, okf, microsoft-connector</li>
- *   <li>{@code OKF_DIR} (plus optional {@code OKF_ZIP} / {@code OKF_WARC})
- *   when no output SPI destination is set: the OKF tree, zip and WARC
- *   through {@link OkfChangeSink}</li>
- * </ul>
+ * The standalone Confluence gRPC server: reads its configuration from the environment (listed in
+ * the README's "Confluence proxy" section), serves on Netty with reflection and health, and runs
+ * handlers on virtual threads.
  */
 public final class ConfluenceServer {
 
