@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/databases/43352157",
+    "path" : "/wiki/api/v2/databases/55115994",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,29 +18,29 @@
     },
     "body" : {
       "json" : {
-        "id" : "43352157",
+        "id" : "55115994",
         "type" : "database",
-        "parentId" : "43024528",
-        "title" : "pipestream-live-write-20261207T183232Z-f43190e9 database",
+        "parentId" : "55247038",
+        "title" : "pipestream-live-write-20261213T221851Z-066e1400 database",
         "parentType" : "page",
-        "position" : 1034,
+        "position" : 1829,
         "authorId" : "account-1",
         "ownerId" : "account-1",
-        "createdAt" : 1796668390248,
+        "createdAt" : 1797200373957,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T18:33:10.293Z"
+          "createdAt" : "2026-12-13T22:19:34.006Z"
         },
         "status" : "current",
         "spaceId" : "7798786",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/database/43352157",
-          "webui" : "/spaces/CLAUDEGRPC/database/43352157",
-          "edituiv2" : "/spaces/CLAUDEGRPC/database/43352157",
-          "tinyui" : "/x/XYCVAg",
+          "editui" : "/spaces/CLAUDEGRPC/database/55115994",
+          "webui" : "/spaces/CLAUDEGRPC/database/55115994",
+          "edituiv2" : "/spaces/CLAUDEGRPC/database/55115994",
+          "tinyui" : "/x/2gBJAw",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

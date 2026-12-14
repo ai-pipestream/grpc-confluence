@@ -7,6 +7,15 @@ import ai.pipestream.confluence.v1.AddSpaceLabelsRequest;
 import ai.pipestream.confluence.v1.AddWatcherRequest;
 import ai.pipestream.confluence.v1.ArchivePagesRequest;
 import ai.pipestream.confluence.v1.Attachment;
+import ai.pipestream.confluence.v1.BulkAssignSpaceRolesRequest;
+import ai.pipestream.confluence.v1.BulkRemoveSpaceAccessRequest;
+import ai.pipestream.confluence.v1.BulkTransitionCombinationEntry;
+import ai.pipestream.confluence.v1.BulkTransitionPrincipalType;
+import ai.pipestream.confluence.v1.BulkTransitionPrincipalTypeAssignment;
+import ai.pipestream.confluence.v1.BulkTransitionRoleAssignment;
+import ai.pipestream.confluence.v1.BulkTransitionSpaceSelection;
+import ai.pipestream.confluence.v1.BulkTransitionSpaceTarget;
+import ai.pipestream.confluence.v1.BulkTransitionSpaceType;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ContentBody;
 import ai.pipestream.confluence.v1.ContentPermission;
@@ -71,10 +80,14 @@ import ai.pipestream.confluence.v1.DeleteSpaceRequest;
 import ai.pipestream.confluence.v1.DeleteSpaceRoleRequest;
 import ai.pipestream.confluence.v1.DeleteUserPropertyRequest;
 import ai.pipestream.confluence.v1.DeleteWhiteboardRequest;
+import ai.pipestream.confluence.v1.GenerateSpacePermissionTransitionCombinationsRequest;
+import ai.pipestream.confluence.v1.GenerateSpacePermissionTransitionCombinationsResponse;
 import ai.pipestream.confluence.v1.GetCustomContentRequest;
 import ai.pipestream.confluence.v1.GetCustomContentResponse;
 import ai.pipestream.confluence.v1.GetLongRunningTaskRequest;
 import ai.pipestream.confluence.v1.GetLongRunningTaskResponse;
+import ai.pipestream.confluence.v1.GetSpacePermissionTransitionTaskRequest;
+import ai.pipestream.confluence.v1.GetSpacePermissionTransitionTaskResponse;
 import ai.pipestream.confluence.v1.GetUserPropertyRequest;
 import ai.pipestream.confluence.v1.GetUserPropertyResponse;
 import ai.pipestream.confluence.v1.InlineCommentSelection;
@@ -83,6 +96,8 @@ import ai.pipestream.confluence.v1.ListContentPermissionsRequest;
 import ai.pipestream.confluence.v1.ListContentPermissionsResponse;
 import ai.pipestream.confluence.v1.ListGroupsRequest;
 import ai.pipestream.confluence.v1.ListGroupsResponse;
+import ai.pipestream.confluence.v1.ListSpacePermissionTransitionCombinationsRequest;
+import ai.pipestream.confluence.v1.ListSpacePermissionTransitionCombinationsResponse;
 import ai.pipestream.confluence.v1.ListSpacePermissionsRequest;
 import ai.pipestream.confluence.v1.ListSpacePermissionsResponse;
 import ai.pipestream.confluence.v1.ListSpaceRoleAssignmentsRequest;
@@ -1006,6 +1021,138 @@ final class LiveActionProof {
         return outcome.equals(OK);
     }
 
+    /** Reads a space permission transition task through its action until it has ended; OK when it completed. */
+    private String transitioned(String taskId) {
+        for (int read = 0; read < 60; read++) {
+            List<GetSpacePermissionTransitionTaskResponse> answered = results("get_space_permission_transition_task",
+                    GetSpacePermissionTransitionTaskRequest.newBuilder().setTaskId(taskId).build(),
+                    GetSpacePermissionTransitionTaskResponse.class);
+            if (answered.isEmpty()) {
+                return "TASK_UNREAD";
+            }
+            switch (answered.getFirst().getTask().getStatus()) {
+                case BULK_TRANSITION_TASK_STATUS_COMPLETED -> {
+                    return OK;
+                }
+                case BULK_TRANSITION_TASK_STATUS_FAILED -> {
+                    return "TASK_FAILED";
+                }
+                default -> {
+                    try {
+                        TimeUnit.SECONDS.sleep(2);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return "INTERRUPTED";
+                    }
+                }
+            }
+        }
+        return "TASK_NOT_ENDED";
+    }
+
+    /**
+     * Takes one role assignment from the run's space and sets it again, or
+     * makes one and takes it away when the space lists the caller's alone.
+     */
+    private void ownAssignments(String spaceId, String me) {
+        List<SpaceRoleAssignment> assigned = results("list_space_role_assignments",
+                ListSpaceRoleAssignmentsRequest.newBuilder().setSpaceId(spaceId).build(),
+                ListSpaceRoleAssignmentsResponse.class).stream()
+                .map(ListSpaceRoleAssignmentsResponse::getAssignment).toList();
+        notes.add("the new space lists role assignments of " + assigned.stream()
+                .map(assignment -> assignment.getPrincipal().getPrincipalType().name()
+                        .substring("PRINCIPAL_TYPE_".length()).toLowerCase(Locale.ROOT)
+                        + (assignment.getPrincipal().getPrincipalId().equals(me) ? "/caller" : ""))
+                .sorted().toList());
+        String takes = "set_space_role_assignments sends the receipt of the assignment it takes away";
+        String makes = "set_space_role_assignments sends the receipt of the assignment it makes";
+        SpaceRoleAssignment other = assigned.stream()
+                .filter(assignment -> !assignment.getPrincipal().getPrincipalId().equals(me)).findFirst()
+                .orElse(null);
+        Map<EntityRef, String> access = new HashMap<>();
+        if (other != null) {
+            accessWritten(takes, act("set_space_role_assignments", assignments(spaceId,
+                    other.toBuilder().clearRoleId().build()), ""), access, "-space_role_assignment");
+            accessWritten(makes, act("set_space_role_assignments", assignments(spaceId, other), ""),
+                    access, "space_role_assignment");
+            return;
+        }
+        String group = results("list_groups", ListGroupsRequest.getDefaultInstance(), ListGroupsResponse.class)
+                .stream().map(listed -> listed.getGroup().getId()).filter(id -> !id.isEmpty()).findFirst()
+                .orElse("");
+        if (assigned.isEmpty() || group.isEmpty()) {
+            outcomes.put(makes, assigned.isEmpty() ? "NO_ASSIGNMENT" : "NO_GROUP");
+            return;
+        }
+        SpaceRoleAssignment made = SpaceRoleAssignment.newBuilder().setRoleId(assigned.getFirst().getRoleId())
+                .setPrincipal(Principal.newBuilder().setPrincipalType(PrincipalType.PRINCIPAL_TYPE_GROUP)
+                        .setPrincipalId(group)).build();
+        accessWritten(makes, act("set_space_role_assignments", assignments(spaceId, made), ""), access,
+                "space_role_assignment");
+        accessWritten(takes, act("set_space_role_assignments", assignments(spaceId,
+                made.toBuilder().clearRoleId().build()), ""), access, "-space_role_assignment");
+    }
+
+    /**
+     * Refreshes the site's permission combinations through their action and
+     * waits for the task (a site on space roles refuses it with NOT_FOUND,
+     * a note), then runs the two bulk transition actions on the
+     * run's space alone, with the first combination the site lists: each
+     * waits for its task, and each receipt holds what Fetch reads.
+     */
+    private void bulk(String spaceId) {
+        String generate = "generate_space_permission_transition_combinations answers its result and no receipt";
+        Acted generated = act("generate_space_permission_transition_combinations",
+                GenerateSpacePermissionTransitionCombinationsRequest.getDefaultInstance(), "");
+        String outcome = resultOnly(generated);
+        GenerateSpacePermissionTransitionCombinationsResponse started =
+                generated.result(GenerateSpacePermissionTransitionCombinationsResponse.class);
+        if (outcome.equals(OK)) {
+            outcome = started == null ? "NO_RESULT" : transitioned(started.getTask().getTaskId());
+        }
+        if ("NOT_FOUND".equals(generated.failure()) && generated.frames().isEmpty()) {
+            notes.add("generate_space_permission_transition_combinations was refused with NOT_FOUND"
+                    + " and sent no frame");
+        } else {
+            outcomes.put(generate, outcome);
+        }
+        List<BulkTransitionCombinationEntry> combinations = results("list_space_permission_transition_combinations",
+                ListSpacePermissionTransitionCombinationsRequest.getDefaultInstance(),
+                ListSpacePermissionTransitionCombinationsResponse.class).stream()
+                .map(ListSpacePermissionTransitionCombinationsResponse::getCombination).toList();
+        notes.add("the site lists " + combinations.size() + " permission combination(s) no role covers");
+        if (combinations.isEmpty()) {
+            notes.add("the bulk transition steps were not run: the site has no permission combination to name");
+            return;
+        }
+        BulkTransitionCombinationEntry combination = combinations.getFirst();
+        String role = results("list_space_roles", ListSpaceRolesRequest.getDefaultInstance(),
+                ListSpaceRolesResponse.class).stream().map(listed -> listed.getRole().getId())
+                .filter(id -> !id.isEmpty()).findFirst().orElse("");
+        BulkTransitionSpaceSelection own = BulkTransitionSpaceSelection.newBuilder()
+                .setSpaceType(BulkTransitionSpaceType.BULK_TRANSITION_SPACE_TYPE_SPECIFIC)
+                .addSelectedSpaces(BulkTransitionSpaceTarget.newBuilder().setId(spaceId)).build();
+        Map<EntityRef, String> access = new HashMap<>();
+        if (role.isEmpty() || combination.getTypedPrincipalTypesList().isEmpty()) {
+            notes.add("bulk_assign_space_roles was not run: " + (role.isEmpty() ? "the site lists no role"
+                    : "the combination names no principal type"));
+        } else {
+            BulkTransitionRoleAssignment.Builder assignment = BulkTransitionRoleAssignment.newBuilder()
+                    .setPermissionCombinationId(combination.getCombinationId());
+            combination.getTypedPrincipalTypesList().stream()
+                    .filter(type -> type != BulkTransitionPrincipalType.BULK_TRANSITION_PRINCIPAL_TYPE_UNSPECIFIED)
+                    .forEach(type -> assignment.addPrincipalTypeAssignments(BulkTransitionPrincipalTypeAssignment
+                            .newBuilder().setPrincipalType(type).setRoleId(role)));
+            accessWritten("bulk_assign_space_roles waits for its task and sends the receipts of the run's space",
+                    act("bulk_assign_space_roles", BulkAssignSpaceRolesRequest.newBuilder()
+                            .addAssignments(assignment).setSpaceSelection(own).build(), ""), access, null);
+        }
+        accessWritten("bulk_remove_space_access waits for its task and sends the receipts of the run's space",
+                act("bulk_remove_space_access", BulkRemoveSpaceAccessRequest.newBuilder()
+                        .addPermissionCombinationIds(combination.getCombinationId()).setSpaceSelection(own)
+                        .build(), ""), access, null);
+    }
+
     /**
      * Makes a space, takes one role assignment from it and sets it again, or
      * makes one and takes it away when the space lists the caller's alone,
@@ -1037,42 +1184,8 @@ final class LiveActionProof {
                 return;
             }
             spaceId = receipt.getEntity().getNativeId();
-            List<SpaceRoleAssignment> assigned = results("list_space_role_assignments",
-                    ListSpaceRoleAssignmentsRequest.newBuilder().setSpaceId(spaceId).build(),
-                    ListSpaceRoleAssignmentsResponse.class).stream()
-                    .map(ListSpaceRoleAssignmentsResponse::getAssignment).toList();
-            notes.add("the new space lists role assignments of " + assigned.stream()
-                    .map(assignment -> assignment.getPrincipal().getPrincipalType().name()
-                            .substring("PRINCIPAL_TYPE_".length()).toLowerCase(Locale.ROOT)
-                            + (assignment.getPrincipal().getPrincipalId().equals(me) ? "/caller" : ""))
-                    .sorted().toList());
-            String takes = "set_space_role_assignments sends the receipt of the assignment it takes away";
-            String makes = "set_space_role_assignments sends the receipt of the assignment it makes";
-            SpaceRoleAssignment other = assigned.stream()
-                    .filter(assignment -> !assignment.getPrincipal().getPrincipalId().equals(me)).findFirst()
-                    .orElse(null);
-            Map<EntityRef, String> access = new HashMap<>();
-            if (other != null) {
-                accessWritten(takes, act("set_space_role_assignments", assignments(spaceId,
-                        other.toBuilder().clearRoleId().build()), ""), access, "-space_role_assignment");
-                accessWritten(makes, act("set_space_role_assignments", assignments(spaceId, other), ""),
-                        access, "space_role_assignment");
-                return;
-            }
-            String group = results("list_groups", ListGroupsRequest.getDefaultInstance(), ListGroupsResponse.class)
-                    .stream().map(listed -> listed.getGroup().getId()).filter(id -> !id.isEmpty()).findFirst()
-                    .orElse("");
-            if (assigned.isEmpty() || group.isEmpty()) {
-                outcomes.put(makes, assigned.isEmpty() ? "NO_ASSIGNMENT" : "NO_GROUP");
-                return;
-            }
-            SpaceRoleAssignment made = SpaceRoleAssignment.newBuilder().setRoleId(assigned.getFirst().getRoleId())
-                    .setPrincipal(Principal.newBuilder().setPrincipalType(PrincipalType.PRINCIPAL_TYPE_GROUP)
-                            .setPrincipalId(group)).build();
-            accessWritten(makes, act("set_space_role_assignments", assignments(spaceId, made), ""), access,
-                    "space_role_assignment");
-            accessWritten(takes, act("set_space_role_assignments", assignments(spaceId,
-                    made.toBuilder().clearRoleId().build()), ""), access, "-space_role_assignment");
+            ownAssignments(spaceId, me);
+            bulk(spaceId);
         } finally {
             boolean through = false;
             if (!spaceId.isEmpty()) {

@@ -4,7 +4,7 @@
   "request" : {
     "method" : "DELETE",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/43188312/properties/44007581",
+    "path" : "/wiki/api/v2/pages/55410947/properties/55312500",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"

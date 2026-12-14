@@ -25,31 +25,13 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41320516",
-          "id" : "41320516",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50626604",
+          "id" : "50626604",
           "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
+            "key" : "com.atlassian.confluence.api.impl.service.longtasks.DeletePageTreeTaskRunner",
             "args" : [ ]
           },
-          "elapsedTime" : 31,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41320515",
-          "id" : "41320515",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 23,
+          "elapsedTime" : 604,
           "percentageComplete" : 100,
           "successful" : true,
           "finished" : true,
@@ -61,1304 +43,8 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41484346",
-          "id" : "41484346",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 21,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41091363",
-          "id" : "41091363",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 18,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41484327",
-          "id" : "41484327",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 21,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41386006",
-          "id" : "41386006",
-          "name" : {
-            "key" : "com.atlassian.confluence.spaces.actions.RemoveSpaceAction.action.name",
-            "args" : [ ]
-          },
-          "elapsedTime" : 738,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "Deleting space",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41156641",
-          "id" : "41156641",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 20,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41353272",
-          "id" : "41353272",
-          "name" : {
-            "key" : "com.atlassian.confluence.spaces.actions.RemoveSpaceAction.action.name",
-            "args" : [ ]
-          },
-          "elapsedTime" : 1050,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "Deleting space",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41320462",
-          "id" : "41320462",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 39,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41123844",
-          "id" : "41123844",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 19,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41123843",
-          "id" : "41123843",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 19,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41320456",
-          "id" : "41320456",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 19,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40927239",
-          "id" : "40927239",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 19,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41549825",
-          "id" : "41549825",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 19,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41517057",
-          "id" : "41517057",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 20,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41484291",
-          "id" : "41484291",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 27,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41484290",
-          "id" : "41484290",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 46,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41484289",
-          "id" : "41484289",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 26,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41287684",
-          "id" : "41287684",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 27,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40927238",
-          "id" : "40927238",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 19,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41320455",
-          "id" : "41320455",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 21,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41091077",
-          "id" : "41091077",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 19,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41451521",
-          "id" : "41451521",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 22,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40927235",
-          "id" : "40927235",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 23,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41254928",
-          "id" : "41254928",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 16,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41254927",
-          "id" : "41254927",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 21,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41287683",
-          "id" : "41287683",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 30,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41353217",
-          "id" : "41353217",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 21,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41254926",
-          "id" : "41254926",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 21,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41025539",
-          "id" : "41025539",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 27,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41058315",
-          "id" : "41058315",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 49,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41058314",
-          "id" : "41058314",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 42,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41058313",
-          "id" : "41058313",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 14,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41025538",
-          "id" : "41025538",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 16,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41156611",
-          "id" : "41156611",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 25,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41058306",
-          "id" : "41058306",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 22,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41058305",
-          "id" : "41058305",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 27,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/41025537",
-          "id" : "41025537",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 54,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40828945",
-          "id" : "40828945",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 26,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40992769",
-          "id" : "40992769",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 42,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40927234",
-          "id" : "40927234",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 33,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40927233",
-          "id" : "40927233",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 32,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40828936",
-          "id" : "40828936",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 47,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40894465",
-          "id" : "40894465",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 51,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40796162",
-          "id" : "40796162",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 51,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40763393",
-          "id" : "40763393",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 52,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40665090",
-          "id" : "40665090",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 86,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40632321",
-          "id" : "40632321",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 21,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40468481",
-          "id" : "40468481",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 22,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40239108",
-          "id" : "40239108",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 18,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40304642",
-          "id" : "40304642",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 27,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40075265",
-          "id" : "40075265",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 14,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40009730",
-          "id" : "40009730",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 30,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/40009729",
-          "id" : "40009729",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 32,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39976961",
-          "id" : "39976961",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 47,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39911426",
-          "id" : "39911426",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 41,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39878657",
-          "id" : "39878657",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 53,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39682057",
-          "id" : "39682057",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 78,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39747586",
-          "id" : "39747586",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 29,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39714819",
-          "id" : "39714819",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 72,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39714818",
-          "id" : "39714818",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 58,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39714817",
-          "id" : "39714817",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 43,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39125018",
-          "id" : "39125018",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 29,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39125017",
-          "id" : "39125017",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 37,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39125016",
-          "id" : "39125016",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 20,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39321628",
-          "id" : "39321628",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 22,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39583745",
-          "id" : "39583745",
-          "name" : {
-            "key" : "com.atlassian.confluence.spaces.actions.RemoveSpaceAction.action.name",
-            "args" : [ ]
-          },
-          "elapsedTime" : 1760,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "Deleting space",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39125015",
-          "id" : "39125015",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 31,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39125014",
-          "id" : "39125014",
-          "name" : {
-            "key" : "ForgeCustomContentPostConstructTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 38,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "CustomContentPostConstructTaskRunner :: starting",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39124998",
-          "id" : "39124998",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 24,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38797349",
-          "id" : "38797349",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 30,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38993957",
-          "id" : "38993957",
-          "name" : {
-            "key" : "com.atlassian.confluence.spaces.actions.RemoveSpaceAction.action.name",
-            "args" : [ ]
-          },
-          "elapsedTime" : 958,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "Deleting space",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/37748972",
-          "id" : "37748972",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 20,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/39092225",
-          "id" : "39092225",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 30,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38535224",
-          "id" : "38535224",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50331784",
+          "id" : "50331784",
           "name" : {
             "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
             "args" : [ ]
@@ -1375,36 +61,13 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38666265",
-          "id" : "38666265",
-          "name" : {
-            "key" : "com.atlassian.confluence.api.impl.service.longtasks.BulkPageCopyTaskRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 624,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "{\"status\":{\"key\":\"STATUS_COPIED_PAGES\",\"args\":[\"2\"]},\"totalPageNeedToCopy\":2,\"errors\":[{\"key\":\"Redactions\",\"args\":[\"destinationId redacted from long task status. User lacks proper permissions\"]}]}",
-            "args" : [ ]
-          } ],
-          "status" : "STATUS_COPIED_PAGES",
-          "errors" : [ {
-            "key" : "Redactions",
-            "args" : [ "destinationId redacted from long task status. User lacks proper permissions" ]
-          } ],
-          "additionalDetails" : {
-            "totalPageNeedToCopy" : 2
-          }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/37879817",
-          "id" : "37879817",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50299267",
+          "id" : "50299267",
           "name" : {
             "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
             "args" : [ ]
           },
-          "elapsedTime" : 25,
+          "elapsedTime" : 16,
           "percentageComplete" : 100,
           "successful" : true,
           "finished" : true,
@@ -1416,116 +79,8 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/37945571",
-          "id" : "37945571",
-          "name" : {
-            "key" : "com.atlassian.confluence.api.impl.service.longtasks.BulkPageArchiveTaskRunner_FIFO",
-            "args" : [ ]
-          },
-          "elapsedTime" : 138,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "PageArchivedList :: [38240397]",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38993921",
-          "id" : "38993921",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 57,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38961153",
-          "id" : "38961153",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 23,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38600940",
-          "id" : "38600940",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 27,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38567943",
-          "id" : "38567943",
-          "name" : {
-            "key" : "com.atlassian.confluence.spaces.actions.RemoveSpaceAction.action.name",
-            "args" : [ ]
-          },
-          "elapsedTime" : 858,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "Deleting space",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38044090",
-          "id" : "38044090",
-          "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
-            "args" : [ ]
-          },
-          "elapsedTime" : 31,
-          "percentageComplete" : 100,
-          "successful" : true,
-          "finished" : true,
-          "messages" : [ {
-            "translation" : "",
-            "args" : [ ]
-          } ],
-          "status" : "FINISH_SUCCESS",
-          "errors" : [ ],
-          "additionalDetails" : { }
-        }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38338566",
-          "id" : "38338566",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50397454",
+          "id" : "50397454",
           "name" : {
             "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
             "args" : [ ]
@@ -1542,13 +97,13 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38044053",
-          "id" : "38044053",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50364423",
+          "id" : "50364423",
           "name" : {
             "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
             "args" : [ ]
           },
-          "elapsedTime" : 26,
+          "elapsedTime" : 52,
           "percentageComplete" : 100,
           "successful" : true,
           "finished" : true,
@@ -1560,13 +115,67 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38044052",
-          "id" : "38044052",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50299252",
+          "id" : "50299252",
+          "name" : {
+            "key" : "com.atlassian.confluence.api.impl.service.longtasks.DeletePageTreeTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 419,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50364420",
+          "id" : "50364420",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 52,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50593798",
+          "id" : "50593798",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 123,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50561027",
+          "id" : "50561027",
           "name" : {
             "key" : "ForgeCustomContentPostConstructTaskRunner",
             "args" : [ ]
           },
-          "elapsedTime" : 47,
+          "elapsedTime" : 44,
           "percentageComplete" : 100,
           "successful" : true,
           "finished" : true,
@@ -1578,13 +187,13 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38044051",
-          "id" : "38044051",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50561026",
+          "id" : "50561026",
           "name" : {
             "key" : "ForgeCustomContentPostConstructTaskRunner",
             "args" : [ ]
           },
-          "elapsedTime" : 49,
+          "elapsedTime" : 42,
           "percentageComplete" : 100,
           "successful" : true,
           "finished" : true,
@@ -1596,13 +205,13 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/36995110",
-          "id" : "36995110",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50561025",
+          "id" : "50561025",
           "name" : {
             "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
             "args" : [ ]
           },
-          "elapsedTime" : 57,
+          "elapsedTime" : 50,
           "percentageComplete" : 100,
           "successful" : true,
           "finished" : true,
@@ -1614,26 +223,44 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/37879812",
-          "id" : "37879812",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50004138",
+          "id" : "50004138",
           "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "key" : "ForgeCustomContentPostConstructTaskRunner",
             "args" : [ ]
           },
-          "elapsedTime" : 26,
+          "elapsedTime" : 38,
           "percentageComplete" : 100,
           "successful" : true,
           "finished" : true,
           "messages" : [ {
-            "translation" : "",
+            "translation" : "CustomContentPostConstructTaskRunner :: starting",
             "args" : [ ]
           } ],
           "status" : "FINISH_SUCCESS",
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/37978265",
-          "id" : "37978265",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50004137",
+          "id" : "50004137",
+          "name" : {
+            "key" : "ForgeCustomContentPostConstructTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 32,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "CustomContentPostConstructTaskRunner :: starting",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50004136",
+          "id" : "50004136",
           "name" : {
             "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
             "args" : [ ]
@@ -1650,8 +277,656 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/37945537",
-          "id" : "37945537",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50299229",
+          "id" : "50299229",
+          "name" : {
+            "key" : "ForgeCustomContentPostConstructTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 41,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "CustomContentPostConstructTaskRunner :: starting",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50299228",
+          "id" : "50299228",
+          "name" : {
+            "key" : "ForgeCustomContentPostConstructTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 18,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "CustomContentPostConstructTaskRunner :: starting",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50299227",
+          "id" : "50299227",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 21,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50102396",
+          "id" : "50102396",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 21,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50036974",
+          "id" : "50036974",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 16,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49971321",
+          "id" : "49971321",
+          "name" : {
+            "key" : "com.atlassian.confluence.spaces.actions.RemoveSpaceAction.action.name",
+            "args" : [ ]
+          },
+          "elapsedTime" : 728,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "Deleting space",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49873141",
+          "id" : "49873141",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 21,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50069611",
+          "id" : "50069611",
+          "name" : {
+            "key" : "com.atlassian.confluence.api.impl.service.longtasks.security.BulkReassignRoleWithDeleteRoleTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 110,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "Task completed. Bulk role reassignment set for d57f580b-4070-42bd-9b58-6ef8c8e587e1 to null guestRoleId: null anonymousRoleId: null - 0 spaces updated.",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50495579",
+          "id" : "50495579",
+          "name" : {
+            "key" : "com.atlassian.confluence.spaces.actions.RemoveSpaceAction.action.name",
+            "args" : [ ]
+          },
+          "elapsedTime" : 1000,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "Deleting space",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50036908",
+          "id" : "50036908",
+          "name" : {
+            "key" : "com.atlassian.confluence.api.impl.service.longtasks.DeletePageTreeTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 555,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49971270",
+          "id" : "49971270",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 21,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49971258",
+          "id" : "49971258",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 16,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50331699",
+          "id" : "50331699",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 18,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50429982",
+          "id" : "50429982",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 17,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49873067",
+          "id" : "49873067",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 17,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49873063",
+          "id" : "49873063",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 34,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/50429965",
+          "id" : "50429965",
+          "name" : {
+            "key" : "com.atlassian.confluence.api.impl.service.longtasks.DeletePageTreeTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 614,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49971202",
+          "id" : "49971202",
+          "name" : {
+            "key" : "ForgeCustomContentPostConstructTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 21,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "CustomContentPostConstructTaskRunner :: starting",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49971201",
+          "id" : "49971201",
+          "name" : {
+            "key" : "ForgeCustomContentPostConstructTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 38,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "CustomContentPostConstructTaskRunner :: starting",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49872902",
+          "id" : "49872902",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 43,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49807362",
+          "id" : "49807362",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 25,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48726161",
+          "id" : "48726161",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 19,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49119349",
+          "id" : "49119349",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 21,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48923039",
+          "id" : "48923039",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 25,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49414243",
+          "id" : "49414243",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 12,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49578019",
+          "id" : "49578019",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 11,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48890090",
+          "id" : "48890090",
+          "name" : {
+            "key" : "com.atlassian.confluence.api.impl.service.longtasks.DeletePageTreeTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 632,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48595223",
+          "id" : "48595223",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 25,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49217565",
+          "id" : "49217565",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 14,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49414206",
+          "id" : "49414206",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 19,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49283110",
+          "id" : "49283110",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 16,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48890061",
+          "id" : "48890061",
+          "name" : {
+            "key" : "com.atlassian.confluence.api.impl.service.longtasks.DeletePageTreeTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 400,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49250385",
+          "id" : "49250385",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 13,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49348645",
+          "id" : "49348645",
+          "name" : {
+            "key" : "ForgeCustomContentPostConstructTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 31,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "CustomContentPostConstructTaskRunner :: starting",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49348644",
+          "id" : "49348644",
+          "name" : {
+            "key" : "ForgeCustomContentPostConstructTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 37,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "CustomContentPostConstructTaskRunner :: starting",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48333290",
+          "id" : "48333290",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 15,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48169028",
+          "id" : "48169028",
           "name" : {
             "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
             "args" : [ ]
@@ -1668,8 +943,26 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38273112",
-          "id" : "38273112",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48758884",
+          "id" : "48758884",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 19,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48103826",
+          "id" : "48103826",
           "name" : {
             "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
             "args" : [ ]
@@ -1686,8 +979,8 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38044050",
-          "id" : "38044050",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49545217",
+          "id" : "49545217",
           "name" : {
             "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
             "args" : [ ]
@@ -1704,10 +997,591 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38011122",
-          "id" : "38011122",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49021036",
+          "id" : "49021036",
+          "name" : {
+            "key" : "com.atlassian.confluence.api.impl.service.longtasks.DeletePageTreeTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 310,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49250340",
+          "id" : "49250340",
           "name" : {
             "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 28,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/49250317",
+          "id" : "49250317",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 16,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48497091",
+          "id" : "48497091",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 46,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48267515",
+          "id" : "48267515",
+          "name" : {
+            "key" : "ForgeCustomContentPostConstructTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 29,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "CustomContentPostConstructTaskRunner :: starting",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48267514",
+          "id" : "48267514",
+          "name" : {
+            "key" : "ForgeCustomContentPostConstructTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 24,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "CustomContentPostConstructTaskRunner :: starting",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48267513",
+          "id" : "48267513",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 16,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48726106",
+          "id" : "48726106",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 27,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48333199",
+          "id" : "48333199",
+          "name" : {
+            "key" : "com.atlassian.confluence.spaces.actions.RemoveSpaceAction.action.name",
+            "args" : [ ]
+          },
+          "elapsedTime" : 1348,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "Deleting space",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48595093",
+          "id" : "48595093",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 19,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48201744",
+          "id" : "48201744",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 17,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48201743",
+          "id" : "48201743",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 15,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48201742",
+          "id" : "48201742",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 15,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48627731",
+          "id" : "48627731",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 14,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48497026",
+          "id" : "48497026",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 19,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48824383",
+          "id" : "48824383",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 66,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48267484",
+          "id" : "48267484",
+          "name" : {
+            "key" : "com.atlassian.confluence.api.impl.service.longtasks.BulkPageCopyTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 478,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "{\"status\":{\"key\":\"STATUS_COPIED_PAGES\",\"args\":[\"2\"]},\"totalPageNeedToCopy\":2,\"errors\":[{\"key\":\"Redactions\",\"args\":[\"destinationId redacted from long task status. User lacks proper permissions\"]}]}",
+            "args" : [ ]
+          } ],
+          "status" : "STATUS_COPIED_PAGES",
+          "errors" : [ {
+            "key" : "Redactions",
+            "args" : [ "destinationId redacted from long task status. User lacks proper permissions" ]
+          } ],
+          "additionalDetails" : {
+            "totalPageNeedToCopy" : 2
+          }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48988168",
+          "id" : "48988168",
+          "name" : {
+            "key" : "com.atlassian.confluence.api.impl.service.longtasks.BulkPageArchiveTaskRunner_FIFO",
+            "args" : [ ]
+          },
+          "elapsedTime" : 155,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "PageArchivedList :: [48693300]",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48201740",
+          "id" : "48201740",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 17,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48889933",
+          "id" : "48889933",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 22,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48922630",
+          "id" : "48922630",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 32,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48595061",
+          "id" : "48595061",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 16,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/47907379",
+          "id" : "47907379",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 17,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48660517",
+          "id" : "48660517",
+          "name" : {
+            "key" : "com.atlassian.confluence.api.impl.service.longtasks.DeletePageTreeTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 486,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48201739",
+          "id" : "48201739",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 28,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48496978",
+          "id" : "48496978",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 16,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48627713",
+          "id" : "48627713",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 16,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48267453",
+          "id" : "48267453",
+          "name" : {
+            "key" : "ForgeCustomContentPostConstructTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 41,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "CustomContentPostConstructTaskRunner :: starting",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48267452",
+          "id" : "48267452",
+          "name" : {
+            "key" : "ForgeCustomContentPostConstructTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 42,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "CustomContentPostConstructTaskRunner :: starting",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48267451",
+          "id" : "48267451",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 62,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48005413",
+          "id" : "48005413",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 18,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/47874386",
+          "id" : "47874386",
+          "name" : {
+            "key" : "ForgeCustomContentPostConstructTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 49,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "CustomContentPostConstructTaskRunner :: starting",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/47874385",
+          "id" : "47874385",
+          "name" : {
+            "key" : "ForgeCustomContentPostConstructTaskRunner",
             "args" : [ ]
           },
           "elapsedTime" : 26,
@@ -1715,6 +1589,24 @@
           "successful" : true,
           "finished" : true,
           "messages" : [ {
+            "translation" : "CustomContentPostConstructTaskRunner :: starting",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/47874384",
+          "id" : "47874384",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 36,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
             "translation" : "",
             "args" : [ ]
           } ],
@@ -1722,8 +1614,80 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38011121",
-          "id" : "38011121",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48071061",
+          "id" : "48071061",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 11,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48431589",
+          "id" : "48431589",
+          "name" : {
+            "key" : "com.atlassian.confluence.api.impl.service.longtasks.DeletePageTreeTaskRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 301,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/47907347",
+          "id" : "47907347",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 14,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48496851",
+          "id" : "48496851",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 31,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48464082",
+          "id" : "48464082",
           "name" : {
             "key" : "ForgeCustomContentPostConstructTaskRunner",
             "args" : [ ]
@@ -1740,13 +1704,13 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38011120",
-          "id" : "38011120",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48464081",
+          "id" : "48464081",
           "name" : {
             "key" : "ForgeCustomContentPostConstructTaskRunner",
             "args" : [ ]
           },
-          "elapsedTime" : 52,
+          "elapsedTime" : 60,
           "percentageComplete" : 100,
           "successful" : true,
           "finished" : true,
@@ -1758,13 +1722,13 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38207616",
-          "id" : "38207616",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48070909",
+          "id" : "48070909",
           "name" : {
             "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
             "args" : [ ]
           },
-          "elapsedTime" : 19,
+          "elapsedTime" : 31,
           "percentageComplete" : 100,
           "successful" : true,
           "finished" : true,
@@ -1776,13 +1740,13 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/37748962",
-          "id" : "37748962",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48103598",
+          "id" : "48103598",
           "name" : {
-            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "key" : "com.atlassian.confluence.api.impl.service.longtasks.DeletePageTreeTaskRunner",
             "args" : [ ]
           },
-          "elapsedTime" : 19,
+          "elapsedTime" : 722,
           "percentageComplete" : 100,
           "successful" : true,
           "finished" : true,
@@ -1794,31 +1758,67 @@
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38044015",
-          "id" : "38044015",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48005228",
+          "id" : "48005228",
           "name" : {
-            "key" : "com.atlassian.confluence.spaces.actions.RemoveSpaceAction.action.name",
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
             "args" : [ ]
           },
-          "elapsedTime" : 747,
+          "elapsedTime" : 22,
           "percentageComplete" : 100,
           "successful" : true,
           "finished" : true,
           "messages" : [ {
-            "translation" : "Deleting space",
+            "translation" : "",
             "args" : [ ]
           } ],
           "status" : "FINISH_SUCCESS",
           "errors" : [ ],
           "additionalDetails" : { }
         }, {
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/38043760",
-          "id" : "38043760",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/47907282",
+          "id" : "47907282",
           "name" : {
             "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
             "args" : [ ]
           },
-          "elapsedTime" : 19,
+          "elapsedTime" : 18,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/47972474",
+          "id" : "47972474",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 21,
+          "percentageComplete" : 100,
+          "successful" : true,
+          "finished" : true,
+          "messages" : [ {
+            "translation" : "",
+            "args" : [ ]
+          } ],
+          "status" : "FINISH_SUCCESS",
+          "errors" : [ ],
+          "additionalDetails" : { }
+        }, {
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48431376",
+          "id" : "48431376",
+          "name" : {
+            "key" : "com.atlassian.plugin.connect.service.sync.minor.CaasMinorVersionSyncRunner",
+            "args" : [ ]
+          },
+          "elapsedTime" : 17,
           "percentageComplete" : 100,
           "successful" : true,
           "finished" : true,

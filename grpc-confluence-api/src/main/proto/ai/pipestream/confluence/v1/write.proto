@@ -1369,6 +1369,18 @@ message SetSpaceRoleAssignmentsResponse {
   repeated SpaceRoleAssignment assignments = 1;
 }
 
+// Request of GenerateSpacePermissionTransitionCombinations.
+message GenerateSpacePermissionTransitionCombinationsRequest {
+  // Catalog connection to use; empty for the process default.
+  string connection_id = 1;
+}
+
+// Response of GenerateSpacePermissionTransitionCombinations.
+message GenerateSpacePermissionTransitionCombinationsResponse {
+  // The started task.
+  BulkTransitionTask task = 1;
+}
+
 // Request of BulkAssignSpaceRoles.
 message BulkAssignSpaceRolesRequest {
   // Catalog connection to use; empty for the process default.

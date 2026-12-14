@@ -186,8 +186,6 @@ final class WriteScenarios {
                 new Scenario("conversions", () -> inRun(() -> conversions(space, parent))),
                 new Scenario("tenant", () -> inRun(() -> {
                     tenantLevel(space, backend.admin());
-                    skipAll("tenant-wide permission transition, never run", "BulkAssignSpaceRoles",
-                            "BulkRemoveSpaceAccess");
                     skipAll("needs a Forge app; run by the app property suite", "SetAppProperty",
                             "DeleteAppProperty");
                     auditLog(parent, backend.admin());
@@ -2021,7 +2019,8 @@ final class WriteScenarios {
                     "ResetSpaceTheme", "UpdateCustomLookAndFeel", "SelectLookAndFeel",
                     "ResetCustomLookAndFeel", "DeleteSpace", "CreateSpaceRole",
                     "UpdateSpaceRole", "DeleteSpaceRole", "SetSpaceRoleAssignments", "InviteByEmail",
-                    "EnableAdminKey", "DisableAdminKey");
+                    "EnableAdminKey", "DisableAdminKey", "GenerateSpacePermissionTransitionCombinations",
+                    "BulkAssignSpaceRoles", "BulkRemoveSpaceAccess");
             return;
         }
         AtomicReference<Space> ownSpace = new AtomicReference<>();
@@ -2046,6 +2045,7 @@ final class WriteScenarios {
         ownSpacePermissions(ownSpace);
         ownSpaceTemplates(ownSpace);
         ownSpaceLookAndFeel(ownSpace);
+        ownSpaceTransitions(ownSpace);
         step("DeleteSpace", "DeleteSpace", () -> {
             Space created = require(ownSpace.get(), "no space was created");
             String task = stub().deleteSpace(DeleteSpaceRequest.newBuilder()
@@ -2341,6 +2341,84 @@ final class WriteScenarios {
                 backend.tape().pause(Duration.ofSeconds(2));
             }
         }
+    }
+
+    /**
+     * Refreshes the site's space permission combinations (a site on space
+     * roles answers NOT_FOUND, a SKIPPED row), then assigns a role
+     * for the first combination and removes its access, both in the run's own
+     * space alone; each waits for its transition task.
+     */
+    private void ownSpaceTransitions(AtomicReference<Space> ownSpace) {
+        optional("GenerateSpacePermissionTransitionCombinations", "GenerateSpacePermissionTransitionCombinations",
+                () -> awaitTransition(stub().generateSpacePermissionTransitionCombinations(
+                        GenerateSpacePermissionTransitionCombinationsRequest.getDefaultInstance()).getTask()
+                        .getTaskId()));
+        AtomicReference<BulkTransitionCombinationEntry> combination = new AtomicReference<>();
+        step("BulkAssignSpaceRoles", "BulkAssignSpaceRoles (the run's own space)", () -> {
+            Space created = require(ownSpace.get(), "no space was created");
+            Iterator<ListSpacePermissionTransitionCombinationsResponse> listed = stub()
+                    .listSpacePermissionTransitionCombinations(
+                            ListSpacePermissionTransitionCombinationsRequest.getDefaultInstance());
+            if (!listed.hasNext()) {
+                throw new Skip("the site lists no permission combination that no role covers");
+            }
+            BulkTransitionCombinationEntry entry = listed.next().getCombination();
+            listed.forEachRemaining(rest -> { });
+            combination.set(entry);
+            Iterator<ListSpaceRolesResponse> roles = stub().listSpaceRoles(ListSpaceRolesRequest.getDefaultInstance());
+            String role = roles.hasNext() ? roles.next().getRole().getId() : "";
+            roles.forEachRemaining(rest -> { });
+            if (role.isEmpty()) {
+                throw new Skip("the site lists no space role");
+            }
+            BulkTransitionRoleAssignment.Builder assignment = BulkTransitionRoleAssignment.newBuilder()
+                    .setPermissionCombinationId(entry.getCombinationId());
+            entry.getTypedPrincipalTypesList().stream()
+                    .filter(type -> type != BulkTransitionPrincipalType.BULK_TRANSITION_PRINCIPAL_TYPE_UNSPECIFIED)
+                    .forEach(type -> assignment.addPrincipalTypeAssignments(BulkTransitionPrincipalTypeAssignment
+                            .newBuilder().setPrincipalType(type).setRoleId(role)));
+            if (assignment.getPrincipalTypeAssignmentsCount() == 0) {
+                throw new Skip("the combination names no principal type");
+            }
+            return awaitTransition(stub().bulkAssignSpaceRoles(BulkAssignSpaceRolesRequest.newBuilder()
+                    .addAssignments(assignment).setSpaceSelection(only(created)).build()).getTask().getTaskId());
+        });
+        step("BulkRemoveSpaceAccess", "BulkRemoveSpaceAccess (the run's own space)", () -> {
+            Space created = require(ownSpace.get(), "no space was created");
+            BulkTransitionCombinationEntry entry = combination.get();
+            if (entry == null) {
+                throw new Skip("no permission combination was listed for the role assignment");
+            }
+            return awaitTransition(stub().bulkRemoveSpaceAccess(BulkRemoveSpaceAccessRequest.newBuilder()
+                    .addPermissionCombinationIds(entry.getCombinationId()).setSpaceSelection(only(created))
+                    .build()).getTask().getTaskId());
+        });
+    }
+
+    /** The selection of one space. */
+    private static BulkTransitionSpaceSelection only(Space space) {
+        return BulkTransitionSpaceSelection.newBuilder()
+                .setSpaceType(BulkTransitionSpaceType.BULK_TRANSITION_SPACE_TYPE_SPECIFIC)
+                .addSelectedSpaces(BulkTransitionSpaceTarget.newBuilder().setId(space.getId())).build();
+    }
+
+    /** Reads a space permission transition task until it has completed. */
+    private String awaitTransition(String taskId) throws InterruptedException {
+        check(!taskId.isEmpty(), "no task id was answered");
+        for (int attempt = 0; attempt < 60; attempt++) {
+            BulkTransitionTaskStatusResponse task = stub().getSpacePermissionTransitionTask(
+                    GetSpacePermissionTransitionTaskRequest.newBuilder().setTaskId(taskId).build()).getTask();
+            switch (task.getStatus()) {
+                case BULK_TRANSITION_TASK_STATUS_COMPLETED -> {
+                    return "task " + taskId + " completed";
+                }
+                case BULK_TRANSITION_TASK_STATUS_FAILED -> throw new AssertionError("task " + taskId
+                        + " failed: " + task.getErrorMessage());
+                default -> backend.tape().pause(Duration.ofSeconds(2));
+            }
+        }
+        throw new AssertionError("task " + taskId + " did not complete in two minutes");
     }
 
     /** Waits until a long-running task has ended well; answers a line describing it. */

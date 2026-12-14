@@ -4025,6 +4025,13 @@ public final class ConfluenceGrpcService
     }
 
     @Override
+    public void generateSpacePermissionTransitionCombinations(
+            GenerateSpacePermissionTransitionCombinationsRequest request,
+            StreamObserver<GenerateSpacePermissionTransitionCombinationsResponse> observer) {
+        write(request, observer, ConfluenceWriter::generateSpacePermissionTransitionCombinations);
+    }
+
+    @Override
     public void bulkAssignSpaceRoles(BulkAssignSpaceRolesRequest request,
             StreamObserver<BulkAssignSpaceRolesResponse> observer) {
         write(request, observer, ConfluenceWriter::bulkAssignSpaceRoles);

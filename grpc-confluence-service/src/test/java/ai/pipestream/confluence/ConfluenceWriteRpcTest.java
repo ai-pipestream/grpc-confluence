@@ -55,7 +55,7 @@ class ConfluenceWriteRpcTest {
     /** The v2 POST routes that only read. */
     private static final Set<String> READ_POSTS = Set.of(
             "POST /content/convert-ids-to-types", "POST /user/access/check-access-by-email",
-            "POST /users-bulk", "POST /space-permissions/transition/combinations");
+            "POST /users-bulk");
     private static final String MODIFIED = "2024-03-01T00:00:00Z";
 
     private FakeConfluenceServer fake;
@@ -105,7 +105,7 @@ class ConfluenceWriteRpcTest {
         Set<String> covered = new TreeSet<>();
         ConfluenceWriteRoutes.V2.values().forEach(covered::addAll);
 
-        assertThat(writes).hasSize(100);
+        assertThat(writes).hasSize(101);
         assertThat(covered).isEqualTo(writes);
     }
 
@@ -895,6 +895,8 @@ class ConfluenceWriteRpcTest {
         fake.stub("POST", "/wiki/api/v2/spaces/100/role-assignments", 200, """
                 {"results":[{"principal":{"principalType":"USER","principalId":"acc-1"},
                   "roleId":"r1"}],"_links":{}}""");
+        fake.stub("POST", "/wiki/api/v2/space-permissions/transition/combinations", 202,
+                "{\"taskId\":\"t8\",\"status\":\"IN_PROGRESS\",\"statusUrl\":\"/tasks/t8\"}");
         fake.stub("POST", "/wiki/api/v2/space-permissions/transition/role-assignments", 202,
                 "{\"taskId\":\"t9\",\"status\":\"IN_PROGRESS\",\"statusUrl\":\"/tasks/t9\"}");
         fake.stub("POST", "/wiki/api/v2/space-permissions/transition/access-removals", 202,
@@ -910,6 +912,14 @@ class ConfluenceWriteRpcTest {
                 .isEqualTo(JSON.readTree("""
                         [{"principal":{"principalType":"USER","principalId":"acc-1"},"roleId":"r1"},
                          {"principal":{"principalType":"USER","principalId":"acc-2"}}]"""));
+
+        GenerateSpacePermissionTransitionCombinationsResponse generated = stub
+                .generateSpacePermissionTransitionCombinations(
+                        GenerateSpacePermissionTransitionCombinationsRequest.getDefaultInstance());
+        assertThat(generated.getTask().getTaskId()).isEqualTo("t8");
+        assertThat(generated.getTask().getStatus())
+                .isEqualTo(BulkTransitionTaskStatus.BULK_TRANSITION_TASK_STATUS_IN_PROGRESS);
+        assertThat(fake.lastTo("POST", "/wiki/api/v2/space-permissions/transition/combinations").body()).isEmpty();
 
         BulkTransitionSpaceSelection selection = BulkTransitionSpaceSelection.newBuilder()
                 .setSpaceType(BulkTransitionSpaceType.BULK_TRANSITION_SPACE_TYPE_ALL_EXCEPT_SPECIFIC)

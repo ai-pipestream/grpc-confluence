@@ -1,9 +1,9 @@
 {
   "baseUrl" : "https://site-1.example.invalid/wiki",
   "spaceKey" : "CLAUDEGRPC",
-  "run" : "pipestream-live-write-20261207T183232Z-f43190e9",
+  "run" : "pipestream-live-write-20261213T221851Z-066e1400",
   "admin" : true,
-  "customContentType" : null,
+  "customContentType" : "forge:d16971ce-921a-40d5-a97b-84b84a4cbfe1:b5506979-43d3-4c0e-9bd5-60f77934bdf3:pipestream-record",
   "inviteEmail" : null,
   "outcomes" : [ {
     "rpc" : "CreatePage",
@@ -180,15 +180,19 @@
   }, {
     "rpc" : "CreateCustomContent",
     "step" : "CreateCustomContent",
-    "outcome" : "SKIPPED"
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "ListCustomContent",
+    "step" : "ListCustomContent [type, page]",
+    "outcome" : "PASS"
   }, {
     "rpc" : "UpdateCustomContent",
     "step" : "UpdateCustomContent",
-    "outcome" : "SKIPPED"
+    "outcome" : "PASS"
   }, {
     "rpc" : "DeleteCustomContent",
-    "step" : "DeleteCustomContent",
-    "outcome" : "SKIPPED"
+    "step" : "DeleteCustomContent (trash, then purge)",
+    "outcome" : "PASS"
   }, {
     "rpc" : "CreateFolder",
     "step" : "CreateFolder",
@@ -458,6 +462,18 @@
     "step" : "ResetCustomLookAndFeel (own space)",
     "outcome" : "PASS"
   }, {
+    "rpc" : "GenerateSpacePermissionTransitionCombinations",
+    "step" : "GenerateSpacePermissionTransitionCombinations",
+    "outcome" : "SKIPPED"
+  }, {
+    "rpc" : "BulkAssignSpaceRoles",
+    "step" : "BulkAssignSpaceRoles (the run's own space)",
+    "outcome" : "SKIPPED"
+  }, {
+    "rpc" : "BulkRemoveSpaceAccess",
+    "step" : "BulkRemoveSpaceAccess (the run's own space)",
+    "outcome" : "SKIPPED"
+  }, {
     "rpc" : "DeleteSpace",
     "step" : "DeleteSpace",
     "outcome" : "PASS"
@@ -489,14 +505,6 @@
     "rpc" : "DisableAdminKey",
     "step" : "DisableAdminKey",
     "outcome" : "PASS"
-  }, {
-    "rpc" : "BulkAssignSpaceRoles",
-    "step" : "BulkAssignSpaceRoles",
-    "outcome" : "SKIPPED"
-  }, {
-    "rpc" : "BulkRemoveSpaceAccess",
-    "step" : "BulkRemoveSpaceAccess",
-    "outcome" : "SKIPPED"
   }, {
     "rpc" : "SetAppProperty",
     "step" : "SetAppProperty",

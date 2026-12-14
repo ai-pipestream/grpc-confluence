@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/43516051/versions",
+    "path" : "/wiki/api/v2/pages/55148733/versions",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
@@ -26,44 +26,44 @@
           "message" : "live write restore",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T18:33:37.767Z",
+          "createdAt" : "2026-12-13T22:20:01.666Z",
           "page" : {
+            "id" : "55148733",
             "body" : { },
-            "title" : "pipestream-live-write-20261207T183232Z-f43190e9 versions",
-            "id" : "43516051"
+            "title" : "pipestream-live-write-20261213T221851Z-066e1400 versions"
           }
         }, {
           "number" : 3,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T18:33:37.442Z",
+          "createdAt" : "2026-12-13T22:20:01.300Z",
           "page" : {
+            "id" : "55148733",
             "body" : { },
-            "title" : "pipestream-live-write-20261207T183232Z-f43190e9 versions",
-            "id" : "43516051"
+            "title" : "pipestream-live-write-20261213T221851Z-066e1400 versions"
           }
         }, {
           "number" : 2,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T18:33:37.136Z",
+          "createdAt" : "2026-12-13T22:20:00.959Z",
           "page" : {
+            "id" : "55148733",
             "body" : { },
-            "title" : "pipestream-live-write-20261207T183232Z-f43190e9 versions",
-            "id" : "43516051"
+            "title" : "pipestream-live-write-20261213T221851Z-066e1400 versions"
           }
         }, {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T18:33:36.589Z",
+          "createdAt" : "2026-12-13T22:20:00.428Z",
           "page" : {
+            "id" : "55148733",
             "body" : { },
-            "title" : "pipestream-live-write-20261207T183232Z-f43190e9 versions",
-            "id" : "43516051"
+            "title" : "pipestream-live-write-20261213T221851Z-066e1400 versions"
           }
         } ],
         "_links" : {

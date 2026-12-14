@@ -16,12 +16,14 @@ Nothing below is inferred from memory; where the spec is silent (e.g. the shape 
 
 ## 1a. Writes are in (2026-11-10)
 
-The scope below was reversed: `ConfluenceService` now also writes. All 100 v2
+The scope below was reversed: `ConfluenceService` now also writes. All 101 v2
 write operations of the vendored document (the 104 `POST`/`PUT`/`DELETE`
-operations minus the four read `POST`s `convert-ids-to-types`,
-`check-access-by-email`, `users-bulk` and
-`space-permissions/transition/combinations`) are served by 54 unary rpcs;
-`ConfluenceWriteRpcTest` asserts the 100 of 100 against the document and
+operations minus the three read `POST`s `convert-ids-to-types`,
+`check-access-by-email` and `users-bulk`) are served by 55 unary rpcs;
+`POST /space-permissions/transition/combinations`, counted as a read until
+2026-12-12, starts a task that refreshes the combinations and is served by
+`GenerateSpacePermissionTransitionCombinations`;
+`ConfluenceWriteRpcTest` asserts the 101 of 101 against the document and
 calls each route. Eleven more rpcs use REST API v1, where v2 has no route.
 `ConfluenceWriteRpcTest` asserts the ten unary ones against the vendored v1
 document (`docs/upstream/atlassian/confluence-v1.json`): `AddLabels` and

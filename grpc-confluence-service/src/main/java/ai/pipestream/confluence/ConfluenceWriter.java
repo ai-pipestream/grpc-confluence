@@ -132,6 +132,8 @@ final class ConfluenceWriter {
         register(ops, UpdateSpaceRoleRequest.class, ConfluenceWriter::updateSpaceRole);
         register(ops, DeleteSpaceRoleRequest.class, ConfluenceWriter::deleteSpaceRole);
         register(ops, SetSpaceRoleAssignmentsRequest.class, ConfluenceWriter::setSpaceRoleAssignments);
+        register(ops, GenerateSpacePermissionTransitionCombinationsRequest.class,
+                ConfluenceWriter::generateSpacePermissionTransitionCombinations);
         register(ops, BulkAssignSpaceRolesRequest.class, ConfluenceWriter::bulkAssignSpaceRoles);
         register(ops, BulkRemoveSpaceAccessRequest.class, ConfluenceWriter::bulkRemoveSpaceAccess);
         register(ops, InviteByEmailRequest.class, ConfluenceWriter::inviteByEmail);
@@ -1593,6 +1595,15 @@ final class ConfluenceWriter {
         node.path("results").forEach(entry ->
                 response.addAssignments(session.mapper().toSpaceRoleAssignment(entry)));
         return response.build();
+    }
+
+    static GenerateSpacePermissionTransitionCombinationsResponse generateSpacePermissionTransitionCombinations(
+            Session session, GenerateSpacePermissionTransitionCombinationsRequest request)
+            throws IOException, InterruptedException {
+        JsonNode node = session.client().post("/api/v2/space-permissions/transition/combinations", NO_QUERY,
+                null);
+        return GenerateSpacePermissionTransitionCombinationsResponse.newBuilder().setTask(transitionTask(node))
+                .build();
     }
 
     static BulkAssignSpaceRolesResponse bulkAssignSpaceRoles(Session session,

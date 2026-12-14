@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/space/LWF43190E9/settings",
+    "path" : "/wiki/rest/api/space/LW066E1400/settings",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -25,9 +25,9 @@
           "blogpost" : "v2",
           "default" : "v2"
         },
-        "spaceKey" : "LWF43190E9",
+        "spaceKey" : "LW066E1400",
         "_links" : {
-          "self" : "https://site-1.example.invalid/wiki/rest/api/space/LWF43190E9/settings",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/space/LW066E1400/settings",
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki"
         }

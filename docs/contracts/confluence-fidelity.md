@@ -1653,6 +1653,7 @@ which are app-defined objects by definition (the spec types `value` as
 | 149 | GET | `/attachments/{id}/thumbnail/download` | `getAttachmentThumbnailById` | DownloadAttachmentThumbnail - new | covered |
 | 150 | GET | `/app/properties` | `getForgeAppProperties` | ListAppProperties - new (Forge app credentials only upstream) | covered |
 | 151 | GET | `/app/properties/{propertyKey}` | `getForgeAppProperty` | GetAppProperty - new (Forge app credentials only upstream) | covered |
+| 152 | POST | `/space-permissions/transition/combinations` | `generateSpacePermissionCombinations` | GenerateSpacePermissionTransitionCombinations - new (a write; until 2026-12-12 it was counted as a read and had no rpc) | covered |
 
 ### REST v1 routes read beside the v2 table
 
