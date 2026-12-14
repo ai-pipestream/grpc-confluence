@@ -433,8 +433,8 @@ public final class ConfluenceChangeGrpcService
      * first one recognised decides. A retry may succeed after an
      * {@link OutsideReadException}, an interruption, a gRPC status in
      * {@link #MAY_PASS}, or an {@link IOException} other than these two: a
-     * {@link ConfluenceClient.MalformedResponseException} is unmappable, and a
-     * {@link ConfluenceClient.ConfluenceApiException} is rejected when its
+     * {@link MalformedResponseException} is unmappable, and a
+     * {@link ConfluenceApiException} is rejected when its
      * status is a 4xx other than 401, 408 and 429. When none is recognised, an
      * unchecked failure (a mapped record that fails validation, an id no route
      * takes, a mapper error) is unmappable.
@@ -444,10 +444,10 @@ public final class ConfluenceChangeGrpcService
             if (t instanceof OutsideReadException || t instanceof InterruptedException) {
                 return null;
             }
-            if (t instanceof ConfluenceClient.MalformedResponseException) {
+            if (t instanceof MalformedResponseException) {
                 return UnresolvedReason.UNRESOLVED_REASON_READ_UNMAPPABLE;
             }
-            if (t instanceof ConfluenceClient.ConfluenceApiException api) {
+            if (t instanceof ConfluenceApiException api) {
                 int status = api.status();
                 return status >= 400 && status < 500 && status != 401 && status != 408
                         && status != 429 ? UnresolvedReason.UNRESOLVED_REASON_READ_REJECTED : null;
@@ -652,7 +652,7 @@ public final class ConfluenceChangeGrpcService
          * starts at that cursor and leaves them out.
          */
         void forgetModifiedBefore(String cursor) {
-            Timestamp at = ConfluenceMapper.timestamp(cursor);
+            Timestamp at = MapperSupport.timestamp(cursor);
             if (at == null) {
                 return;
             }

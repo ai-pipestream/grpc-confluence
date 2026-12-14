@@ -310,7 +310,7 @@ class CqlChangeStepTest {
         });
 
         assertThatThrownBy(() -> crawler().crawlIncremental(SINCE.toString(), true))
-                .isInstanceOfSatisfying(ConfluenceClient.ConfluenceApiException.class,
+                .isInstanceOfSatisfying(ConfluenceApiException.class,
                         e -> assertThat(e.status()).isEqualTo(403));
     }
 
@@ -335,7 +335,7 @@ class CqlChangeStepTest {
                 + "\"lastModified\":\"2024-03-10T11:30:00.000Z\"}"));
 
         assertThatThrownBy(() -> crawler().crawlIncremental(SINCE.toString(), true))
-                .isInstanceOf(ConfluenceClient.MalformedResponseException.class)
+                .isInstanceOf(MalformedResponseException.class)
                 .hasMessageContaining("content.container.id");
     }
 

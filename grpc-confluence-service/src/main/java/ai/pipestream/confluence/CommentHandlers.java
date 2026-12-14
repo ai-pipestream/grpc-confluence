@@ -169,7 +169,7 @@ final class CommentHandlers extends ConfluenceHandlers {
                 try {
                     node = session.client().get("/api/v2/footer-comments/" + id, query.map());
                     kind = CommentKind.COMMENT_KIND_FOOTER;
-                } catch (ConfluenceClient.ConfluenceApiException e) {
+                } catch (ConfluenceApiException e) {
                     if (e.status() != 404) {
                         throw e;
                     }

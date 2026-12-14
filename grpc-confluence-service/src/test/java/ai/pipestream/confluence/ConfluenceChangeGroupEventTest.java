@@ -186,7 +186,7 @@ class ConfluenceChangeGroupEventTest {
 
             assertThatThrownBy(() -> service.resolve(SyncRequest.getDefaultInstance(), event, out))
                     .as("HTTP %s", status)
-                    .isInstanceOfSatisfying(ConfluenceClient.ConfluenceApiException.class,
+                    .isInstanceOfSatisfying(ConfluenceApiException.class,
                             e -> assertThat(e.status()).isEqualTo(status));
         }
         assertThat(sent).isEmpty();

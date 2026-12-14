@@ -241,7 +241,7 @@ final class ConfluenceTreeAction {
         Map<String, Node> below = new LinkedHashMap<>();
         try {
             descend(root, below);
-        } catch (ConfluenceClient.ConfluenceApiException e) {
+        } catch (ConfluenceApiException e) {
             if (e.status() != 404) {
                 throw e;
             }
@@ -254,12 +254,12 @@ final class ConfluenceTreeAction {
     /** Adds every item under one item, level by level as Confluence lists them. */
     private void descend(Node top, Map<String, Node> into) throws IOException, InterruptedException {
         String path = "/api/v2/" + segment(top.kind()) + "/" + top.id() + "/descendants";
-        ConfluenceClient.CursorGuard guard = new ConfluenceClient.CursorGuard(path);
+        CursorGuard guard = new CursorGuard(path);
         List<Node> deepest = new ArrayList<>();
         String url = path;
         Map<String, String> query = Map.of("limit", String.valueOf(pageSize), "depth", String.valueOf(DEPTH));
         while (url != null) {
-            ConfluenceClient.ResultPage page = client.getPage(url, query);
+            ResultPage page = client.getPage(url, query);
             for (JsonNode item : page.body().path("results")) {
                 String kind = kind(item.path("type").asString(""));
                 String id = item.path("id").asString("");
@@ -302,7 +302,7 @@ final class ConfluenceTreeAction {
                     + ", so the action cannot tell when its writes are made").asRuntimeException();
         }
         for (int poll = 0;; poll++) {
-            LongRunningTask task = ConfluenceMapper.toLongRunningTask(client.get("/rest/api/longtask/" + taskId));
+            LongRunningTask task = ContentMetadataMapper.toLongRunningTask(client.get("/rest/api/longtask/" + taskId));
             if (task.getFinished()) {
                 if (!task.getSuccessful()) {
                     throw Status.ABORTED.withDescription("task " + taskId + " of " + action
@@ -389,7 +389,7 @@ final class ConfluenceTreeAction {
             String status = item.path("status").asString("current");
             return status.equals("current") || status.equals("archived")
                     ? new Node(node.kind(), node.id(), item.path("parentId").asString(""), status) : null;
-        } catch (ConfluenceClient.ConfluenceApiException e) {
+        } catch (ConfluenceApiException e) {
             if (e.status() == 404) {
                 return null;
             }

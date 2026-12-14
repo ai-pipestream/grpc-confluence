@@ -75,7 +75,7 @@ class ExchangeTapeTest {
         String author = page.path("authorId").asString();
         seen.add(client.get("/api/v2/users/" + author, Map.of("b", "2", "a", author)).toString());
         assertThatThrownBy(() -> client.get("/api/v2/pages/404"))
-                .isInstanceOf(ConfluenceClient.ConfluenceApiException.class);
+                .isInstanceOf(ConfluenceApiException.class);
         seen.add(client.get("/api/v2/throttled").toString());
         tape.scenario("attachments");
         seen.add(client.uploadMultipart("POST", "/rest/api/content/100/child/attachment",
@@ -260,7 +260,7 @@ class ExchangeTapeTest {
             JsonNode call = RecordedExchange.JSON.readTree(exchange.getRequestBody().readAllBytes());
             ObjectNode answer = RecordedExchange.JSON.createObjectNode();
             boolean known = secret.equals(exchange.getRequestHeaders()
-                    .getFirst(ConfluenceClient.ForgeApp.SECRET_HEADER));
+                    .getFirst(ForgeApp.SECRET_HEADER));
             if (known) {
                 appProperties(stored, call, answer);
             }
@@ -340,7 +340,7 @@ class ExchangeTapeTest {
                 .email("replay@example.invalid").apiToken("replay").pageSize(25).build();
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
                 config.apiToken(), Duration.ZERO, tape);
-        client.forgeApp(new ConfluenceClient.ForgeApp(triggerUrl, secret));
+        client.forgeApp(new ForgeApp(triggerUrl, secret));
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())

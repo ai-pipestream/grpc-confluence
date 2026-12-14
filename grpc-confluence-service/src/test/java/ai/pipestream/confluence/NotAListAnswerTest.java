@@ -164,8 +164,8 @@ class NotAListAnswerTest {
         fake.stub("/wiki/api/v2/spaces", redirect("https://renamed.example/wiki/api/v2/spaces"));
         ConfluenceClient client = client(config());
 
-        ConfluenceClient.ConfluenceApiException failure = catchThrowableOfType(
-                ConfluenceClient.ConfluenceApiException.class, () -> client.get("/api/v2/spaces"));
+        ConfluenceApiException failure = catchThrowableOfType(
+                ConfluenceApiException.class, () -> client.get("/api/v2/spaces"));
 
         assertThat(failure).isNotNull();
         assertThat(failure.status()).isEqualTo(302);
@@ -179,8 +179,8 @@ class NotAListAnswerTest {
         fake.stub("/wiki/api/v2/spaces", new FakeConfluenceServer.Stub(301, "", Map.of()));
         ConfluenceClient client = client(config());
 
-        ConfluenceClient.ConfluenceApiException failure = catchThrowableOfType(
-                ConfluenceClient.ConfluenceApiException.class, () -> client.get("/api/v2/spaces"));
+        ConfluenceApiException failure = catchThrowableOfType(
+                ConfluenceApiException.class, () -> client.get("/api/v2/spaces"));
 
         assertThat(failure).isNotNull();
         assertThat(failure.status()).isEqualTo(301);
@@ -192,8 +192,8 @@ class NotAListAnswerTest {
         fake.stub("POST", "/wiki/api/v2/pages", 307, "");
         ConfluenceClient client = client(config());
 
-        ConfluenceClient.ConfluenceApiException failure = catchThrowableOfType(
-                ConfluenceClient.ConfluenceApiException.class,
+        ConfluenceApiException failure = catchThrowableOfType(
+                ConfluenceApiException.class,
                 () -> client.post("/api/v2/pages", ConfluenceClient.responseJson().createObjectNode()));
 
         assertThat(failure).as("a POST answered 307 with no body").isNotNull();
@@ -205,8 +205,8 @@ class NotAListAnswerTest {
         fake.stub("/wiki/api/v2/pages?cursor=opaque-cursor-value", "{\"message\":\"please retry\"}");
         ConfluenceClient client = client(config());
 
-        ConfluenceClient.MalformedResponseException failure = catchThrowableOfType(
-                ConfluenceClient.MalformedResponseException.class,
+        MalformedResponseException failure = catchThrowableOfType(
+                MalformedResponseException.class,
                 () -> client.getPage("/api/v2/pages", Map.of("cursor", "opaque-cursor-value")));
 
         assertThat(failure).isNotNull();
@@ -220,8 +220,8 @@ class NotAListAnswerTest {
         fake.stub("/wiki/api/v2/pages", new FakeConfluenceServer.Stub(200, "", Map.of()));
         ConfluenceClient client = client(config());
 
-        ConfluenceClient.MalformedResponseException failure = catchThrowableOfType(
-                ConfluenceClient.MalformedResponseException.class,
+        MalformedResponseException failure = catchThrowableOfType(
+                MalformedResponseException.class,
                 () -> client.getList("/api/v2/pages", Map.of()));
 
         assertThat(failure).isNotNull();
@@ -233,9 +233,9 @@ class NotAListAnswerTest {
         fake.stub("/wiki/api/v2/pages", "{\"results\":{\"201\":\"page\"}}");
         ConfluenceClient client = client(config());
 
-        assertThat(catchThrowableOfType(ConfluenceClient.MalformedResponseException.class,
+        assertThat(catchThrowableOfType(MalformedResponseException.class,
                 () -> client.getPage("/api/v2/pages", Map.of()))).isNotNull();
-        assertThat(catchThrowableOfType(ConfluenceClient.MalformedResponseException.class,
+        assertThat(catchThrowableOfType(MalformedResponseException.class,
                 () -> client.getList("/api/v2/pages", Map.of()))).isNotNull();
     }
 
@@ -252,11 +252,11 @@ class NotAListAnswerTest {
     void aRedirectReportedByTheForgeAppIsAFailure() {
         fake.stub("POST", "/trigger", 200, "{\"status\":302,\"body\":null}");
         ConfluenceClient client = client(config());
-        client.forgeApp(new ConfluenceClient.ForgeApp(fake.baseUrl().replace("/wiki", "") + "/trigger",
+        client.forgeApp(new ForgeApp(fake.baseUrl().replace("/wiki", "") + "/trigger",
                 "trigger-secret"));
 
-        ConfluenceClient.ConfluenceApiException failure = catchThrowableOfType(
-                ConfluenceClient.ConfluenceApiException.class,
+        ConfluenceApiException failure = catchThrowableOfType(
+                ConfluenceApiException.class,
                 () -> client.getPage("/api/v2/app/properties", Map.of()));
 
         assertThat(failure).as("an app property list the Forge app saw redirected").isNotNull();
@@ -267,11 +267,11 @@ class NotAListAnswerTest {
     void aForgeAppListAnswerWithoutResultsIsNotAnEmptyList() {
         fake.stub("POST", "/trigger", 200, "{\"status\":200,\"body\":{\"message\":\"no\"}}");
         ConfluenceClient client = client(config());
-        client.forgeApp(new ConfluenceClient.ForgeApp(fake.baseUrl().replace("/wiki", "") + "/trigger",
+        client.forgeApp(new ForgeApp(fake.baseUrl().replace("/wiki", "") + "/trigger",
                 "trigger-secret"));
 
-        ConfluenceClient.MalformedResponseException failure = catchThrowableOfType(
-                ConfluenceClient.MalformedResponseException.class,
+        MalformedResponseException failure = catchThrowableOfType(
+                MalformedResponseException.class,
                 () -> client.getPage("/api/v2/app/properties", Map.of()));
 
         assertThat(failure).isNotNull();

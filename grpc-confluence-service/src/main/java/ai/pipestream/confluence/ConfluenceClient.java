@@ -9,7 +9,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.cfg.JsonNodeFeature;
 import tools.jackson.databind.json.JsonMapper;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -24,12 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.Semaphore;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.LongAdder;
 
 /**
  * A thin authorized client for the Confluence Cloud REST API: JSON in, JSON
@@ -49,88 +42,6 @@ import java.util.concurrent.atomic.LongAdder;
  * threads and the waits park instead of pinning.</p>
  */
 public final class ConfluenceClient implements AutoCloseable {
-
-    /** A Confluence API error, carrying the service's status and raw body. */
-    public static final class ConfluenceApiException extends IOException {
-        /** Serialization identifier. */
-        @java.io.Serial
-        private static final long serialVersionUID = 1L;
-
-        /** HTTP status of the failing response. */
-        private final int status;
-        /** Raw error response body. */
-        private final String body;
-        /** Seconds of the response's {@code Retry-After}, or -1. */
-        private final long retryAfterSeconds;
-
-        ConfluenceApiException(int status, String body) {
-            this(status, body, -1L);
-        }
-
-        ConfluenceApiException(int status, String body, long retryAfterSeconds) {
-            this("Confluence " + status + ": " + abbreviate(body), status, body, retryAfterSeconds);
-        }
-
-        private ConfluenceApiException(String message, int status, String body,
-                long retryAfterSeconds) {
-            super(message);
-            this.status = status;
-            this.body = body == null ? "" : body;
-            this.retryAfterSeconds = retryAfterSeconds;
-        }
-
-        /**
-         * This failure with the read it broke named in the message, for a
-         * caller that fails a whole crawl on it.
-         *
-         * @param what what was being read, for example {@code direct children}
-         * @param path the request path
-         * @return a copy with the same status, body and retry delay
-         */
-        ConfluenceApiException reading(String what, String path) {
-            ConfluenceApiException named = new ConfluenceApiException(
-                    "Confluence " + status + " reading " + what + " at " + path + ": "
-                            + abbreviate(body),
-                    status, body, retryAfterSeconds);
-            named.initCause(this);
-            return named;
-        }
-
-        /**
-         * The seconds the failing response asked the caller to wait.
-         *
-         * @return the {@code Retry-After} seconds, or -1 when the response named none
-         */
-        public long retryAfterSeconds() {
-            return retryAfterSeconds;
-        }
-
-        /**
-         * The HTTP status of the failing response.
-         *
-         * @return the status code
-         */
-        public int status() {
-            return status;
-        }
-
-        /**
-         * The raw error response body.
-         *
-         * @return the body, empty when the service sent none
-         */
-        public String body() {
-            return body;
-        }
-
-        private static String abbreviate(String body) {
-            if (body == null) {
-                return "";
-            }
-            String oneLine = body.replace('\n', ' ').trim();
-            return oneLine.length() <= 200 ? oneLine : oneLine.substring(0, 200) + "...";
-        }
-    }
 
     /**
      * Deepest JSON nesting read from or written to Confluence and the Forge
@@ -170,12 +81,6 @@ public final class ConfluenceClient implements AutoCloseable {
     private static final String STORAGE_CONFLICT = "Batch update returned unexpected row count";
     /** Redirect hops allowed on an attachment download (302 to the media CDN). */
     private static final int MAX_DOWNLOAD_REDIRECTS = 5;
-    /** Seconds every caller waits after a 429 that names no {@code Retry-After}. */
-    private static final long DEFAULT_THROTTLE_WAIT_SECONDS = 2L;
-    /** The longest {@code Retry-After} that is honored, in seconds. */
-    private static final long MAX_THROTTLE_WAIT_SECONDS = 60L;
-    /** Upper bound of the random time added to a wait, in milliseconds. */
-    private static final long JITTER_MILLIS = 500L;
     /** Time allowed for one streamed upload. */
     private static final Duration UPLOAD_TIMEOUT = Duration.ofHours(1);
 
@@ -195,59 +100,12 @@ public final class ConfluenceClient implements AutoCloseable {
     private final String authHeader;
     private final HttpClient http;
     private final boolean ownsHttp;
-    /** One permit per request that may be in flight. */
-    private final Semaphore inFlight;
-    /** The request rate limiter; {@code null} when the rate is not limited. */
-    private final TokenBucket bucket;
-    /** The {@link System#nanoTime()} before which no request is sent, set by a 429. */
-    private final AtomicLong pausedUntilNanos = new AtomicLong(System.nanoTime());
-    /** Requests being sent now. */
-    private final AtomicInteger sending = new AtomicInteger();
-    /** The open {@link Usage} measurements. */
-    private final CopyOnWriteArrayList<Usage> measurements = new CopyOnWriteArrayList<>();
+    /** In-flight slots, the rate limit and the 429 pause. */
+    private final RequestBudget budget;
 
     private volatile ForgeApp forgeApp = ForgeApp.fromEnvironment(System.getenv());
     /** Whether an app property call with no Forge app is refused, not sent to Confluence. */
     private volatile boolean forgeAppOnly;
-
-    /**
-     * A Forge app's web trigger that makes Confluence calls as the app.
-     * Confluence serves app properties to a Forge app only.
-     *
-     * @param triggerUrl the web trigger's URL
-     * @param secret value of the {@link #SECRET_HEADER} header the trigger expects
-     */
-    public record ForgeApp(String triggerUrl, String secret) {
-
-        /** Environment variable holding the web trigger's URL. */
-        public static final String ENV_URL = "CONFLUENCE_FORGE_APP_URL";
-        /** Environment variable holding the trigger's secret. */
-        public static final String ENV_SECRET = "CONFLUENCE_FORGE_APP_SECRET";
-        /** Header the secret is sent in. */
-        public static final String SECRET_HEADER = "x-pipestream-queue-secret";
-
-        /** Requires both values. */
-        public ForgeApp {
-            if (triggerUrl == null || triggerUrl.isBlank() || secret == null || secret.isBlank()) {
-                throw new IllegalArgumentException(ENV_URL + " and " + ENV_SECRET
-                        + " must both be set");
-            }
-        }
-
-        /**
-         * Reads the trigger from the environment.
-         *
-         * @param env the environment
-         * @return the trigger, or {@code null} when neither variable is set
-         */
-        static ForgeApp fromEnvironment(Map<String, String> env) {
-            String url = env.get(ENV_URL);
-            String secret = env.get(ENV_SECRET);
-            boolean noUrl = url == null || url.isBlank();
-            boolean noSecret = secret == null || secret.isBlank();
-            return noUrl && noSecret ? null : new ForgeApp(url, secret);
-        }
-    }
 
     /**
      * Sets the Forge app that app property calls go through.
@@ -267,15 +125,6 @@ public final class ConfluenceClient implements AutoCloseable {
     public void forgeAppOnly(ForgeApp forgeApp) {
         this.forgeApp = forgeApp;
         this.forgeAppOnly = true;
-    }
-
-    /** An app property call of a client that sends them through a Forge app only and has none. */
-    public static final class ForgeAppRequiredException extends IllegalStateException {
-        private static final long serialVersionUID = 1L;
-
-        ForgeAppRequiredException() {
-            super("Confluence serves app properties to an app only, and no Forge app is set");
-        }
     }
 
     /** Whether a URL is an app property route, which only a Forge app may call. */
@@ -421,10 +270,7 @@ public final class ConfluenceClient implements AutoCloseable {
                 + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
         this.http = Objects.requireNonNull(http, "http");
         this.ownsHttp = ownsHttp;
-        Objects.requireNonNull(limits, "limits");
-        this.inFlight = new Semaphore(limits.maxInFlight(), true);
-        this.bucket = limits.requestsPerSecond() > 0
-                ? new TokenBucket(limits.requestsPerSecond(), System.nanoTime()) : null;
+        this.budget = new RequestBudget(Objects.requireNonNull(limits, "limits"));
     }
 
     /**
@@ -439,71 +285,12 @@ public final class ConfluenceClient implements AutoCloseable {
     }
 
     /**
-     * What a client did while a measurement was open: every request of every
-     * caller of the client counts, not only the opener's.
-     */
-    public final class Usage implements AutoCloseable {
-        private final LongAdder requests = new LongAdder();
-        private final LongAdder throttled = new LongAdder();
-        private final LongAdder waitedNanos = new LongAdder();
-        private final AtomicInteger peakInFlight = new AtomicInteger();
-
-        private Usage() {
-        }
-
-        /**
-         * The requests sent.
-         *
-         * @return the number of requests, retries included
-         */
-        public long requests() {
-            return requests.sum();
-        }
-
-        /**
-         * The requests Confluence answered with 429.
-         *
-         * @return the number of 429 answers
-         */
-        public long throttled() {
-            return throttled.sum();
-        }
-
-        /**
-         * The time callers spent waiting for an in-flight slot, a rate token,
-         * the end of a 429 pause or a retry backoff, summed over all callers.
-         *
-         * @return the total wait
-         */
-        public Duration waited() {
-            return Duration.ofNanos(waitedNanos.sum());
-        }
-
-        /**
-         * The most requests that were in flight at once.
-         *
-         * @return the peak number of requests in flight
-         */
-        public int peakInFlight() {
-            return peakInFlight.get();
-        }
-
-        /** Stops counting; the values read stay as they are. */
-        @Override
-        public void close() {
-            measurements.remove(this);
-        }
-    }
-
-    /**
      * Starts measuring what this client does.
      *
      * @return the measurement; close it to stop counting
      */
-    public Usage measure() {
-        Usage usage = new Usage();
-        measurements.add(usage);
-        return usage;
+    public RequestUsage measure() {
+        return budget.measure();
     }
 
     /**
@@ -512,7 +299,7 @@ public final class ConfluenceClient implements AutoCloseable {
      * @return the free slots; {@code maxInFlight} when the client is idle
      */
     int idleSlots() {
-        return inFlight.availablePermits();
+        return budget.idleSlots();
     }
 
     /**
@@ -521,54 +308,7 @@ public final class ConfluenceClient implements AutoCloseable {
      * @return an estimate of the number of waiting callers
      */
     int waitingForSlot() {
-        return inFlight.getQueueLength();
-    }
-
-    /** A token bucket holding at most one second's worth of tokens. */
-    private static final class TokenBucket {
-        private final double tokensPerNano;
-        private final double capacity;
-        private double tokens;
-        private long refilledNanos;
-
-        TokenBucket(double tokensPerSecond, long now) {
-            this.tokensPerNano = tokensPerSecond / 1e9;
-            this.capacity = Math.max(1.0, tokensPerSecond);
-            this.tokens = capacity;
-            this.refilledNanos = now;
-        }
-
-        /** Takes one token: 0 when taken, else the nanoseconds until one is there. */
-        synchronized long take(long now) {
-            long elapsed = now - refilledNanos;
-            if (elapsed > 0) {
-                tokens = Math.min(capacity, tokens + elapsed * tokensPerNano);
-                refilledNanos = now;
-            }
-            if (elapsed >= 0 && tokens >= 1.0) {
-                tokens -= 1.0;
-                return 0L;
-            }
-            return Math.max(0L, -elapsed)
-                    + Math.max(1L, (long) Math.ceil((1.0 - tokens) / tokensPerNano));
-        }
-
-        /** Empties the bucket; it refills from {@code untilNanos} on. */
-        synchronized void emptyUntil(long untilNanos) {
-            tokens = 0.0;
-            if (untilNanos - refilledNanos > 0) {
-                refilledNanos = untilNanos;
-            }
-        }
-    }
-
-    /**
-     * One page of a list response: the body plus the resolved next-page URL, if any.
-     *
-     * @param body the JSON list body
-     * @param nextUrl the absolute next-page URL, or {@code null} when this page is last
-     */
-    public record ResultPage(JsonNode body, String nextUrl) {
+        return budget.waitingForSlot();
     }
 
     /**
@@ -710,15 +450,6 @@ public final class ConfluenceClient implements AutoCloseable {
     }
 
     /**
-     * A JSON response with its HTTP status.
-     *
-     * @param status the HTTP status
-     * @param body the parsed JSON body; an empty object when the response had none
-     */
-    public record JsonResponse(int status, JsonNode body) {
-    }
-
-    /**
      * POST a JSON body to a route, with query parameters.
      *
      * @param path a route path
@@ -856,7 +587,7 @@ public final class ConfluenceClient implements AutoCloseable {
                 .method(method, HttpRequest.BodyPublishers.ofInputStream(() -> body))
                 .build();
         try {
-            return json(sendOnce(req, HttpResponse.BodyHandlers.ofString()));
+            return json(budget.send(http, req, HttpResponse.BodyHandlers.ofString()));
         } finally {
             body.close();
         }
@@ -889,17 +620,6 @@ public final class ConfluenceClient implements AutoCloseable {
     public StreamedBinary openAttachmentStream(String downloadUrl)
             throws IOException, InterruptedException {
         return streamed(openFollowingRedirects(resolveRelative(downloadUrl), downloadUrl));
-    }
-
-    /**
-     * A streamed binary response: the body plus what the final response
-     * declared about it.
-     *
-     * @param body the response body stream; the caller must close it
-     * @param contentType the final response's {@code Content-Type}, empty when absent
-     * @param contentLength the final response's {@code Content-Length}, -1 when absent
-     */
-    public record StreamedBinary(InputStream body, String contentType, long contentLength) {
     }
 
     /**
@@ -1025,140 +745,6 @@ public final class ConfluenceClient implements AutoCloseable {
     }
 
     /**
-     * A route answered 2xx with a body that lacks what the route must
-     * answer: a list without a {@code results} array (an empty body, an
-     * error object sent with a success status, or another service's answer,
-     * none of which is an empty list), or a write without the id it created.
-     */
-    public static final class MalformedResponseException extends IOException {
-        /** Serialization identifier. */
-        @java.io.Serial
-        private static final long serialVersionUID = 1L;
-
-        MalformedResponseException(String route, JsonNode body) {
-            this("Confluence answered " + pathOf(route) + " with " + describe(body)
-                    + ", which has no results array; not reading it as an empty list");
-        }
-
-        private MalformedResponseException(String message) {
-            super(message);
-        }
-
-        /**
-         * A 2xx answer of {@code route} that does not name {@code field}.
-         *
-         * @param route the route or URL that answered
-         * @param field the JSON member the answer must carry
-         * @param body the answer
-         * @return the failure
-         */
-        static MalformedResponseException missing(String route, String field, JsonNode body) {
-            return new MalformedResponseException("Confluence answered " + pathOf(route) + " with "
-                    + describe(body) + ", which has no " + field);
-        }
-
-        /**
-         * A 2xx answer of {@code route} whose integer {@code field} does not fit
-         * the {@code type} the typed field carries.
-         *
-         * @param route the route or URL that answered
-         * @param field the JSON member
-         * @param type the Java type it must fit, such as {@code int}
-         * @param body the answer
-         * @return the failure
-         */
-        static MalformedResponseException outOfRange(String route, String field, String type, JsonNode body) {
-            return new MalformedResponseException("Confluence answered " + pathOf(route) + " with "
-                    + describe(body) + ", whose " + field + " " + writeJson(body.path(field))
-                    + " does not fit in an " + type);
-        }
-
-        /** The path of a route or URL, without its query (a cursor is long and opaque). */
-        private static String pathOf(String route) {
-            int query = route.indexOf('?');
-            String bare = query < 0 ? route : route.substring(0, query);
-            int scheme = bare.indexOf("://");
-            if (scheme < 0) {
-                return bare;
-            }
-            int path = bare.indexOf('/', scheme + 3);
-            return path < 0 ? bare : bare.substring(path);
-        }
-
-        private static String describe(JsonNode body) {
-            if (body == null || body.isMissingNode() || (body.isObject() && body.isEmpty())) {
-                return "an empty body";
-            }
-            String text = writeJson(body);
-            return "the body " + (text.length() <= 200 ? text : text.substring(0, 200) + "...");
-        }
-    }
-
-    /**
-     * A list route handed back a next-page URL it had already returned in
-     * the same walk: following it would loop forever.
-     */
-    public static final class RepeatedCursorException extends IOException {
-        /** Serialization identifier. */
-        @java.io.Serial
-        private static final long serialVersionUID = 1L;
-
-        RepeatedCursorException(String message) {
-            super(message);
-        }
-    }
-
-    /**
-     * One pagination walk's memory of the next-page URLs it followed, so a
-     * service that repeats a cursor fails the walk instead of spinning.
-     * Not thread-safe: one guard per walk.
-     */
-    public static final class CursorGuard {
-        private final String route;
-        private final java.util.Set<String> seen = new java.util.HashSet<>();
-
-        /**
-         * Creates a guard for one walk.
-         *
-         * @param route the route being walked, for the error message
-         */
-        public CursorGuard(String route) {
-            this.route = route;
-        }
-
-        /**
-         * Admits the next-page URL of the page just read.
-         *
-         * @param next the next-page URL, or {@code null} at the last page
-         * @return {@code next}, unchanged
-         * @throws RepeatedCursorException when {@code next} was already followed
-         */
-        public String check(String next) throws RepeatedCursorException {
-            if (next != null && !seen.add(next)) {
-                throw new RepeatedCursorException(route + " repeated the next-page URL " + next
-                        + "; refusing to loop");
-            }
-            return next;
-        }
-    }
-
-    /**
-     * A route path that a request id spliced into is not a single literal
-     * route: it carries a query, fragment, backslash, whitespace, a dot
-     * segment, or an escape of a dot, slash or backslash. Ids reach paths verbatim, so such a value could point
-     * the tenant credential at a different route than the rpc names.
-     */
-    public static final class UnsafePathException extends IllegalArgumentException {
-        /** Serialization identifier. */
-        @java.io.Serial
-        private static final long serialVersionUID = 1L;
-
-        UnsafePathException(String message) {
-            super(message);
-        }
-    }
-
-    /**
      * Refuses a relative route path that is not one literal route (see
      * {@link UnsafePathException}). Percent-escapes are allowed (a route may
      * encode a free-form key) except those of {@code .}, {@code /} and
@@ -1258,7 +844,7 @@ public final class ConfluenceClient implements AutoCloseable {
         int failed = 0;
         int conflicts = 0;
         while (true) {
-            HttpResponse<T> response = sendOnce(req, handler);
+            HttpResponse<T> response = budget.send(http, req, handler);
             int status = response.statusCode();
             Duration backoff;
             if (status == 429 && throttled < MAX_THROTTLE_RETRIES) {
@@ -1267,11 +853,11 @@ public final class ConfluenceClient implements AutoCloseable {
                 backoff = Duration.ZERO;
             } else if (serverFault(status) && repeatable(req.method()) && failed < MAX_SERVER_FAULT_RETRIES) {
                 failed++;
-                backoff = SERVER_FAULT_BACKOFF.multipliedBy(failed).plusMillis(jitterMillis());
+                backoff = SERVER_FAULT_BACKOFF.multipliedBy(failed).plusMillis(RequestBudget.jitterMillis());
             } else if (storageConflict(response) && repeatable(req.method())
                     && conflicts < MAX_STORAGE_CONFLICT_RETRIES) {
                 conflicts++;
-                backoff = STORAGE_CONFLICT_BACKOFF.multipliedBy(conflicts).plusMillis(jitterMillis());
+                backoff = STORAGE_CONFLICT_BACKOFF.multipliedBy(conflicts).plusMillis(RequestBudget.jitterMillis());
             } else {
                 return response;
             }
@@ -1280,85 +866,9 @@ public final class ConfluenceClient implements AutoCloseable {
             }
             if (!backoff.isZero()) {
                 Thread.sleep(backoff);
-                waited(backoff.toNanos());
+                budget.waited(backoff.toNanos());
             }
         }
-    }
-
-    /**
-     * Sends one request within the budget: takes an in-flight slot, waits
-     * out a 429 pause and for a rate token, sends, and frees the slot when
-     * {@code handler} has the response. A 429 answer pauses every caller.
-     */
-    private <T> HttpResponse<T> sendOnce(HttpRequest req, HttpResponse.BodyHandler<T> handler)
-            throws IOException, InterruptedException {
-        long began = System.nanoTime();
-        inFlight.acquire();
-        try {
-            try {
-                awaitTurn();
-            } finally {
-                waited(System.nanoTime() - began);
-            }
-            int now = sending.incrementAndGet();
-            try {
-                for (Usage usage : measurements) {
-                    usage.requests.increment();
-                    usage.peakInFlight.accumulateAndGet(now, Math::max);
-                }
-                HttpResponse<T> response = http.send(req, handler);
-                if (response.statusCode() == 429) {
-                    pause(response);
-                }
-                return response;
-            } finally {
-                sending.decrementAndGet();
-            }
-        } finally {
-            inFlight.release();
-        }
-    }
-
-    /** Waits until no 429 pause is in force and a rate token was taken. */
-    private void awaitTurn() throws InterruptedException {
-        while (true) {
-            long now = System.nanoTime();
-            long wait = pausedUntilNanos.get() - now;
-            if (wait <= 0 && bucket != null) {
-                wait = bucket.take(now);
-            }
-            if (wait <= 0) {
-                return;
-            }
-            Thread.sleep(Duration.ofNanos(wait));
-        }
-    }
-
-    /** Stops every caller until the {@code Retry-After} of a 429 answer, plus jitter, has passed. */
-    private void pause(HttpResponse<?> throttledResponse) {
-        long named = retryAfter(throttledResponse);
-        long seconds = Math.min(named < 0 ? DEFAULT_THROTTLE_WAIT_SECONDS : named,
-                MAX_THROTTLE_WAIT_SECONDS);
-        long until = System.nanoTime()
-                + Duration.ofSeconds(seconds).plusMillis(jitterMillis()).toNanos();
-        pausedUntilNanos.accumulateAndGet(until,
-                (current, candidate) -> candidate - current > 0 ? candidate : current);
-        if (bucket != null) {
-            bucket.emptyUntil(until);
-        }
-        for (Usage usage : measurements) {
-            usage.throttled.increment();
-        }
-    }
-
-    private void waited(long nanos) {
-        for (Usage usage : measurements) {
-            usage.waitedNanos.add(nanos);
-        }
-    }
-
-    private static long jitterMillis() {
-        return ThreadLocalRandom.current().nextLong(JITTER_MILLIS);
     }
 
     private static boolean serverFault(int status) {
@@ -1380,16 +890,6 @@ public final class ConfluenceClient implements AutoCloseable {
         return method.equals("GET") || method.equals("PUT") || method.equals("DELETE");
     }
 
-    /** The {@code Retry-After} seconds of a response, or -1 when absent or not a number. */
-    private static long retryAfter(HttpResponse<?> response) {
-        String value = response.headers().firstValue("Retry-After").orElse("").trim();
-        try {
-            return value.isEmpty() ? -1L : Math.max(-1L, Long.parseLong(value));
-        } catch (NumberFormatException e) {
-            return -1L;
-        }
-    }
-
     private static JsonNode json(HttpResponse<String> response) throws IOException {
         String body = response.body();
         int status = response.statusCode();
@@ -1404,7 +904,7 @@ public final class ConfluenceClient implements AutoCloseable {
                     + "; redirects are not followed, check the connection's base URL");
         }
         if (status < 200 || status >= 400) {
-            throw new ConfluenceApiException(status, body, retryAfter(response));
+            throw new ConfluenceApiException(status, body, RequestBudget.retryAfter(response));
         }
         if (body == null || body.isBlank()) {
             return JSON.createObjectNode();

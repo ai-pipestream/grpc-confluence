@@ -114,7 +114,7 @@ class ConfluenceWriteReplayTest {
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
                 config.apiToken(), Duration.ZERO, tape);
         client.forgeApp(appProperties
-                ? new ConfluenceClient.ForgeApp(run.path("forgeAppUrl").asString(), "replay") : null);
+                ? new ForgeApp(run.path("forgeAppUrl").asString(), "replay") : null);
         String name = InProcessServerBuilder.generateName();
         server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())

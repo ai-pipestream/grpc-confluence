@@ -427,16 +427,16 @@ class ConfluenceChangeDrainTest {
     void onlyAnswersARetryCannotChangeArePermanent() {
         for (int status : List.of(400, 403, 404, 409, 410, 422)) {
             assertThat(ConfluenceChangeGrpcService.permanent(
-                    new ConfluenceClient.ConfluenceApiException(status, "{}"))).as("HTTP %s", status)
+                    new ConfluenceApiException(status, "{}"))).as("HTTP %s", status)
                     .isEqualTo(UnresolvedReason.UNRESOLVED_REASON_READ_REJECTED);
         }
         for (int status : List.of(401, 408, 429, 500, 502, 503)) {
             assertThat(ConfluenceChangeGrpcService.permanent(
-                    new ConfluenceClient.ConfluenceApiException(status, "{}"))).as("HTTP %s", status)
+                    new ConfluenceApiException(status, "{}"))).as("HTTP %s", status)
                     .isNull();
         }
         assertThat(ConfluenceChangeGrpcService.permanent(
-                ConfluenceClient.MalformedResponseException.missing("/rest/api/group", "id",
+                MalformedResponseException.missing("/rest/api/group", "id",
                         JSON.createObjectNode())))
                 .isEqualTo(UnresolvedReason.UNRESOLVED_REASON_READ_UNMAPPABLE);
         assertThat(ConfluenceChangeGrpcService.permanent(new IOException("connection reset")))
@@ -449,16 +449,16 @@ class ConfluenceChangeDrainTest {
                 new NullPointerException("node"),
                 new IllegalArgumentException("no owner route for CONTENT_TYPE_UNSPECIFIED"),
                 new IllegalStateException("unexpected enum value"),
-                new ConfluenceClient.UnsafePathException("an id in the route is a dot segment"),
+                new UnsafePathException("an id in the route is a dot segment"),
                 Status.FAILED_PRECONDITION.withDescription("confluence validation failed")
                         .asRuntimeException(),
-                new IllegalStateException(ConfluenceClient.MalformedResponseException.missing(
+                new IllegalStateException(MalformedResponseException.missing(
                         "/rest/api/group", "id", JSON.createObjectNode())))) {
             assertThat(ConfluenceChangeGrpcService.permanent(failure)).as("%s", failure)
                     .isEqualTo(UnresolvedReason.UNRESOLVED_REASON_READ_UNMAPPABLE);
         }
         assertThat(ConfluenceChangeGrpcService.permanent(new UncheckedIOException(
-                new ConfluenceClient.ConfluenceApiException(403, "{}"))))
+                new ConfluenceApiException(403, "{}"))))
                 .isEqualTo(UnresolvedReason.UNRESOLVED_REASON_READ_REJECTED);
     }
 
@@ -467,7 +467,7 @@ class ConfluenceChangeDrainTest {
         List<Exception> failures = new ArrayList<>(List.of(
                 new HttpTimeoutException("request timed out"),
                 new UncheckedIOException(new IOException("connection reset")),
-                new UncheckedIOException(new ConfluenceClient.ConfluenceApiException(500, "{}")),
+                new UncheckedIOException(new ConfluenceApiException(500, "{}")),
                 new CompletionException(new HttpTimeoutException("request timed out")),
                 new InterruptedException("interrupted"),
                 new IllegalStateException(new InterruptedException("interrupted")),
