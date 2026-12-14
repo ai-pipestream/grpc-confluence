@@ -1,8 +1,11 @@
 package ai.pipestream.confluence.output;
 
+import ai.pipestream.confluence.v1.AdfDateAttrs;
 import ai.pipestream.confluence.v1.AdfDocument;
+import ai.pipestream.confluence.v1.AdfMentionAttrs;
 import ai.pipestream.confluence.v1.AdfNode;
 import ai.pipestream.confluence.v1.AdfNodeType;
+import ai.pipestream.confluence.v1.AdfStatusAttrs;
 import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.Body;
 import ai.pipestream.confluence.v1.BodyType;
@@ -167,15 +170,25 @@ class ConfluenceCatalogTest {
         AdfNode heading = AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_HEADING)
                 .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_TEXT).setText("Title"))
                 .build();
+        AdfNode labels = AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_PARAGRAPH)
+                .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_MENTION)
+                        .setMention(AdfMentionAttrs.newBuilder().setId("acc-1").setText("@Ada")))
+                .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_TEXT).setText(" "))
+                .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_STATUS)
+                        .setStatus(AdfStatusAttrs.newBuilder().setText("DONE").setColor("green")))
+                .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_TEXT).setText(" "))
+                .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_DATE)
+                        .setDate(AdfDateAttrs.newBuilder().setTimestamp("1700000000000")))
+                .build();
         CatalogEntry entry = ConfluenceCatalog.from(ConfluenceEntity.newBuilder()
                 .setEntityId("200")
                 .setIngestedAt(ts())
                 .setPage(Page.newBuilder().setId("200").setTitle("Doc")
                         .setWebUrl("https://example/wiki/pages/200")
                         .setBody(Body.newBuilder().setAtlasDocFormat(AdfDocument.newBuilder()
-                                .setVersion(1).addContent(heading).addContent(paragraph))))
+                                .setVersion(1).addContent(heading).addContent(paragraph).addContent(labels))))
                 .build());
-        assertThat(new String(entry.resourceBody())).contains("Title\nfirst\nline")
+        assertThat(new String(entry.resourceBody())).contains("Title\nfirst\nline\n@Ada DONE 2023-11-14")
                 .doesNotContain("```");
     }
 

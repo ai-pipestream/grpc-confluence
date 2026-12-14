@@ -1,6 +1,7 @@
 package ai.pipestream.confluence.output;
 
 import ai.pipestream.confluence.v1.AdfNode;
+import ai.pipestream.confluence.v1.AdfNodeType;
 import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.BlogPost;
 import ai.pipestream.confluence.v1.Body;
@@ -21,6 +22,7 @@ import com.google.protobuf.Timestamp;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -281,17 +283,47 @@ public final class ConfluenceCatalog {
         return "";
     }
 
-    /** Appends the text of an ADF node: its text runs, a line break after each block. */
+    /**
+     * Appends the text of an ADF node: its text runs, the label an inline node
+     * shows (mention, emoji, status, date, placeholder, Smart Link, media alt
+     * text, expand title), and a line break after each block.
+     */
     private static void adfText(AdfNode node, StringBuilder out) {
         switch (node.getType()) {
             case ADF_NODE_TYPE_TEXT -> out.append(node.getText());
             case ADF_NODE_TYPE_HARD_BREAK -> out.append('\n');
+            case ADF_NODE_TYPE_MENTION -> out.append(node.getMention().getText());
+            case ADF_NODE_TYPE_EMOJI -> out.append(node.getEmoji().hasText() ? node.getEmoji().getText()
+                    : node.getEmoji().getShortName());
+            case ADF_NODE_TYPE_STATUS -> out.append(node.getStatus().getText());
+            case ADF_NODE_TYPE_PLACEHOLDER -> out.append(node.getPlaceholder().getText());
+            case ADF_NODE_TYPE_DATE -> out.append(adfDate(node.getDate().getTimestamp()));
+            case ADF_NODE_TYPE_INLINE_CARD -> out.append(node.getInlineCard().getUrl());
+            case ADF_NODE_TYPE_BLOCK_CARD -> out.append(node.getBlockCard().getUrl()).append('\n');
+            case ADF_NODE_TYPE_EMBED_CARD -> out.append(node.getEmbedCard().getUrl()).append('\n');
+            case ADF_NODE_TYPE_MEDIA -> out.append(node.getMedia().getAlt());
+            case ADF_NODE_TYPE_MEDIA_INLINE -> out.append(node.getMediaInline().getAlt());
             default -> {
+                if (node.getType() == AdfNodeType.ADF_NODE_TYPE_EXPAND && node.getExpand().hasTitle()) {
+                    out.append(node.getExpand().getTitle()).append('\n');
+                } else if (node.getType() == AdfNodeType.ADF_NODE_TYPE_NESTED_EXPAND
+                        && node.getNestedExpand().hasTitle()) {
+                    out.append(node.getNestedExpand().getTitle()).append('\n');
+                }
                 node.getContentList().forEach(child -> adfText(child, out));
                 if (node.getContentCount() > 0 && !out.isEmpty() && out.charAt(out.length() - 1) != '\n') {
                     out.append('\n');
                 }
             }
+        }
+    }
+
+    /** An ADF date (milliseconds since the epoch, as text) as its ISO-8601 day; the text itself when not a number. */
+    private static String adfDate(String millis) {
+        try {
+            return Instant.ofEpochMilli(Long.parseLong(millis)).atZone(ZoneOffset.UTC).toLocalDate().toString();
+        } catch (NumberFormatException e) {
+            return millis;
         }
     }
 
