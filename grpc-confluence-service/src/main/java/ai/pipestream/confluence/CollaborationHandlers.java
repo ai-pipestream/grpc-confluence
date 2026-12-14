@@ -33,7 +33,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
                 case CONTENT_STATE_TARGET_ARCHIVED -> "archived";
                 case UNRECOGNIZED -> throw invalid("target is not a known value");
             };
-            JsonNode node = session.client().get(ConfluenceWriter.statePath(request.getContentId()),
+            JsonNode node = session.client().get(CollaborationWrites.statePath(request.getContentId()),
                     new Query().put("status", status).map());
             reply(observer, GetContentStateResponse.newBuilder()
                     .setAssignment(ConfluenceMapper.toContentStateAssignment(node)).build());
@@ -45,7 +45,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
             JsonNode node = session.client().get(
-                    ConfluenceWriter.statePath(request.getContentId()) + "/available");
+                    CollaborationWrites.statePath(request.getContentId()) + "/available");
             GetAvailableContentStatesResponse.Builder response =
                     GetAvailableContentStatesResponse.newBuilder();
             node.path("spaceContentStates").forEach(state ->
@@ -73,7 +73,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
             StreamObserver<ListSpaceContentStatesResponse> observer) {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
-            String path = ConfluenceWriter.spacePath(request.getSpaceKey()) + "/state";
+            String path = WriteRequests.spacePath(request.getSpaceKey()) + "/state";
             for (JsonNode state : requireArray(session.client().get(path), path)) {
                 observer.onNext(ListSpaceContentStatesResponse.newBuilder()
                         .setState(ConfluenceMapper.toContentState(state)).build());
@@ -87,7 +87,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
             JsonNode node = session.client().get(
-                    ConfluenceWriter.spacePath(request.getSpaceKey()) + "/state/settings");
+                    WriteRequests.spacePath(request.getSpaceKey()) + "/state/settings");
             reply(observer, GetContentStateSettingsResponse.newBuilder()
                     .setSettings(ConfluenceMapper.toContentStateSettings(node)).build());
         });
@@ -104,7 +104,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
                     .put("expand", CqlSearch.contentExpand(request.getExpandList(),
                             request.getPageSize()));
             CqlSearch search = new CqlSearch(session.client(), session.mapper());
-            walkV1(session, ConfluenceWriter.spacePath(request.getSpaceKey()) + "/state/content",
+            walkV1(session, WriteRequests.spacePath(request.getSpaceKey()) + "/state/content",
                     query.map(), request.getPageSize(), request.getMaxResults(), 25,
                     node -> observer.onNext(ListContentWithStateResponse.newBuilder()
                             .setContent(search.toContent(node)).build()), null);
@@ -116,9 +116,9 @@ final class CollaborationHandlers extends ConfluenceHandlers {
             StreamObserver<GetWatchStatusResponse> observer) {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
-            String path = ConfluenceWriter.watchPath(request.getTarget());
+            String path = CollaborationWrites.watchPath(request.getTarget());
             JsonNode node = session.client().get(path,
-                    ConfluenceWriter.watcher(request.getAccountId()));
+                    CollaborationWrites.watcher(request.getAccountId()));
             if (!node.path("watching").isBoolean()) {
                 throw ConfluenceClient.MalformedResponseException.missing(path, "watching", node);
             }
@@ -132,7 +132,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
             walkV1(session, "/rest/api/content/"
-                    + ConfluenceWriter.pathId(request.getContentId(), "content_id")
+                    + WriteRequests.pathId(request.getContentId(), "content_id")
                     + "/notification/child-created", Map.of(), request.getPageSize(),
                     request.getMaxResults(), 200,
                     node -> observer.onNext(ListContentWatchesResponse.newBuilder()
@@ -146,9 +146,9 @@ final class CollaborationHandlers extends ConfluenceHandlers {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
             String path = switch (request.getSpaceCase()) {
-                case SPACE_KEY -> ConfluenceWriter.spacePath(request.getSpaceKey()) + "/watch";
+                case SPACE_KEY -> WriteRequests.spacePath(request.getSpaceKey()) + "/watch";
                 case CONTENT_ID -> "/rest/api/content/"
-                        + ConfluenceWriter.pathId(request.getContentId(), "content_id")
+                        + WriteRequests.pathId(request.getContentId(), "content_id")
                         + "/notification/created";
                 case SPACE_NOT_SET -> throw invalid("space_key or content_id is required");
             };
@@ -164,17 +164,17 @@ final class CollaborationHandlers extends ConfluenceHandlers {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
             RelationEntity source = request.getSource();
-            String targetType = ConfluenceWriter.relationType(request.getTargetType(), "target_type");
+            String targetType = CollaborationWrites.relationType(request.getTargetType(), "target_type");
             String path = "/rest/api/relation/"
-                    + ConfluenceWriter.pathId(request.getRelationName(), "relation_name")
-                    + "/from/" + ConfluenceWriter.relationType(source.getType(), "source.type")
-                    + "/" + ConfluenceWriter.pathId(source.getKey(), "source.key")
+                    + WriteRequests.pathId(request.getRelationName(), "relation_name")
+                    + "/from/" + CollaborationWrites.relationType(source.getType(), "source.type")
+                    + "/" + WriteRequests.pathId(source.getKey(), "source.key")
                     + "/to/" + targetType;
             Query query = new Query()
-                    .put("sourceStatus", ConfluenceWriter.relationStatus(source.getStatus(),
+                    .put("sourceStatus", CollaborationWrites.relationStatus(source.getStatus(),
                             "source.status"))
                     .put("sourceVersion", source.hasVersion() ? String.valueOf(source.getVersion()) : null)
-                    .put("targetStatus", ConfluenceWriter.relationStatus(request.getTargetStatus(),
+                    .put("targetStatus", CollaborationWrites.relationStatus(request.getTargetStatus(),
                             "target_status"))
                     .put("targetVersion", request.hasTargetVersion()
                             ? String.valueOf(request.getTargetVersion()) : null)
@@ -192,17 +192,17 @@ final class CollaborationHandlers extends ConfluenceHandlers {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
             RelationEntity target = request.getTarget();
-            String sourceType = ConfluenceWriter.relationType(request.getSourceType(), "source_type");
+            String sourceType = CollaborationWrites.relationType(request.getSourceType(), "source_type");
             String path = "/rest/api/relation/"
-                    + ConfluenceWriter.pathId(request.getRelationName(), "relation_name")
-                    + "/to/" + ConfluenceWriter.relationType(target.getType(), "target.type")
-                    + "/" + ConfluenceWriter.pathId(target.getKey(), "target.key")
+                    + WriteRequests.pathId(request.getRelationName(), "relation_name")
+                    + "/to/" + CollaborationWrites.relationType(target.getType(), "target.type")
+                    + "/" + WriteRequests.pathId(target.getKey(), "target.key")
                     + "/from/" + sourceType;
             Query query = new Query()
-                    .put("targetStatus", ConfluenceWriter.relationStatus(target.getStatus(),
+                    .put("targetStatus", CollaborationWrites.relationStatus(target.getStatus(),
                             "target.status"))
                     .put("targetVersion", target.hasVersion() ? String.valueOf(target.getVersion()) : null)
-                    .put("sourceStatus", ConfluenceWriter.relationStatus(request.getSourceStatus(),
+                    .put("sourceStatus", CollaborationWrites.relationStatus(request.getSourceStatus(),
                             "source_status"))
                     .put("sourceVersion", request.hasSourceVersion()
                             ? String.valueOf(request.getSourceVersion()) : null)
@@ -222,8 +222,8 @@ final class CollaborationHandlers extends ConfluenceHandlers {
             RelationEntity source = request.getSource();
             RelationEntity target = request.getTarget();
             JsonNode node = session.client().get(
-                    ConfluenceWriter.relationPath(request.getRelationName(), source, target),
-                    ConfluenceWriter.relationQuery(source, target)
+                    CollaborationWrites.relationPath(request.getRelationName(), source, target),
+                    CollaborationWrites.relationQuery(source, target)
                             .put("expand", relationExpand(request.getExpandList())).map());
             reply(observer, GetRelationResponse.newBuilder()
                     .setRelation(toRelation(session, node, source.getType(), target.getType()))
@@ -304,9 +304,9 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     private static JsonNode analytics(Session session, String contentId, String what,
             Timestamp from) throws IOException, InterruptedException {
         String path = "/rest/api/analytics/content/"
-                + ConfluenceWriter.pathId(contentId, "content_id") + "/" + what;
+                + WriteRequests.pathId(contentId, "content_id") + "/" + what;
         JsonNode node = session.client().get(path, new Query().put("fromDate", from == null ? null
-                : ConfluenceWriter.instant(from, "from_date").toString()).map());
+                : SiteWrites.instant(from, "from_date").toString()).map());
         if (!node.path("count").isNumber()) {
             throw ConfluenceClient.MalformedResponseException.missing(path, "count", node);
         }

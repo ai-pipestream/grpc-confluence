@@ -117,7 +117,7 @@ final class SpaceHandlers extends ConfluenceHandlers {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
             String key = request.getSpaceKey();
-            JsonNode node = session.client().get(ConfluenceWriter.spacePath(key) + "/settings");
+            JsonNode node = session.client().get(WriteRequests.spacePath(key) + "/settings");
             reply(observer, GetSpaceSettingsResponse.newBuilder()
                     .setSettings(ConfluenceMapper.toSpaceSettings(node, key)).build());
         });

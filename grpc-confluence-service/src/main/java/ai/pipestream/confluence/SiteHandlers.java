@@ -79,7 +79,7 @@ final class SiteHandlers extends ConfluenceHandlers {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
             JsonNode node = session.client().get("/rest/api/template/"
-                    + ConfluenceWriter.pathId(request.getTemplateId(), "template_id"),
+                    + WriteRequests.pathId(request.getTemplateId(), "template_id"),
                     templateQuery("", request.getIncludeBody()));
             reply(observer, GetContentTemplateResponse.newBuilder()
                     .setTemplate(toTemplate(session, node)).build());
@@ -217,7 +217,7 @@ final class SiteHandlers extends ConfluenceHandlers {
             reply(observer, GetThemeResponse.newBuilder()
                     .setTheme(ConfluenceSiteMapper.toTheme(session.client().get(
                             "/rest/api/settings/theme/"
-                                    + ConfluenceWriter.pathId(request.getThemeKey(), "theme_key"))))
+                                    + WriteRequests.pathId(request.getThemeKey(), "theme_key"))))
                     .build());
         });
     }
@@ -228,7 +228,7 @@ final class SiteHandlers extends ConfluenceHandlers {
             Session session = session(request.getConnectionId());
             reply(observer, GetSpaceThemeResponse.newBuilder()
                     .setTheme(ConfluenceSiteMapper.toTheme(session.client().get(
-                            ConfluenceWriter.spacePath(request.getSpaceKey()) + "/theme"))).build());
+                            WriteRequests.spacePath(request.getSpaceKey()) + "/theme"))).build());
         });
     }
 

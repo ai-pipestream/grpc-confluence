@@ -161,7 +161,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
             StreamObserver<ListUserPropertyKeysResponse> observer) {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
-            walkV1(session, ConfluenceWriter.userPropertiesPath(request.getUserId()), Map.of(),
+            walkV1(session, PeopleWrites.userPropertiesPath(request.getUserId()), Map.of(),
                     request.getPageSize(), request.getMaxResults(), 5,
                     node -> observer.onNext(ListUserPropertyKeysResponse.newBuilder()
                             .setKey(node.path("key").asString("")).build()), null);
@@ -173,7 +173,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
             StreamObserver<GetUserPropertyResponse> observer) {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
-            JsonNode node = session.client().get(ConfluenceWriter.userPropertyPath(
+            JsonNode node = session.client().get(PeopleWrites.userPropertyPath(
                     request.getUserId(), request.getKey()));
             reply(observer, GetUserPropertyResponse.newBuilder()
                     .setProperty(ConfluenceMapper.toUserProperty(node)).build());

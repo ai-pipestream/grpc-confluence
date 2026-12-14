@@ -39,7 +39,7 @@ final class BodyConversionHandlers extends ConfluenceHandlers {
                     .flag("allowCache", input.getAllowCache())
                     .put("embeddedContentRender", embeddedRender(input.getEmbeddedContentRender()));
             JsonNode node = session.client().post(path, query.map(),
-                    ConfluenceWriter.conversionSource(input, "input"));
+                    WriteRequests.conversionSource(input, "input"));
             reply(observer, StartBodyConversionResponse.newBuilder()
                     .setAsyncId(asyncId(path, node)).build());
         });
@@ -50,7 +50,7 @@ final class BodyConversionHandlers extends ConfluenceHandlers {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
             JsonNode node = session.client().get("/rest/api/contentbody/convert/async/"
-                    + ConfluenceWriter.pathId(request.getAsyncId(), "async_id"));
+                    + WriteRequests.pathId(request.getAsyncId(), "async_id"));
             reply(observer, GetBodyConversionResponse.newBuilder()
                     .setConversion(ConfluenceSiteMapper.toBodyConversion(node)).build());
         });
@@ -86,7 +86,7 @@ final class BodyConversionHandlers extends ConfluenceHandlers {
                 if (expand != null) {
                     json.put("expand", expand);
                 }
-                json.set("body", ConfluenceWriter.conversionSource(input, "inputs"));
+                json.set("body", WriteRequests.conversionSource(input, "inputs"));
             }
             String path = "/rest/api/contentbody/convert/async/bulk/tasks";
             StartBodyConversionsResponse.Builder response = StartBodyConversionsResponse.newBuilder();
@@ -168,8 +168,8 @@ final class BodyConversionHandlers extends ConfluenceHandlers {
         if (version < 0) {
             throw invalid("version must not be negative, got " + version);
         }
-        return "/rest/api/content/" + ConfluenceWriter.pathId(contentId, "content_id") + "/history/"
-                + version + "/macro/id/" + ConfluenceWriter.pathId(macroId, "macro_id");
+        return "/rest/api/content/" + WriteRequests.pathId(contentId, "content_id") + "/history/"
+                + version + "/macro/id/" + WriteRequests.pathId(macroId, "macro_id");
     }
 
     /** The task ID a conversion start answers. */

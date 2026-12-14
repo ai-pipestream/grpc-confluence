@@ -265,7 +265,7 @@ final class ConfluenceWrite {
                 }
                 Counted counted = new Counted(content);
                 Attachment stored = upload(patch.getReplaceExisting() ? "PUT" : "POST",
-                        ConfluenceWriter.attachmentUploadPath(parent.getNativeId()), patch, patch.getFileName(),
+                        WriteRequests.attachmentUploadPath(parent.getNativeId()), patch, patch.getFileName(),
                         mediaType(patch.getMediaType(), header, ""), counted);
                 receipt.setContentBytes(counted.count);
                 given = new Given("", null);
@@ -552,8 +552,8 @@ final class ConfluenceWrite {
             same(upload, "content_id", container);
             same(upload, "attachment_id", id);
             return new Change(null, Given.NONE, upload,
-                    ConfluenceWriter.attachmentUploadPath(container) + "/"
-                            + ConfluenceWriter.pathId(id, "target.native_id") + "/data",
+                    WriteRequests.attachmentUploadPath(container) + "/"
+                            + WriteRequests.pathId(id, "target.native_id") + "/data",
                     upload.getFileName().isEmpty() ? now.getTitle() : upload.getFileName(),
                     mediaType(upload.getMediaType(), header, now.getMediaType()));
         }

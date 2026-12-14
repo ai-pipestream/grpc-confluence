@@ -194,8 +194,8 @@ final class WriteHandlers extends ConfluenceHandlers {
             }
             Session target = session(header.getConnectionId());
             boolean byId = !header.getAttachmentId().isBlank();
-            String path = ConfluenceWriter.attachmentUploadPath(header.getContentId())
-                    + (byId ? "/" + ConfluenceWriter.pathId(header.getAttachmentId(), "attachment_id")
+            String path = WriteRequests.attachmentUploadPath(header.getContentId())
+                    + (byId ? "/" + WriteRequests.pathId(header.getAttachmentId(), "attachment_id")
                             + "/data" : "");
             String fileName = requireId(header.getFileName(), "file_name");
             String mediaType = header.getMediaType().isBlank() ? "application/octet-stream"

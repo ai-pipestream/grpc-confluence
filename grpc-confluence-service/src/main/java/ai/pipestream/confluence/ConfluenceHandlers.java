@@ -195,7 +195,7 @@ abstract class ConfluenceHandlers {
 
     /** A time as the audit routes take it: milliseconds since the epoch. */
     static String epochMillis(Timestamp time, String field) {
-        return String.valueOf(ConfluenceWriter.epochMillis(time, field));
+        return String.valueOf(SiteWrites.epochMillis(time, field));
     }
 
     /** The JSON array a v1 route answers; a {@link ConfluenceClient.MalformedResponseException} otherwise. */
