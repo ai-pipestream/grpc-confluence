@@ -328,7 +328,8 @@ public final class ConfluenceConnectorGrpcService
     public StreamObserver<WriteRequest> write(StreamObserver<WriteResponse> observer) {
         return new ConfluenceWriteStream(observer, connection -> {
             Site site = site(connection);
-            return new ConfluenceWrite(connection.getConnectionId(), site.config, site.client, site.mapper, clock);
+            return new ConfluenceWrite(connection.getConnectionId(), site.config, site.client, site.mapper, clock,
+                    limits.actionTaskWait());
         }, dedupe, WriteHandlers.MUTATE_CONCURRENCY);
     }
 
@@ -479,7 +480,8 @@ public final class ConfluenceConnectorGrpcService
                 }
             });
         }
-        ConfluenceWrite write = new ConfluenceWrite(connectionId, site.config, site.client, site.mapper, clock);
+        ConfluenceWrite write = new ConfluenceWrite(connectionId, site.config, site.client, site.mapper, clock,
+                limits.actionTaskWait());
         for (ConfluenceActions.Written written : wrote) {
             frames.add(InvokeActionResponse.newBuilder().setReceipt(write.receiptOf(written.kind(), written.id(),
                     written.deleted(), key, rpc + " " + (written.deleted() ? "deleted "

@@ -1,24 +1,37 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.AddGroupMemberRequest;
+import ai.pipestream.confluence.v1.AddLabelsRequest;
 import ai.pipestream.confluence.v1.AttachmentUpdate;
 import ai.pipestream.confluence.v1.CommentCreate;
 import ai.pipestream.confluence.v1.CommentUpdate;
 import ai.pipestream.confluence.v1.ContentBody;
 import ai.pipestream.confluence.v1.CreateBlogPostRequest;
+import ai.pipestream.confluence.v1.CreateContentPropertyRequest;
 import ai.pipestream.confluence.v1.CreateDatabaseRequest;
 import ai.pipestream.confluence.v1.CreateFolderRequest;
 import ai.pipestream.confluence.v1.CreateFooterCommentRequest;
+import ai.pipestream.confluence.v1.CreateGroupRequest;
 import ai.pipestream.confluence.v1.CreateInlineCommentRequest;
 import ai.pipestream.confluence.v1.CreatePageRequest;
 import ai.pipestream.confluence.v1.CreateSmartLinkRequest;
+import ai.pipestream.confluence.v1.CreateSpacePropertyRequest;
+import ai.pipestream.confluence.v1.CreateSpaceRequest;
 import ai.pipestream.confluence.v1.CreateWhiteboardRequest;
 import ai.pipestream.confluence.v1.InlineCommentSelection;
+import ai.pipestream.confluence.v1.LabelInput;
+import ai.pipestream.confluence.v1.Page;
+import ai.pipestream.confluence.v1.PropertyKey;
+import ai.pipestream.confluence.v1.PropertyValue;
 import ai.pipestream.confluence.v1.StorageBody;
 import ai.pipestream.confluence.v1.UpdateAttachmentPropertiesRequest;
 import ai.pipestream.confluence.v1.UpdateBlogPostRequest;
+import ai.pipestream.confluence.v1.UpdateContentPropertyRequest;
 import ai.pipestream.confluence.v1.UpdateFooterCommentRequest;
 import ai.pipestream.confluence.v1.UpdateInlineCommentRequest;
 import ai.pipestream.confluence.v1.UpdatePageRequest;
+import ai.pipestream.confluence.v1.UpdateSpacePropertyRequest;
+import ai.pipestream.confluence.v1.UpdateSpaceRequest;
 import ai.pipestream.confluence.v1.UploadAttachmentHeader;
 import ai.pipestream.integration.v1.Content;
 import ai.pipestream.integration.v1.DeleteMode;
@@ -50,6 +63,7 @@ import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -69,6 +83,7 @@ final class LiveWriteProof {
     private final String connectionId;
     private final EntityRef space;
     private final String run;
+    private final boolean admin;
     private final Map<String, String> outcomes = new LinkedHashMap<>();
     /** What the run made and has not deleted yet, newest first, with whether it can be deleted for good. */
     private final Deque<EntityRef> made = new ArrayDeque<>();
@@ -83,12 +98,14 @@ final class LiveWriteProof {
      * @param connectionId the connection to write through
      * @param space the space the run stays in
      * @param run the prefix of every title the run makes; at most 40 characters
+     * @param admin whether the run also makes, changes and deletes a space and a group of its own
      */
-    LiveWriteProof(PlatformStack platform, String connectionId, EntityRef space, String run) {
+    LiveWriteProof(PlatformStack platform, String connectionId, EntityRef space, String run, boolean admin) {
         this.platform = platform;
         this.connectionId = connectionId;
         this.space = space;
         this.run = run;
+        this.admin = admin;
     }
 
     /**
@@ -167,6 +184,16 @@ final class LiveWriteProof {
                             Status.Code.INVALID_ARGUMENT, ""));
         }
 
+        // CREATE on the page and the space: a label, a property of the page, a property of the space.
+        WriteReceipt label = step("create a label on the page", create(pageRef, AddLabelsRequest.newBuilder()
+                .addLabels(LabelInput.newBuilder().setName(run.toLowerCase(Locale.ROOT))).build()));
+        WriteReceipt property = step("create a property of the page", create(pageRef,
+                CreateContentPropertyRequest.newBuilder().setKey(PropertyKey.PROPERTY_KEY_CUSTOM)
+                        .setCustomKey(run + "-property").setValue(text("one")).build()));
+        WriteReceipt spaceProperty = step("create a property of the space", create(space,
+                CreateSpacePropertyRequest.newBuilder().setKey(PropertyKey.PROPERTY_KEY_CUSTOM)
+                        .setCustomKey(run + "-property").setValue(text("one")).build()));
+
         // UPDATE of the page.
         String created = page.getRevisionId();
         WriteReceipt retitled = step("change the title of the page alone", update(pageRef,
@@ -225,6 +252,21 @@ final class LiveWriteProof {
                     .build()));
         }
 
+        if (property != null) {
+            WriteReceipt changed = step("change the value of the page's property; the key and version come from"
+                    + " the read", update(property.getEntity(), UpdateContentPropertyRequest.newBuilder()
+                            .setValue(text("two")).build()));
+            if (changed != null && changed.getRevisionId().equals(property.getRevisionId())) {
+                outcomes.put("change the value of the page's property; the key and version come from the read",
+                        "SAME_REVISION");
+            }
+        }
+        if (spaceProperty != null) {
+            step("change the value of the space's property; the key and version come from the read",
+                    update(spaceProperty.getEntity(), UpdateSpacePropertyRequest.newBuilder().setValue(text("two"))
+                            .build()));
+        }
+
         // Idempotency: the second write under one key makes nothing.
         WriteHeader.Builder keyed = header("w").setOperation(WriteOperation.WRITE_OPERATION_CREATE).setParent(pageRef)
                 .setIdempotencyKey(run + "-key")
@@ -241,7 +283,31 @@ final class LiveWriteProof {
         outcomes.put("the next Extract pass sends the revision of the last receipt of every entity written",
                 pass());
 
+        // A space and a group of the run's own: tenant-level, so in an admin run alone.
+        if (admin) {
+            ownGroup(fetch(pageRef).getPayload().unpack(Page.class).getAuthorId());
+            ownSpace();
+        } else {
+            System.out.println("[ConfluenceLiveWriteIT write] the steps on a space and a group of the run's own"
+                    + " were not run: tenant-level");
+        }
+
         // DELETE.
+        if (label != null) {
+            outcomes.put("a label has no trash: DELETE_MODE_RECYCLE is WRITE_UNSUPPORTED",
+                    refused(one(delete(label.getEntity(), DeleteMode.DELETE_MODE_RECYCLE)),
+                            Status.Code.FAILED_PRECONDITION, "WRITE_UNSUPPORTED"));
+            gone("delete the label", label.getEntity(), DeleteMode.DELETE_MODE_PERMANENT);
+            outcomes.put("the deleted label is no longer read", missing(label.getEntity()));
+        }
+        if (property != null) {
+            gone("delete the page's property", property.getEntity(), DeleteMode.DELETE_MODE_PERMANENT);
+            outcomes.put("the deleted property of the page is no longer read", missing(property.getEntity()));
+        }
+        if (spaceProperty != null) {
+            gone("delete the space's property", spaceProperty.getEntity(), DeleteMode.DELETE_MODE_PERMANENT);
+            outcomes.put("the deleted property of the space is no longer read", missing(spaceProperty.getEntity()));
+        }
         if (footer != null) {
             outcomes.put("a comment has no trash: DELETE_MODE_RECYCLE is WRITE_UNSUPPORTED",
                     refused(one(delete(footer.getEntity(), DeleteMode.DELETE_MODE_RECYCLE)),
@@ -278,6 +344,62 @@ final class LiveWriteProof {
                     refused(one(update(child.getEntity(), UpdatePageRequest.newBuilder().setTitle("x").build())),
                             Status.Code.NOT_FOUND, "WRITE_TARGET_MISSING"));
         }
+    }
+
+    /** Makes a group, adds the caller to it, then removes the member and deletes the group. */
+    private void ownGroup(String me) throws Exception {
+        WriteReceipt group = step("create a group, under nothing", frame(header("w")
+                .setOperation(WriteOperation.WRITE_OPERATION_CREATE)
+                .setPatch(Any.pack(CreateGroupRequest.newBuilder().setName(run + "-group").build()))));
+        if (group == null) {
+            return;
+        }
+        WriteReceipt member = step("add the caller to the group", create(group.getEntity(),
+                AddGroupMemberRequest.newBuilder().setAccountId(me).build()));
+        if (member != null) {
+            gone("remove the caller from the group", member.getEntity(), DeleteMode.DELETE_MODE_PERMANENT);
+        }
+        gone("delete the group", group.getEntity(), DeleteMode.DELETE_MODE_PERMANENT);
+        outcomes.put("the deleted group is no longer read", missing(group.getEntity()));
+    }
+
+    /** Makes a space, renames it, and deletes it, which waits for the task Confluence starts. */
+    private void ownSpace() throws Exception {
+        String key = "PW" + run.substring(run.length() - 6).toUpperCase(Locale.ROOT);
+        WriteReceipt made = step("create a space, under nothing", frame(header("w")
+                .setOperation(WriteOperation.WRITE_OPERATION_CREATE)
+                .setPatch(Any.pack(CreateSpaceRequest.newBuilder().setName(run).setKey(key)
+                        .setDescription("Created by the live write run " + run).build()))));
+        if (made == null) {
+            return;
+        }
+        WriteReceipt renamed = step("rename the space", update(made.getEntity(),
+                UpdateSpaceRequest.newBuilder().setName(run + " renamed").build()));
+        if (renamed != null && renamed.getRevisionId().equals(made.getRevisionId())) {
+            outcomes.put("rename the space", "SAME_REVISION");
+        }
+        outcomes.put("a space has no trash: DELETE_MODE_RECYCLE is WRITE_UNSUPPORTED",
+                refused(one(delete(made.getEntity(), DeleteMode.DELETE_MODE_RECYCLE)),
+                        Status.Code.FAILED_PRECONDITION, "WRITE_UNSUPPORTED"));
+        gone("delete the space, waiting for its task", made.getEntity(), DeleteMode.DELETE_MODE_PERMANENT);
+        outcomes.put("the deleted space is no longer read", missing(made.getEntity()));
+    }
+
+    /** Whether Fetch no longer finds an entity; Confluence may serve a deleted one for a few seconds. */
+    private String missing(EntityRef ref) throws InterruptedException {
+        String last = "STILL_READ";
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            try {
+                fetch(ref);
+            } catch (StatusRuntimeException e) {
+                if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
+                    return OK;
+                }
+                last = e.getStatus().getCode().name();
+            }
+            TimeUnit.SECONDS.sleep(2);
+        }
+        return last;
     }
 
     /** Deletes what is left of the run, newest first; what cannot be deleted is an outcome. */
@@ -530,6 +652,10 @@ final class LiveWriteProof {
     /** How many write headers the run sent. */
     int writes() {
         return writes;
+    }
+
+    private static PropertyValue text(String value) {
+        return PropertyValue.newBuilder().setStringValue(value).build();
     }
 
     private static ContentBody storage(String xhtml) {

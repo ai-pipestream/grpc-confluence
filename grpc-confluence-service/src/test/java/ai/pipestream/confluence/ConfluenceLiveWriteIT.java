@@ -344,6 +344,8 @@ class ConfluenceLiveWriteIT {
      * Makes, changes and deletes one entity of each written kind through
      * the connector platform's Write stream alone, as {@link LiveWriteProof}
      * lists, and prints one row for each step, with outcome codes only.
+     * With {@code CONFLUENCE_LIVE_WRITE_ADMIN=1} it also makes, renames and
+     * deletes a space and makes and deletes a group with the caller as member.
      */
     @Test
     void writesThroughTheConnectorPlatform() throws Exception {
@@ -378,7 +380,8 @@ class ConfluenceLiveWriteIT {
                 }
             }
             assertThat(space).as("the space of the connection, from Discover").isNotNull();
-            LiveWriteProof proof = new LiveWriteProof(platform, connectionId, space, run);
+            LiveWriteProof proof = new LiveWriteProof(platform, connectionId, space, run,
+                    "1".equals(env("CONFLUENCE_LIVE_WRITE_ADMIN")));
             outcomes = proof.run();
             writes = proof.writes();
         }
