@@ -196,13 +196,13 @@ abstract class ConfluenceHandlers {
 
     /** A time as the audit routes take it: milliseconds since the epoch. */
     static String epochMillis(Timestamp time, String field) {
-        return String.valueOf(ConfluenceWriter.epochMillis(time, field));
+        return String.valueOf(SiteWrites.epochMillis(time, field));
     }
 
-    /** The JSON array a v1 route answers; a {@link ConfluenceClient.MalformedResponseException} otherwise. */
+    /** The JSON array a v1 route answers; a {@link MalformedResponseException} otherwise. */
     static JsonNode requireArray(JsonNode body, String route) throws IOException {
         if (body == null || !body.isArray()) {
-            throw ConfluenceClient.MalformedResponseException.missing(route, "a JSON array", body);
+            throw MalformedResponseException.missing(route, "a JSON array", body);
         }
         return body;
     }
@@ -321,7 +321,7 @@ abstract class ConfluenceHandlers {
      * the body the caller asked for left out.
      */
     static JsonNode requireBodySlots(JsonNode node, String route) {
-        List<String> unknown = ConfluenceMapper.bodyKeysWithoutSlot(node);
+        List<String> unknown = MapperSupport.bodyKeysWithoutSlot(node);
         if (!unknown.isEmpty()) {
             throw Status.INTERNAL.withDescription("Confluence answered " + route
                     + " with a body under " + String.join(", ", unknown)
@@ -380,10 +380,10 @@ abstract class ConfluenceHandlers {
             throws IOException, InterruptedException {
         String url = path;
         Map<String, String> params = query;
-        ConfluenceClient.CursorGuard guard = new ConfluenceClient.CursorGuard(path);
+        CursorGuard guard = new CursorGuard(path);
         while (url != null && !done.getAsBoolean()) {
             requireNotCancelled();
-            ConfluenceClient.ResultPage resultPage = session.client().getPage(url, params);
+            ResultPage resultPage = session.client().getPage(url, params);
             resultPage.body().path("results").forEach(onNode);
             url = guard.check(resultPage.nextUrl());
             params = Map.of();
@@ -397,10 +397,10 @@ abstract class ConfluenceHandlers {
      */
     boolean walkIfFound(Session session, String path, Map<String, String> query,
             Consumer<JsonNode> onNode) throws IOException, InterruptedException {
-        ConfluenceClient.ResultPage first;
+        ResultPage first;
         try {
             first = session.client().getPage(path, query);
-        } catch (ConfluenceClient.ConfluenceApiException e) {
+        } catch (ConfluenceApiException e) {
             if (e.status() == 404) {
                 return false;
             }
@@ -455,7 +455,7 @@ abstract class ConfluenceHandlers {
         static Failure of(Throwable t) {
             if (t instanceof StatusRuntimeException e) {
                 return new Failure(e.getStatus(), 0, -1L);
-            } else if (t instanceof ConfluenceClient.ConfluenceApiException e) {
+            } else if (t instanceof ConfluenceApiException e) {
                 // A redirect is not followed: the base URL names another
                 // place than the one the API is served from, and no retry of
                 // this call changes that.
@@ -484,7 +484,7 @@ abstract class ConfluenceHandlers {
                 }).withDescription(e.getMessage());
             } else if (t instanceof ConfluenceCrawler.SpacesNotFoundException e) {
                 status = Status.NOT_FOUND.withDescription(e.getMessage());
-            } else if (t instanceof ConfluenceClient.ForgeAppRequiredException e) {
+            } else if (t instanceof ForgeAppRequiredException e) {
                 status = Status.FAILED_PRECONDITION.withDescription(e.getMessage());
             } else if (t instanceof KafkaChangeSink.DeliveryFailedException e) {
                 // Kafka's refusal is not this call's: a missing grant there
@@ -493,11 +493,11 @@ abstract class ConfluenceHandlers {
                 // refusal is INTERNAL. The description names topic and key.
                 status = (e.retriable() ? Status.UNAVAILABLE : Status.INTERNAL)
                         .withDescription(e.getMessage());
-            } else if (t instanceof ConfluenceClient.RepeatedCursorException
-                    || t instanceof ConfluenceClient.MalformedResponseException) {
+            } else if (t instanceof RepeatedCursorException
+                    || t instanceof MalformedResponseException) {
                 // Confluence was reached and answered; the answer cannot be read.
                 status = Status.INTERNAL.withDescription(t.getMessage());
-            } else if (t instanceof ConfluenceClient.UnsafePathException
+            } else if (t instanceof UnsafePathException
                     || t instanceof AdfCodec.AdfException) {
                 status = Status.INVALID_ARGUMENT.withDescription(t.getMessage());
             } else if (t instanceof InterruptedException e) {

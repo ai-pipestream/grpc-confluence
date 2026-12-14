@@ -127,7 +127,7 @@ final class AttachmentHandlers extends ConfluenceHandlers {
             if (!flow.send(DownloadAttachmentResponse.newBuilder().setAttachment(attachment).build())) {
                 return; // the client cancelled; nothing left to answer
             }
-            ConfluenceClient.StreamedBinary binary = session.client().openAttachmentStream(
+            StreamedBinary binary = session.client().openAttachmentStream(
                     attachment.getDownloadUrl());
             try (InputStream in = binary.body()) {
                 if (max > 0 && binary.contentLength() > max) {
@@ -173,7 +173,7 @@ final class AttachmentHandlers extends ConfluenceHandlers {
                 query.put("height", String.valueOf(request.getHeight()));
             }
             int chunk = chunkBytes(request.getChunkBytes());
-            ConfluenceClient.StreamedBinary binary = session.client().openBinaryStream(
+            StreamedBinary binary = session.client().openBinaryStream(
                     "/api/v2/attachments/" + id + "/thumbnail/download", query.map());
             try (InputStream in = binary.body()) {
                 if (max > 0 && binary.contentLength() > max) {
@@ -231,7 +231,7 @@ final class AttachmentHandlers extends ConfluenceHandlers {
                     .asRuntimeException();
         }
         byte[] bytes;
-        ConfluenceClient.StreamedBinary binary = session.client().openAttachmentStream(
+        StreamedBinary binary = session.client().openAttachmentStream(
                 attachment.getDownloadUrl());
         try (InputStream in = binary.body()) {
             if (binary.contentLength() > limit) {

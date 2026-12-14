@@ -289,7 +289,7 @@ final class AdfCodec {
                 break;
             case MESSAGE:
                 if (isPropertyValue(field)) {
-                    return ConfluenceMapper.toPropertyValue(value);
+                    return MapperSupport.toPropertyValue(value);
                 }
                 return attrsFromJson(field.getMessageType(), owner.newBuilderForField(field), value);
             default:

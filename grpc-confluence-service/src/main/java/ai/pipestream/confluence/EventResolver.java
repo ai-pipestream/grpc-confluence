@@ -160,7 +160,7 @@ final class EventResolver {
                 } else {
                     try {
                         crawler.rereadGroup(id, source, cursor);
-                    } catch (ConfluenceClient.ConfluenceApiException e) {
+                    } catch (ConfluenceApiException e) {
                         if (e.status() != 400 && e.status() != 404) {
                             throw e;
                         }
@@ -226,7 +226,7 @@ final class EventResolver {
             String cursor) throws Exception {
         try {
             read.run();
-        } catch (ConfluenceClient.ConfluenceApiException e) {
+        } catch (ConfluenceApiException e) {
             if (e.status() != 404 || gone == null) {
                 throw e;
             }
