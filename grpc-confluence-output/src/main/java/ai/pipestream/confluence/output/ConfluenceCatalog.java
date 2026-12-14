@@ -12,6 +12,7 @@ import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ContentProperty;
 import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.Page;
+import ai.pipestream.confluence.v1.PropertyValue;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.SpaceProperty;
 import ai.pipestream.okf.CatalogEntry;
@@ -285,21 +286,25 @@ public final class ConfluenceCatalog {
 
     /**
      * Appends the text of an ADF node: its text runs, the label an inline node
-     * shows (mention, emoji, status, date, placeholder, Smart Link, media alt
-     * text, expand title), and a line break after each block.
+     * shows (mention, emoji, status, date, placeholder, Smart Link URL or
+     * JSON-LD name and URL, media alt text, expand title), and a line break
+     * after each block.
      */
     private static void adfText(AdfNode node, StringBuilder out) {
         switch (node.getType()) {
             case ADF_NODE_TYPE_TEXT -> out.append(node.getText());
             case ADF_NODE_TYPE_HARD_BREAK -> out.append('\n');
-            case ADF_NODE_TYPE_MENTION -> out.append(node.getMention().getText());
+            case ADF_NODE_TYPE_MENTION -> out.append(node.getMention().hasText() ? node.getMention().getText()
+                    : "@" + node.getMention().getId());
             case ADF_NODE_TYPE_EMOJI -> out.append(node.getEmoji().hasText() ? node.getEmoji().getText()
                     : node.getEmoji().getShortName());
             case ADF_NODE_TYPE_STATUS -> out.append(node.getStatus().getText());
             case ADF_NODE_TYPE_PLACEHOLDER -> out.append(node.getPlaceholder().getText());
             case ADF_NODE_TYPE_DATE -> out.append(adfDate(node.getDate().getTimestamp()));
-            case ADF_NODE_TYPE_INLINE_CARD -> out.append(node.getInlineCard().getUrl());
-            case ADF_NODE_TYPE_BLOCK_CARD -> out.append(node.getBlockCard().getUrl()).append('\n');
+            case ADF_NODE_TYPE_INLINE_CARD -> out.append(node.getInlineCard().hasUrl() ? node.getInlineCard().getUrl()
+                    : linkedDataText(node.getInlineCard().getData()));
+            case ADF_NODE_TYPE_BLOCK_CARD -> out.append(node.getBlockCard().hasUrl() ? node.getBlockCard().getUrl()
+                    : linkedDataText(node.getBlockCard().getData())).append('\n');
             case ADF_NODE_TYPE_EMBED_CARD -> out.append(node.getEmbedCard().getUrl()).append('\n');
             case ADF_NODE_TYPE_MEDIA -> out.append(node.getMedia().getAlt());
             case ADF_NODE_TYPE_MEDIA_INLINE -> out.append(node.getMediaInline().getAlt());
@@ -316,6 +321,19 @@ public final class ConfluenceCatalog {
                 }
             }
         }
+    }
+
+    /** The name and URL a Smart Link's JSON-LD object names, separated by a space. */
+    private static String linkedDataText(PropertyValue data) {
+        List<String> parts = new ArrayList<>();
+        for (String key : List.of("name", "url")) {
+            data.getObjectValue().getEntriesList().stream()
+                    .filter(entry -> entry.getKey().equals(key) && entry.getValue().hasStringValue())
+                    .map(entry -> entry.getValue().getStringValue())
+                    .findFirst()
+                    .ifPresent(parts::add);
+        }
+        return String.join(" ", parts);
     }
 
     /** An ADF date (milliseconds since the epoch, as text) as its ISO-8601 day; the text itself when not a number. */

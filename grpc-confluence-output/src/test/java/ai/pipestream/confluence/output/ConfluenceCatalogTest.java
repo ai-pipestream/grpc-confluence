@@ -2,6 +2,7 @@ package ai.pipestream.confluence.output;
 
 import ai.pipestream.confluence.v1.AdfDateAttrs;
 import ai.pipestream.confluence.v1.AdfDocument;
+import ai.pipestream.confluence.v1.AdfInlineCardAttrs;
 import ai.pipestream.confluence.v1.AdfMentionAttrs;
 import ai.pipestream.confluence.v1.AdfNode;
 import ai.pipestream.confluence.v1.AdfNodeType;
@@ -15,6 +16,9 @@ import ai.pipestream.confluence.v1.ConfluenceChange;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.Page;
+import ai.pipestream.confluence.v1.PropertyEntry;
+import ai.pipestream.confluence.v1.PropertyObject;
+import ai.pipestream.confluence.v1.PropertyValue;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.User;
 import ai.pipestream.okf.CatalogEntry;
@@ -179,6 +183,20 @@ class ConfluenceCatalogTest {
                 .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_TEXT).setText(" "))
                 .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_DATE)
                         .setDate(AdfDateAttrs.newBuilder().setTimestamp("1700000000000")))
+                .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_TEXT).setText(" "))
+                .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_MENTION)
+                        .setMention(AdfMentionAttrs.newBuilder().setId("acc-2")))
+                .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_TEXT).setText(" "))
+                .addContent(AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_INLINE_CARD)
+                        .setInlineCard(AdfInlineCardAttrs.newBuilder().setData(PropertyValue.newBuilder()
+                                .setObjectValue(PropertyObject.newBuilder()
+                                        .addEntries(PropertyEntry.newBuilder().setKey("@type")
+                                                .setValue(PropertyValue.newBuilder().setStringValue("Document")))
+                                        .addEntries(PropertyEntry.newBuilder().setKey("url")
+                                                .setValue(PropertyValue.newBuilder()
+                                                        .setStringValue("https://example/plan")))
+                                        .addEntries(PropertyEntry.newBuilder().setKey("name")
+                                                .setValue(PropertyValue.newBuilder().setStringValue("Plan")))))))
                 .build();
         CatalogEntry entry = ConfluenceCatalog.from(ConfluenceEntity.newBuilder()
                 .setEntityId("200")
@@ -188,7 +206,7 @@ class ConfluenceCatalogTest {
                         .setBody(Body.newBuilder().setAtlasDocFormat(AdfDocument.newBuilder()
                                 .setVersion(1).addContent(heading).addContent(paragraph).addContent(labels))))
                 .build());
-        assertThat(new String(entry.resourceBody())).contains("Title\nfirst\nline\n@Ada DONE 2023-11-14")
+        assertThat(new String(entry.resourceBody())).contains("Title\nfirst\nline\n@Ada DONE 2023-11-14 @acc-2 Plan https://example/plan")
                 .doesNotContain("```");
     }
 
