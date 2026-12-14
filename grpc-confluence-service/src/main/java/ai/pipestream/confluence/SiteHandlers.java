@@ -31,7 +31,7 @@ final class SiteHandlers extends ConfluenceHandlers {
             JsonNode node = session.client().get("/rest/api/longtask/"
                     + requireId(request.getTaskId(), "task_id"));
             reply(observer, GetLongRunningTaskResponse.newBuilder()
-                    .setTask(ConfluenceMapper.toLongRunningTask(node)).build());
+                    .setTask(ContentMetadataMapper.toLongRunningTask(node)).build());
         });
     }
 
@@ -43,7 +43,7 @@ final class SiteHandlers extends ConfluenceHandlers {
             walkV1(session, "/rest/api/longtask", query.map(), request.getPageSize(),
                     request.getMaxResults(), 100,
                     node -> observer.onNext(ListLongRunningTasksResponse.newBuilder()
-                            .setTask(ConfluenceMapper.toLongRunningTask(node)).build()), null);
+                            .setTask(ContentMetadataMapper.toLongRunningTask(node)).build()), null);
             observer.onCompleted();
         });
     }
@@ -259,7 +259,7 @@ final class SiteHandlers extends ConfluenceHandlers {
             Session session = session(request.getConnectionId());
             stream(session, "/api/v2/app/properties", limit(session), observer, node ->
                     ListAppPropertiesResponse.newBuilder()
-                            .setProperty(requireValid(session.mapper().toAppProperty(node))).build());
+                            .setProperty(requireValid(ContentMetadataMapper.toAppProperty(node))).build());
         });
     }
 
@@ -271,7 +271,7 @@ final class SiteHandlers extends ConfluenceHandlers {
                     StandardCharsets.UTF_8).replace("+", "%20");
             JsonNode node = session.client().get("/api/v2/app/properties/" + key);
             reply(observer, GetAppPropertyResponse.newBuilder()
-                    .setProperty(requireValid(session.mapper().toAppProperty(node))).build());
+                    .setProperty(requireValid(ContentMetadataMapper.toAppProperty(node))).build());
         });
     }
 
@@ -279,7 +279,7 @@ final class SiteHandlers extends ConfluenceHandlers {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
             reply(observer, GetAdminKeyResponse.newBuilder().setAdminKey(requireValid(
-                    session.mapper().toAdminKey(session.client().get("/api/v2/admin-key")))).build());
+                    PermissionMapper.toAdminKey(session.client().get("/api/v2/admin-key")))).build());
         });
     }
 }

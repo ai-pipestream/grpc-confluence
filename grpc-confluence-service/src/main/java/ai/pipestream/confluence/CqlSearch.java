@@ -452,7 +452,7 @@ final class CqlSearch {
                     .setUrl(crumb.path("url").asString(""))
                     .setSeparator(crumb.path("separator").asString("")));
         }
-        Timestamp modified = ConfluenceMapper.timestamp(node.path("lastModified").asString(""));
+        Timestamp modified = MapperSupport.timestamp(node.path("lastModified").asString(""));
         if (modified != null) {
             result.setLastModified(modified);
         }
@@ -510,7 +510,7 @@ final class CqlSearch {
         CqlContent.Builder content = CqlContent.newBuilder()
                 .setId(scalar(node.path("id")))
                 .setType(node.path("type").asString(""))
-                .setStatus(ConfluenceMapper.wireEnum(ContentStatus.class, "CONTENT_STATUS_",
+                .setStatus(MapperSupport.wireEnum(ContentStatus.class, "CONTENT_STATUS_",
                         node.path("status").asString(""), ContentStatus.CONTENT_STATUS_UNSPECIFIED))
                 .setTitle(node.path("title").asString(""));
         JsonNode space = node.path("space");
@@ -527,7 +527,7 @@ final class CqlSearch {
                     .setMessage(version.path("message").asString(""))
                     .setMinorEdit(version.path("minorEdit").asBoolean(false))
                     .setAuthorId(version.path("by").path("accountId").asString(""));
-            Timestamp when = ConfluenceMapper.timestamp(version.path("when").asString(""));
+            Timestamp when = MapperSupport.timestamp(version.path("when").asString(""));
             if (when != null) {
                 v.setCreatedAt(when);
             }
@@ -536,7 +536,7 @@ final class CqlSearch {
         JsonNode history = node.path("history");
         if (history.isObject()) {
             content.setCreatedByAccountId(history.path("createdBy").path("accountId").asString(""));
-            Timestamp created = ConfluenceMapper.timestamp(history.path("createdDate").asString(""));
+            Timestamp created = MapperSupport.timestamp(history.path("createdDate").asString(""));
             if (created != null) {
                 content.setCreatedAt(created);
             }
@@ -555,7 +555,7 @@ final class CqlSearch {
             content.setBody(toBody(body));
         }
         for (JsonNode label : node.path("metadata").path("labels").path("results")) {
-            content.addLabels(mapper.toLabel(label));
+            content.addLabels(ContentMetadataMapper.toLabel(label));
         }
         JsonNode links = node.path("_links");
         content.setWebUrl(mapper.absolute(links.path("webui").asString("")))
@@ -604,9 +604,9 @@ final class CqlSearch {
                 .setKey(node.path("key").asString(""))
                 .setName(node.path("name").asString(""))
                 .setCurrentActiveAlias(node.path("alias").asString(""))
-                .setType(ConfluenceMapper.wireEnum(SpaceType.class, "SPACE_TYPE_",
+                .setType(MapperSupport.wireEnum(SpaceType.class, "SPACE_TYPE_",
                         node.path("type").asString(""), SpaceType.SPACE_TYPE_UNSPECIFIED))
-                .setStatus(ConfluenceMapper.wireEnum(SpaceStatus.class, "SPACE_STATUS_",
+                .setStatus(MapperSupport.wireEnum(SpaceStatus.class, "SPACE_STATUS_",
                         node.path("status").asString(""), SpaceStatus.SPACE_STATUS_UNSPECIFIED))
                 .setWebUrl(mapper.absolute(node.path("_links").path("webui").asString("")));
         if (node.path("icon").isObject()) {
@@ -617,7 +617,7 @@ final class CqlSearch {
 
     /** A REST v1 user of a search result. */
     User toUser(JsonNode node) {
-        return mapper.toV1User(node);
+        return PeopleMapper.toV1User(node);
     }
 
     /** A JSON string or number as text; empty for anything else. */

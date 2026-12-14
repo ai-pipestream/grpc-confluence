@@ -47,7 +47,7 @@ final class PermissionWrites {
                 selfLockout(request.getAllowSelfLockout()), grants(request.getPermissionsList()));
         AddContentPermissionsResponse.Builder response = AddContentPermissionsResponse.newBuilder();
         node.path("results").forEach(entry ->
-                response.addPermissions(session.mapper().toContentPermission(entry)));
+                response.addPermissions(PermissionMapper.toContentPermission(entry)));
         return response.build();
     }
 
@@ -58,7 +58,7 @@ final class PermissionWrites {
                 selfLockout(request.getAllowSelfLockout()), grants(request.getPermissionsList()));
         SetContentPermissionsResponse.Builder response = SetContentPermissionsResponse.newBuilder();
         node.path("results").forEach(entry ->
-                response.addPermissions(session.mapper().toContentPermission(entry)));
+                response.addPermissions(PermissionMapper.toContentPermission(entry)));
         return response.build();
     }
 
@@ -94,7 +94,7 @@ final class PermissionWrites {
                 permissionOwner(request.getContent(), "SetRestrictionState") + "/restriction-state",
                 selfLockout(request.getAllowSelfLockout()), body);
         return SetRestrictionStateResponse.newBuilder()
-                .setRestrictionState(session.mapper().toRestrictionState(node)).build();
+                .setRestrictionState(PermissionMapper.toRestrictionState(node)).build();
     }
 
     static AddSpacePermissionResponse addSpacePermission(Session session,
@@ -110,7 +110,7 @@ final class PermissionWrites {
         JsonNode node = session.client().post(spacePath(request.getSpaceKey()) + "/permission",
                 NO_QUERY, body);
         return AddSpacePermissionResponse.newBuilder()
-                .setPermission(ConfluenceMapper.toClassicSpacePermission(node)).build();
+                .setPermission(PermissionMapper.toClassicSpacePermission(node)).build();
     }
 
     static SetSpaceCustomContentPermissionsResponse setSpaceCustomContentPermissions(
@@ -196,7 +196,7 @@ final class PermissionWrites {
         ObjectNode body = role(request.getName(), request.getDescription(),
                 request.getSpacePermissionsList());
         JsonNode node = session.client().post("/api/v2/space-roles", NO_QUERY, body);
-        return CreateSpaceRoleResponse.newBuilder().setRole(session.mapper().toSpaceRole(node))
+        return CreateSpaceRoleResponse.newBuilder().setRole(PermissionMapper.toSpaceRole(node))
                 .build();
     }
 
@@ -208,7 +208,7 @@ final class PermissionWrites {
         put(body, "guestReassignmentRoleId", request.getGuestReassignmentRoleId());
         JsonNode node = session.client().put("/api/v2/space-roles/" + id(request.getId(), "id"),
                 NO_QUERY, body);
-        return UpdateSpaceRoleResponse.newBuilder().setRole(session.mapper().toSpaceRole(node))
+        return UpdateSpaceRoleResponse.newBuilder().setRole(PermissionMapper.toSpaceRole(node))
                 .setTaskId(node.path("taskId").asString("")).build();
     }
 
@@ -225,7 +225,7 @@ final class PermissionWrites {
                 + "/role-assignments", NO_QUERY, roleAssignments(request.getAssignmentsList()));
         SetSpaceRoleAssignmentsResponse.Builder response = SetSpaceRoleAssignmentsResponse.newBuilder();
         node.path("results").forEach(entry ->
-                response.addAssignments(session.mapper().toSpaceRoleAssignment(entry)));
+                response.addAssignments(PermissionMapper.toSpaceRoleAssignment(entry)));
         return response.build();
     }
 
@@ -333,7 +333,7 @@ final class PermissionWrites {
     private static BulkTransitionTask transitionTask(JsonNode node) {
         return BulkTransitionTask.newBuilder()
                 .setTaskId(node.path("taskId").asString(""))
-                .setStatus(ConfluenceMapper.wireEnum(BulkTransitionTaskStatus.class,
+                .setStatus(MapperSupport.wireEnum(BulkTransitionTaskStatus.class,
                         "BULK_TRANSITION_TASK_STATUS_", node.path("status").asString(""),
                         BulkTransitionTaskStatus.BULK_TRANSITION_TASK_STATUS_UNSPECIFIED))
                 .setStatusUrl(node.path("statusUrl").asString(""))

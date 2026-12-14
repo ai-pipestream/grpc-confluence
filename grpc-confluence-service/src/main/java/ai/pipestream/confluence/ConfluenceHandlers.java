@@ -320,7 +320,7 @@ abstract class ConfluenceHandlers {
      * the body the caller asked for left out.
      */
     static JsonNode requireBodySlots(JsonNode node, String route) {
-        List<String> unknown = ConfluenceMapper.bodyKeysWithoutSlot(node);
+        List<String> unknown = MapperSupport.bodyKeysWithoutSlot(node);
         if (!unknown.isEmpty()) {
             throw Status.INTERNAL.withDescription("Confluence answered " + route
                     + " with a body under " + String.join(", ", unknown)

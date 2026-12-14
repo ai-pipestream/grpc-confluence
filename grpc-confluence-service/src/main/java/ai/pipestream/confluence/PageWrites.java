@@ -151,7 +151,7 @@ final class PageWrites {
             }
         }
         return Page.newBuilder().setId(id).setTitle(copy.path("title").asString(""))
-                .setStatus(ConfluenceMapper.wireEnum(ContentStatus.class, "CONTENT_STATUS_",
+                .setStatus(MapperSupport.wireEnum(ContentStatus.class, "CONTENT_STATUS_",
                         copy.path("status").asString(""), ContentStatus.CONTENT_STATUS_UNSPECIFIED))
                 .setSpaceId(copy.path("space").path("id").asString("")).build();
     }
@@ -269,7 +269,7 @@ final class PageWrites {
                     ConfluenceRoutes.PRIMARY_BODY, "UpdateTask"));
         }
         JsonNode node = session.client().put("/api/v2/tasks/" + id, query.map(), body);
-        return UpdateTaskResponse.newBuilder().setTask(valid(session.mapper().toTask(node))).build();
+        return UpdateTaskResponse.newBuilder().setTask(valid(ContentMetadataMapper.toTask(node))).build();
     }
 
     static CreateContentPropertyResponse createContentProperty(Session session,
@@ -279,7 +279,7 @@ final class PageWrites {
                 propertyOwner(request.getContent(), "CreateContentProperty") + "/properties",
                 NO_QUERY, body);
         return CreateContentPropertyResponse.newBuilder()
-                .setProperty(valid(session.mapper().toContentProperty(node))).build();
+                .setProperty(valid(ContentMetadataMapper.toContentProperty(node))).build();
     }
 
     static UpdateContentPropertyResponse updateContentProperty(Session session,
@@ -290,7 +290,7 @@ final class PageWrites {
                 propertyOwner(request.getContent(), "UpdateContentProperty") + "/properties/"
                         + id(request.getPropertyId(), "property_id"), NO_QUERY, body);
         return UpdateContentPropertyResponse.newBuilder()
-                .setProperty(valid(session.mapper().toContentProperty(node))).build();
+                .setProperty(valid(ContentMetadataMapper.toContentProperty(node))).build();
     }
 
     static DeleteContentPropertyResponse deleteContentProperty(Session session,
@@ -314,7 +314,7 @@ final class PageWrites {
         JsonNode node = session.client().post(labelPath(request.getContentId()), NO_QUERY, body);
         AddLabelsResponse.Builder response = AddLabelsResponse.newBuilder();
         node.path("results").forEach(label ->
-                response.addLabels(valid(session.mapper().toLabel(label))));
+                response.addLabels(valid(ContentMetadataMapper.toLabel(label))));
         return response.build();
     }
 
@@ -336,7 +336,7 @@ final class PageWrites {
         String position = lower(request.getPosition(), "MOVE_PAGE_POSITION_", "position");
         JsonNode node = session.client().put("/rest/api/content/" + pageId + "/move/" + position
                 + "/" + id(request.getTargetId(), "target_id"), NO_QUERY, null);
-        String moved = ConfluenceMapper.scalar(node.path("pageId"));
+        String moved = MapperSupport.scalar(node.path("pageId"));
         return MovePageResponse.newBuilder().setPageId(moved.isEmpty() ? pageId : moved).build();
     }
 
@@ -360,7 +360,7 @@ final class PageWrites {
                 new Query().put("expand", request.getIncludeCollaborators() ? "collaborators" : null)
                         .map(), body);
         return RestoreContentVersionResponse.newBuilder()
-                .setVersion(ConfluenceMapper.toV1Version(node)).build();
+                .setVersion(ContentMetadataMapper.toV1Version(node)).build();
     }
 
     static DeleteContentVersionResponse deleteContentVersion(Session session,

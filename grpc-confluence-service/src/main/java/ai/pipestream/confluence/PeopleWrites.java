@@ -33,7 +33,7 @@ final class PeopleWrites {
         if (node.path("id").asString("").isEmpty()) {
             throw ConfluenceClient.MalformedResponseException.missing("/rest/api/group", "id", node);
         }
-        return CreateGroupResponse.newBuilder().setGroup(ConfluenceMapper.toGroup(node)).build();
+        return CreateGroupResponse.newBuilder().setGroup(PeopleMapper.toGroup(node)).build();
     }
 
     static DeleteGroupResponse deleteGroup(Session session, DeleteGroupRequest request)

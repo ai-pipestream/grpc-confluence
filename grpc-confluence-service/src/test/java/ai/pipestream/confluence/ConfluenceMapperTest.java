@@ -70,7 +70,7 @@ class ConfluenceMapperTest {
         // 700 levels: past Jackson 3's default write limit (500), within the
         // client's (ConfluenceClient.MAX_JSON_DEPTH).
         String rich = "{\"c\":".repeat(699) + "{}" + "}".repeat(699);
-        DatabaseEntry entry = mapper.toDatabaseEntry(tree("{\"id\":\"e1\",\"databaseId\":\"d1\","
+        DatabaseEntry entry = DatabaseDataMapper.toDatabaseEntry(tree("{\"id\":\"e1\",\"databaseId\":\"d1\","
                 + "\"values\":{\"f1\":{\"type\":\"text\",\"plain\":\"p\",\"rich\":" + rich + "}}}"));
 
         assertThat(entry.getValuesMap().get("f1").getText().getRich().getValue()).isEqualTo(rich);
@@ -78,7 +78,7 @@ class ConfluenceMapperTest {
 
     @Test
     void anAccessClassSpacePrincipalKeepsItsType() throws Exception {
-        SpacePermissionAssignment assignment = mapper.toSpacePermissionAssignment(tree(
+        SpacePermissionAssignment assignment = PermissionMapper.toSpacePermissionAssignment(tree(
                 "{\"id\":\"1\",\"principal\":{\"type\":\"access-class\",\"id\":\"ALL_LICENSED_USERS\"},"
                         + "\"operation\":{\"key\":\"read\",\"targetType\":\"space\"}}"));
 
@@ -187,7 +187,7 @@ class ConfluenceMapperTest {
 
     @Test
     void mapsLabel() throws Exception {
-        Label label = mapper.toLabel(tree(ConfluenceFixtures.labelJson("l1", "design")));
+        Label label = ContentMetadataMapper.toLabel(tree(ConfluenceFixtures.labelJson("l1", "design")));
         assertThat(label.getId()).isEqualTo("l1");
         assertThat(label.getName()).isEqualTo("design");
         assertThat(label.getPrefix()).isEqualTo("global");
@@ -195,7 +195,7 @@ class ConfluenceMapperTest {
 
     @Test
     void mapsTask() throws Exception {
-        Task task = mapper.toTask(tree("""
+        Task task = ContentMetadataMapper.toTask(tree("""
                 {
                   "id": "t1",
                   "localId": "loc-1",
@@ -219,7 +219,7 @@ class ConfluenceMapperTest {
 
     @Test
     void mapsUser() throws Exception {
-        User user = mapper.toUser(tree("""
+        User user = PeopleMapper.toUser(tree("""
                 {
                   "accountId": "acc-1",
                   "accountType": "atlassian",
@@ -292,17 +292,17 @@ class ConfluenceMapperTest {
 
     @Test
     void mapsPropertyKeysAndTypedValues() throws Exception {
-        ContentProperty editor = mapper.toContentProperty(tree(
+        ContentProperty editor = ContentMetadataMapper.toContentProperty(tree(
                 ConfluenceFixtures.propertyJson("p1", "editor", "\"v2\"")));
         assertThat(editor.getKey()).isEqualTo(PropertyKey.PROPERTY_KEY_EDITOR);
         assertThat(editor.getValue().getStringValue()).isEqualTo("v2");
 
-        ContentProperty appearance = mapper.toContentProperty(tree(
+        ContentProperty appearance = ContentMetadataMapper.toContentProperty(tree(
                 ConfluenceFixtures.propertyJson("p2", "content-appearance-published", "\"dark\"")));
         assertThat(appearance.getKey())
                 .isEqualTo(PropertyKey.PROPERTY_KEY_CONTENT_APPEARANCE_PUBLISHED);
 
-        ContentProperty custom = mapper.toContentProperty(tree(
+        ContentProperty custom = ContentMetadataMapper.toContentProperty(tree(
                 ConfluenceFixtures.propertyJson("p3", "my-plugin-score", "42")));
         assertThat(custom.getKey()).isEqualTo(PropertyKey.PROPERTY_KEY_CUSTOM);
         assertThat(custom.getCustomKey()).isEqualTo("my-plugin-score");
@@ -310,16 +310,16 @@ class ConfluenceMapperTest {
                 .isEqualTo(PropertyValue.ValueCase.INTEGER_VALUE);
         assertThat(custom.getValue().getIntegerValue()).isEqualTo(42L);
 
-        ContentProperty flag = mapper.toContentProperty(tree(
+        ContentProperty flag = ContentMetadataMapper.toContentProperty(tree(
                 ConfluenceFixtures.propertyJson("p4", "my-plugin-flag", "true")));
         assertThat(flag.getValue().getBoolValue()).isTrue();
 
-        ContentProperty ratio = mapper.toContentProperty(tree(
+        ContentProperty ratio = ContentMetadataMapper.toContentProperty(tree(
                 ConfluenceFixtures.propertyJson("p5", "my-plugin-ratio", "1.5")));
         assertThat(ratio.getValue().getDoubleValue()).isEqualTo(1.5d);
 
         // Objects land in object_value, the schema's own typed tree.
-        ContentProperty structured = mapper.toContentProperty(tree(
+        ContentProperty structured = ContentMetadataMapper.toContentProperty(tree(
                 ConfluenceFixtures.propertyJson("p6", "my-plugin-config",
                         "{\"mode\": \"fast\", \"retries\": 3}")));
         assertThat(structured.getValue().getValueCase())
@@ -333,7 +333,7 @@ class ConfluenceMapperTest {
 
     @Test
     void mapsSpaceProperty() throws Exception {
-        SpaceProperty property = mapper.toSpaceProperty(tree(
+        SpaceProperty property = ContentMetadataMapper.toSpaceProperty(tree(
                 ConfluenceFixtures.spacePropertyJson("sp1", "custom-theme", "\"blue\"")));
 
         assertThat(property.getKey()).isEqualTo(PropertyKey.PROPERTY_KEY_CUSTOM);
@@ -346,7 +346,7 @@ class ConfluenceMapperTest {
 
     @Test
     void mapsVersion() throws Exception {
-        Version version = mapper.toVersion(tree("""
+        Version version = ContentMetadataMapper.toVersion(tree("""
                 {"createdAt": "2024-02-13T10:00:00.000Z", "message": "v2", "number": 2,
                  "minorEdit": true, "authorId": "acc-9"}
                 """));
@@ -357,7 +357,7 @@ class ConfluenceMapperTest {
 
     @Test
     void mapsClassificationLevel() throws Exception {
-        ClassificationLevel level = mapper.toClassificationLevel(tree("""
+        ClassificationLevel level = PermissionMapper.toClassificationLevel(tree("""
                 {"id": "cl1", "status": "PUBLISHED", "order": 2.5, "name": "Restricted",
                  "description": "restricted content", "guideline": "handle with care",
                  "color": "RED_BOLD"}
@@ -375,30 +375,30 @@ class ConfluenceMapperTest {
                 """));
         assertThat(page.getStatus()).isEqualTo(ContentStatus.CONTENT_STATUS_UNSPECIFIED);
         assertThat(page.getParentType().name()).isEqualTo("PARENT_CONTENT_TYPE_UNSPECIFIED");
-        assertThat(ConfluenceMapper.bodyFormat("hologram"))
+        assertThat(MapperSupport.bodyFormat("hologram"))
                 .isEqualTo(BodyFormat.BODY_FORMAT_UNSPECIFIED);
     }
 
     @Test
     void parsesRfc3339WithOffsets() {
-        assertThat(ConfluenceMapper.timestamp("2024-03-01T12:00:00.000Z").getSeconds())
-                .isEqualTo(ConfluenceMapper.timestamp("2024-03-01T14:00:00+02:00").getSeconds());
-        assertThat(ConfluenceMapper.timestamp("")).isNull();
-        assertThat(ConfluenceMapper.timestamp("not-a-date")).isNull();
+        assertThat(MapperSupport.timestamp("2024-03-01T12:00:00.000Z").getSeconds())
+                .isEqualTo(MapperSupport.timestamp("2024-03-01T14:00:00+02:00").getSeconds());
+        assertThat(MapperSupport.timestamp("")).isNull();
+        assertThat(MapperSupport.timestamp("not-a-date")).isNull();
     }
 
     @Test
     void mapsEveryBodyRepresentation() {
-        assertThat(ConfluenceMapper.bodyFormat("storage")).isEqualTo(BodyFormat.BODY_FORMAT_STORAGE_XHTML);
-        assertThat(ConfluenceMapper.bodyFormat("atlas_doc_format")).isEqualTo(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT);
-        assertThat(ConfluenceMapper.bodyFormat("view")).isEqualTo(BodyFormat.BODY_FORMAT_RENDERED_XHTML);
-        assertThat(ConfluenceMapper.bodyFormat("export_view")).isEqualTo(BodyFormat.BODY_FORMAT_EXPORT_XHTML);
-        assertThat(ConfluenceMapper.bodyFormat("anonymous_export_view")).isEqualTo(BodyFormat.BODY_FORMAT_ANONYMOUS_EXPORT_XHTML);
-        assertThat(ConfluenceMapper.bodyFormat("styled_view")).isEqualTo(BodyFormat.BODY_FORMAT_STYLED_XHTML);
-        assertThat(ConfluenceMapper.bodyFormat("editor")).isEqualTo(BodyFormat.BODY_FORMAT_EDITOR);
-        assertThat(ConfluenceMapper.bodyFormat("wiki")).isEqualTo(BodyFormat.BODY_FORMAT_WIKI);
-        assertThat(ConfluenceMapper.bodyFormat("raw")).isEqualTo(BodyFormat.BODY_FORMAT_RAW);
-        assertThat(ConfluenceMapper.bodyFormat("plain")).isEqualTo(BodyFormat.BODY_FORMAT_PLAIN_TEXT);
+        assertThat(MapperSupport.bodyFormat("storage")).isEqualTo(BodyFormat.BODY_FORMAT_STORAGE_XHTML);
+        assertThat(MapperSupport.bodyFormat("atlas_doc_format")).isEqualTo(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT);
+        assertThat(MapperSupport.bodyFormat("view")).isEqualTo(BodyFormat.BODY_FORMAT_RENDERED_XHTML);
+        assertThat(MapperSupport.bodyFormat("export_view")).isEqualTo(BodyFormat.BODY_FORMAT_EXPORT_XHTML);
+        assertThat(MapperSupport.bodyFormat("anonymous_export_view")).isEqualTo(BodyFormat.BODY_FORMAT_ANONYMOUS_EXPORT_XHTML);
+        assertThat(MapperSupport.bodyFormat("styled_view")).isEqualTo(BodyFormat.BODY_FORMAT_STYLED_XHTML);
+        assertThat(MapperSupport.bodyFormat("editor")).isEqualTo(BodyFormat.BODY_FORMAT_EDITOR);
+        assertThat(MapperSupport.bodyFormat("wiki")).isEqualTo(BodyFormat.BODY_FORMAT_WIKI);
+        assertThat(MapperSupport.bodyFormat("raw")).isEqualTo(BodyFormat.BODY_FORMAT_RAW);
+        assertThat(MapperSupport.bodyFormat("plain")).isEqualTo(BodyFormat.BODY_FORMAT_PLAIN_TEXT);
     }
 
     // ------------------------------------------------------------------
@@ -469,7 +469,7 @@ class ConfluenceMapperTest {
     @Test
     void mapsVersionHistorySnapshotOfEveryContentKind() throws Exception {
         for (String kind : List.of("page", "blogpost", "attachment", "custom", "comment")) {
-            Version version = mapper.toVersion(tree("""
+            Version version = ContentMetadataMapper.toVersion(tree("""
                     {"createdAt": "2024-02-13T10:00:00.000Z", "message": "m", "number": 4,
                      "minorEdit": false, "authorId": "acc-3",
                      "%s": {"id": "42", "title": "Snapshot",
@@ -485,12 +485,12 @@ class ConfluenceMapperTest {
             assertThat(version.getEntity().getBody().getAtlasDocFormat().getFormat()).as(kind)
                     .isEqualTo(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT);
         }
-        assertThat(mapper.toVersion(tree("{\"number\": 1}")).hasEntity()).isFalse();
+        assertThat(ContentMetadataMapper.toVersion(tree("{\"number\": 1}")).hasEntity()).isFalse();
     }
 
     @Test
     void arrayPropertyValuesKeepEveryElement() throws Exception {
-        ContentProperty list = mapper.toContentProperty(tree(
+        ContentProperty list = ContentMetadataMapper.toContentProperty(tree(
                 ConfluenceFixtures.propertyJson("p7", "my-plugin-tags",
                         "[\"a\", 2, true, {\"k\": \"v\"}]")));
         assertThat(list.getValue().getValueCase())
@@ -505,7 +505,7 @@ class ConfluenceMapperTest {
         assertThat(values.getValues(3).getObjectValue().getEntries(0).getValue().getStringValue())
                 .isEqualTo("v");
 
-        SpaceProperty spaceList = mapper.toSpaceProperty(tree("""
+        SpaceProperty spaceList = ContentMetadataMapper.toSpaceProperty(tree("""
                 {"id": "sp2", "key": "theme-stack", "value": ["dark", "compact"]}
                 """));
         assertThat(spaceList.getValue().getListValue().getValuesCount()).isEqualTo(2);
@@ -513,7 +513,7 @@ class ConfluenceMapperTest {
 
     @Test
     void nestedObjectsAndArraysOfObjectsMapRecursively() throws Exception {
-        PropertyValue value = ConfluenceMapper.toPropertyValue(tree("""
+        PropertyValue value = MapperSupport.toPropertyValue(tree("""
                 {"outer": {"inner": {"deep": [1, {"x": null}]}},
                  "rows": [{"id": 1, "tags": ["a"]}, {"id": 2, "tags": []}]}
                 """));
@@ -541,7 +541,7 @@ class ConfluenceMapperTest {
 
     @Test
     void integersStayIntegersAndOnlyFractionsBecomeDoubles() throws Exception {
-        PropertyList values = ConfluenceMapper.toPropertyValue(tree(
+        PropertyList values = MapperSupport.toPropertyValue(tree(
                 "[0, -7, 9223372036854775807, -9223372036854775808, 1.0, 2.5, 1e3, -0.0]"))
                 .getListValue();
         assertThat(values.getValues(0).getValueCase()).isEqualTo(PropertyValue.ValueCase.INTEGER_VALUE);
@@ -560,7 +560,7 @@ class ConfluenceMapperTest {
 
     @Test
     void integersBeyondInt64KeepTheirExactDigits() throws Exception {
-        PropertyList values = ConfluenceMapper.toPropertyValue(tree(
+        PropertyList values = MapperSupport.toPropertyValue(tree(
                 "[9223372036854775808, -9223372036854775809, 123456789012345678901234567890]"))
                 .getListValue();
         assertThat(values.getValuesList()).allSatisfy(v -> assertThat(v.getValueCase())
@@ -570,7 +570,7 @@ class ConfluenceMapperTest {
         assertThat(values.getValues(2).getBigIntegerValue())
                 .isEqualTo("123456789012345678901234567890");
 
-        ContentProperty top = mapper.toContentProperty(tree(
+        ContentProperty top = ContentMetadataMapper.toContentProperty(tree(
                 ConfluenceFixtures.propertyJson("p8", "my-plugin-huge", "18446744073709551616")));
         assertThat(top.getValue().getBigIntegerValue()).isEqualTo("18446744073709551616");
         assertThat(ConfluenceValidator.create().validate(top).isValid()).isTrue();
@@ -578,7 +578,7 @@ class ConfluenceMapperTest {
 
     @Test
     void decimalsADoubleCannotHoldKeepTheirExactText() throws Exception {
-        PropertyList values = ConfluenceMapper.toPropertyValue(tree(
+        PropertyList values = MapperSupport.toPropertyValue(tree(
                 "[0.1, 1.00000000000000000001, 1e400, -1e-400, 0.30000000000000004, "
                         + "3.14159265358979323846264338327950288, 1.50, 1.000000000000000000010]"))
                 .getListValue();
@@ -596,7 +596,7 @@ class ConfluenceMapperTest {
         // Trailing zeros of an inexact decimal keep the parsed scale.
         assertThat(values.getValues(7).getDecimalValue()).isEqualTo("1.000000000000000000010");
 
-        ContentProperty top = mapper.toContentProperty(tree(
+        ContentProperty top = ContentMetadataMapper.toContentProperty(tree(
                 ConfluenceFixtures.propertyJson("p11", "my-plugin-precise", "1.00000000000000000001")));
         assertThat(top.getValue().getDecimalValue()).isEqualTo("1.00000000000000000001");
         assertThat(ConfluenceValidator.create().validate(top).isValid()).isTrue();
@@ -624,29 +624,29 @@ class ConfluenceMapperTest {
 
     @Test
     void nullAndEmptyContainersAreExplicit() throws Exception {
-        ContentProperty explicitNull = mapper.toContentProperty(tree(
+        ContentProperty explicitNull = ContentMetadataMapper.toContentProperty(tree(
                 ConfluenceFixtures.propertyJson("p9", "my-plugin-none", "null")));
         assertThat(explicitNull.getValue().getValueCase()).isEqualTo(PropertyValue.ValueCase.NULL_VALUE);
 
-        ContentProperty missing = mapper.toContentProperty(tree(
+        ContentProperty missing = ContentMetadataMapper.toContentProperty(tree(
                 "{\"id\": \"p10\", \"key\": \"my-plugin-absent\"}"));
         assertThat(missing.hasValue()).isFalse();
 
-        PropertyValue emptyObject = ConfluenceMapper.toPropertyValue(tree("{}"));
+        PropertyValue emptyObject = MapperSupport.toPropertyValue(tree("{}"));
         assertThat(emptyObject.getValueCase()).isEqualTo(PropertyValue.ValueCase.OBJECT_VALUE);
         assertThat(emptyObject.getObjectValue().getEntriesCount()).isZero();
 
-        PropertyValue emptyList = ConfluenceMapper.toPropertyValue(tree("[]"));
+        PropertyValue emptyList = MapperSupport.toPropertyValue(tree("[]"));
         assertThat(emptyList.getValueCase()).isEqualTo(PropertyValue.ValueCase.LIST_VALUE);
         assertThat(emptyList.getListValue().getValuesCount()).isZero();
 
-        assertThat(ConfluenceMapper.toPropertyValue(tree("\"\"")).getValueCase())
+        assertThat(MapperSupport.toPropertyValue(tree("\"\"")).getValueCase())
                 .isEqualTo(PropertyValue.ValueCase.STRING_VALUE);
     }
 
     @Test
     void objectMembersKeepSourceOrder() throws Exception {
-        PropertyObject object = ConfluenceMapper.toPropertyValue(tree(
+        PropertyObject object = MapperSupport.toPropertyValue(tree(
                 "{\"zeta\": 1, \"alpha\": 2, \"mid\": 3, \"Alpha\": 4}")).getObjectValue();
         assertThat(object.getEntriesList()).extracting(PropertyEntry::getKey)
                 .containsExactly("zeta", "alpha", "mid", "Alpha");
@@ -656,20 +656,20 @@ class ConfluenceMapperTest {
 
     @Test
     void createdByWinsOverItsDeprecatedAlias() throws Exception {
-        RestrictionState both = mapper.toRestrictionState(tree("""
+        RestrictionState both = PermissionMapper.toRestrictionState(tree("""
                 {"state": "VIEW_RESTRICTED", "createdAt": "2026-10-01T00:00:00Z",
                  "createdBy": "acc-new", "createdByAaid": "acc-old"}
                 """));
         assertThat(both.getCreatedBy()).isEqualTo("acc-new");
-        RestrictionState aliasOnly = mapper.toRestrictionState(tree("""
+        RestrictionState aliasOnly = PermissionMapper.toRestrictionState(tree("""
                 {"state": "EDIT_RESTRICTED", "createdByAaid": "acc-old"}
                 """));
         assertThat(aliasOnly.getCreatedBy()).isEqualTo("acc-old");
-        RestrictionState open = mapper.toRestrictionState(tree("{\"state\": \"OPEN\"}"));
+        RestrictionState open = PermissionMapper.toRestrictionState(tree("{\"state\": \"OPEN\"}"));
         assertThat(open.hasCreatedBy()).isFalse();
         assertThat(open.hasCreatedAt()).isFalse();
 
-        ContentPermission permission = mapper.toContentPermission(tree("""
+        ContentPermission permission = PermissionMapper.toContentPermission(tree("""
                 {"operation": "update", "principal": {"principalType": "group", "principalId": "g1"},
                  "createdAt": "2026-10-01T00:00:00Z", "createdBy": "acc-new",
                  "createdByAaid": "acc-old"}
@@ -681,7 +681,7 @@ class ConfluenceMapperTest {
 
     @Test
     void mapsConvertIdsToTypesIntoTypedKinds() throws Exception {
-        List<ResolvedContentType> resolved = mapper.toResolvedContentTypes(tree("""
+        List<ResolvedContentType> resolved = ContentMetadataMapper.toResolvedContentTypes(tree("""
                 {"results": {"1": "page", "2": "blogpost", "3": "attachment",
                              "4": "footer-comment", "5": "inline-comment",
                              "6": "ac:com.example:poll"}}
@@ -701,7 +701,7 @@ class ConfluenceMapperTest {
 
     @Test
     void mapsDatabaseView() throws Exception {
-        DatabaseView view = mapper.toDatabaseView(tree("""
+        DatabaseView view = DatabaseDataMapper.toDatabaseView(tree("""
                 {"id": "v1", "name": "Board", "type": "board"}
                 """));
         assertThat(view.getId()).isEqualTo("v1");

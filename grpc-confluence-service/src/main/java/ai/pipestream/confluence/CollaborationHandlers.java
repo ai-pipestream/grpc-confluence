@@ -36,7 +36,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
             JsonNode node = session.client().get(CollaborationWrites.statePath(request.getContentId()),
                     new Query().put("status", status).map());
             reply(observer, GetContentStateResponse.newBuilder()
-                    .setAssignment(ConfluenceMapper.toContentStateAssignment(node)).build());
+                    .setAssignment(CollaborationMapper.toContentStateAssignment(node)).build());
         });
     }
 
@@ -49,9 +49,9 @@ final class CollaborationHandlers extends ConfluenceHandlers {
             GetAvailableContentStatesResponse.Builder response =
                     GetAvailableContentStatesResponse.newBuilder();
             node.path("spaceContentStates").forEach(state ->
-                    response.addSpaceContentStates(ConfluenceMapper.toContentState(state)));
+                    response.addSpaceContentStates(CollaborationMapper.toContentState(state)));
             node.path("customContentStates").forEach(state ->
-                    response.addCustomContentStates(ConfluenceMapper.toContentState(state)));
+                    response.addCustomContentStates(CollaborationMapper.toContentState(state)));
             reply(observer, response.build());
         });
     }
@@ -63,7 +63,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
             for (JsonNode state : requireArray(session.client().get("/rest/api/content-states"),
                     "/rest/api/content-states")) {
                 observer.onNext(ListCustomContentStatesResponse.newBuilder()
-                        .setState(ConfluenceMapper.toContentState(state)).build());
+                        .setState(CollaborationMapper.toContentState(state)).build());
             }
             observer.onCompleted();
         });
@@ -76,7 +76,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
             String path = WriteRequests.spacePath(request.getSpaceKey()) + "/state";
             for (JsonNode state : requireArray(session.client().get(path), path)) {
                 observer.onNext(ListSpaceContentStatesResponse.newBuilder()
-                        .setState(ConfluenceMapper.toContentState(state)).build());
+                        .setState(CollaborationMapper.toContentState(state)).build());
             }
             observer.onCompleted();
         });
@@ -89,7 +89,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
             JsonNode node = session.client().get(
                     WriteRequests.spacePath(request.getSpaceKey()) + "/state/settings");
             reply(observer, GetContentStateSettingsResponse.newBuilder()
-                    .setSettings(ConfluenceMapper.toContentStateSettings(node)).build());
+                    .setSettings(CollaborationMapper.toContentStateSettings(node)).build());
         });
     }
 
@@ -136,7 +136,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
                     + "/notification/child-created", Map.of(), request.getPageSize(),
                     request.getMaxResults(), 200,
                     node -> observer.onNext(ListContentWatchesResponse.newBuilder()
-                            .setWatch(session.mapper().toContentWatch(node)).build()), null);
+                            .setWatch(CollaborationMapper.toContentWatch(node)).build()), null);
             observer.onCompleted();
         });
     }
@@ -154,7 +154,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
             };
             walkV1(session, path, Map.of(), request.getPageSize(), request.getMaxResults(), 200,
                     node -> observer.onNext(ListSpaceWatchesResponse.newBuilder()
-                            .setWatch(session.mapper().toSpaceWatch(node)).build()), null);
+                            .setWatch(CollaborationMapper.toSpaceWatch(node)).build()), null);
             observer.onCompleted();
         });
     }
@@ -251,7 +251,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
             RelationEntityType target) {
         Relation.Builder relation = Relation.newBuilder().setName(node.path("name").asString(""));
         if (node.path("relationData").isObject()) {
-            relation.setData(session.mapper().toRelationData(node.path("relationData")));
+            relation.setData(CollaborationMapper.toRelationData(node.path("relationData")));
         }
         if (node.path("source").isObject()) {
             relation.setSource(relationParty(session, node.path("source"), source));
@@ -266,7 +266,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
             RelationEntityType type) {
         RelationParty.Builder party = RelationParty.newBuilder();
         switch (type) {
-            case RELATION_ENTITY_TYPE_USER -> party.setUser(session.mapper().toV1User(node));
+            case RELATION_ENTITY_TYPE_USER -> party.setUser(PeopleMapper.toV1User(node));
             case RELATION_ENTITY_TYPE_CONTENT -> party.setContent(
                     new CqlSearch(session.client(), session.mapper()).toContent(node));
             case RELATION_ENTITY_TYPE_SPACE -> party.setSpace(session.mapper().toSpaceV1(node));
@@ -283,7 +283,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
             JsonNode node = analytics(session, request.getContentId(), "views",
                     request.hasFromDate() ? request.getFromDate() : null);
             reply(observer, GetContentViewsResponse.newBuilder()
-                    .setContentId(ConfluenceMapper.scalar(node.path("id")))
+                    .setContentId(MapperSupport.scalar(node.path("id")))
                     .setCount(node.path("count").asLong(0L)).build());
         });
     }
@@ -295,7 +295,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
             JsonNode node = analytics(session, request.getContentId(), "viewers",
                     request.hasFromDate() ? request.getFromDate() : null);
             reply(observer, GetContentViewersResponse.newBuilder()
-                    .setContentId(ConfluenceMapper.scalar(node.path("id")))
+                    .setContentId(MapperSupport.scalar(node.path("id")))
                     .setCount(node.path("count").asLong(0L)).build());
         });
     }
@@ -323,7 +323,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
             String path = ConfluenceRoutes.contentPath(request.getContent(), LIKEABLE, "ListLikes")
                     + "/likes/users";
             stream(session, path, limit(session), observer, node -> ListLikesResponse.newBuilder()
-                    .setLike(requireValid(session.mapper().toLike(node))).build());
+                    .setLike(requireValid(CollaborationMapper.toLike(node))).build());
         });
     }
 

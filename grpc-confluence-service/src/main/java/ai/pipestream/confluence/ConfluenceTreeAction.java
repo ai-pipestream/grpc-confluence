@@ -288,7 +288,7 @@ final class ConfluenceTreeAction {
                     + ", so the action cannot tell when its writes are made").asRuntimeException();
         }
         for (int poll = 0;; poll++) {
-            LongRunningTask task = ConfluenceMapper.toLongRunningTask(client.get("/rest/api/longtask/" + taskId));
+            LongRunningTask task = ContentMetadataMapper.toLongRunningTask(client.get("/rest/api/longtask/" + taskId));
             if (task.getFinished()) {
                 if (!task.getSuccessful()) {
                     throw Status.ABORTED.withDescription("task " + taskId + " of " + action

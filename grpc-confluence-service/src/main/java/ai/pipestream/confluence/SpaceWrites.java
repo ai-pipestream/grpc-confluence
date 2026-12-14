@@ -66,7 +66,7 @@ final class SpaceWrites {
         JsonNode node = session.client().post(
                 "/api/v2/spaces/" + id(request.getSpaceId(), "space_id") + "/properties", NO_QUERY, body);
         return CreateSpacePropertyResponse.newBuilder()
-                .setProperty(valid(session.mapper().toSpaceProperty(node))).build();
+                .setProperty(valid(ContentMetadataMapper.toSpaceProperty(node))).build();
     }
 
     static UpdateSpacePropertyResponse updateSpaceProperty(Session session,
@@ -77,7 +77,7 @@ final class SpaceWrites {
                 "/api/v2/spaces/" + id(request.getSpaceId(), "space_id") + "/properties/"
                         + id(request.getPropertyId(), "property_id"), NO_QUERY, body);
         return UpdateSpacePropertyResponse.newBuilder()
-                .setProperty(valid(session.mapper().toSpaceProperty(node))).build();
+                .setProperty(valid(ContentMetadataMapper.toSpaceProperty(node))).build();
     }
 
     static DeleteSpacePropertyResponse deleteSpaceProperty(Session session,
@@ -133,7 +133,7 @@ final class SpaceWrites {
         String key = request.getSpaceKey();
         JsonNode node = session.client().put(spacePath(key) + "/settings", NO_QUERY, body);
         return UpdateSpaceSettingsResponse.newBuilder()
-                .setSettings(ConfluenceMapper.toSpaceSettings(node, key)).build();
+                .setSettings(ContentMetadataMapper.toSpaceSettings(node, key)).build();
     }
 
     static AddSpaceLabelsResponse addSpaceLabels(Session session, AddSpaceLabelsRequest request)
@@ -150,7 +150,7 @@ final class SpaceWrites {
                 NO_QUERY, body);
         AddSpaceLabelsResponse.Builder response = AddSpaceLabelsResponse.newBuilder();
         node.path("results").forEach(label ->
-                response.addLabels(valid(session.mapper().toLabel(label))));
+                response.addLabels(valid(ContentMetadataMapper.toLabel(label))));
         return response.build();
     }
 

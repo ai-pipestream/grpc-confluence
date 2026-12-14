@@ -365,7 +365,7 @@ public final class ConfluenceCrawler {
     public String crawlIncremental(String sinceRfc3339, boolean cqlChangeStep)
             throws IOException, InterruptedException {
         Objects.requireNonNull(sinceRfc3339, "sinceRfc3339");
-        Timestamp since = ConfluenceMapper.timestamp(sinceRfc3339);
+        Timestamp since = MapperSupport.timestamp(sinceRfc3339);
         Timestamp resume = passCursor();
         groupIds.clear();
         accountIds.clear();
@@ -521,7 +521,7 @@ public final class ConfluenceCrawler {
                     within(ChangeSink.Origin.ofSpace(space.getId()), () -> {
                         for (JsonNode node : listAll("/api/v2/spaces/" + space.getId() + "/properties",
                                 Map.of("limit", String.valueOf(config.pageSize())))) {
-                            SpaceProperty property = mapper.toSpaceProperty(node);
+                            SpaceProperty property = ContentMetadataMapper.toSpaceProperty(node);
                             emit(entity(property.getId()).setSpaceProperty(property).build(), source,
                                     changeCursor);
                             count(counts, "space_property");
@@ -583,7 +583,7 @@ public final class ConfluenceCrawler {
                 url = guard.check(resultPage.nextUrl());
                 params = Map.of(); // the next URL already carries cursor and query
                 for (JsonNode node : resultPage.body().path("results")) {
-                    Timestamp modified = ConfluenceMapper.timestamp(
+                    Timestamp modified = MapperSupport.timestamp(
                             node.path("version").path("createdAt").asString(""));
                     if (stopAt != null && modified != null && compare(modified, stopAt) <= 0) {
                         // Content at or older than the cursor: the sweep is done.
@@ -728,7 +728,7 @@ public final class ConfluenceCrawler {
         String spaceKey = content.path("space").path("key").asString("");
         String containerId = content.path("container").path("id").asString("");
         String containerType = content.path("container").path("type").asString("");
-        Timestamp modified = ConfluenceMapper.timestamp(result.path("lastModified").asString(""));
+        Timestamp modified = MapperSupport.timestamp(result.path("lastModified").asString(""));
         for (String[] required : new String[][] {{"content.id", id}, {"content.type", type},
                 {"content.space.key", spaceKey}, {"content.container.id", containerId},
                 {"content.container.type", containerType}}) {
@@ -1340,7 +1340,7 @@ public final class ConfluenceCrawler {
                 within(ChangeSink.Origin.ofSpace(spaceOf(named)).on(named.ownerKind(), named.ownerId()), () -> {
                     for (JsonNode node : listAll(path + "/labels",
                             Map.of("limit", String.valueOf(config.pageSize())))) {
-                        Label label = mapper.toLabel(node);
+                        Label label = ContentMetadataMapper.toLabel(node);
                         if (label.getId().equals(named.id())) {
                             emit(entity(id).setLabel(label).build(), source, cursor);
                             return;
@@ -1352,7 +1352,7 @@ public final class ConfluenceCrawler {
             }
             case "content_property" -> {
                 Under named = Under.parse(kind, "property", id);
-                ContentProperty property = mapper.toContentProperty(
+                ContentProperty property = ContentMetadataMapper.toContentProperty(
                         client.get(named.contentPath(kind) + "/properties/" + named.id(), Map.of()));
                 within(ChangeSink.Origin.ofSpace(spaceOf(named)).on(named.ownerKind(), named.ownerId()),
                         () -> emit(entity(property.getId()).setContentProperty(property).build(), source, cursor));
@@ -1363,7 +1363,7 @@ public final class ConfluenceCrawler {
                     throw new IllegalArgumentException("a space_property is set on a space, not on a "
                             + named.ownerKind());
                 }
-                SpaceProperty property = mapper.toSpaceProperty(client.get(
+                SpaceProperty property = ContentMetadataMapper.toSpaceProperty(client.get(
                         "/api/v2/spaces/" + named.ownerId() + "/properties/" + named.id(), Map.of()));
                 within(ChangeSink.Origin.ofSpace(named.ownerId()),
                         () -> emit(entity(property.getId()).setSpaceProperty(property).build(), source, cursor));
@@ -1395,7 +1395,7 @@ public final class ConfluenceCrawler {
                 Map<String, String> query = new LinkedHashMap<>();
                 query.put("accountId", id);
                 query.put("expand", "operations");
-                emit(entity(id).setUser(mapper.toUser(client.get("/rest/api/user", query))).build(), source, cursor);
+                emit(entity(id).setUser(PeopleMapper.toUser(client.get("/rest/api/user", query))).build(), source, cursor);
             }
             default -> throw new IllegalArgumentException("not a kind read by id: " + kind);
         }
@@ -1446,7 +1446,7 @@ public final class ConfluenceCrawler {
         String found = "";
         for (JsonNode node : listAll((ownerKind.equals("page") ? "/api/v2/pages/" : "/api/v2/blogposts/") + ownerId
                 + "/labels", Map.of("limit", String.valueOf(config.pageSize())))) {
-            Label label = mapper.toLabel(node);
+            Label label = ContentMetadataMapper.toLabel(node);
             if (label.getName().equals(name) && (found.isEmpty() || label.getPrefix().equals("global"))) {
                 found = label.getId();
             }
@@ -1572,7 +1572,7 @@ public final class ConfluenceCrawler {
      */
     public void rereadGroup(String id, ChangeSource source, String cursor)
             throws IOException, InterruptedException {
-        Group group = ConfluenceMapper.toGroup(client.get("/rest/api/group/by-id", Map.of("id", id)));
+        Group group = PeopleMapper.toGroup(client.get("/rest/api/group/by-id", Map.of("id", id)));
         emitGroup(group, true, source, cursor);
     }
 
@@ -1591,7 +1591,7 @@ public final class ConfluenceCrawler {
                     "/rest/api/group/" + group.getId() + "/membersByGroupId", "group members");
             complete = members.complete();
             for (JsonNode node : members.value()) {
-                User user = mapper.toUser(node);
+                User user = PeopleMapper.toUser(node);
                 emit(entity("group:" + group.getId() + "/member/" + user.getAccountId())
                         .setGroupMember(GroupMember.newBuilder().setGroupId(group.getId())
                                 .setUser(user))
@@ -1703,13 +1703,13 @@ public final class ConfluenceCrawler {
         }
         for (JsonNode node : listAll(contentPath + "/labels",
                 Map.of("limit", String.valueOf(config.pageSize())))) {
-            Label label = mapper.toLabel(node);
+            Label label = ContentMetadataMapper.toLabel(node);
             emit(entity(owner + "/label/" + label.getId()).setLabel(label).build(), source, changeCursor);
             count(counts, "label");
         }
         for (JsonNode node : listAll(contentPath + "/properties",
                 Map.of("limit", String.valueOf(config.pageSize())))) {
-            ContentProperty property = mapper.toContentProperty(node);
+            ContentProperty property = ContentMetadataMapper.toContentProperty(node);
             emit(entity(property.getId()).setContentProperty(property).build(), source,
                     changeCursor);
             count(counts, "content_property");
@@ -1745,7 +1745,7 @@ public final class ConfluenceCrawler {
         SecurityRead<List<JsonNode>> permissions = listSecurity(
                 "/api/v2/spaces/" + space.getId() + "/permissions", limit, "space permissions");
         for (JsonNode node : permissions.value()) {
-            SpacePermissionAssignment assignment = mapper.toSpacePermissionAssignment(node);
+            SpacePermissionAssignment assignment = PermissionMapper.toSpacePermissionAssignment(node);
             if (assignment.getPrincipal().getType() == SpacePermissionPrincipalType.SPACE_PERMISSION_PRINCIPAL_TYPE_GROUP) {
                 groupIds.add(assignment.getPrincipal().getId());
             } else if (assignment.getPrincipal().getType()
@@ -1768,7 +1768,7 @@ public final class ConfluenceCrawler {
                 "/api/v2/spaces/" + space.getId() + "/role-assignments", limit,
                 "space role assignments");
         for (JsonNode node : roles.value()) {
-            SpaceRoleAssignment assignment = mapper.toSpaceRoleAssignment(node);
+            SpaceRoleAssignment assignment = PermissionMapper.toSpaceRoleAssignment(node);
             if (assignment.getPrincipal().getPrincipalType() == PrincipalType.PRINCIPAL_TYPE_GROUP) {
                 groupIds.add(assignment.getPrincipal().getPrincipalId());
             } else if (assignment.getPrincipal().getPrincipalType() == PrincipalType.PRINCIPAL_TYPE_USER) {
@@ -1862,8 +1862,8 @@ public final class ConfluenceCrawler {
                     Map.of("limit", String.valueOf(config.pageSize())), "content permissions");
             SecurityRead<JsonNode> state = getSecurity(path + "/restriction-state", "restriction state");
             OwnerRead read = new OwnerRead(state.value() == null ? RestrictionState.getDefaultInstance()
-                    : mapper.toRestrictionState(state.value()),
-                    permissions.value().stream().map(mapper::toContentPermission).toList(),
+                    : PermissionMapper.toRestrictionState(state.value()),
+                    permissions.value().stream().map(PermissionMapper::toContentPermission).toList(),
                     permissions.complete() && state.complete());
             mine.complete(read);
             return read;
@@ -1981,7 +1981,7 @@ public final class ConfluenceCrawler {
                 read = byId.complete() && node != null;
             }
             Group group = node == null ? Group.newBuilder().setId(groupId).build()
-                    : ConfluenceMapper.toGroup(node);
+                    : PeopleMapper.toGroup(node);
             memberIds.addAll(emitGroup(group, read, source, changeCursor));
         }
         Set<String> users = new TreeSet<>(accountIds);
@@ -1993,7 +1993,7 @@ public final class ConfluenceCrawler {
             query.put("expand", "operations");
             SecurityRead<JsonNode> read = getSecurity("/rest/api/user", query, "user");
             if (read.value() != null) {
-                emit(entity(accountId).setUser(mapper.toUser(read.value())).build(), source, changeCursor);
+                emit(entity(accountId).setUser(PeopleMapper.toUser(read.value())).build(), source, changeCursor);
             }
         }
     }
@@ -2068,7 +2068,7 @@ public final class ConfluenceCrawler {
                 continue;
             }
             observe(p -> p.treeItem(childId, ContentInventory.Kind.ofTreeType(type), spaceId));
-            Timestamp modified = ConfluenceMapper.timestamp(
+            Timestamp modified = MapperSupport.timestamp(
                     node.path("version").path("createdAt").asString(""));
             boolean changed = stopAt == null || modified == null || compare(modified, stopAt) > 0;
             // Smart Links have no restriction or permission routes.
@@ -2108,13 +2108,13 @@ public final class ConfluenceCrawler {
         Map<String, String> limit = Map.of("limit", String.valueOf(config.pageSize()));
         Runnable skipped = () -> sink.skipped(origin(), ChangeSink.Gap.DATABASE_DATA);
         for (JsonNode node : listAllOptional(path + "/fields", limit, "database fields", skipped)) {
-            DatabaseField field = mapper.toDatabaseField(node);
+            DatabaseField field = DatabaseDataMapper.toDatabaseField(node);
             emit(entity(owner + "/field/" + field.getId()).setDatabaseFieldDefinition(field).build(),
                     source, changeCursor);
             count(counts, "database_field");
         }
         for (JsonNode node : listAllOptional(path + "/entries", limit, "database entries", skipped)) {
-            DatabaseEntry entry = mapper.toDatabaseEntry(node);
+            DatabaseEntry entry = DatabaseDataMapper.toDatabaseEntry(node);
             emit(entity(owner + "/entry/" + entry.getId()).setDatabaseEntry(entry).build(),
                     source, changeCursor);
             count(counts, "database_entry");

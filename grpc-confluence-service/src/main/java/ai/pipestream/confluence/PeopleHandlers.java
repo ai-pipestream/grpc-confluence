@@ -49,7 +49,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
                             + "route; refusing to return a partial user set").asRuntimeException();
                 }
                 result.path("results").forEach(node ->
-                        response.addUsers(requireValid(session.mapper().toUser(node))));
+                        response.addUsers(requireValid(PeopleMapper.toUser(node))));
             }
             reply(observer, response.build());
         });
@@ -60,7 +60,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
             Session session = session(request.getConnectionId());
             JsonNode node = session.client().get("/rest/api/group/by-id",
                     Map.of("id", requireId(request.getGroupId(), "group_id")));
-            reply(observer, GetGroupResponse.newBuilder().setGroup(ConfluenceMapper.toGroup(node)).build());
+            reply(observer, GetGroupResponse.newBuilder().setGroup(PeopleMapper.toGroup(node)).build());
         });
     }
 
@@ -77,7 +77,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
             walkOffsets(session, "/rest/api/group",
                     new ConfluenceRoutes.Query().put("accessType", accessType).map(),
                     node -> observer.onNext(ListGroupsResponse.newBuilder()
-                            .setGroup(ConfluenceMapper.toGroup(node)).build()));
+                            .setGroup(PeopleMapper.toGroup(node)).build()));
             observer.onCompleted();
         });
     }
@@ -88,7 +88,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
             Session session = session(request.getConnectionId());
             walkOffsets(session, "/rest/api/group/" + requireId(request.getGroupId(), "group_id")
                     + "/membersByGroupId", Map.of(), node -> observer.onNext(
-                    ListGroupMembersResponse.newBuilder().setUser(session.mapper().toUser(node)).build()));
+                    ListGroupMembersResponse.newBuilder().setUser(PeopleMapper.toUser(node)).build()));
             observer.onCompleted();
         });
     }
@@ -99,7 +99,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
             Session session = session(request.getConnectionId());
             walkOffsets(session, "/rest/api/user/memberof",
                     Map.of("accountId", requireId(request.getAccountId(), "account_id")), node ->
-                    observer.onNext(ListUserGroupsResponse.newBuilder().setGroup(ConfluenceMapper.toGroup(node)).build()));
+                    observer.onNext(ListUserGroupsResponse.newBuilder().setGroup(PeopleMapper.toGroup(node)).build()));
             observer.onCompleted();
         });
     }
@@ -135,7 +135,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
             walkV1(session, "/rest/api/group/picker", query.map(), request.getPageSize(),
                     request.getMaxResults(), 200,
                     node -> observer.onNext(SearchGroupsResponse.newBuilder()
-                            .setGroup(ConfluenceMapper.toGroup(node)).build()),
+                            .setGroup(PeopleMapper.toGroup(node)).build()),
                     first -> {
                         if (request.getReturnTotalSize() && first.path("totalSize").isNumber()) {
                             observer.onNext(SearchGroupsResponse.newBuilder()
@@ -153,7 +153,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
             JsonNode node = session.client().get("/rest/api/user/anonymous", new Query()
                     .put("expand", request.getIncludeOperations() ? "operations" : null).map());
             reply(observer, GetAnonymousUserResponse.newBuilder()
-                    .setUser(ConfluenceMapper.toAnonymousUser(node)).build());
+                    .setUser(PeopleMapper.toAnonymousUser(node)).build());
         });
     }
 
@@ -176,7 +176,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
             JsonNode node = session.client().get(PeopleWrites.userPropertyPath(
                     request.getUserId(), request.getKey()));
             reply(observer, GetUserPropertyResponse.newBuilder()
-                    .setProperty(ConfluenceMapper.toUserProperty(node)).build());
+                    .setProperty(PeopleMapper.toUserProperty(node)).build());
         });
     }
 

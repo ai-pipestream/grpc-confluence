@@ -65,7 +65,7 @@ final class ConfluenceTransition {
         }
         long started = System.nanoTime();
         for (int poll = 0;; poll++) {
-            BulkTransitionTaskStatusResponse task = mapper.toBulkTransitionTaskStatus(
+            BulkTransitionTaskStatusResponse task = PermissionMapper.toBulkTransitionTaskStatus(
                     client.get("/api/v2/space-permissions/transition/tasks/" + taskId));
             switch (task.getStatus()) {
                 case BULK_TRANSITION_TASK_STATUS_COMPLETED -> {

@@ -177,7 +177,7 @@ final class ConfluenceExtract {
             spaceId(scope, connectionId, "scope");
         }
         for (ScopeCursor cursor : request.getSinceList()) {
-            if (!cursor.getCursor().isEmpty() && ConfluenceMapper.timestamp(cursor.getCursor()) == null) {
+            if (!cursor.getCursor().isEmpty() && MapperSupport.timestamp(cursor.getCursor()) == null) {
                 throw invalid("since holds a cursor this connector did not return");
             }
             if (cursor.hasScope()) {

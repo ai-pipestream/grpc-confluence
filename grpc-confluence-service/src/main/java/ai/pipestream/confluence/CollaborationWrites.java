@@ -40,7 +40,7 @@ final class CollaborationWrites {
         JsonNode node = session.client().put(statePath(request.getContentId()),
                 Map.of("status", target), body);
         return SetContentStateResponse.newBuilder()
-                .setAssignment(ConfluenceMapper.toContentStateAssignment(node)).build();
+                .setAssignment(CollaborationMapper.toContentStateAssignment(node)).build();
     }
 
     static RemoveContentStateResponse removeContentState(Session session,
@@ -53,7 +53,7 @@ final class CollaborationWrites {
         JsonNode node = session.client().delete(statePath(request.getContentId()),
                 Map.of("status", target));
         return RemoveContentStateResponse.newBuilder()
-                .setAssignment(ConfluenceMapper.toContentStateAssignment(node)).build();
+                .setAssignment(CollaborationMapper.toContentStateAssignment(node)).build();
     }
 
     /** The v1 content state route of a piece of content. */

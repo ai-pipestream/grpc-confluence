@@ -652,7 +652,7 @@ public final class ConfluenceChangeGrpcService
          * starts at that cursor and leaves them out.
          */
         void forgetModifiedBefore(String cursor) {
-            Timestamp at = ConfluenceMapper.timestamp(cursor);
+            Timestamp at = MapperSupport.timestamp(cursor);
             if (at == null) {
                 return;
             }

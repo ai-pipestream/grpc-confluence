@@ -157,7 +157,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
             Query query = limit(session).put("sort",
                     ConfluenceRoutes.sort(request.getSort(), sortable, route));
             stream(session, path, query, observer, node -> ListChildrenResponse.newBuilder()
-                    .setEntry(requireValid(session.mapper().toTreeEntry(node))).build());
+                    .setEntry(requireValid(ContentMetadataMapper.toTreeEntry(node))).build());
         });
     }
 
@@ -175,7 +175,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
                 query.put("depth", String.valueOf(request.getDepth()));
             }
             stream(session, path, query, observer, node -> ListDescendantsResponse.newBuilder()
-                    .setEntry(requireValid(session.mapper().toTreeEntry(node))).build());
+                    .setEntry(requireValid(ContentMetadataMapper.toTreeEntry(node))).build());
         });
     }
 
@@ -211,7 +211,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
             }
             for (JsonNode node : chain) {
                 observer.onNext(ListAncestorsResponse.newBuilder()
-                        .setAncestor(session.mapper().toAncestor(node)).build());
+                        .setAncestor(ContentMetadataMapper.toAncestor(node)).build());
             }
             observer.onCompleted();
         });
@@ -229,7 +229,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
             Session session = session(request.getConnectionId());
             stream(session, "/api/v2/databases/" + requireId(request.getDatabaseId(), "database_id")
                     + "/fields", limit(session), observer, node -> ListDatabaseFieldsResponse.newBuilder()
-                    .setField(session.mapper().toDatabaseField(node)).build());
+                    .setField(DatabaseDataMapper.toDatabaseField(node)).build());
         });
     }
 
@@ -247,7 +247,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
             }
             stream(session, "/api/v2/databases/" + requireId(request.getDatabaseId(), "database_id")
                     + "/entries", query, observer, node -> ListDatabaseEntriesResponse.newBuilder()
-                    .setEntry(session.mapper().toDatabaseEntry(node)).build());
+                    .setEntry(DatabaseDataMapper.toDatabaseEntry(node)).build());
         });
     }
 
@@ -328,7 +328,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
                     + requireId(request.getDatabaseId(), "database_id") + "/entries/"
                     + requireId(request.getEntryId(), "entry_id"));
             reply(observer, GetDatabaseEntryResponse.newBuilder()
-                    .setEntry(session.mapper().toDatabaseEntry(node)).build());
+                    .setEntry(DatabaseDataMapper.toDatabaseEntry(node)).build());
         });
     }
 
@@ -338,7 +338,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
             Session session = session(request.getConnectionId());
             stream(session, "/api/v2/databases/" + requireId(request.getDatabaseId(), "database_id")
                     + "/views", limit(session), observer, node -> ListDatabaseViewsResponse.newBuilder()
-                    .setView(session.mapper().toDatabaseView(node)).build());
+                    .setView(DatabaseDataMapper.toDatabaseView(node)).build());
         });
     }
 }

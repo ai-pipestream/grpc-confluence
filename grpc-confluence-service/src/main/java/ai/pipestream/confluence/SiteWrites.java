@@ -237,7 +237,7 @@ final class SiteWrites {
         }
         JsonNode node = session.client().post("/api/v2/admin-key", NO_QUERY, body);
         return EnableAdminKeyResponse.newBuilder()
-                .setAdminKey(valid(session.mapper().toAdminKey(node))).build();
+                .setAdminKey(valid(PermissionMapper.toAdminKey(node))).build();
     }
 
     static DisableAdminKeyResponse disableAdminKey(Session session, DisableAdminKeyRequest request)
