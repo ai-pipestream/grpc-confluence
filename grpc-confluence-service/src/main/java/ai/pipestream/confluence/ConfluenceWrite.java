@@ -639,7 +639,35 @@ final class ConfluenceWrite {
         expect(header, current);
         String id = target.getNativeId();
         WriteReceipt.Builder receipt = receipt(header).setEntity(target);
-        List<Message> calls = switch (kind) {
+        List<Message> calls = deleteCalls(kind, id, current, permanent);
+        if (calls.isEmpty()) {
+            return receipt.setUnchanged(true).setReceipt(kind + " " + id + " is in the trash already").build();
+        }
+        if (header.getDryRun()) {
+            return receipt.setReceipt("dry run: would delete " + kind + " " + id).build();
+        }
+        for (int call = 0; call < calls.size(); call++) {
+            try {
+                ConfluenceWriter.OPS.get(calls.get(call).getClass()).apply(session, calls.get(call));
+            } catch (IOException e) {
+                if (call == 0) {
+                    throw e;
+                }
+                com.google.rpc.Status failed = status(e, WriteOperation.WRITE_OPERATION_DELETE);
+                throw new Refused(Status.fromCodeValue(failed.getCode()).getCode(), "", kind + " " + id
+                        + " was moved to the trash, and deleting it from there failed: " + failed.getMessage());
+            }
+        }
+        return receipt.setWrittenAt(now())
+                .setReceipt((permanent ? "deleted " : "moved to the trash: ") + kind + " " + id).build();
+    }
+
+    /**
+     * The calls that delete {@code current}, in order; empty when it is in
+     * the trash already and {@code permanent} is false.
+     */
+    private static List<Message> deleteCalls(String kind, String id, Entity current, boolean permanent) {
+        return switch (kind) {
             case "page", "blog_post", "attachment" -> {
                 ContentStatus status = switch (kind) {
                     case "page" -> unpack(current.getPayload(), Page.class).getStatus();
@@ -682,26 +710,6 @@ final class ConfluenceWrite {
                 });
             }
         };
-        if (calls.isEmpty()) {
-            return receipt.setUnchanged(true).setReceipt(kind + " " + id + " is in the trash already").build();
-        }
-        if (header.getDryRun()) {
-            return receipt.setReceipt("dry run: would delete " + kind + " " + id).build();
-        }
-        for (int call = 0; call < calls.size(); call++) {
-            try {
-                ConfluenceWriter.OPS.get(calls.get(call).getClass()).apply(session, calls.get(call));
-            } catch (IOException e) {
-                if (call == 0) {
-                    throw e;
-                }
-                com.google.rpc.Status failed = status(e, WriteOperation.WRITE_OPERATION_DELETE);
-                throw new Refused(Status.fromCodeValue(failed.getCode()).getCode(), "", kind + " " + id
-                        + " was moved to the trash, and deleting it from there failed: " + failed.getMessage());
-            }
-        }
-        return receipt.setWrittenAt(now())
-                .setReceipt((permanent ? "deleted " : "moved to the trash: ") + kind + " " + id).build();
     }
 
     private static Message removal(String kind, String id, boolean purge, boolean draft) {

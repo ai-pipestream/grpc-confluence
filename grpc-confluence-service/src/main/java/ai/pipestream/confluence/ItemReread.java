@@ -157,71 +157,89 @@ final class ItemReread extends CrawlerBase {
             }
             case "whiteboard", "database", "folder" -> rereadTreeItem(kind, id, source, cursor);
             case "smart_link" -> rereadTreeItem("embed", id, source, cursor);
-            case "label" -> {
-                Under named = Under.parse(kind, "label", id);
-                String path = named.contentPath(kind);
-                within(ChangeSink.Origin.ofSpace(spaceOf(named)).on(named.ownerKind(), named.ownerId()), () -> {
-                    for (JsonNode node : listAll(path + "/labels",
-                            Map.of("limit", String.valueOf(config.pageSize())))) {
-                        Label label = ContentMetadataMapper.toLabel(node);
-                        if (label.getId().equals(named.id())) {
-                            emit(entity(id).setLabel(label).build(), source, cursor);
-                            return;
-                        }
-                    }
-                    throw new ConfluenceApiException(404, named.ownerKind() + " "
-                            + named.ownerId() + " has no label " + named.id());
-                });
-            }
-            case "content_property" -> {
-                Under named = Under.parse(kind, "property", id);
-                ContentProperty property = ContentMetadataMapper.toContentProperty(
-                        client.get(named.contentPath(kind) + "/properties/" + named.id(), Map.of()));
-                within(ChangeSink.Origin.ofSpace(spaceOf(named)).on(named.ownerKind(), named.ownerId()),
-                        () -> emit(entity(property.getId()).setContentProperty(property).build(), source, cursor));
-            }
-            case "space_property" -> {
-                Under named = Under.parse(kind, "property", id);
-                if (!named.ownerKind().equals("space")) {
-                    throw new IllegalArgumentException("a space_property is set on a space, not on a "
-                            + named.ownerKind());
-                }
-                SpaceProperty property = ContentMetadataMapper.toSpaceProperty(client.get(
-                        "/api/v2/spaces/" + named.ownerId() + "/properties/" + named.id(), Map.of()));
-                within(ChangeSink.Origin.ofSpace(named.ownerId()),
-                        () -> emit(entity(property.getId()).setSpaceProperty(property).build(), source, cursor));
-            }
+            case "label" -> readLabel(kind, id, source, cursor);
+            case "content_property" -> readContentProperty(kind, id, source, cursor);
+            case "space_property" -> readSpaceProperty(kind, id, source, cursor);
             case "content_permission", "restriction_state", "access_chain", "space_access",
-                    "space_permission_assignment", "space_role_assignment" -> {
-                int colon = id.indexOf(':');
-                int slash = id.indexOf('/');
-                if (colon < 1 || slash < colon + 2) {
-                    throw new IllegalArgumentException("the native id of a " + kind
-                            + " starts with <owner kind>:<owner id>/, got " + id);
-                }
-                String ownerKind = id.substring(0, colon);
-                if (kind.startsWith("space_") != ownerKind.equals("space")) {
-                    throw new IllegalArgumentException("a " + kind + " is not read on a " + ownerKind);
-                }
-                readAccess(ownerKind, id.substring(colon + 1, slash));
-            }
+                    "space_permission_assignment", "space_role_assignment" -> readAccessRecord(kind, id);
             case "group" -> principalCrawl.rereadGroup(id, source, cursor);
-            case "group_member" -> {
-                int member = id.indexOf("/member/");
-                if (!id.startsWith("group:") || member < 7) {
-                    throw new IllegalArgumentException(
-                            "the native id of a group_member is group:<group id>/member/<account id>, got " + id);
-                }
-                principalCrawl.rereadGroup(id.substring(6, member), source, cursor);
-            }
-            case "user" -> {
-                Map<String, String> query = new LinkedHashMap<>();
-                query.put("accountId", id);
-                query.put("expand", "operations");
-                emit(entity(id).setUser(PeopleMapper.toUser(client.get("/rest/api/user", query))).build(), source, cursor);
-            }
+            case "group_member" -> readGroupMember(id, source, cursor);
+            case "user" -> readUser(id, source, cursor);
             default -> throw new IllegalArgumentException("not a kind read by id: " + kind);
         }
+    }
+
+    /** Reads one user by account id and emits it. */
+    private void readUser(String id, ChangeSource source, String cursor) throws IOException, InterruptedException {
+        Map<String, String> query = new LinkedHashMap<>();
+        query.put("accountId", id);
+        query.put("expand", "operations");
+        emit(entity(id).setUser(PeopleMapper.toUser(client.get("/rest/api/user", query))).build(), source, cursor);
+    }
+
+    /** Reads the group of one group member again by the member's native id. */
+    private void readGroupMember(String id, ChangeSource source, String cursor) throws IOException, InterruptedException {
+        int member = id.indexOf("/member/");
+        if (!id.startsWith("group:") || member < 7) {
+            throw new IllegalArgumentException(
+                    "the native id of a group_member is group:<group id>/member/<account id>, got " + id);
+        }
+        principalCrawl.rereadGroup(id.substring(6, member), source, cursor);
+    }
+
+    /** Reads the access records of the owner an access record's native id names. */
+    private void readAccessRecord(String kind, String id) throws IOException, InterruptedException {
+        int colon = id.indexOf(':');
+        int slash = id.indexOf('/');
+        if (colon < 1 || slash < colon + 2) {
+            throw new IllegalArgumentException("the native id of a " + kind
+                    + " starts with <owner kind>:<owner id>/, got " + id);
+        }
+        String ownerKind = id.substring(0, colon);
+        if (kind.startsWith("space_") != ownerKind.equals("space")) {
+            throw new IllegalArgumentException("a " + kind + " is not read on a " + ownerKind);
+        }
+        readAccess(ownerKind, id.substring(colon + 1, slash));
+    }
+
+    /** Reads one space property by its native id and emits it. */
+    private void readSpaceProperty(String kind, String id, ChangeSource source, String cursor) throws IOException, InterruptedException {
+        Under named = Under.parse(kind, "property", id);
+        if (!named.ownerKind().equals("space")) {
+            throw new IllegalArgumentException("a space_property is set on a space, not on a "
+                    + named.ownerKind());
+        }
+        SpaceProperty property = ContentMetadataMapper.toSpaceProperty(client.get(
+                "/api/v2/spaces/" + named.ownerId() + "/properties/" + named.id(), Map.of()));
+        within(ChangeSink.Origin.ofSpace(named.ownerId()),
+                () -> emit(entity(property.getId()).setSpaceProperty(property).build(), source, cursor));
+    }
+
+    /** Reads one content property by its native id and emits it. */
+    private void readContentProperty(String kind, String id, ChangeSource source, String cursor) throws IOException, InterruptedException {
+        Under named = Under.parse(kind, "property", id);
+        ContentProperty property = ContentMetadataMapper.toContentProperty(
+                client.get(named.contentPath(kind) + "/properties/" + named.id(), Map.of()));
+        within(ChangeSink.Origin.ofSpace(spaceOf(named)).on(named.ownerKind(), named.ownerId()),
+                () -> emit(entity(property.getId()).setContentProperty(property).build(), source, cursor));
+    }
+
+    /** Reads one label by its native id and emits it. */
+    private void readLabel(String kind, String id, ChangeSource source, String cursor) throws IOException, InterruptedException {
+        Under named = Under.parse(kind, "label", id);
+        String path = named.contentPath(kind);
+        within(ChangeSink.Origin.ofSpace(spaceOf(named)).on(named.ownerKind(), named.ownerId()), () -> {
+            for (JsonNode node : listAll(path + "/labels",
+                    Map.of("limit", String.valueOf(config.pageSize())))) {
+                Label label = ContentMetadataMapper.toLabel(node);
+                if (label.getId().equals(named.id())) {
+                    emit(entity(id).setLabel(label).build(), source, cursor);
+                    return;
+                }
+            }
+            throw new ConfluenceApiException(404, named.ownerKind() + " "
+                    + named.ownerId() + " has no label " + named.id());
+        });
     }
 
     /**

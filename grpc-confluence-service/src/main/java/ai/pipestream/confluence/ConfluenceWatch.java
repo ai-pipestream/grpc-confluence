@@ -209,17 +209,7 @@ final class ConfluenceWatch implements StreamObserver<WatchChangesRequest> {
     }
 
     private void watch(WatchOpen open) throws Exception {
-        WatchOptions options = WatchOptions.getDefaultInstance();
-        if (open.hasOptions()) {
-            if (!open.getOptions().is(WatchOptions.class)) {
-                throw invalid("options must be a WatchOptions of this connector, not " + open.getOptions().getTypeUrl());
-            }
-            try {
-                options = open.getOptions().unpack(WatchOptions.class);
-            } catch (InvalidProtocolBufferException e) {
-                throw invalid("options does not parse as WatchOptions");
-            }
-        }
+        WatchOptions options = options(open);
         if (open.getOnExpiredCursor() == ExpiredCursorPolicy.UNRECOGNIZED) {
             throw invalid("on_expired_cursor is a value this connector does not know");
         }
@@ -234,16 +224,7 @@ final class ConfluenceWatch implements StreamObserver<WatchChangesRequest> {
         ExtractOptions passOptions = ExtractOptions.newBuilder().addAllSpaceKeys(options.getSpaceKeysList())
                 .setBodyFormat(options.getBodyFormat()).setCqlChangeStep(true).build();
         String bodyFormat = ConfluenceExtract.bodyFormat(options.getBodyFormat(), site.config().bodyFormat());
-        ExtractRequest pass = ExtractRequest.newBuilder()
-                .setConnection(open.getConnection())
-                .addAllScope(open.getScopeList())
-                .addAllKinds(open.getKindsList())
-                .setMetadataOnly(open.getMetadataOnly())
-                .setRunId(open.getRunId())
-                .setIncludeSecurity(open.getIncludeSecurity())
-                .setOnExpiredCursor(open.getOnExpiredCursor())
-                .setOptions(Any.pack(passOptions))
-                .build();
+        ExtractRequest pass = passRequest(open, passOptions);
         for (ScopeCursor cursor : open.getSinceList()) {
             cursors.put(cursor.getScope(), cursor);
         }
@@ -294,6 +275,35 @@ final class ConfluenceWatch implements StreamObserver<WatchChangesRequest> {
                 }
             }
         }
+    }
+
+    /** Unpacks the open's options, or the defaults when it carries none. */
+    private static WatchOptions options(WatchOpen open) {
+        if (!open.hasOptions()) {
+            return WatchOptions.getDefaultInstance();
+        }
+        if (!open.getOptions().is(WatchOptions.class)) {
+            throw invalid("options must be a WatchOptions of this connector, not " + open.getOptions().getTypeUrl());
+        }
+        try {
+            return open.getOptions().unpack(WatchOptions.class);
+        } catch (InvalidProtocolBufferException e) {
+            throw invalid("options does not parse as WatchOptions");
+        }
+    }
+
+    /** The extract request each pass of the watch runs, without cursors. */
+    private static ExtractRequest passRequest(WatchOpen open, ExtractOptions passOptions) {
+        return ExtractRequest.newBuilder()
+                .setConnection(open.getConnection())
+                .addAllScope(open.getScopeList())
+                .addAllKinds(open.getKindsList())
+                .setMetadataOnly(open.getMetadataOnly())
+                .setRunId(open.getRunId())
+                .setIncludeSecurity(open.getIncludeSecurity())
+                .setOnExpiredCursor(open.getOnExpiredCursor())
+                .setOptions(Any.pack(passOptions))
+                .build();
     }
 
     /** Runs one pass, sends its frames and keeps its cursors for the next. */

@@ -382,41 +382,8 @@ public final class ConfluenceChangeGrpcService
             for (int i = 0; i < batch.size(); i++) {
                 ForgeEventQueue.Queued queued = batch.get(i);
                 String key = coalesceKey(queued.event());
-                if (key == null || last.get(key) == i) {
-                    Attempts before = attempts.get(queued.key());
-                    Instant now = clock.instant();
-                    if (before != null && now.isBefore(before.next())) {
-                        break;
-                    }
-                    try {
-                        resolve(scope, queued.event(), out);
-                    } catch (Exception e) {
-                        UnresolvedReason reason = Thread.currentThread().isInterrupted() ? null
-                                : permanent(e);
-                        if (reason == null) {
-                            if (Thread.currentThread().isInterrupted() || !countsAsAttempt(e)) {
-                                throw e;
-                            }
-                            int failures = before == null ? 1 : before.failures() + 1;
-                            if (!retry.exhausted(failures)) {
-                                Duration wait = retry.delay(failures);
-                                attempts.put(queued.key(), new Attempts(failures, plus(now, wait)));
-                                LOG.log(System.Logger.Level.WARNING,
-                                        "event {0} about {1} not resolved (attempt {2}), tried "
-                                                + "again in {3}: {4}",
-                                        queued.event().getEventType(), objectId(queued.event()),
-                                        failures, wait, e.toString());
-                                return;
-                            }
-                            reason = UnresolvedReason.UNRESOLVED_REASON_RETRIES_EXHAUSTED;
-                        }
-                        LOG.log(System.Logger.Level.WARNING,
-                                "event {0} about {1} sent unresolved ({2}) and removed from the "
-                                        + "queue: {3}",
-                                queued.event().getEventType(), objectId(queued.event()), reason,
-                                e.toString());
-                        out.unresolved(queued.event(), reason);
-                    }
+                if ((key == null || last.get(key) == i) && !handle(scope, queued, out)) {
+                    break;
                 }
                 attempts.remove(queued.key());
                 handled.add(queued.key());
@@ -436,6 +403,49 @@ public final class ConfluenceChangeGrpcService
             }
             drainListener.accept(new Drain(List.copyOf(batch), out.sequence()));
         }
+    }
+
+    /**
+     * Resolves one event and sends it, or sends it unresolved; false when the
+     * drain stops at it because its wait has not passed or a retry is
+     * scheduled.
+     */
+    private boolean handle(SyncRequest scope, ForgeEventQueue.Queued queued, Emitter out) throws Exception {
+        Attempts before = attempts.get(queued.key());
+        Instant now = clock.instant();
+        if (before != null && now.isBefore(before.next())) {
+            return false;
+        }
+        try {
+            resolve(scope, queued.event(), out);
+        } catch (Exception e) {
+            UnresolvedReason reason = Thread.currentThread().isInterrupted() ? null
+                    : permanent(e);
+            if (reason == null) {
+                if (Thread.currentThread().isInterrupted() || !countsAsAttempt(e)) {
+                    throw e;
+                }
+                int failures = before == null ? 1 : before.failures() + 1;
+                if (!retry.exhausted(failures)) {
+                    Duration wait = retry.delay(failures);
+                    attempts.put(queued.key(), new Attempts(failures, plus(now, wait)));
+                    LOG.log(System.Logger.Level.WARNING,
+                            "event {0} about {1} not resolved (attempt {2}), tried "
+                                    + "again in {3}: {4}",
+                            queued.event().getEventType(), objectId(queued.event()),
+                            failures, wait, e.toString());
+                    return false;
+                }
+                reason = UnresolvedReason.UNRESOLVED_REASON_RETRIES_EXHAUSTED;
+            }
+            LOG.log(System.Logger.Level.WARNING,
+                    "event {0} about {1} sent unresolved ({2}) and removed from the "
+                            + "queue: {3}",
+                    queued.event().getEventType(), objectId(queued.event()), reason,
+                    e.toString());
+            out.unresolved(queued.event(), reason);
+        }
+        return true;
     }
 
     /**

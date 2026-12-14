@@ -48,35 +48,11 @@ final class SyncHandlers extends ConfluenceHandlers {
             ContentInventory inventory) {
         try {
             Session session = session(request.getConnectionId());
-            ConfluenceConnectorConfig effective = request.getSpaceKeysList().isEmpty()
-                    ? session.config()
-                    : new ConfluenceConnectorConfig(session.config().baseUrl(), session.config().email(),
-                            session.config().apiToken(), request.getSpaceKeysList(),
-                            session.config().pageSize(), session.config().bodyFormat(),
-                            session.config().maxAttachmentBytes());
+            ConfluenceConnectorConfig effective = effectiveConfig(session.config(), request);
             Object lock = new Object();
             AtomicReference<String> runId = new AtomicReference<>("");
-            ChangeSink observerSink = new ChangeSink() {
-                @Override
-                public void emit(ConfluenceChange change) {
-                    runId.compareAndSet("", change.getCursor());
-                    ConfluenceChange out = request.getIncludeBodies() ? change : stripBodies(change);
-                    VALIDATOR.requireValid(out);
-                    synchronized (lock) {
-                        observer.onNext(SyncResponse.newBuilder().setChange(out).build());
-                    }
-                }
-
-                @Override
-                public void snapshot(ConfluenceSnapshot snapshot) {
-                    VALIDATOR.requireValid(snapshot);
-                    synchronized (lock) {
-                        observer.onNext(SyncResponse.newBuilder().setSnapshot(snapshot).build());
-                    }
-                }
-            };
             List<ChangeSink> extras = new ArrayList<>();
-            extras.add(observerSink);
+            extras.add(observerSink(request, observer, lock, runId));
             if (ledgerSink != null) {
                 // The ledger reconciles only on a full sweep, see below.
                 extras.add(ledgerSink.boundTo(session.connectionId()));
@@ -126,6 +102,42 @@ final class SyncHandlers extends ConfluenceHandlers {
         } catch (Throwable t) {
             fail(observer, t);
         }
+    }
+
+    /** The connection's config, narrowed to the spaces the request names. */
+    private static ConfluenceConnectorConfig effectiveConfig(ConfluenceConnectorConfig config, SyncRequest request) {
+        if (request.getSpaceKeysList().isEmpty()) {
+            return config;
+        }
+        return new ConfluenceConnectorConfig(config.baseUrl(), config.email(), config.apiToken(),
+                request.getSpaceKeysList(), config.pageSize(), config.bodyFormat(), config.maxAttachmentBytes());
+    }
+
+    /**
+     * The sink that sends a Sync's changes and snapshots to its caller, under
+     * {@code lock}; it keeps the cursor of the first change in {@code runId}.
+     */
+    private static ChangeSink observerSink(SyncRequest request, StreamObserver<SyncResponse> observer, Object lock,
+            AtomicReference<String> runId) {
+        return new ChangeSink() {
+            @Override
+            public void emit(ConfluenceChange change) {
+                runId.compareAndSet("", change.getCursor());
+                ConfluenceChange out = request.getIncludeBodies() ? change : stripBodies(change);
+                VALIDATOR.requireValid(out);
+                synchronized (lock) {
+                    observer.onNext(SyncResponse.newBuilder().setChange(out).build());
+                }
+            }
+
+            @Override
+            public void snapshot(ConfluenceSnapshot snapshot) {
+                VALIDATOR.requireValid(snapshot);
+                synchronized (lock) {
+                    observer.onNext(SyncResponse.newBuilder().setSnapshot(snapshot).build());
+                }
+            }
+        };
     }
 
     void probeConnection(ProbeConnectionRequest request,
