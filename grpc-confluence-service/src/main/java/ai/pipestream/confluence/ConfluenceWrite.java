@@ -1,5 +1,8 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.AddGroupMemberRequest;
+import ai.pipestream.confluence.v1.AddLabelsRequest;
+import ai.pipestream.confluence.v1.AddLabelsResponse;
 import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.AttachmentUpdate;
 import ai.pipestream.confluence.v1.BlogPost;
@@ -10,26 +13,51 @@ import ai.pipestream.confluence.v1.CommentCreate;
 import ai.pipestream.confluence.v1.CommentKind;
 import ai.pipestream.confluence.v1.CommentUpdate;
 import ai.pipestream.confluence.v1.ContentBody;
+import ai.pipestream.confluence.v1.ContentProperty;
+import ai.pipestream.confluence.v1.ContentRef;
 import ai.pipestream.confluence.v1.ContentStatus;
+import ai.pipestream.confluence.v1.ContentType;
+import ai.pipestream.confluence.v1.CreateContentPropertyRequest;
+import ai.pipestream.confluence.v1.CreateContentPropertyResponse;
+import ai.pipestream.confluence.v1.CreateGroupResponse;
+import ai.pipestream.confluence.v1.CreateSpacePropertyRequest;
+import ai.pipestream.confluence.v1.CreateSpacePropertyResponse;
+import ai.pipestream.confluence.v1.CreateSpaceResponse;
 import ai.pipestream.confluence.v1.DeleteAttachmentRequest;
 import ai.pipestream.confluence.v1.DeleteBlogPostRequest;
+import ai.pipestream.confluence.v1.DeleteContentPropertyRequest;
 import ai.pipestream.confluence.v1.DeleteDatabaseRequest;
 import ai.pipestream.confluence.v1.DeleteFolderRequest;
 import ai.pipestream.confluence.v1.DeleteFooterCommentRequest;
+import ai.pipestream.confluence.v1.DeleteGroupRequest;
 import ai.pipestream.confluence.v1.DeleteInlineCommentRequest;
 import ai.pipestream.confluence.v1.DeletePageRequest;
 import ai.pipestream.confluence.v1.DeleteSmartLinkRequest;
+import ai.pipestream.confluence.v1.DeleteSpacePropertyRequest;
+import ai.pipestream.confluence.v1.DeleteSpaceRequest;
+import ai.pipestream.confluence.v1.DeleteSpaceResponse;
 import ai.pipestream.confluence.v1.DeleteWhiteboardRequest;
 import ai.pipestream.confluence.v1.FetchOptions;
 import ai.pipestream.confluence.v1.InlineCommentResolutionStatus;
+import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.Page;
+import ai.pipestream.confluence.v1.PropertyKey;
+import ai.pipestream.confluence.v1.RemoveGroupMemberRequest;
+import ai.pipestream.confluence.v1.RemoveLabelRequest;
+import ai.pipestream.confluence.v1.Space;
+import ai.pipestream.confluence.v1.SpaceProperty;
+import ai.pipestream.confluence.v1.SpaceStatus;
+import ai.pipestream.confluence.v1.SpaceType;
 import ai.pipestream.confluence.v1.StorageBody;
 import ai.pipestream.confluence.v1.UpdateAttachmentPropertiesRequest;
 import ai.pipestream.confluence.v1.UpdateBlogPostRequest;
+import ai.pipestream.confluence.v1.UpdateContentPropertyRequest;
 import ai.pipestream.confluence.v1.UpdateFooterCommentRequest;
 import ai.pipestream.confluence.v1.UpdateInlineCommentRequest;
 import ai.pipestream.confluence.v1.UpdatePageRequest;
 import ai.pipestream.confluence.v1.UpdatePageTitleRequest;
+import ai.pipestream.confluence.v1.UpdateSpacePropertyRequest;
+import ai.pipestream.confluence.v1.UpdateSpaceRequest;
 import ai.pipestream.confluence.v1.UploadAttachmentHeader;
 import ai.pipestream.integration.v1.ConnectionContext;
 import ai.pipestream.integration.v1.Entity;
@@ -84,13 +112,21 @@ final class ConfluenceWrite {
             "custom_content", "custom_content_id");
     private static final Set<String> TREE_PARENTS =
             Set.of(ConfluenceKinds.SPACE, "page", "whiteboard", "database", "folder", "smart_link");
-    /** The kinds an entity of each written kind is created under. */
-    private static final Map<String, Set<String>> CREATED_UNDER = Map.of(
-            "page", TREE_PARENTS, "whiteboard", TREE_PARENTS, "database", TREE_PARENTS, "folder", TREE_PARENTS,
-            "smart_link", TREE_PARENTS,
-            "blog_post", Set.of(ConfluenceKinds.SPACE),
-            "comment", COMMENT_PARENT_FIELDS.keySet(),
-            "attachment", Set.of("page", "blog_post", "custom_content"));
+    /** The kinds an entity of each written kind is created under; none for a space or a group. */
+    private static final Map<String, Set<String>> CREATED_UNDER = Map.ofEntries(
+            Map.entry("page", TREE_PARENTS), Map.entry("whiteboard", TREE_PARENTS),
+            Map.entry("database", TREE_PARENTS), Map.entry("folder", TREE_PARENTS),
+            Map.entry("smart_link", TREE_PARENTS),
+            Map.entry("blog_post", Set.of(ConfluenceKinds.SPACE)),
+            Map.entry("comment", COMMENT_PARENT_FIELDS.keySet()),
+            Map.entry("attachment", Set.of("page", "blog_post", "custom_content")),
+            // A pass reads the labels and properties of pages and blog posts alone.
+            Map.entry("label", Set.of("page", "blog_post")),
+            Map.entry("content_property", Set.of("page", "blog_post")),
+            Map.entry("space_property", Set.of(ConfluenceKinds.SPACE)),
+            Map.entry("group_member", Set.of("group")),
+            Map.entry(ConfluenceKinds.SPACE, Set.of()),
+            Map.entry("group", Set.of()));
 
     /** A write that was refused or failed, as the status its response carries. */
     static final class Refused extends RuntimeException {
@@ -113,6 +149,7 @@ final class ConfluenceWrite {
     private final String connectionId;
     private final ConfluenceGrpcService.Session session;
     private final InstantSource clock;
+    private final ConfluenceTreeAction tasks;
 
     /**
      * Creates the writer of one connection.
@@ -122,13 +159,15 @@ final class ConfluenceWrite {
      * @param client the connection's REST client
      * @param mapper the connection's response mapper
      * @param clock the time source
+     * @param taskWait how long a write waits for a background task of Confluence (a space delete)
      */
     ConfluenceWrite(String connectionId, ConfluenceConnectorConfig config, ConfluenceClient client,
-            ConfluenceMapper mapper, InstantSource clock) {
+            ConfluenceMapper mapper, InstantSource clock, Duration taskWait) {
         this.connectionId = connectionId;
         this.session = new ConfluenceGrpcService.Session(connectionId, config, client, mapper,
                 ai.pipestream.sync.v1.ConnectionOutput.getDefaultInstance());
         this.clock = clock;
+        this.tasks = new ConfluenceTreeAction(client, config.pageSize(), taskWait);
     }
 
     /**
@@ -226,8 +265,14 @@ final class ConfluenceWrite {
             throw content == null ? invalid("a CREATE of kind " + kind + " needs content")
                     : unsupported("kind " + kind + " takes no content");
         }
-        EntityRef parent = createdParent != null ? createdParent : header.getParent();
-        if (createdParent == null && !header.hasParent()) {
+        EntityRef parent = createdParent != null ? createdParent : header.hasParent() ? header.getParent() : null;
+        if (CREATED_UNDER.get(kind).isEmpty()) {
+            if (parent != null) {
+                throw invalid("a " + kind + " is created under nothing; leave parent and parent_write_id unset");
+            }
+            return createTopLevel(header, kind);
+        }
+        if (parent == null) {
             throw invalid("a CREATE needs parent or parent_write_id");
         }
         checkRef(parent, "parent");
@@ -271,6 +316,16 @@ final class ConfluenceWrite {
                 given = new Given("", null);
                 id = stored.getId();
             }
+            case "label", "content_property", "space_property", "group_member" -> {
+                Message request = onOwner(header.getPatch(), kind, parent);
+                if (header.getDryRun()) {
+                    read(parent, "parent");
+                    return receipt.setReceipt("dry run: would create a " + kind + " on " + label(parent)).build();
+                }
+                Message answered = ConfluenceWriter.OPS.get(request.getClass()).apply(session, request);
+                given = Given.NONE;
+                id = createdOn(kind, parent, request, answered);
+            }
             default -> {
                 Message request = placed(unpackAs(header.getPatch(), written.create()), kind, parent,
                         header.getDryRun());
@@ -293,6 +348,100 @@ final class ConfluenceWrite {
             }
         }
         throw invalidPatch("patch type " + patch.getTypeUrl() + " creates no kind of this connector");
+    }
+
+    /** A CREATE of a space or a group, which have no parent. */
+    private WriteReceipt createTopLevel(WriteHeader header, String kind) throws IOException, InterruptedException {
+        WriteReceipt.Builder receipt = receipt(header);
+        Message request = unpackAs(header.getPatch(), ConfluenceKinds.WRITTEN.get(kind).create());
+        requireEmpty(request, "connection_id");
+        String name = text(request, "name");
+        if (name.isBlank()) {
+            throw invalidPatch("name is required");
+        }
+        if (header.getDryRun()) {
+            return receipt.setReceipt("dry run: would create the " + kind + " " + name).build();
+        }
+        Message answered = ConfluenceWriter.OPS.get(request.getClass()).apply(session, request);
+        String id = kind.equals("group") ? ((CreateGroupResponse) answered).getGroup().getId()
+                : ((CreateSpaceResponse) answered).getSpace().getId();
+        return written(receipt, kind, id, "created " + kind + " " + id, new Given(name, null));
+    }
+
+    /**
+     * The create request of a label, a property or a group member with the
+     * item, space or group it goes on set from the write's parent.
+     */
+    private static Message onOwner(Any patch, String kind, EntityRef parent) {
+        String owner = parent.getNativeId();
+        return switch (kind) {
+            case "label" -> {
+                AddLabelsRequest request = unpack(patch, AddLabelsRequest.class);
+                requireEmpty(request, "connection_id");
+                same(request, "content_id", owner);
+                if (request.getLabelsCount() != 1) {
+                    throw invalidPatch("a CREATE of a label names one label in labels, not "
+                            + request.getLabelsCount());
+                }
+                yield request.toBuilder().setContentId(owner).build();
+            }
+            case "content_property" -> {
+                CreateContentPropertyRequest request = unpack(patch, CreateContentPropertyRequest.class);
+                requireEmpty(request, "connection_id");
+                yield request.toBuilder().setContent(content(request.getContent(), parent.getKind(), owner)).build();
+            }
+            case "space_property" -> {
+                CreateSpacePropertyRequest request = unpack(patch, CreateSpacePropertyRequest.class);
+                requireEmpty(request, "connection_id");
+                same(request, "space_id", owner);
+                yield request.toBuilder().setSpaceId(owner).build();
+            }
+            default -> {
+                AddGroupMemberRequest request = unpack(patch, AddGroupMemberRequest.class);
+                requireEmpty(request, "connection_id");
+                same(request, "group_id", owner);
+                if (request.getAccountId().isBlank()) {
+                    throw invalidPatch("account_id is required");
+                }
+                yield request.toBuilder().setGroupId(owner).build();
+            }
+        };
+    }
+
+    /** The native id of the label, property or member a create request made on its parent. */
+    private static String createdOn(String kind, EntityRef parent, Message request, Message answered) {
+        String owner = parent.getNativeId();
+        return switch (kind) {
+            case "label" -> {
+                String name = ((AddLabelsRequest) request).getLabels(0).getName();
+                // Confluence answers every label of the item, and stores a name in lower case.
+                String labelId = ((AddLabelsResponse) answered).getLabelsList().stream()
+                        .filter(label -> label.getName().equalsIgnoreCase(name)).map(Label::getId).findFirst()
+                        .orElseThrow(() -> new Refused(Status.Code.INTERNAL, "", "Confluence answered no label "
+                                + name + " after adding it to " + label(parent)));
+                yield ConfluenceEntities.labelId(parent.getKind(), owner, labelId);
+            }
+            case "content_property" -> ConfluenceEntities.propertyId(parent.getKind(), owner,
+                    ((CreateContentPropertyResponse) answered).getProperty().getId());
+            case "space_property" -> ConfluenceEntities.propertyId(ConfluenceKinds.SPACE, owner,
+                    ((CreateSpacePropertyResponse) answered).getProperty().getId());
+            default -> member(owner, ((AddGroupMemberRequest) request).getAccountId());
+        };
+    }
+
+    /** The page or blog post a property is set on, which the patch may name too. */
+    private static ContentRef content(ContentRef named, String ownerKind, String ownerId) {
+        ContentType type = ownerKind.equals("page") ? ContentType.CONTENT_TYPE_PAGE
+                : ContentType.CONTENT_TYPE_BLOG_POST;
+        if (named.getType() != ContentType.CONTENT_TYPE_UNSPECIFIED && named.getType() != type) {
+            throw invalidPatch("content.type is " + named.getType() + ", but the write names a " + ownerKind);
+        }
+        same(named, "id", ownerId);
+        return ContentRef.newBuilder().setType(type).setId(ownerId).build();
+    }
+
+    private static String member(String groupId, String accountId) {
+        return "group:" + groupId + "/member/" + accountId;
     }
 
     /** A create request of a page, blog post or tree item with its space and parent content set. */
@@ -388,6 +537,9 @@ final class ConfluenceWrite {
             case "page" -> page(header, id, current);
             case "blog_post" -> blogPost(header, id, current);
             case "comment" -> comment(header, id, current);
+            case "content_property" -> contentProperty(header, target, current);
+            case "space_property" -> spaceProperty(header, target, current);
+            case "space" -> space(header, current);
             default -> attachment(header, id, current, content != null);
         };
         if (change.request == null && change.upload == null) {
@@ -533,6 +685,77 @@ final class ConfluenceWrite {
         }
     }
 
+    /** An UPDATE of a content property: the key, value and version the patch leaves unset stay as stored. */
+    private static Change contentProperty(WriteHeader header, EntityRef target, Entity current) {
+        Owned owned = owned(target, "target");
+        UpdateContentPropertyRequest patch = unpack(header.getPatch(), UpdateContentPropertyRequest.class);
+        requireEmpty(patch, "connection_id");
+        same(patch, "property_id", owned.id());
+        ContentProperty now = unpack(current.getPayload(), ContentProperty.class);
+        boolean keyed = patch.getKey() != PropertyKey.PROPERTY_KEY_UNSPECIFIED;
+        UpdateContentPropertyRequest.Builder request = patch.toBuilder()
+                .setContent(content(patch.getContent(), owned.ownerKind(), owned.ownerId()))
+                .setPropertyId(owned.id())
+                .setKey(keyed ? patch.getKey() : now.getKey())
+                .setCustomKey(keyed ? patch.getCustomKey() : now.getCustomKey())
+                .setValue(patch.hasValue() ? patch.getValue() : now.getValue());
+        if (request.getKey() == now.getKey() && request.getCustomKey().equals(now.getCustomKey())
+                && request.getValue().equals(now.getValue())) {
+            return Change.NONE;
+        }
+        if (patch.getExpectedVersion() == 0) {
+            request.setExpectedVersion(now.getVersion().getNumber());
+        }
+        return Change.of(request.build(), Given.NONE);
+    }
+
+    /** An UPDATE of a space property: the key, value and version the patch leaves unset stay as stored. */
+    private static Change spaceProperty(WriteHeader header, EntityRef target, Entity current) {
+        Owned owned = owned(target, "target");
+        UpdateSpacePropertyRequest patch = unpack(header.getPatch(), UpdateSpacePropertyRequest.class);
+        requireEmpty(patch, "connection_id");
+        same(patch, "space_id", owned.ownerId());
+        same(patch, "property_id", owned.id());
+        SpaceProperty now = unpack(current.getPayload(), SpaceProperty.class);
+        boolean keyed = patch.getKey() != PropertyKey.PROPERTY_KEY_UNSPECIFIED;
+        UpdateSpacePropertyRequest.Builder request = patch.toBuilder()
+                .setSpaceId(owned.ownerId())
+                .setPropertyId(owned.id())
+                .setKey(keyed ? patch.getKey() : now.getKey())
+                .setCustomKey(keyed ? patch.getCustomKey() : now.getCustomKey())
+                .setValue(patch.hasValue() ? patch.getValue() : now.getValue());
+        if (request.getKey() == now.getKey() && request.getCustomKey().equals(now.getCustomKey())
+                && request.getValue().equals(now.getValue())) {
+            return Change.NONE;
+        }
+        if (patch.getExpectedVersion() == 0) {
+            request.setExpectedVersion(now.getVersion().getNumber());
+        }
+        return Change.of(request.build(), Given.NONE);
+    }
+
+    /**
+     * An UPDATE of a space: the fields the patch sets. A description is
+     * always sent, since a pass reads it in another form than the one the
+     * patch gives.
+     */
+    private static Change space(WriteHeader header, Entity current) {
+        UpdateSpaceRequest patch = unpack(header.getPatch(), UpdateSpaceRequest.class);
+        requireEmpty(patch, "connection_id");
+        Space now = unpack(current.getPayload(), Space.class);
+        same(patch, "space_key", now.getKey());
+        boolean changes = patch.hasName() && !patch.getName().equals(now.getName())
+                || patch.hasDescription()
+                || patch.hasHomepageId() && !patch.getHomepageId().equals(now.getHomepageId())
+                || patch.getType() != SpaceType.SPACE_TYPE_UNSPECIFIED && patch.getType() != now.getType()
+                || patch.getStatus() != SpaceStatus.SPACE_STATUS_UNSPECIFIED && patch.getStatus() != now.getStatus();
+        if (!changes) {
+            return Change.NONE;
+        }
+        return Change.of(patch.toBuilder().setSpaceKey(now.getKey()).build(),
+                new Given(patch.hasName() ? patch.getName() : "", null));
+    }
+
     private static Change attachment(WriteHeader header, String id, Entity current, boolean content) {
         Attachment now = unpack(current.getPayload(), Attachment.class);
         String container = first(now.getPageId(), now.getBlogPostId(), now.getCustomContentId());
@@ -657,6 +880,13 @@ final class ConfluenceWrite {
                         : permanent ? List.of(removal(kind, id, false, false), removal(kind, id, true, false))
                         : List.of(removal(kind, id, false, false));
             }
+            case "label", "content_property", "space_property", "group", "group_member", "space" -> {
+                if (!permanent) {
+                    throw unsupported("a " + kind + " has no trash: " + kind + " " + id
+                            + " is deleted with DELETE_MODE_PERMANENT only");
+                }
+                yield List.of(removal(target, current));
+            }
             case "comment" -> {
                 if (!permanent) {
                     throw unsupported("a comment has no trash: comment " + id
@@ -687,7 +917,11 @@ final class ConfluenceWrite {
         }
         for (int call = 0; call < calls.size(); call++) {
             try {
-                ConfluenceWriter.OPS.get(calls.get(call).getClass()).apply(session, calls.get(call));
+                Message answered = ConfluenceWriter.OPS.get(calls.get(call).getClass()).apply(session, calls.get(call));
+                if (answered instanceof DeleteSpaceResponse started) {
+                    // The space and everything in it go in a background task of Confluence.
+                    tasks.awaitTask("the delete of space " + id, started.getTaskId());
+                }
             } catch (IOException e) {
                 if (call == 0) {
                     throw e;
@@ -699,6 +933,34 @@ final class ConfluenceWrite {
         }
         return receipt.setWrittenAt(now())
                 .setReceipt((permanent ? "deleted " : "moved to the trash: ") + kind + " " + id).build();
+    }
+
+    /** The delete of a label, a property, a group, a group member or a space. */
+    private static Message removal(EntityRef target, Entity current) {
+        String id = target.getNativeId();
+        return switch (target.getKind()) {
+            case "label" -> RemoveLabelRequest.newBuilder().setContentId(owned(target, "target").ownerId())
+                    .setName(unpack(current.getPayload(), Label.class).getName()).build();
+            case "content_property" -> {
+                Owned owned = owned(target, "target");
+                yield DeleteContentPropertyRequest.newBuilder()
+                        .setContent(content(ContentRef.getDefaultInstance(), owned.ownerKind(), owned.ownerId()))
+                        .setPropertyId(owned.id()).build();
+            }
+            case "space_property" -> {
+                Owned owned = owned(target, "target");
+                yield DeleteSpacePropertyRequest.newBuilder().setSpaceId(owned.ownerId()).setPropertyId(owned.id())
+                        .build();
+            }
+            case "group" -> DeleteGroupRequest.newBuilder().setGroupId(id).build();
+            case "group_member" -> {
+                Owned owned = owned(target, "target");
+                yield RemoveGroupMemberRequest.newBuilder().setGroupId(owned.ownerId()).setAccountId(owned.id())
+                        .build();
+            }
+            default -> DeleteSpaceRequest.newBuilder().setKey(unpack(current.getPayload(), Space.class).getKey())
+                    .build();
+        };
     }
 
     private static Message removal(String kind, String id, boolean purge, boolean draft) {
@@ -918,11 +1180,56 @@ final class ConfluenceWrite {
         }
     }
 
-    /** The id of a content item is one path segment. */
+    /**
+     * The id of a content item, a space or a group is one path segment; a
+     * label, a property or a group member names its owner.
+     */
     private static void checkId(EntityRef ref, String field) {
-        if (ref.getNativeId().indexOf('/') >= 0) {
+        if (OWNED.contains(ref.getKind())) {
+            owned(ref, field);
+        } else if (ref.getNativeId().indexOf('/') >= 0) {
             throw invalid(field + " " + label(ref) + ": the id of a " + ref.getKind() + " holds no '/'");
         }
+    }
+
+    /** The kinds whose native id names the item, space or group they are on. */
+    private static final Set<String> OWNED = Set.of("label", "content_property", "space_property", "group_member");
+
+    /**
+     * What the native id of a label, a property or a group member names.
+     *
+     * @param ownerKind the kind of the page, blog post, space or group it is on
+     * @param ownerId the id of that owner
+     * @param id its own id: the label or property id, or the member's account id
+     */
+    private record Owned(String ownerKind, String ownerId, String id) {
+    }
+
+    /** Parses {@code <owner kind>:<owner id>/<label|property|member>/<id>}. */
+    private static Owned owned(EntityRef ref, String field) {
+        String nativeId = ref.getNativeId();
+        String part = switch (ref.getKind()) {
+            case "label" -> "/label/";
+            case "group_member" -> "/member/";
+            default -> "/property/";
+        };
+        int colon = nativeId.indexOf(':');
+        int at = nativeId.indexOf(part);
+        if (colon < 1 || at < colon + 2 || at + part.length() >= nativeId.length()) {
+            throw invalid(field + " " + label(ref) + ": the id of a " + ref.getKind() + " is <owner kind>:<owner id>"
+                    + part + "<id>");
+        }
+        String ownerKind = nativeId.substring(0, colon);
+        String platformKind = ownerKind.equals("blogpost") ? "blog_post" : ownerKind;
+        String ownerId = nativeId.substring(colon + 1, at);
+        String id = nativeId.substring(at + part.length());
+        if (!CREATED_UNDER.get(ref.getKind()).contains(platformKind) || ownerKind.equals("blog_post")
+                || ownerId.indexOf('/') >= 0 || id.indexOf('/') >= 0) {
+            throw invalid(field + " " + label(ref) + ": a " + ref.getKind() + " is written on a "
+                    + CREATED_UNDER.get(ref.getKind()).stream().sorted().map(kind -> kind.equals("blog_post")
+                            ? "blogpost" : kind).toList() + ", by an id of one path segment each");
+        }
+        return new Owned(platformKind, ownerId, id);
     }
 
     private static void expect(WriteHeader header, Entity current) {
