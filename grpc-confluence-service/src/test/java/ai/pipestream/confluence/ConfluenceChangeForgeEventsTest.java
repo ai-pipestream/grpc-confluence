@@ -44,8 +44,9 @@ class ConfluenceChangeForgeEventsTest {
                 .email("bot@pipestream.ai").apiToken("token-123").build();
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
                 config.apiToken(), Duration.ZERO);
-        service = new ConfluenceChangeGrpcService(new ConfluenceGrpcService(config, client,
-                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES), null, Clock.systemUTC());
+        service = new ConfluenceChangeGrpcService(ConfluenceGrpcService.builder()
+                .defaultConnection(config, client)
+                .build(), null, Clock.systemUTC());
         out = new ConfluenceChangeGrpcService.Emitter(new StreamObserver<>() {
             @Override
             public void onNext(WatchChangesResponse value) {

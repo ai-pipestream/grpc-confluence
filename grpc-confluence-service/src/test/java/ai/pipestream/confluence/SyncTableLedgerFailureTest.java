@@ -237,9 +237,10 @@ class SyncTableLedgerFailureTest {
                 // The service blocks on outbound flow control, as in production:
                 // a direct executor would run it on the client thread and stall.
                 .executor(java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES,
-                        new SyncTableChangeSink(syncChannel)))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .downstream(new SyncTableChangeSink(syncChannel))
+                        .build())
                 .build()
                 .start();
         confluenceChannel = InProcessChannelBuilder.forName(name).directExecutor().build();

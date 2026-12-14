@@ -23,8 +23,9 @@ class ChangeSuiteCoverageTest {
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
                 config.apiToken(), Duration.ZERO);
         ConfluenceChangeGrpcService service = new ConfluenceChangeGrpcService(
-                new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES), null, Clock.systemUTC());
+                ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build(), null, Clock.systemUTC());
         ManagedChannel channel = InProcessChannelBuilder.forName("change-suite-coverage").build();
         try {
             List<String> labels = new ChangeScenarios(channel, service, "SPACE", "run-00000000", false,

@@ -198,8 +198,10 @@ class SpaceAllowlistTest {
                 // The service blocks on outbound flow control, as in production:
                 // a direct executor would run it on the client thread and stall.
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client(config),
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES, sink))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client(config))
+                        .downstream(sink)
+                        .build())
                 .build()
                 .start();
         channel = InProcessChannelBuilder.forName(name).directExecutor().build();

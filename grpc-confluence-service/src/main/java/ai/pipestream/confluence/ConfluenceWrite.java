@@ -147,7 +147,7 @@ final class ConfluenceWrite {
     }
 
     private final String connectionId;
-    private final ConfluenceGrpcService.Session session;
+    private final ConfluenceHandlers.Session session;
     private final InstantSource clock;
     private final ConfluenceTreeAction tasks;
 
@@ -164,7 +164,7 @@ final class ConfluenceWrite {
     ConfluenceWrite(String connectionId, ConfluenceConnectorConfig config, ConfluenceClient client,
             ConfluenceMapper mapper, InstantSource clock, Duration taskWait) {
         this.connectionId = connectionId;
-        this.session = new ConfluenceGrpcService.Session(connectionId, config, client, mapper,
+        this.session = new ConfluenceHandlers.Session(connectionId, config, client, mapper,
                 ai.pipestream.sync.v1.ConnectionOutput.getDefaultInstance());
         this.clock = clock;
         this.tasks = new ConfluenceTreeAction(client, config.pageSize(), taskWait);
@@ -1122,7 +1122,7 @@ final class ConfluenceWrite {
         }
         form.put("minorEdit", String.valueOf(fields.getMinorEdit()));
         JsonNode answer = session.client().uploadMultipart(method, path, form, fileName, mediaType, content);
-        return ConfluenceGrpcService.storedAttachment(session,
+        return WriteHandlers.storedAttachment(session,
                 answer.path("results").isArray() ? answer.path("results").path(0) : answer);
     }
 

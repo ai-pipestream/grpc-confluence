@@ -48,8 +48,9 @@ class ConfluenceChangeCqlStepTest {
                 .email("bot@pipestream.ai").apiToken("token-123").build();
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
                 config.apiToken(), Duration.ZERO);
-        confluence = new ConfluenceGrpcService(config, client,
-                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES);
+        confluence = ConfluenceGrpcService.builder()
+                .defaultConnection(config, client)
+                .build();
         fake.stub("/wiki/api/v2/spaces", ConfluenceFixtures.spaceListJson(null,
                 ConfluenceFixtures.spaceJson("100", "ENG", "Engineering")));
         fake.stub("/wiki/api/v2/spaces/100/properties", ConfluenceFixtures.emptyListJson());

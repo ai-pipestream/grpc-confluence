@@ -46,8 +46,9 @@ class ConfluenceChangeDrainTest {
                 .email("bot@pipestream.ai").apiToken("token-123").pageSize(2).build();
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
                 config.apiToken(), Duration.ZERO);
-        service = new ConfluenceChangeGrpcService(new ConfluenceGrpcService(config, client,
-                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES),
+        service = new ConfluenceChangeGrpcService(ConfluenceGrpcService.builder()
+                .defaultConnection(config, client)
+                .build(),
                 new ForgeEventQueue(fake.baseUrl().replace("/wiki", "") + QUEUE, "secret",
                         HttpClient.newHttpClient()),
                 Clock.systemUTC());
@@ -227,8 +228,9 @@ class ConfluenceChangeDrainTest {
                 .email("bot@pipestream.ai").apiToken("token-123").pageSize(2).build();
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
                 config.apiToken(), Duration.ZERO);
-        return new ConfluenceChangeGrpcService(new ConfluenceGrpcService(config, client,
-                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES),
+        return new ConfluenceChangeGrpcService(ConfluenceGrpcService.builder()
+                .defaultConnection(config, client)
+                .build(),
                 new ForgeEventQueue(fake.baseUrl().replace("/wiki", "") + QUEUE, "secret",
                         HttpClient.newHttpClient()),
                 clock, retry);

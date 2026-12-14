@@ -86,8 +86,9 @@ class ConfluenceGrpcServiceTest {
                 .build();
         client = new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
                 Duration.ZERO);
-        startServer(new ConfluenceGrpcService(config, client,
-                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES));
+        startServer(ConfluenceGrpcService.builder()
+                .defaultConnection(config, client)
+                .build());
     }
 
     private void startServer(ConfluenceGrpcService service) throws Exception {
@@ -641,7 +642,10 @@ class ConfluenceGrpcServiceTest {
     void getAttachmentAboveTheInlineCapIsFailedPrecondition() throws Exception {
         server.shutdown();
         channel.shutdownNow();
-        startServer(new ConfluenceGrpcService(config, client, 100));
+        startServer(ConfluenceGrpcService.builder()
+                .defaultConnection(config, client)
+                .attachmentMaxBytes(100)
+                .build());
         fake.stub("/wiki/api/v2/attachments/a1", ConfluenceFixtures.attachmentJson("a1", "200"));
 
         assertThatThrownBy(() -> stub.getAttachment(GetAttachmentRequest.newBuilder()
@@ -787,8 +791,10 @@ class ConfluenceGrpcServiceTest {
     void downloadAttachmentUsesTheConfiguredChunkDefault() throws Exception {
         server.shutdown();
         channel.shutdownNow();
-        startServer(new ConfluenceGrpcService(config, client,
-                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES, null, null, null, 5));
+        startServer(ConfluenceGrpcService.builder()
+                .defaultConnection(config, client)
+                .downloadChunkBytes(5)
+                .build());
         fake.stub("/wiki/api/v2/attachments/a1", ConfluenceFixtures.attachmentJson("a1", "200"));
         fake.stub("/wiki/download/attachments/a1/diagram.png", "png-bytes");
 
@@ -962,9 +968,10 @@ class ConfluenceGrpcServiceTest {
     void downloadsLowerAChunkSizeAboveTheServerMaximum() throws Exception {
         server.shutdown();
         channel.shutdownNow();
-        startServer(new ConfluenceGrpcService(config, client,
-                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES, null, null, null,
-                ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES, MIB));
+        startServer(ConfluenceGrpcService.builder()
+                .defaultConnection(config, client)
+                .downloadMaxChunkBytes(MIB)
+                .build());
         byte[] body = binaryOf(3 * MIB);
         fake.stub("/wiki/api/v2/attachments/a1", attachmentWithFileSize(""));
         fake.stub(DOWNLOAD, FakeConfluenceServer.Binary.of(body));
@@ -990,8 +997,9 @@ class ConfluenceGrpcServiceTest {
         byte[] body = binaryOf(5 * MIB);
         fake.stub("/wiki/api/v2/attachments/a1", attachmentWithFileSize(""));
         fake.stub(DOWNLOAD, FakeConfluenceServer.Binary.of(body));
-        Server netty = ConfluenceServer.startNetty(0, new ConfluenceGrpcService(config, client,
-                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES));
+        Server netty = ConfluenceServer.startNetty(0, ConfluenceGrpcService.builder()
+                .defaultConnection(config, client)
+                .build());
         ManagedChannel overTcp = io.grpc.ManagedChannelBuilder
                 .forAddress("127.0.0.1", netty.getPort()).usePlaintext().build();
         try {
@@ -1056,8 +1064,9 @@ class ConfluenceGrpcServiceTest {
         AtomicReference<io.grpc.Context> serving = new AtomicReference<>();
         server.shutdown();
         channel.shutdownNow();
-        startServer(io.grpc.ServerInterceptors.intercept(new ConfluenceGrpcService(config, client,
-                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES), new io.grpc.ServerInterceptor() {
+        startServer(io.grpc.ServerInterceptors.intercept(ConfluenceGrpcService.builder()
+                .defaultConnection(config, client)
+                .build(), new io.grpc.ServerInterceptor() {
                     @Override
                     public <Q, R> io.grpc.ServerCall.Listener<Q> interceptCall(
                             io.grpc.ServerCall<Q, R> call, io.grpc.Metadata headers,
@@ -2460,11 +2469,11 @@ class ConfluenceGrpcServiceTest {
                         }
                     }).build().start();
             catalogChannel = InProcessChannelBuilder.forName(catalogName).directExecutor().build();
-            service = new ConfluenceGrpcService(null, null,
-                    ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES, null,
-                    ai.pipestream.sync.v1.ConnectionServiceGrpc.newBlockingStub(catalogChannel), null,
-                    ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES, new ConfluenceLimits(8, 0, 16));
-            service.catalogClock(new java.time.Clock() {
+            service = ConfluenceGrpcService.builder()
+                    .catalog(ai.pipestream.sync.v1.ConnectionServiceGrpc.newBlockingStub(catalogChannel))
+                    .limits(new ConfluenceLimits(8, 0, 16))
+                    .build();
+            service.sessions().catalogClock(new java.time.Clock() {
                 @Override
                 public java.time.ZoneId getZone() {
                     return java.time.ZoneOffset.UTC;
@@ -2539,9 +2548,9 @@ class ConfluenceGrpcServiceTest {
             assertThat(second.get(60, TimeUnit.SECONDS)).isNotBlank();
             assertThat(catalog.sync()).isNotBlank();
 
-            assertThat(catalog.service.catalogClientsBuilt()).isEqualTo(1);
-            assertThat(catalog.service.catalogClientCount()).isEqualTo(1);
-            assertThat(catalog.service.httpClientsBuilt()).isEqualTo(1);
+            assertThat(catalog.service.sessions().catalogClientsBuilt()).isEqualTo(1);
+            assertThat(catalog.service.sessions().catalogClientCount()).isEqualTo(1);
+            assertThat(catalog.service.sessions().httpClientsBuilt()).isEqualTo(1);
 
             // Another rpc on the connection, and a probe of credentials given inline.
             assertThat(catalog.facade.probeConnection(ProbeConnectionRequest.newBuilder()
@@ -2550,9 +2559,9 @@ class ConfluenceGrpcServiceTest {
                     .setBaseUrl(fake.baseUrl()).setEmail("bot@pipestream.ai").setToken("token-789")
                     .build()).getOk()).isTrue();
 
-            assertThat(catalog.service.catalogClientsBuilt()).isEqualTo(1);
-            assertThat(catalog.service.catalogClientCount()).isEqualTo(1);
-            assertThat(catalog.service.httpClientsBuilt()).isEqualTo(1);
+            assertThat(catalog.service.sessions().catalogClientsBuilt()).isEqualTo(1);
+            assertThat(catalog.service.sessions().catalogClientCount()).isEqualTo(1);
+            assertThat(catalog.service.sessions().httpClientsBuilt()).isEqualTo(1);
             assertThat(fake.requests().getLast().authorization()).isEqualTo(basicAuth("token-789"));
         }
     }
@@ -2565,7 +2574,7 @@ class ConfluenceGrpcServiceTest {
             assertThat(fake.requests()).isNotEmpty()
                     .allSatisfy(request -> assertThat(request.authorization())
                             .isEqualTo(basicAuth("token-123")));
-            assertThat(catalog.service.catalogClientsBuilt()).isEqualTo(1);
+            assertThat(catalog.service.sessions().catalogClientsBuilt()).isEqualTo(1);
 
             catalog.token("token-456");
             fake.clearRequests();
@@ -2575,25 +2584,25 @@ class ConfluenceGrpcServiceTest {
             assertThat(fake.requests()).isNotEmpty()
                     .allSatisfy(request -> assertThat(request.authorization())
                             .isEqualTo(basicAuth("token-123")));
-            assertThat(catalog.service.catalogReads()).isEqualTo(1);
+            assertThat(catalog.service.sessions().catalogReads()).isEqualTo(1);
 
             fake.clearRequests();
             catalog.advance(java.time.Duration.ofSeconds(1));
             catalog.sync();
 
-            assertThat(catalog.service.catalogReads()).isEqualTo(2);
+            assertThat(catalog.service.sessions().catalogReads()).isEqualTo(2);
             assertThat(fake.requests()).isNotEmpty()
                     .allSatisfy(request -> assertThat(request.authorization())
                             .isEqualTo(basicAuth("token-456")));
-            assertThat(catalog.service.catalogClientsBuilt()).isEqualTo(2);
-            assertThat(catalog.service.catalogClientCount()).isEqualTo(1);
-            assertThat(catalog.service.httpClientsBuilt()).isEqualTo(1);
+            assertThat(catalog.service.sessions().catalogClientsBuilt()).isEqualTo(2);
+            assertThat(catalog.service.sessions().catalogClientCount()).isEqualTo(1);
+            assertThat(catalog.service.sessions().httpClientsBuilt()).isEqualTo(1);
 
             // The same credentials again keep the client.
             catalog.advance(ConfluenceLimits.DEFAULT_CATALOG_CACHE);
             catalog.sync();
-            assertThat(catalog.service.catalogReads()).isEqualTo(3);
-            assertThat(catalog.service.catalogClientsBuilt()).isEqualTo(2);
+            assertThat(catalog.service.sessions().catalogReads()).isEqualTo(3);
+            assertThat(catalog.service.sessions().catalogClientsBuilt()).isEqualTo(2);
         }
     }
 
@@ -2613,7 +2622,7 @@ class ConfluenceGrpcServiceTest {
             }
             catalog.sync();
 
-            assertThat(catalog.service.catalogReads()).isEqualTo(1);
+            assertThat(catalog.service.sessions().catalogReads()).isEqualTo(1);
         }
     }
 
@@ -2629,12 +2638,12 @@ class ConfluenceGrpcServiceTest {
             // Once the cache time has passed the catalog is read again, and its failure is the rpc's.
             catalog.advance(ConfluenceLimits.DEFAULT_CATALOG_CACHE);
             assertThatThrownBy(catalog::sync).isInstanceOf(StatusRuntimeException.class);
-            assertThat(catalog.service.catalogReads()).isEqualTo(2);
+            assertThat(catalog.service.sessions().catalogReads()).isEqualTo(2);
 
             // A failed read is not kept: the next rpc reads again.
             catalog.catalogDown.set(null);
             assertThat(catalog.sync()).isNotBlank();
-            assertThat(catalog.service.catalogReads()).isEqualTo(3);
+            assertThat(catalog.service.sessions().catalogReads()).isEqualTo(3);
         }
     }
 
