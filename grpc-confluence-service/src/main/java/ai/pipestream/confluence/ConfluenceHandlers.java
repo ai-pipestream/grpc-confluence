@@ -2,6 +2,7 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.ConfluenceRoutes.Query;
 import ai.pipestream.confluence.v1.*;
+import ai.pipestream.server.FlowControlInterceptor;
 import ai.pipestream.sync.v1.ConnectionOutput;
 import ai.pipestream.sync.v1.ConnectionServiceGrpc;
 import com.google.protobuf.Any;

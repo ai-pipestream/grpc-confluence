@@ -13,6 +13,7 @@ import ai.pipestream.confluence.v1.SyncResponse;
 import ai.pipestream.confluence.v1.UnresolvedReason;
 import ai.pipestream.confluence.v1.WatchChangesRequest;
 import ai.pipestream.confluence.v1.WatchChangesResponse;
+import ai.pipestream.server.FlowControlInterceptor;
 import com.google.protobuf.Timestamp;
 import io.grpc.Context;
 import io.grpc.Status;
