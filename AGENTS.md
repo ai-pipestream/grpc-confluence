@@ -55,7 +55,8 @@ build. Do not change how tests are run.
   - `ConfluenceExtract`: one `Extract` pass over the crawler.
   - `ConfluenceFetch`: one entity by id through the crawler's `readOne`.
   - `ConfluenceWriteStream`: the frames of one `Write` call (uploads, dependencies, how many writes run at a time).
-  - `ConfluenceWrite`: one write (its checks, the writes it makes and its receipt). `WriteDedupe` keeps idempotency keys in memory.
+  - `ConfluenceWrite`: one write (its checks, the writes it makes and its receipt; the kinds it writes
+    and their patch types are `ConfluenceKinds.WRITTEN`, the kinds each is created under `CREATED_UNDER`). `WriteDedupe` keeps idempotency keys in memory.
   - `ConfluenceWatch`: one `WatchChanges` call (its passes, the events of the connection's Forge queue and their acks).
   - `ConfluenceActions`: the custom actions `Describe` declares and `InvokeAction` runs. Each rpc of `ConfluenceService` that is in neither `GENERIC` nor `MUTATING` is one, and so is each rpc of `MUTATING` that is in `WRITES` (which names the entity the rpc wrote, for its receipt), `NO_ENTITY`, `ACCESS`, `TASKS` or `TRANSITIONS`. A new rpc that changes Confluence must be added to `MUTATING`, and is an action once it is in one of those five.
   - `ConfluenceTreeAction`: the receipts of an action whose rpc starts a background task of Confluence, and of what is under an item an action deletes.
@@ -93,7 +94,7 @@ build. Do not change how tests are run.
 |---|---|---|---|
 | `WriteScenarios` | `liveWriteTest` (`CONFLUENCE_LIVE_WRITE=1`) | `ConfluenceWriteReplayTest` | `recordings/confluence/` |
 | `ConnectorService` `Extract` and `Fetch` of a blog post, an inline comment, a folder, a whiteboard and a Smart Link the run makes and deletes | `liveWriteTest` (the second test of `ConfluenceLiveWriteIT`) | none | none; one row for each kind on stdout |
-| `ConnectorService` `Write`: `LiveWriteProof` makes, changes and deletes one entity of each written kind through the Write stream alone | `liveWriteTest` (the third test of `ConfluenceLiveWriteIT`) | `ConfluenceWriteTest` (fake server, not a replay) | none; one row for each step on stdout |
+| `ConnectorService` `Write`: `LiveWriteProof` makes, changes and deletes one entity of each written kind through the Write stream alone (a space and a group only with `CONFLUENCE_LIVE_WRITE_ADMIN=1`) | `liveWriteTest` (the third test of `ConfluenceLiveWriteIT`) | `ConfluenceWriteTest` (fake server, not a replay) | none; one row for each step on stdout |
 | `ConnectorService` `WatchChanges`: `LiveWatchProof` watches the test space over two streams while it makes, changes and deletes one page through `Write` | `liveChangesTest` (the second test of `ConfluenceLiveChangeIT`, after the change steps) | `ConfluenceWatchTest`, and `LiveWatchProofTest` for the proof itself (fake server and fake queue, not a replay) | none; one row for each step on stdout |
 | `ConnectorService` `InvokeAction` of the actions that change Confluence: `LiveActionProof` makes, changes and deletes one item of each kind through the actions alone and checks each receipt against `Fetch` and one `Extract` pass | `liveWriteTest` (the fourth test of `ConfluenceLiveWriteIT`) | `ConfluenceActionTest` (fake server, not a replay) | none; one row for each step on stdout |
 | app properties | `liveAppPropertiesTest` | `ConfluenceWriteReplayTest` | `recordings/confluence-app-properties/` |

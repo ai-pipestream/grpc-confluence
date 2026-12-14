@@ -540,12 +540,14 @@ revision than the full envelope of the same state.
 
 ### Write
 
-- Kinds: `page`, `blog_post`, `comment` and `attachment` are created,
-  changed and deleted; `whiteboard`, `database`, `folder` and `smart_link`
-  are created and deleted, and an UPDATE of one is `WRITE_UNSUPPORTED`.
-  These declare `ACTION_WRITE` in `Describe`. Any other kind is
-  `FAILED_PRECONDITION` with `WRITE_UNSUPPORTED`; `ConfluenceService` writes
-  those.
+- Kinds: `page`, `blog_post`, `comment`, `attachment`, `content_property`,
+  `space_property` and `space` are created, changed and deleted;
+  `whiteboard`, `database`, `folder`, `smart_link`, `label`, `group` and
+  `group_member` are created and deleted, and an UPDATE of one is
+  `WRITE_UNSUPPORTED`. These declare `ACTION_WRITE` in `Describe`. Any
+  other kind (users and the access control kinds) is `FAILED_PRECONDITION`
+  with `WRITE_UNSUPPORTED`; the custom actions and `ConfluenceService`
+  write those.
 - Patches: the request messages of `ConfluenceService`, named by
   `KindCapabilities.create_type` and `write_type`.
 
@@ -556,6 +558,12 @@ revision than the full envelope of the same state.
   | `comment` | `CommentCreate` (footer or inline) | `CommentUpdate` |
   | `attachment` | `UploadAttachmentHeader`, with content | `AttachmentUpdate`: `upload` with content for new bytes, `properties` for the title, media type and comment |
   | `whiteboard`, `database`, `folder`, `smart_link` | `Create…Request` of the kind | none |
+  | `label` | `AddLabelsRequest` with one label | none |
+  | `content_property` | `CreateContentPropertyRequest` | `UpdateContentPropertyRequest` |
+  | `space_property` | `CreateSpacePropertyRequest` | `UpdateSpacePropertyRequest` |
+  | `space` | `CreateSpaceRequest` | `UpdateSpaceRequest` |
+  | `group` | `CreateGroupRequest` | none |
+  | `group_member` | `AddGroupMemberRequest` | none |
 
   In a patch `connection_id` stays empty, and a field that names the target
   or the parent is empty or the same id. A CREATE names its kind by its
@@ -564,17 +572,32 @@ revision than the full envelope of the same state.
   a space or a page, whiteboard, database, folder or Smart Link for a page
   and the tree kinds, the space for a blog post, a page or blog post for an
   attachment, a page, blog post, comment (a reply), attachment or custom
-  content item for a comment. `parent_write_id` names an earlier CREATE of
-  the same stream instead.
+  content item for a comment, a page or blog post for a label or a content
+  property, the space for a space property, the group for a group member.
+  A space or a group is created under nothing: `parent` and
+  `parent_write_id` stay unset. `parent_write_id` names an earlier CREATE
+  of the same stream instead of `parent`.
+- Native ids: a label is `<owner>/label/<id>`, a property
+  `<owner>/property/<id>`, with the owner as `page:<id>`, `blogpost:<id>`
+  or `space:<id>`; a group member is `group:<group id>/member/<account id>`.
 - UPDATE: the entity is read first. A title, status or body the patch
   leaves unset keeps its stored value, and the version number is the next
-  one. A patch that asks for what is stored makes no call and is
-  acknowledged with `unchanged`.
+  one; the same for the key and value of a property. A space is changed
+  by its key, which the patch leaves empty or names the same. A patch that
+  asks for what is stored makes no call and is acknowledged with
+  `unchanged`; a space's description, once set in the patch, is always
+  sent.
 - DELETE: `DELETE_MODE_RECYCLE` (and no mode) moves a page, blog post or
   attachment to the trash, and `DELETE_MODE_PERMANENT` moves it there and
   purges it; a draft takes `PERMANENT` only. A comment takes `PERMANENT`
   only. A whiteboard, database, folder or Smart Link takes `RECYCLE` only.
-  A mode the kind does not have is `WRITE_UNSUPPORTED`.
+  A label, property, space, group or group member takes `PERMANENT` only:
+  a label is removed by its name, a space is deleted in a background task
+  of Confluence that the write waits for (up to
+  `CONFLUENCE_ACTION_TASK_WAIT_SECONDS`; past it `DEADLINE_EXCEEDED`, a
+  task that ended with errors `ABORTED`). The receipt names the deleted
+  entity alone: what the space held and the members of a deleted group
+  get none. A mode the kind does not have is `WRITE_UNSUPPORTED`.
 - `expected_revision_id` other than the entity's revision is
   `FAILED_PRECONDITION` with `WRITE_CONFLICT`, before any call that writes.
   Confluence's own version conflict (409) is `WRITE_CONFLICT` too.

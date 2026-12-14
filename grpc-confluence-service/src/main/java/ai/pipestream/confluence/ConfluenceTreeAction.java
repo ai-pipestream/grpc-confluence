@@ -277,6 +277,20 @@ final class ConfluenceTreeAction {
         }
     }
 
+    /**
+     * Reads a task of Confluence until it has ended well.
+     *
+     * @param action what started the task, for messages
+     * @param taskId the task's id
+     * @throws IOException when Confluence cannot be read
+     * @throws InterruptedException when the calling thread is interrupted
+     * @throws io.grpc.StatusRuntimeException ABORTED for a task that ended with errors,
+     *         DEADLINE_EXCEEDED for one that has not ended in time
+     */
+    void awaitTask(String action, String taskId) throws IOException, InterruptedException {
+        await(action, taskId, System.nanoTime());
+    }
+
     /** Reads a task until it has ended. */
     private LongRunningTask await(String action, String taskId, long started)
             throws IOException, InterruptedException {

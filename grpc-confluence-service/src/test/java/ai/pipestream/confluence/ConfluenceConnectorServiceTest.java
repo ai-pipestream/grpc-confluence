@@ -174,17 +174,19 @@ class ConfluenceConnectorServiceTest {
                 .containsExactly("ACTION_DISCOVER ai.pipestream.confluence.v1.DiscoverOptions",
                         "ACTION_EXTRACT ai.pipestream.confluence.v1.ExtractOptions",
                         "ACTION_WATCH ai.pipestream.confluence.v1.WatchOptions",
-                        "ACTION_FETCH ai.pipestream.confluence.v1.FetchOptions");
+                        "ACTION_FETCH ai.pipestream.confluence.v1.FetchOptions",
+                        "ACTION_WRITE ");
         assertThat(descriptor.getKindsList().stream().filter(EntityKind::getTopLevel)).containsExactly(space);
         assertThat(descriptor.getKindsList().stream().filter(EntityKind::getBinary))
                 .extracting(EntityKind::getKind).containsExactly("attachment");
         assertThat(kinds.get("page").getScoped()).isTrue();
         assertThat(kinds.get("page").getActionsList()).extracting(action -> action.getAction())
                 .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_WATCH, Action.ACTION_FETCH, Action.ACTION_WRITE);
-        // A label and a property are read by id through the item or space their native id names.
+        // A label and a property are read and written by id through the item or space their native id names.
         for (String onAnOwner : List.of("label", "content_property", "space_property")) {
             assertThat(kinds.get(onAnOwner).getActionsList()).as(onAnOwner).extracting(action -> action.getAction())
-                    .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_WATCH, Action.ACTION_FETCH);
+                    .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_WATCH, Action.ACTION_FETCH,
+                            Action.ACTION_WRITE);
         }
         // An access control entity is read by id through the item or space its native id starts with.
         for (String access : List.of("content_permission", "restriction_state", "access_chain", "space_access",
