@@ -90,6 +90,8 @@ final class LiveWriteProof {
     /** The revision of the last receipt of each entity the run wrote and has not deleted. */
     private final Map<EntityRef, String> revisions = new LinkedHashMap<>();
     private int writes;
+    /** What Fetch read right after the last receipt of each entity. */
+    private final Map<EntityRef, Entity> readAtReceipt = new HashMap<>();
     /** Whether the last pass named comment among the kinds it listed in full for the run's space. */
     private boolean commentsListed;
 
@@ -160,12 +162,6 @@ final class LiveWriteProof {
                 .setInline(CreateInlineCommentRequest.newBuilder().setBody(storage("<p>inline " + run + "</p>"))
                         .setSelection(InlineCommentSelection.newBuilder().setTextSelection("inlinetarget")
                                 .setTextSelectionMatchCount(1).setTextSelectionMatchIndex(0))).build()));
-        WriteReceipt footerReply = footer == null ? null : step("create a reply to the footer comment",
-                create(footer.getEntity(), CommentCreate.newBuilder().setFooter(CreateFooterCommentRequest.newBuilder()
-                        .setBody(storage("<p>footer reply " + run + "</p>"))).build()));
-        WriteReceipt inlineReply = inline == null ? null : step("create a reply to the inline comment",
-                create(inline.getEntity(), CommentCreate.newBuilder().setInline(CreateInlineCommentRequest.newBuilder()
-                        .setBody(storage("<p>inline reply " + run + "</p>"))).build()));
         WriteReceipt blog = step("create a blog post in the space", create(space, CreateBlogPostRequest.newBuilder()
                 .setTitle(run + " blog").setBody(storage("<p>blog " + run + "</p>")).build()));
         WriteReceipt whiteboard = step("create a whiteboard under the page", create(pageRef,
@@ -232,6 +228,14 @@ final class LiveWriteProof {
             outcomes.put("a dry run changes nothing", !dry.hasAck() ? code(dry)
                     : fetch(pageRef).getRevisionId().equals(before) ? OK : "CHANGED");
         }
+
+        // Replies, after the changes of the page: its title is in the title of each comment on it.
+        WriteReceipt footerReply = footer == null ? null : step("create a reply to the footer comment",
+                create(footer.getEntity(), CommentCreate.newBuilder().setFooter(CreateFooterCommentRequest.newBuilder()
+                        .setBody(storage("<p>footer reply " + run + "</p>"))).build()));
+        WriteReceipt inlineReply = inline == null ? null : step("create a reply to the inline comment",
+                create(inline.getEntity(), CommentCreate.newBuilder().setInline(CreateInlineCommentRequest.newBuilder()
+                        .setBody(storage("<p>inline reply " + run + "</p>"))).build()));
 
         // UPDATE of the other kinds that Confluence changes.
         if (footer != null) {
@@ -478,7 +482,9 @@ final class LiveWriteProof {
                 problems.add("NO_REVISION");
             } else {
                 try {
-                    if (!fetch(receipt.getEntity()).getRevisionId().equals(receipt.getRevisionId())) {
+                    Entity read = fetch(receipt.getEntity());
+                    readAtReceipt.put(receipt.getEntity(), read);
+                    if (!read.getRevisionId().equals(receipt.getRevisionId())) {
                         problems.add("REVISION");
                     }
                 } catch (StatusRuntimeException e) {
@@ -559,14 +565,26 @@ final class LiveWriteProof {
             TimeUnit.SECONDS.sleep(10);
         }
         return "OTHER_REVISION " + missing.stream()
-                .map(ref -> ref.getKind() + (sent.containsKey(ref) ? differs(entities.get(ref)) : ":not-sent"))
+                .map(ref -> ref.getKind() + (sent.containsKey(ref) ? differs(entities.get(ref)) + " since receipt "
+                        + differs(entities.get(ref), readAtReceipt.get(ref)) : ":not-sent"))
                 .sorted().toList();
     }
 
     /** The fields, by name alone, in which {@code passed} differs from what Fetch reads for it now. */
     private String differs(Entity passed) {
         try {
-            Entity fetched = fetch(passed.getRef());
+            return differs(passed, fetch(passed.getRef()));
+        } catch (StatusRuntimeException e) {
+            return ":fetch-" + e.getStatus().getCode();
+        }
+    }
+
+    /** The fields, by name alone, in which {@code passed} differs from {@code fetched}. */
+    private static String differs(Entity passed, Entity fetched) {
+        if (fetched == null) {
+            return "unread";
+        }
+        try {
             List<String> names = new ArrayList<>();
             differs("", passed.toBuilder().clearObservedAt().clearRevisionId().clearPayload().build(),
                     fetched.toBuilder().clearObservedAt().clearRevisionId().clearPayload().build(), names);
@@ -577,8 +595,6 @@ final class LiveWriteProof {
                 names.add("payload");
             }
             return names.toString();
-        } catch (StatusRuntimeException e) {
-            return ":fetch-" + e.getStatus().getCode();
         } catch (com.google.protobuf.InvalidProtocolBufferException e) {
             return ":payload-unreadable";
         }
