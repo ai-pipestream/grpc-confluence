@@ -761,6 +761,16 @@ class ConfluenceWriteTest {
                 .isTrue();
         assertThat(methods(V2 + "pages/200/properties/p7")).containsOnly("GET");
 
+        // A custom key alone renames the property and keeps its value; a version message alone is sent too.
+        ack(write(update("w5", property, UpdateContentPropertyRequest.newBuilder().setCustomKey("approver")
+                .build())).get("w5"));
+        assertThat(fake.lastTo("PUT", V2 + "pages/200/properties/p7").body())
+                .contains("\"key\":\"approver\"", "\"value\":\"sam\"");
+        assertThat(ack(write(update("w6", property, UpdateContentPropertyRequest.newBuilder()
+                .setVersionMessage("checked").build())).get("w6")).getUnchanged()).isFalse();
+        assertThat(fake.lastTo("PUT", V2 + "pages/200/properties/p7").body())
+                .contains("\"key\":\"reviewer\"", "\"message\":\"checked\"");
+
         assertThat(ack(write(delete("w4", property, DeleteMode.DELETE_MODE_PERMANENT)).get("w4"))
                 .getRevisionId()).isEmpty();
         assertThat(deletes(V2 + "pages/200/properties/p7")).hasSize(1);

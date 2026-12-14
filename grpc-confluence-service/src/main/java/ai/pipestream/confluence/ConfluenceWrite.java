@@ -685,22 +685,25 @@ final class ConfluenceWrite {
         }
     }
 
-    /** An UPDATE of a content property: the key, value and version the patch leaves unset stay as stored. */
+    /**
+     * An UPDATE of a content property: the key, value and version the patch
+     * leaves unset stay as stored; a version message alone is a change.
+     */
     private static Change contentProperty(WriteHeader header, EntityRef target, Entity current) {
         Owned owned = owned(target, "target");
         UpdateContentPropertyRequest patch = unpack(header.getPatch(), UpdateContentPropertyRequest.class);
         requireEmpty(patch, "connection_id");
         same(patch, "property_id", owned.id());
         ContentProperty now = unpack(current.getPayload(), ContentProperty.class);
-        boolean keyed = patch.getKey() != PropertyKey.PROPERTY_KEY_UNSPECIFIED;
+        PropertyKey key = key(patch.getKey(), patch.getCustomKey(), now.getKey());
         UpdateContentPropertyRequest.Builder request = patch.toBuilder()
                 .setContent(content(patch.getContent(), owned.ownerKind(), owned.ownerId()))
                 .setPropertyId(owned.id())
-                .setKey(keyed ? patch.getKey() : now.getKey())
-                .setCustomKey(keyed ? patch.getCustomKey() : now.getCustomKey())
+                .setKey(key)
+                .setCustomKey(customKey(key, patch.getCustomKey(), now.getKey(), now.getCustomKey()))
                 .setValue(patch.hasValue() ? patch.getValue() : now.getValue());
         if (request.getKey() == now.getKey() && request.getCustomKey().equals(now.getCustomKey())
-                && request.getValue().equals(now.getValue())) {
+                && request.getValue().equals(now.getValue()) && patch.getVersionMessage().isEmpty()) {
             return Change.NONE;
         }
         if (patch.getExpectedVersion() == 0) {
@@ -709,7 +712,10 @@ final class ConfluenceWrite {
         return Change.of(request.build(), Given.NONE);
     }
 
-    /** An UPDATE of a space property: the key, value and version the patch leaves unset stay as stored. */
+    /**
+     * An UPDATE of a space property: the key, value and version the patch
+     * leaves unset stay as stored; a version message alone is a change.
+     */
     private static Change spaceProperty(WriteHeader header, EntityRef target, Entity current) {
         Owned owned = owned(target, "target");
         UpdateSpacePropertyRequest patch = unpack(header.getPatch(), UpdateSpacePropertyRequest.class);
@@ -717,21 +723,37 @@ final class ConfluenceWrite {
         same(patch, "space_id", owned.ownerId());
         same(patch, "property_id", owned.id());
         SpaceProperty now = unpack(current.getPayload(), SpaceProperty.class);
-        boolean keyed = patch.getKey() != PropertyKey.PROPERTY_KEY_UNSPECIFIED;
+        PropertyKey key = key(patch.getKey(), patch.getCustomKey(), now.getKey());
         UpdateSpacePropertyRequest.Builder request = patch.toBuilder()
                 .setSpaceId(owned.ownerId())
                 .setPropertyId(owned.id())
-                .setKey(keyed ? patch.getKey() : now.getKey())
-                .setCustomKey(keyed ? patch.getCustomKey() : now.getCustomKey())
+                .setKey(key)
+                .setCustomKey(customKey(key, patch.getCustomKey(), now.getKey(), now.getCustomKey()))
                 .setValue(patch.hasValue() ? patch.getValue() : now.getValue());
         if (request.getKey() == now.getKey() && request.getCustomKey().equals(now.getCustomKey())
-                && request.getValue().equals(now.getValue())) {
+                && request.getValue().equals(now.getValue()) && patch.getVersionMessage().isEmpty()) {
             return Change.NONE;
         }
         if (patch.getExpectedVersion() == 0) {
             request.setExpectedVersion(now.getVersion().getNumber());
         }
         return Change.of(request.build(), Given.NONE);
+    }
+
+    /** The key of a property after an UPDATE: the patch's, custom when it names a custom key alone, else stored. */
+    private static PropertyKey key(PropertyKey patched, String patchedCustomKey, PropertyKey stored) {
+        if (patched != PropertyKey.PROPERTY_KEY_UNSPECIFIED) {
+            return patched;
+        }
+        return patchedCustomKey.isEmpty() ? stored : PropertyKey.PROPERTY_KEY_CUSTOM;
+    }
+
+    /** The custom key of a property after an UPDATE: the patch's, else the stored one while the key stays. */
+    private static String customKey(PropertyKey key, String patched, PropertyKey storedKey, String stored) {
+        if (!patched.isEmpty()) {
+            return patched;
+        }
+        return key == storedKey ? stored : "";
     }
 
     /**
