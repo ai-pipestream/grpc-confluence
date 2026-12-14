@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
+import java.io.Serial;
 
 import static ai.pipestream.confluence.ProtoTime.timestamp;
 
@@ -372,7 +373,7 @@ public final class ConfluenceCrawler extends CrawlerBase {
      */
     public static final class SpacesNotFoundException extends IOException {
         /** Serialization identifier. */
-        @java.io.Serial
+        @Serial
         private static final long serialVersionUID = 1L;
 
         /** The allow-listed keys Confluence did not return. */

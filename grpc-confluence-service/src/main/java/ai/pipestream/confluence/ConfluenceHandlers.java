@@ -29,6 +29,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import com.google.protobuf.Duration;
 
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 import static ai.pipestream.confluence.ConfluenceRoutes.values;
@@ -521,7 +522,7 @@ abstract class ConfluenceHandlers {
                             .setMessage(String.valueOf(status.getDescription()))
                             .addDetails(Any.pack(
                                     RetryInfo.newBuilder()
-                                            .setRetryDelay(com.google.protobuf.Duration.newBuilder()
+                                            .setRetryDelay(Duration.newBuilder()
                                                     .setSeconds(retryAfterSeconds))
                                             .build()))
                             .build());
@@ -543,7 +544,7 @@ abstract class ConfluenceHandlers {
                     .setMessage(String.valueOf(status.getDescription()))
                     .setHttpStatus(httpStatus);
             if (retryAfterSeconds >= 0) {
-                error.setRetryAfter(com.google.protobuf.Duration.newBuilder()
+                error.setRetryAfter(Duration.newBuilder()
                         .setSeconds(retryAfterSeconds));
             }
             return error.build();

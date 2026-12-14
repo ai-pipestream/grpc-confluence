@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import tools.jackson.databind.JsonNode;
+import io.grpc.Context;
 
 /**
  * What an action wrote in the content tree besides the item its request
@@ -306,7 +307,7 @@ final class ConfluenceTreeAction {
 
     /** Sleeps, unless the caller went away or the sleep would pass the time a task may take. */
     private void pause(Duration time, long started, String late) throws InterruptedException {
-        if (io.grpc.Context.current().isCancelled()) {
+        if (Context.current().isCancelled()) {
             throw Status.CANCELLED.withDescription("the caller cancelled").asRuntimeException();
         }
         if (System.nanoTime() - started + time.toNanos() > wait.toNanos()) {
@@ -361,7 +362,7 @@ final class ConfluenceTreeAction {
                         new ConfluenceActions.Written(node.kind(), node.id(), false)));
                 return List.copyOf(written);
             }
-            if (io.grpc.Context.current().isCancelled()) {
+            if (Context.current().isCancelled()) {
                 throw Status.CANCELLED.withDescription("the caller cancelled").asRuntimeException();
             }
             Thread.sleep(SETTLE.get(read));

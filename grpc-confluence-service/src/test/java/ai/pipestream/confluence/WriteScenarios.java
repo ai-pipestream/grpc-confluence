@@ -27,6 +27,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import com.google.protobuf.Timestamp;
+import java.io.Serial;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 
 /**
@@ -88,7 +95,7 @@ final class WriteScenarios {
 
     /** Ends a step as SKIPPED. */
     private static final class Skip extends RuntimeException {
-        @java.io.Serial
+        @Serial
         private static final long serialVersionUID = 1L;
 
         Skip(String reason) {
@@ -569,7 +576,7 @@ final class WriteScenarios {
         step("UploadAttachment", "UploadAttachment (small)", () -> {
             Attachment attachment = upload(page.getId(), run + ".txt", "text/plain", smallBytes, false);
             small.set(attachment);
-            check(java.util.Arrays.equals(download(attachment.getId()), smallBytes),
+            check(Arrays.equals(download(attachment.getId()), smallBytes),
                     "the bytes read back differ");
             return "attachment " + attachment.getId() + "; " + smallBytes.length + " bytes identical";
         });
@@ -597,7 +604,7 @@ final class WriteScenarios {
             require(small.get(), "no attachment was uploaded");
             byte[] next = ("second version " + run + "\n").getBytes(StandardCharsets.UTF_8);
             Attachment attachment = upload(page.getId(), run + ".txt", "text/plain", next, true);
-            check(java.util.Arrays.equals(download(attachment.getId()), next),
+            check(Arrays.equals(download(attachment.getId()), next),
                     "the bytes read back differ");
             return "attachment " + attachment.getId() + " version " + attachment.getVersion().getNumber();
         });
@@ -1226,7 +1233,7 @@ final class WriteScenarios {
             check(read.getTitle().equals(renamed), "the file name read back is " + read.getTitle());
             check(read.getComment().equals("renamed by the live write run"),
                     "the comment read back is " + read.getComment());
-            check(java.util.Arrays.equals(download(uploaded.getId()), first), "the bytes changed");
+            check(Arrays.equals(download(uploaded.getId()), first), "the bytes changed");
             current.set(read);
             return "file name and comment read back; version " + uploaded.getVersion().getNumber()
                     + " -> " + read.getVersion().getNumber();
@@ -1240,7 +1247,7 @@ final class WriteScenarios {
                     + replaced.getId());
             check(replaced.getVersion().getNumber() > attachment.getVersion().getNumber(),
                     "the version is still " + replaced.getVersion().getNumber());
-            check(java.util.Arrays.equals(download(attachment.getId()), next),
+            check(Arrays.equals(download(attachment.getId()), next),
                     "the bytes read back differ");
             return "version " + attachment.getVersion().getNumber() + " -> "
                     + replaced.getVersion().getNumber() + "; bytes identical";
@@ -1982,7 +1989,7 @@ final class WriteScenarios {
     }
 
     private static Map<String, PropertyValue> entries(PropertyValue object) {
-        Map<String, PropertyValue> entries = new java.util.TreeMap<>();
+        Map<String, PropertyValue> entries = new TreeMap<>();
         object.getObjectValue().getEntriesList().forEach(entry ->
                 entries.put(entry.getKey(), entry.getValue()));
         return entries;
@@ -2025,7 +2032,7 @@ final class WriteScenarios {
         }
         AtomicReference<Space> ownSpace = new AtomicReference<>();
         step("CreateSpace", "CreateSpace", () -> {
-            String key = "LW" + run.substring(run.length() - 8).toUpperCase(java.util.Locale.ROOT);
+            String key = "LW" + run.substring(run.length() - 8).toUpperCase(Locale.ROOT);
             Space created = stub().createSpace(CreateSpaceRequest.newBuilder().setName(run)
                     .setKey(key).setDescription("Created by the live write run " + run).build())
                     .getSpace();
@@ -2166,8 +2173,8 @@ final class WriteScenarios {
     /** Sets, reads, lists, replaces and deletes one app property of the Forge app. */
     private void appProperties() {
         String key = run + "-app";
-        java.util.concurrent.atomic.AtomicBoolean stored =
-                new java.util.concurrent.atomic.AtomicBoolean();
+        AtomicBoolean stored =
+                new AtomicBoolean();
         cleanups.add(() -> {
             if (stored.get()) {
                 try {
@@ -2534,7 +2541,7 @@ final class WriteScenarios {
                 for (int attempt = 0; attempt < 15; attempt++) {
                     Iterator<ListAuditRecordsResponse> records = stub().listAuditRecords(
                             ListAuditRecordsRequest.newBuilder()
-                                    .setStartDate(com.google.protobuf.Timestamp.newBuilder()
+                                    .setStartDate(Timestamp.newBuilder()
                                             .setSeconds(before.getEpochSecond()))
                                     .setMaxResults(2000).build());
                     while (records.hasNext()) {
@@ -2616,12 +2623,12 @@ final class WriteScenarios {
         md.append("- Site: ").append(host).append(", space ").append(backend.spaceKey()).append('\n');
         md.append("- Parent page: ").append(run).append('\n');
         md.append("- Run: ").append(started).append(" (")
-                .append(java.time.Duration.between(started, Instant.now()).toSeconds()).append(" s)\n");
+                .append(Duration.between(started, Instant.now()).toSeconds()).append(" s)\n");
         Map<String, Integer> outcomes = new TreeMap<>();
         rows.forEach(row -> outcomes.merge(row.outcome(), 1, Integer::sum));
         md.append("- Rows: ").append(rows.size()).append(", outcomes ").append(outcomes).append("\n\n");
         md.append("| rpc | step | outcome | detail |\n|---|---|---|---|\n");
-        rows.stream().sorted(java.util.Comparator.comparing(Row::rpc)).forEach(row ->
+        rows.stream().sorted(Comparator.comparing(Row::rpc)).forEach(row ->
                 md.append("| ").append(row.rpc()).append(" | ").append(cell(row.label())).append(" | ")
                         .append(row.outcome().equals("FAIL") ? "**FAIL**" : row.outcome())
                         .append(" | ").append(cell(row.detail())).append(" |\n"));
@@ -2644,7 +2651,7 @@ final class WriteScenarios {
 
     /** A name-based UUID that is the same in every run with the same run name. */
     private String localId() {
-        return java.util.UUID.nameUUIDFromBytes((run + "/local-id/" + ++localIds)
+        return UUID.nameUUIDFromBytes((run + "/local-id/" + ++localIds)
                 .getBytes(StandardCharsets.UTF_8)).toString();
     }
 

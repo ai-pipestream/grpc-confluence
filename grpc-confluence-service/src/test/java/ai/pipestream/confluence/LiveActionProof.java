@@ -186,6 +186,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BinaryOperator;
+import java.util.HashSet;
 
 /**
  * The steps that prove the custom actions that change Confluence against a
@@ -1640,7 +1641,7 @@ final class LiveActionProof {
                 || receipts.size() != acted.frames().size() - 1) {
             return "FRAMES_" + acted.frames().size();
         }
-        Set<EntityRef> named = new java.util.HashSet<>();
+        Set<EntityRef> named = new HashSet<>();
         receipts.forEach(receipt -> named.add(receipt.getEntity()));
         if (!named.equals(Set.copyOf(expected)) || receipts.stream().anyMatch(r -> !r.getRevisionId().isEmpty())) {
             Set<String> kinds = new TreeSet<>();

@@ -65,6 +65,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import tools.jackson.databind.JsonNode;
+import ai.pipestream.sync.v1.ConnectionOutput;
+import java.io.OutputStream;
+import java.io.Serial;
 
 /**
  * One write of the connector platform's Write stream: checks the header
@@ -94,7 +97,7 @@ final class ConfluenceWrite {
 
     /** A write that was refused or failed, as the status its response carries. */
     static final class Refused extends RuntimeException {
-        @java.io.Serial
+        @Serial
         private static final long serialVersionUID = 1L;
 
         private final transient com.google.rpc.Status status;
@@ -127,7 +130,7 @@ final class ConfluenceWrite {
             ConfluenceMapper mapper, InstantSource clock) {
         this.connectionId = connectionId;
         this.session = new ConfluenceHandlers.Session(connectionId, config, client, mapper,
-                ai.pipestream.sync.v1.ConnectionOutput.getDefaultInstance());
+                ConnectionOutput.getDefaultInstance());
         this.clock = clock;
     }
 
@@ -872,7 +875,7 @@ final class ConfluenceWrite {
 
     /** Reads content to its end without storing it. */
     private static long drain(InputStream content) throws IOException {
-        return content.transferTo(java.io.OutputStream.nullOutputStream());
+        return content.transferTo(OutputStream.nullOutputStream());
     }
 
     /** Counts the bytes read through it. */

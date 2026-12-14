@@ -43,6 +43,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import ai.pipestream.integration.v1.Action;
+import ai.pipestream.integration.v1.ExtractResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -125,7 +127,7 @@ class ConfluenceExtractTest {
             assertThat(kind).as(entity.getRef().getKind()).isNotNull();
             assertThat(kind.getActionsList()).as(kind.getKind() + " declares Extract")
                     .anySatisfy(action -> assertThat(action.getAction())
-                            .isEqualTo(ai.pipestream.integration.v1.Action.ACTION_EXTRACT));
+                            .isEqualTo(Action.ACTION_EXTRACT));
             assertThat(entity.getRef().getConnectorId()).isEqualTo("confluence");
             assertThat(entity.getRef().getConnectionId()).isEqualTo(connectionId);
             assertThat(entity.getPayload().getTypeUrl()).isEqualTo("type.googleapis.com/" + kind.getPayloadType());
@@ -580,7 +582,7 @@ class ConfluenceExtractTest {
     void aContentRouteConfluenceRefusesFailsThePassWithNoPassMarker() {
         fake.stub(BLOG_POSTS, new FakeConfluenceServer.Stub(403, "{\"message\":\"not allowed\"}", Map.of()));
         List<ExtractEvent> events = new ArrayList<>();
-        Iterator<ai.pipestream.integration.v1.ExtractResponse> stream = platform.connector().extract(request().build());
+        Iterator<ExtractResponse> stream = platform.connector().extract(request().build());
 
         assertThatThrownBy(() -> stream.forEachRemaining(response -> events.add(response.getEvent())))
                 .isInstanceOfSatisfying(StatusRuntimeException.class, e -> {

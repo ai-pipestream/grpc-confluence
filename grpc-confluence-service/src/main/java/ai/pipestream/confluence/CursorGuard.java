@@ -1,5 +1,8 @@
 package ai.pipestream.confluence;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * One pagination walk's memory of the next-page URLs it followed, so a
  * service that repeats a cursor fails the walk instead of spinning.
@@ -7,7 +10,7 @@ package ai.pipestream.confluence;
  */
 public final class CursorGuard {
     private final String route;
-    private final java.util.Set<String> seen = new java.util.HashSet<>();
+    private final Set<String> seen = new HashSet<>();
 
     /**
      * Creates a guard for one walk.

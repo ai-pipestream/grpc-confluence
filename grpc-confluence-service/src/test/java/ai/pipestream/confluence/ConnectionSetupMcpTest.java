@@ -29,6 +29,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import io.modelcontextprotocol.server.McpServerFeatures;
+import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -98,7 +100,7 @@ class ConnectionSetupMcpTest {
         Server confluenceServer = InProcessServerBuilder.forName(name + "-cf")
                 // The service blocks on outbound flow control, as in production:
                 // a direct executor would run it on the client thread and stall.
-                .executor(java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor())
+                .executor(Executors.newVirtualThreadPerTaskExecutor())
                 .addService(confluence)
                 .build()
                 .start();
@@ -106,7 +108,7 @@ class ConnectionSetupMcpTest {
                 .directExecutor().build();
         var confluenceStub = ConfluenceServiceGrpc.newBlockingStub(confluenceChannel);
 
-        List<io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification> tools =
+        List<McpServerFeatures.SyncToolSpecification> tools =
                 new ArrayList<>();
         tools.addAll(ConnectionMcpTools.of(connections));
         tools.addAll(AppMcpTools.of(connections));

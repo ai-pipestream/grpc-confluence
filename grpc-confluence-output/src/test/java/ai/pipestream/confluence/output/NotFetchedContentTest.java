@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import ai.pipestream.okf.warc.WarcArchive;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -175,7 +176,7 @@ class NotFetchedContentTest {
     }
 
     private static String collection(List<WarcParse.Record> records) {
-        return new String(resource(records, ai.pipestream.okf.warc.WarcArchive.COLLECTION_URI)
+        return new String(resource(records, WarcArchive.COLLECTION_URI)
                 .block(), StandardCharsets.UTF_8);
     }
 }

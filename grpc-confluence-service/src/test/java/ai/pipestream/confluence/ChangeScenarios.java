@@ -30,6 +30,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
+import com.google.protobuf.Timestamp;
 
 /**
  * Every step of a {@code ConfluenceChangeService.WatchChanges} run fed by the
@@ -1936,7 +1937,7 @@ final class ChangeScenarios {
                 .build()).getComment();
     }
 
-    private static Instant instant(com.google.protobuf.Timestamp at) {
+    private static Instant instant(Timestamp at) {
         return Instant.ofEpochSecond(at.getSeconds(), at.getNanos());
     }
 

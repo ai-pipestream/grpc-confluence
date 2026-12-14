@@ -12,6 +12,7 @@ import io.grpc.Status;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
+import io.grpc.Context;
 
 /**
  * The wait of an action of {@link ConfluenceActions#TRANSITIONS} for the
@@ -81,7 +82,7 @@ final class ConfluenceTransition {
                 }
             }
             Duration time = POLLS.get(Math.min(poll, POLLS.size() - 1));
-            if (io.grpc.Context.current().isCancelled()) {
+            if (Context.current().isCancelled()) {
                 throw Status.CANCELLED.withDescription("the caller cancelled").asRuntimeException();
             }
             if (System.nanoTime() - started + time.toNanos() > wait.toNanos()) {

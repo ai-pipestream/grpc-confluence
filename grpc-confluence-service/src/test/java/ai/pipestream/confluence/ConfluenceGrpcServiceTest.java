@@ -53,6 +53,38 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import ai.pipestream.sync.v1.Connection;
+import ai.pipestream.sync.v1.ConnectionKind;
+import ai.pipestream.sync.v1.ConnectionServiceGrpc;
+import ai.pipestream.sync.v1.GetConnectionRequest;
+import ai.pipestream.sync.v1.GetConnectionResponse;
+import ai.pipestream.sync.v1.GetSettingsRequest;
+import ai.pipestream.sync.v1.GetSettingsResponse;
+import com.google.protobuf.ByteString;
+import com.google.protobuf.Timestamp;
+import io.grpc.Context;
+import io.grpc.ManagedChannelBuilder;
+import io.grpc.Metadata;
+import io.grpc.ServerCall;
+import io.grpc.ServerCallHandler;
+import io.grpc.ServerInterceptor;
+import io.grpc.ServerInterceptors;
+import io.grpc.ServerServiceDefinition;
+import io.grpc.stub.ClientCallStreamObserver;
+import io.grpc.stub.ClientResponseObserver;
+import java.io.ByteArrayOutputStream;
+import java.time.Clock;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Random;
+import java.util.concurrent.Future;
+import org.assertj.core.api.ThrowableAssert;
+import org.assertj.core.groups.Tuple;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -95,7 +127,7 @@ class ConfluenceGrpcServiceTest {
         startServer(service.bindService());
     }
 
-    private void startServer(io.grpc.ServerServiceDefinition service) throws Exception {
+    private void startServer(ServerServiceDefinition service) throws Exception {
         server = InProcessServerBuilder.forName("confluence-facade-test")
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
                 .addService(service)
@@ -277,7 +309,7 @@ class ConfluenceGrpcServiceTest {
     // SPACES, PAGES, BLOG POSTS: request fields reach the v2 query
     // ======================================================================
 
-    private static void assertInvalid(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
+    private static void assertInvalid(ThrowableAssert.ThrowingCallable call) {
         assertThatThrownBy(call).isInstanceOfSatisfying(StatusRuntimeException.class,
                 e -> assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.INVALID_ARGUMENT));
     }
@@ -306,13 +338,13 @@ class ConfluenceGrpcServiceTest {
         }
         CountDownLatch first = new CountDownLatch(1);
         CountDownLatch closed = new CountDownLatch(1);
-        AtomicReference<io.grpc.stub.ClientCallStreamObserver<ListPagesRequest>> call =
+        AtomicReference<ClientCallStreamObserver<ListPagesRequest>> call =
                 new AtomicReference<>();
         ConfluenceServiceGrpc.newStub(channel).listPages(ListPagesRequest.getDefaultInstance(),
-                new io.grpc.stub.ClientResponseObserver<ListPagesRequest, ListPagesResponse>() {
+                new ClientResponseObserver<ListPagesRequest, ListPagesResponse>() {
                     @Override
                     public void beforeStart(
-                            io.grpc.stub.ClientCallStreamObserver<ListPagesRequest> requestStream) {
+                            ClientCallStreamObserver<ListPagesRequest> requestStream) {
                         call.set(requestStream);
                         requestStream.disableAutoRequestWithInitial(1);
                     }
@@ -365,7 +397,7 @@ class ConfluenceGrpcServiceTest {
                 .setIncludeIcon(true)
                 .build());
 
-        java.util.Map<String, String> expected = new java.util.HashMap<>(java.util.Map.of(
+        Map<String, String> expected = new HashMap<>(Map.of(
                 "keys", "ENG,DOCS", "ids", "100", "labels", "team",
                 "type", "global", "status", "archived", "favorited-by", "acc-1",
                 "not-favorited-by", "acc-2", "sort", "key", "description-format", "plain"));
@@ -412,7 +444,7 @@ class ConfluenceGrpcServiceTest {
                     .isEqualTo(SpacePermissionOperationKey.SPACE_PERMISSION_OPERATION_KEY_READ);
         });
         assertThat(fake.lastTo("/wiki/api/v2/spaces/100").params()).containsExactlyInAnyOrderEntriesOf(
-                java.util.Map.of("description-format", "view", "include-icon", "true",
+                Map.of("description-format", "view", "include-icon", "true",
                         "include-operations", "true", "include-properties", "true",
                         "include-permissions", "true", "include-role-assignments", "true",
                         "include-labels", "true"));
@@ -465,12 +497,12 @@ class ConfluenceGrpcServiceTest {
         assertThat(result.getIsFavoritedByCurrentUser()).isTrue();
         assertThat(result.getDirectChildrenList()).extracting(c -> c.getType())
                 .containsExactly("whiteboard");
-        java.util.Map<String, String> expected = new java.util.HashMap<>(java.util.Map.of(
+        Map<String, String> expected = new HashMap<>(Map.of(
                 "body-format", "export_view", "version", "3", "get-draft", "true",
                 "status", "current,historical", "include-labels", "true",
                 "include-properties", "true", "include-operations", "true",
                 "include-likes", "true", "include-versions", "true"));
-        expected.putAll(java.util.Map.of("include-favorited-by-current-user-status", "true",
+        expected.putAll(Map.of("include-favorited-by-current-user-status", "true",
                 "include-direct-children", "true", "include-collaborators", "true",
                 "include-webresources", "true"));
         assertThat(fake.lastTo("/wiki/api/v2/pages/200").params())
@@ -499,7 +531,7 @@ class ConfluenceGrpcServiceTest {
 
         // include-direct-children is a page-only flag: ignored for blog posts.
         assertThat(fake.lastTo("/wiki/api/v2/blogposts/300").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("body-format", "atlas_doc_format",
+                .containsExactlyInAnyOrderEntriesOf(Map.of("body-format", "atlas_doc_format",
                         "version", "2", "get-draft", "true", "status", "draft",
                         "include-likes", "true"));
     }
@@ -522,7 +554,7 @@ class ConfluenceGrpcServiceTest {
 
         assertThat(pages).extracting(p -> p.getPage().getId()).containsExactly("200");
         assertThat(fake.lastTo("/wiki/api/v2/pages").params()).containsExactlyInAnyOrderEntriesOf(
-                java.util.Map.of("limit", "100", "space-id", "100,101", "id", "200,201",
+                Map.of("limit", "100", "space-id", "100,101", "id", "200,201",
                         "status", "current,archived", "title", "Design Doc", "subtype", "live",
                         "sort", "-created-date", "body-format", "atlas_doc_format"));
     }
@@ -539,7 +571,7 @@ class ConfluenceGrpcServiceTest {
 
         assertThat(pages).hasSize(1);
         assertThat(fake.lastTo("/wiki/api/v2/spaces/100/pages").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("limit", "100",
+                .containsExactlyInAnyOrderEntriesOf(Map.of("limit", "100",
                         "depth", "root", "sort", "title"));
         assertInvalid(() -> stub.listPages(ListPagesRequest.newBuilder().setRootOnly(true).build())
                 .hasNext());
@@ -557,7 +589,7 @@ class ConfluenceGrpcServiceTest {
 
         assertThat(pages).hasSize(1);
         assertThat(fake.lastTo("/wiki/api/v2/labels/l1/pages").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("limit", "100",
+                .containsExactlyInAnyOrderEntriesOf(Map.of("limit", "100",
                         "space-id", "100", "sort", "id"));
         // The label route has no title filter: rejected, not silently dropped.
         assertInvalid(() -> stub.listPages(ListPagesRequest.newBuilder().setLabelId("l1")
@@ -580,7 +612,7 @@ class ConfluenceGrpcServiceTest {
                 .setSort(SortOrder.newBuilder().setField(SortField.SORT_FIELD_MODIFIED_DATE))
                 .build()).forEachRemaining(r -> { });
         assertThat(fake.lastTo("/wiki/api/v2/blogposts").params()).containsExactlyInAnyOrderEntriesOf(
-                java.util.Map.of("limit", "100", "id", "300", "space-id", "100",
+                Map.of("limit", "100", "id", "300", "space-id", "100",
                         "status", "trashed", "title", "Release notes", "sort", "modified-date"));
 
         List<ListBlogPostsResponse> labelled = new ArrayList<>();
@@ -702,7 +734,7 @@ class ConfluenceGrpcServiceTest {
 
         assertThat(items).extracting(r -> r.getAttachment().getId()).containsExactly("a1");
         assertThat(fake.lastTo("/wiki/api/v2/attachments").params()).containsExactlyInAnyOrderEntriesOf(
-                java.util.Map.of("limit", "100", "status", "current,trashed",
+                Map.of("limit", "100", "status", "current,trashed",
                         "mediaType", "image/png", "filename", "diagram.png",
                         "sort", "-modified-date"));
     }
@@ -727,7 +759,7 @@ class ConfluenceGrpcServiceTest {
                 .build()).forEachRemaining(labelled::add);
         assertThat(labelled).extracting(r -> r.getAttachment().getId()).containsExactly("a4");
         assertThat(fake.lastTo("/wiki/api/v2/labels/l1/attachments").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("limit", "100",
+                .containsExactlyInAnyOrderEntriesOf(Map.of("limit", "100",
                         "sort", "created-date"));
         // The label route has no media type filter; attachments have no title sort.
         assertInvalid(() -> stub.listAttachments(ListAttachmentsRequest.newBuilder()
@@ -752,7 +784,7 @@ class ConfluenceGrpcServiceTest {
                 .isEqualTo("png-bytes");
         // include-likes is not offered on attachments: ignored.
         assertThat(fake.lastTo("/wiki/api/v2/attachments/a1").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("version", "2",
+                .containsExactlyInAnyOrderEntriesOf(Map.of("version", "2",
                         "include-labels", "true", "include-versions", "true"));
 
         // file_size 12345 is above a 100-byte request ceiling.
@@ -784,7 +816,7 @@ class ConfluenceGrpcServiceTest {
                 .extracting(p -> p.getData().toString(StandardCharsets.UTF_8))
                 .containsExactly("png-", "byte", "s");
         assertThat(fake.lastTo("/wiki/api/v2/attachments/a1").params())
-                .containsExactlyEntriesOf(java.util.Map.of("version", "1"));
+                .containsExactlyEntriesOf(Map.of("version", "1"));
     }
 
     @Test
@@ -831,7 +863,7 @@ class ConfluenceGrpcServiceTest {
     /** Bytes that differ along their length, so a chunk out of place shows. */
     private static byte[] binaryOf(int size) {
         byte[] bytes = new byte[size];
-        new java.util.Random(size).nextBytes(bytes);
+        new Random(size).nextBytes(bytes);
         return bytes;
     }
 
@@ -939,7 +971,7 @@ class ConfluenceGrpcServiceTest {
         try (FakeConfluenceServer media = FakeConfluenceServer.start()) {
             fake.stub("/wiki/api/v2/attachments/a1",
                     attachmentWithFileSize("\"fileSize\": " + body.length + ","));
-            fake.stub(DOWNLOAD, new FakeConfluenceServer.Stub(302, "", java.util.Map.of("Location",
+            fake.stub(DOWNLOAD, new FakeConfluenceServer.Stub(302, "", Map.of("Location",
                     media.baseUrl().replace("/wiki", "") + "/file/f1/binary?token=sig")));
             media.stub("/file/f1/binary", FakeConfluenceServer.Binary.of(body));
 
@@ -951,7 +983,7 @@ class ConfluenceGrpcServiceTest {
             List<DownloadAttachmentResponse> chunks = parts.subList(1, parts.size());
             assertThat(chunks).allMatch(DownloadAttachmentResponse::hasData);
             assertThat(chunks).extracting(p -> p.getData().size()).containsExactly(MIB, MIB, MIB);
-            java.io.ByteArrayOutputStream received = new java.io.ByteArrayOutputStream();
+            ByteArrayOutputStream received = new ByteArrayOutputStream();
             List<Integer> offsets = new ArrayList<>();
             for (DownloadAttachmentResponse chunk : chunks) {
                 offsets.add(received.size());
@@ -1000,7 +1032,7 @@ class ConfluenceGrpcServiceTest {
         Server netty = ConfluenceServer.startNetty(0, ConfluenceGrpcService.builder()
                 .defaultConnection(config, client)
                 .build());
-        ManagedChannel overTcp = io.grpc.ManagedChannelBuilder
+        ManagedChannel overTcp = ManagedChannelBuilder
                 .forAddress("127.0.0.1", netty.getPort()).usePlaintext().build();
         try {
             List<DownloadAttachmentResponse> parts = new ArrayList<>();
@@ -1061,17 +1093,17 @@ class ConfluenceGrpcServiceTest {
 
     @Test
     void cancellingADownloadStopsReadingTheBinaryWithinOneChunk() throws Exception {
-        AtomicReference<io.grpc.Context> serving = new AtomicReference<>();
+        AtomicReference<Context> serving = new AtomicReference<>();
         server.shutdown();
         channel.shutdownNow();
-        startServer(io.grpc.ServerInterceptors.intercept(ConfluenceGrpcService.builder()
+        startServer(ServerInterceptors.intercept(ConfluenceGrpcService.builder()
                 .defaultConnection(config, client)
-                .build(), new io.grpc.ServerInterceptor() {
+                .build(), new ServerInterceptor() {
                     @Override
-                    public <Q, R> io.grpc.ServerCall.Listener<Q> interceptCall(
-                            io.grpc.ServerCall<Q, R> call, io.grpc.Metadata headers,
-                            io.grpc.ServerCallHandler<Q, R> next) {
-                        serving.set(io.grpc.Context.current());
+                    public <Q, R> ServerCall.Listener<Q> interceptCall(
+                            ServerCall<Q, R> call, Metadata headers,
+                            ServerCallHandler<Q, R> next) {
+                        serving.set(Context.current());
                         return next.startCall(call, headers);
                     }
                 }));
@@ -1081,8 +1113,8 @@ class ConfluenceGrpcServiceTest {
         binary.allow(2 * MIB);
         fake.stub(DOWNLOAD, binary);
 
-        io.grpc.Context.CancellableContext caller = io.grpc.Context.current().withCancellation();
-        java.util.Iterator<DownloadAttachmentResponse> parts = caller.call(
+        Context.CancellableContext caller = Context.current().withCancellation();
+        Iterator<DownloadAttachmentResponse> parts = caller.call(
                 () -> stub.downloadAttachment(DownloadAttachmentRequest.newBuilder()
                         .setId("a1").setChunkBytes(MIB).build()));
         assertThat(parts.next().hasAttachment()).isTrue();
@@ -1140,11 +1172,11 @@ class ConfluenceGrpcServiceTest {
                 .build());
 
         assertThat(comments).extracting(Comment::getId, Comment::getKind).containsExactly(
-                org.assertj.core.groups.Tuple.tuple("c1", CommentKind.COMMENT_KIND_FOOTER),
-                org.assertj.core.groups.Tuple.tuple("c2", CommentKind.COMMENT_KIND_INLINE));
+                Tuple.tuple("c1", CommentKind.COMMENT_KIND_FOOTER),
+                Tuple.tuple("c2", CommentKind.COMMENT_KIND_INLINE));
         assertThat(comments.get(1).getInlineProperties().getInlineOriginalSelection())
                 .isEqualTo("teh");
-        java.util.Map<String, String> expected = java.util.Map.of("limit", "100",
+        Map<String, String> expected = Map.of("limit", "100",
                 "body-format", "storage", "status", "current,archived", "sort", "-created-date");
         assertThat(fake.lastTo("/wiki/api/v2/pages/200/footer-comments").params())
                 .containsExactlyInAnyOrderEntriesOf(expected);
@@ -1185,7 +1217,7 @@ class ConfluenceGrpcServiceTest {
                 .setContainer(ContentRef.newBuilder().setType(ContentType.CONTENT_TYPE_ATTACHMENT)
                         .setId("a1")).build()))
                 .extracting(Comment::getId, Comment::getKind)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("c5",
+                .containsExactly(Tuple.tuple("c5",
                         CommentKind.COMMENT_KIND_FOOTER));
         assertInvalid(() -> comments(ListCommentsRequest.newBuilder()
                 .setContainer(ContentRef.newBuilder().setType(ContentType.CONTENT_TYPE_ATTACHMENT)
@@ -1208,7 +1240,7 @@ class ConfluenceGrpcServiceTest {
                 .build());
 
         assertThat(replies).extracting(Comment::getId, Comment::getKind).containsExactly(
-                org.assertj.core.groups.Tuple.tuple("c3", CommentKind.COMMENT_KIND_INLINE));
+                Tuple.tuple("c3", CommentKind.COMMENT_KIND_INLINE));
         assertThat(fake.requestsTo("/wiki/api/v2/footer-comments/c2/children")).hasSize(1);
         assertThat(fake.lastTo("/wiki/api/v2/inline-comments/c2/children").params())
                 .containsEntry("sort", "modified-date");
@@ -1244,7 +1276,7 @@ class ConfluenceGrpcServiceTest {
         assertThat(fake.requestsTo("/wiki/api/v2/footer-comments/c2")).hasSize(1);
         // include-labels is not offered on comments: ignored.
         assertThat(fake.lastTo("/wiki/api/v2/inline-comments/c2").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("body-format", "storage",
+                .containsExactlyInAnyOrderEntriesOf(Map.of("body-format", "storage",
                         "version", "1", "include-likes", "true"));
 
         fake.stub("/wiki/api/v2/footer-comments/c1", ConfluenceFixtures.footerCommentJson("c1", "200"));
@@ -1271,14 +1303,14 @@ class ConfluenceGrpcServiceTest {
             assertThat(c.getBody().getRaw().getFormat()).isEqualTo(BodyFormat.BODY_FORMAT_RAW);
         });
         assertThat(fake.lastTo("/wiki/api/v2/custom-content").params()).containsExactlyInAnyOrderEntriesOf(
-                java.util.Map.of("limit", "100", "type", "ac:app:thing", "id", "cc1",
+                Map.of("limit", "100", "type", "ac:app:thing", "id", "cc1",
                         "space-id", "100", "sort", "title", "body-format", "raw"));
 
         stub.listCustomContent(ListCustomContentRequest.newBuilder().setType("ac:app:thing")
                 .setContainer(ContentRef.newBuilder().setType(ContentType.CONTENT_TYPE_PAGE)
                         .setId("200")).build()).forEachRemaining(r -> { });
         assertThat(fake.lastTo("/wiki/api/v2/pages/200/custom-content").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("limit", "100",
+                .containsExactlyInAnyOrderEntriesOf(Map.of("limit", "100",
                         "type", "ac:app:thing"));
         assertInvalid(() -> stub.listCustomContent(ListCustomContentRequest.getDefaultInstance())
                 .hasNext());
@@ -1295,7 +1327,7 @@ class ConfluenceGrpcServiceTest {
 
         assertThat(response.getCustomContent().getVersion().getNumber()).isEqualTo(4);
         assertThat(fake.lastTo("/wiki/api/v2/custom-content/cc1").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of(
+                .containsExactlyInAnyOrderEntriesOf(Map.of(
                         "body-format", "anonymous_export_view", "version", "4",
                         "include-collaborators", "true"));
     }
@@ -1325,7 +1357,7 @@ class ConfluenceGrpcServiceTest {
         ContentIncludes all = ContentIncludes.newBuilder().setLabels(true).setProperties(true)
                 .setOperations(true).setLikes(true).setVersions(true).setDirectChildren(true)
                 .setCollaborators(true).build();
-        java.util.Map<String, String> expected = java.util.Map.of("include-collaborators", "true",
+        Map<String, String> expected = Map.of("include-collaborators", "true",
                 "include-direct-children", "true", "include-operations", "true",
                 "include-properties", "true");
 
@@ -1369,7 +1401,7 @@ class ConfluenceGrpcServiceTest {
             assertThat(e.getChildPosition()).isEqualTo(7);
         });
         assertThat(fake.lastTo("/wiki/api/v2/folders/f1/direct-children").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("limit", "100",
+                .containsExactlyInAnyOrderEntriesOf(Map.of("limit", "100",
                         "sort", "-child-position"));
 
         List<ContentTreeEntry> custom = new ArrayList<>();
@@ -1404,7 +1436,7 @@ class ConfluenceGrpcServiceTest {
             assertThat(e.getDepth()).isEqualTo(1);
         });
         assertThat(fake.lastTo("/wiki/api/v2/pages/200/descendants").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("limit", "100", "depth", "5"));
+                .containsExactlyInAnyOrderEntriesOf(Map.of("limit", "100", "depth", "5"));
     }
 
     @Test
@@ -1430,7 +1462,7 @@ class ConfluenceGrpcServiceTest {
         assertThat(ancestors.get(1).getType()).isEqualTo(AncestorType.ANCESTOR_TYPE_FOLDER);
         assertThat(ancestors.getLast().getId()).isEqualTo("p249");
         assertThat(fake.lastTo("/wiki/api/v2/pages/200/ancestors").params())
-                .containsExactlyEntriesOf(java.util.Map.of("limit", "250"));
+                .containsExactlyEntriesOf(Map.of("limit", "250"));
     }
 
     @Test
@@ -1479,7 +1511,7 @@ class ConfluenceGrpcServiceTest {
             assertThat(e.getValuesMap().get("f3").getNumber()).isEqualTo("42");
             assertThat(e.getValuesMap().get("f4").getCheckbox()).isTrue();
         });
-        java.util.Map<String, String> expected = new java.util.HashMap<>(java.util.Map.of(
+        Map<String, String> expected = new HashMap<>(Map.of(
                 "limit", "100", "filter[f1]", "eq:in:literal", "filter[f2]", "in:o1,o2",
                 "filter[f3][gte]", "10", "filter[f3][lt]", "100", "filter[f5]", "$empty",
                 "sort", "-f3"));
@@ -1528,7 +1560,7 @@ class ConfluenceGrpcServiceTest {
                 .setSort(byName).build()).forEachRemaining(r -> all.add(r.getLabel()));
         assertThat(all).extracting(Label::getName).containsExactly("design");
         assertThat(fake.lastTo("/wiki/api/v2/labels").params()).containsExactlyInAnyOrderEntriesOf(
-                java.util.Map.of("limit", "100", "label-id", "l1,l2", "prefix", "global,team",
+                Map.of("limit", "100", "label-id", "l1,l2", "prefix", "global,team",
                         "sort", "name"));
 
         stub.listLabels(ListLabelsRequest.newBuilder().setSpaceId("100")
@@ -1575,7 +1607,7 @@ class ConfluenceGrpcServiceTest {
             assertThat(v.getEntity().getBody().getStorage().getValue()).isEqualTo("<p>v2</p>");
         });
         assertThat(fake.lastTo("/wiki/api/v2/pages/200/versions").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("limit", "100",
+                .containsExactlyInAnyOrderEntriesOf(Map.of("limit", "100",
                         "body-format", "storage", "sort", "-modified-date"));
 
         List<Version> commentVersions = new ArrayList<>();
@@ -1600,9 +1632,9 @@ class ConfluenceGrpcServiceTest {
                 + "\"status\":\"incomplete\",\"createdBy\":\"acc-1\",\"assignedTo\":\"acc-2\","
                 + "\"dueAt\":\"2024-03-01T00:00:00.000Z\"}";
         fake.stub("/wiki/api/v2/tasks", ConfluenceFixtures.listJson(null, "", task));
-        com.google.protobuf.Timestamp t1 = com.google.protobuf.Timestamp.newBuilder()
+        Timestamp t1 = Timestamp.newBuilder()
                 .setSeconds(T1.getEpochSecond()).setNanos(5_000_000).build();
-        com.google.protobuf.Timestamp t2 = com.google.protobuf.Timestamp.newBuilder()
+        Timestamp t2 = Timestamp.newBuilder()
                 .setSeconds(T2.getEpochSecond()).build();
 
         List<Task> tasks = new ArrayList<>();
@@ -1621,11 +1653,11 @@ class ConfluenceGrpcServiceTest {
         });
         String from = String.valueOf(T1.toEpochMilli() + 5);
         String to = String.valueOf(T2.toEpochMilli());
-        java.util.Map<String, String> expected = new java.util.HashMap<>(java.util.Map.of(
+        Map<String, String> expected = new HashMap<>(Map.of(
                 "limit", "100", "body-format", "atlas_doc_format", "include-blank-tasks", "false",
                 "status", "incomplete", "task-id", "t1", "space-id", "100", "page-id", "200",
                 "blogpost-id", "300", "created-by", "acc-1", "assigned-to", "acc-2"));
-        expected.putAll(java.util.Map.of("completed-by", "acc-3", "created-at-from", from,
+        expected.putAll(Map.of("completed-by", "acc-3", "created-at-from", from,
                 "created-at-to", to, "due-at-from", from, "due-at-to", to,
                 "completed-at-from", from, "completed-at-to", to));
         assertThat(fake.lastTo("/wiki/api/v2/tasks").params()).containsExactlyInAnyOrderEntriesOf(expected);
@@ -1641,7 +1673,7 @@ class ConfluenceGrpcServiceTest {
         assertThat(task.getStatus()).isEqualTo(TaskStatus.TASK_STATUS_COMPLETE);
         assertThat(task.getBody().getStorage().getValue()).isEqualTo("<p>do</p>");
         assertThat(fake.lastTo("/wiki/api/v2/tasks/t1").params())
-                .containsExactlyEntriesOf(java.util.Map.of("body-format", "storage"));
+                .containsExactlyEntriesOf(Map.of("body-format", "storage"));
     }
 
     @Test
@@ -1661,7 +1693,7 @@ class ConfluenceGrpcServiceTest {
         assertThat(response.getUsers(0).getAccountType()).isEqualTo(AccountType.ACCOUNT_TYPE_ATLASSIAN);
         List<FakeConfluenceServer.RecordedRequest> calls = fake.requestsTo("/wiki/api/v2/users-bulk");
         assertThat(calls).hasSize(2).allSatisfy(c -> assertThat(c.method()).isEqualTo("POST"));
-        tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
+        ObjectMapper json = new ObjectMapper();
         assertThat(json.readTree(calls.get(0).body()).path("accountIds")).hasSize(250);
         assertThat(json.readTree(calls.get(1).body()).path("accountIds")).hasSize(50);
         assertThat(json.readTree(calls.get(1).body()).path("accountIds").get(0).asString())
@@ -1688,7 +1720,7 @@ class ConfluenceGrpcServiceTest {
                 .setContent(ContentRef.newBuilder().setType(ContentType.CONTENT_TYPE_PAGE).setId("200"))
                 .setStatus(ContentStatus.CONTENT_STATUS_DRAFT).build());
         assertThat(fake.lastTo("/wiki/api/v2/pages/200/classification-level").params())
-                .containsExactlyEntriesOf(java.util.Map.of("status", "draft"));
+                .containsExactlyEntriesOf(Map.of("status", "draft"));
         assertThat(stub.getClassificationLevel(GetClassificationLevelRequest.newBuilder()
                 .setSpaceId("100").build()).getLevel().getName()).isEqualTo("Internal");
         stub.getClassificationLevel(GetClassificationLevelRequest.newBuilder()
@@ -1722,7 +1754,7 @@ class ConfluenceGrpcServiceTest {
             assertThat(p.getAnyContentBlocked()).isTrue();
         });
         assertThat(fake.lastTo("/wiki/api/v2/data-policies/spaces").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("limit", "100", "ids", "100",
+                .containsExactlyInAnyOrderEntriesOf(Map.of("limit", "100", "ids", "100",
                         "keys", "ENG", "sort", "-key"));
         assertThat(stub.getDataPolicyMetadata(GetDataPolicyMetadataRequest.getDefaultInstance())
                 .getDataPolicyMetadata().getAnyContentBlocked()).isTrue();
@@ -1748,7 +1780,7 @@ class ConfluenceGrpcServiceTest {
             assertThat(p.getValue().getStringValue()).isEqualTo("v2");
         });
         assertThat(fake.lastTo("/wiki/api/v2/comments/c1/properties").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("limit", "100", "key", "editor",
+                .containsExactlyInAnyOrderEntriesOf(Map.of("limit", "100", "key", "editor",
                         "sort", "-key"));
         stub.listContentProperties(ListContentPropertiesRequest.newBuilder()
                 .setContent(ContentRef.newBuilder().setType(ContentType.CONTENT_TYPE_SMART_LINK)
@@ -1760,7 +1792,7 @@ class ConfluenceGrpcServiceTest {
                 .setKey("theme").build()).forEachRemaining(r -> spaceProperties.add(r.getProperty()));
         assertThat(spaceProperties.get(0).getCustomKey()).isEqualTo("theme");
         assertThat(fake.lastTo("/wiki/api/v2/spaces/100/properties").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("limit", "100", "key", "theme"));
+                .containsExactlyInAnyOrderEntriesOf(Map.of("limit", "100", "key", "theme"));
     }
 
     // ======================================================================
@@ -1806,7 +1838,7 @@ class ConfluenceGrpcServiceTest {
             assertThat(p.getPrincipal().getPrincipalId()).isEqualTo("g1");
         });
         assertThat(fake.lastTo("/wiki/api/v2/blogposts/300/permissions").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("limit", "100",
+                .containsExactlyInAnyOrderEntriesOf(Map.of("limit", "100",
                         "operation", "read", "principal-type", "group", "principal-id", "g1"));
         assertInvalid(() -> stub.listContentPermissions(ListContentPermissionsRequest.newBuilder()
                 .setContent(ContentRef.newBuilder().setType(ContentType.CONTENT_TYPE_PAGE).setId("200"))
@@ -1847,7 +1879,7 @@ class ConfluenceGrpcServiceTest {
             assertThat(r.getSpacePermissionsList()).containsExactly("sp-1");
         });
         assertThat(fake.lastTo("/wiki/api/v2/space-roles").params()).containsExactlyInAnyOrderEntriesOf(
-                java.util.Map.of("limit", "100", "space-id", "100", "role-type", "SYSTEM",
+                Map.of("limit", "100", "space-id", "100", "role-type", "SYSTEM",
                         "principal-type", "USER", "principal-id", "acc-1"));
 
         List<SpaceRoleAssignment> roleAssignments = new ArrayList<>();
@@ -1859,7 +1891,7 @@ class ConfluenceGrpcServiceTest {
             assertThat(a.getPrincipal().getPrincipalType()).isEqualTo(PrincipalType.PRINCIPAL_TYPE_ACCESS_CLASS);
         });
         assertThat(fake.lastTo("/wiki/api/v2/spaces/100/role-assignments").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("limit", "100", "role-id", "r1",
+                .containsExactlyInAnyOrderEntriesOf(Map.of("limit", "100", "role-id", "r1",
                         "role-type", "CUSTOM"));
         assertInvalid(() -> stub.listSpaceRoleAssignments(ListSpaceRoleAssignmentsRequest.newBuilder()
                 .setSpaceId("100").setPrincipal(Principal.newBuilder().setPrincipalId("x")).build())
@@ -1903,15 +1935,15 @@ class ConfluenceGrpcServiceTest {
         List<FakeConfluenceServer.RecordedRequest> calls =
                 fake.requestsTo("/wiki/api/v2/content/convert-ids-to-types");
         assertThat(calls).hasSize(2);
-        tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
+        ObjectMapper json = new ObjectMapper();
         assertThat(json.readTree(calls.get(0).body()).path("contentIds")).hasSize(100);
         assertThat(json.readTree(calls.get(1).body()).path("contentIds")).hasSize(50);
         assertThat(response.getResultsList().subList(0, 3)).extracting(
                 ResolvedContentType::getId, ResolvedContentType::getType, ResolvedContentType::getCustomType)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple("1", ContentType.CONTENT_TYPE_PAGE, ""),
-                        org.assertj.core.groups.Tuple.tuple("2", ContentType.CONTENT_TYPE_INLINE_COMMENT, ""),
-                        org.assertj.core.groups.Tuple.tuple("3", ContentType.CONTENT_TYPE_UNSPECIFIED,
+                        Tuple.tuple("1", ContentType.CONTENT_TYPE_PAGE, ""),
+                        Tuple.tuple("2", ContentType.CONTENT_TYPE_INLINE_COMMENT, ""),
+                        Tuple.tuple("3", ContentType.CONTENT_TYPE_UNSPECIFIED,
                                 "ac:my-app:thing"));
     }
 
@@ -1932,7 +1964,7 @@ class ConfluenceGrpcServiceTest {
 
         assertThat(items).extracting(CustomContent::getId).containsExactly("cc1");
         assertThat(fake.lastTo("/wiki/api/v2/spaces/100/custom-content").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("limit", "100",
+                .containsExactlyInAnyOrderEntriesOf(Map.of("limit", "100",
                         "type", "ac:app:thing", "body-format", "storage"));
         assertThat(fake.requestsTo("/wiki/api/v2/custom-content")).isEmpty();
 
@@ -1960,7 +1992,7 @@ class ConfluenceGrpcServiceTest {
                         .setId("a1"))
                 .setVersion(3).build())).extracting(Comment::getId).containsExactly("c5");
         assertThat(fake.lastTo("/wiki/api/v2/attachments/a1/footer-comments").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("limit", "100", "version", "3"));
+                .containsExactlyInAnyOrderEntriesOf(Map.of("limit", "100", "version", "3"));
 
         // Only the attachment route takes a version.
         assertInvalid(() -> comments(ListCommentsRequest.newBuilder()
@@ -1993,7 +2025,7 @@ class ConfluenceGrpcServiceTest {
     @Test
     void downloadAttachmentThumbnailFollowsTheRedirectAndStreamsChunks() {
         fake.stub("/wiki/api/v2/attachments/a1/thumbnail/download", new FakeConfluenceServer.Stub(302, "",
-                java.util.Map.of("Location", "/media/thumbs/a1.png")));
+                Map.of("Location", "/media/thumbs/a1.png")));
         fake.stub("/media/thumbs/a1.png", "thumb-bytes");
 
         List<DownloadAttachmentThumbnailResponse> parts = new ArrayList<>();
@@ -2010,7 +2042,7 @@ class ConfluenceGrpcServiceTest {
                 .extracting(p -> p.getData().toString(StandardCharsets.UTF_8))
                 .containsExactly("thumb", "-byte", "s");
         assertThat(fake.lastTo("/wiki/api/v2/attachments/a1/thumbnail/download").params())
-                .containsExactlyInAnyOrderEntriesOf(java.util.Map.of("version", "2", "width", "64",
+                .containsExactlyInAnyOrderEntriesOf(Map.of("version", "2", "width", "64",
                         "height", "48"));
 
         // Without a chunk size the configured default applies: one chunk here.
@@ -2025,7 +2057,7 @@ class ConfluenceGrpcServiceTest {
     @Test
     void downloadAttachmentThumbnailAboveMaxBytesFailsBeforeAnyMessage() {
         fake.stub("/wiki/api/v2/attachments/a1/thumbnail/download", new FakeConfluenceServer.Stub(302, "",
-                java.util.Map.of("Location", "/media/thumbs/a1.png")));
+                Map.of("Location", "/media/thumbs/a1.png")));
         fake.stub("/media/thumbs/a1.png", "thumb-bytes");
 
         List<DownloadAttachmentThumbnailResponse> received = new ArrayList<>();
@@ -2064,12 +2096,12 @@ class ConfluenceGrpcServiceTest {
 
         assertThat(views).extracting(DatabaseView::getId, DatabaseView::getName, DatabaseView::getType)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple("v1", "All rows",
+                        Tuple.tuple("v1", "All rows",
                                 DatabaseViewType.DATABASE_VIEW_TYPE_TABLE),
-                        org.assertj.core.groups.Tuple.tuple("v2", "Board",
+                        Tuple.tuple("v2", "Board",
                                 DatabaseViewType.DATABASE_VIEW_TYPE_BOARD));
         assertThat(fake.lastTo("/wiki/api/v2/databases/d1/views").params())
-                .containsExactlyEntriesOf(java.util.Map.of("limit", "100"));
+                .containsExactlyEntriesOf(Map.of("limit", "100"));
         assertInvalid(() -> stub.listDatabaseViews(ListDatabaseViewsRequest.getDefaultInstance())
                 .hasNext());
     }
@@ -2144,7 +2176,7 @@ class ConfluenceGrpcServiceTest {
                 .forEachRemaining(r -> likes.add(r.getLike()));
         assertThat(likes).extracting(Like::getAccountId).containsExactly("acc-1", "acc-2");
         assertThat(fake.requestsTo("/wiki/api/v2/footer-comments/c1/likes/users").getFirst().params())
-                .containsExactlyEntriesOf(java.util.Map.of("limit", "100"));
+                .containsExactlyEntriesOf(Map.of("limit", "100"));
 
         assertThat(stub.getLikeCount(GetLikeCountRequest.newBuilder()
                 .setContent(ref(ContentType.CONTENT_TYPE_BLOG_POST, "300")).build()).getCount())
@@ -2166,8 +2198,8 @@ class ConfluenceGrpcServiceTest {
         assertThat(stub.listOperations(ListOperationsRequest.newBuilder()
                 .setContent(ref(ContentType.CONTENT_TYPE_SMART_LINK, "e1")).build()).getOperationsList())
                 .extracting(Operation::getOperation, Operation::getTargetType).containsExactly(
-                        org.assertj.core.groups.Tuple.tuple("read", "page"),
-                        org.assertj.core.groups.Tuple.tuple("update", "page"));
+                        Tuple.tuple("read", "page"),
+                        Tuple.tuple("update", "page"));
         assertThat(stub.listOperations(ListOperationsRequest.newBuilder().setSpaceId("100").build())
                 .getOperationsList()).extracting(Operation::getOperation).containsExactly("administer");
         assertInvalid(() -> stub.listOperations(ListOperationsRequest.getDefaultInstance()));
@@ -2242,11 +2274,11 @@ class ConfluenceGrpcServiceTest {
         stub.listSpacePermissions(ListSpacePermissionsRequest.getDefaultInstance())
                 .forEachRemaining(r -> permissions.add(r.getPermission()));
         assertThat(permissions).extracting(SpacePermission::getId, SpacePermission::getDisplayName)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("read/space", "View space"),
-                        org.assertj.core.groups.Tuple.tuple("create/page", "Add pages"));
+                .containsExactly(Tuple.tuple("read/space", "View space"),
+                        Tuple.tuple("create/page", "Add pages"));
         assertThat(permissions.get(1).getRequiredPermissionIdsList()).containsExactly("read/space");
         assertThat(fake.lastTo("/wiki/api/v2/space-permissions").params())
-                .containsExactlyEntriesOf(java.util.Map.of("limit", "100"));
+                .containsExactlyEntriesOf(Map.of("limit", "100"));
     }
 
     @Test
@@ -2319,7 +2351,7 @@ class ConfluenceGrpcServiceTest {
         assertThat(key.getExpirationTime().getSeconds()).isEqualTo(T3.getEpochSecond());
         assertThat(fake.lastTo("/wiki/api/v2/admin-key").method()).isEqualTo("GET");
 
-        fake.stub("/wiki/api/v2/admin-key", new FakeConfluenceServer.Stub(404, "{}", java.util.Map.of()));
+        fake.stub("/wiki/api/v2/admin-key", new FakeConfluenceServer.Stub(404, "{}", Map.of()));
         assertThatThrownBy(() -> stub.getAdminKey(GetAdminKeyRequest.getDefaultInstance()))
                 .isInstanceOfSatisfying(StatusRuntimeException.class, e -> assertThat(
                         e.getStatus().getCode()).isEqualTo(Status.Code.NOT_FOUND));
@@ -2342,7 +2374,7 @@ class ConfluenceGrpcServiceTest {
         List<FakeConfluenceServer.RecordedRequest> calls =
                 fake.requestsTo("/wiki/api/v2/user/access/check-access-by-email");
         assertThat(calls).hasSize(2).allSatisfy(c -> assertThat(c.method()).isEqualTo("POST"));
-        tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
+        ObjectMapper json = new ObjectMapper();
         assertThat(json.readTree(calls.get(0).body()).path("emails")).hasSize(100);
         assertThat(json.readTree(calls.get(1).body()).path("emails")).hasSize(50);
     }
@@ -2431,11 +2463,11 @@ class ConfluenceGrpcServiceTest {
      * facade with no process-default client that resolves it.
      */
     private final class CatalogStack implements AutoCloseable {
-        private final AtomicReference<ai.pipestream.sync.v1.Connection> row = new AtomicReference<>();
+        private final AtomicReference<Connection> row = new AtomicReference<>();
         /** The time the service's catalog cache sees. */
         private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-01T00:00:00Z"));
         /** When set, every {@code GetConnection} fails with this status. */
-        private final AtomicReference<io.grpc.Status> catalogDown = new AtomicReference<>();
+        private final AtomicReference<Status> catalogDown = new AtomicReference<>();
         private final ConfluenceGrpcService service;
         private final Server catalogServer;
         private final ManagedChannel catalogChannel;
@@ -2447,40 +2479,40 @@ class ConfluenceGrpcServiceTest {
             token("token-123");
             String catalogName = InProcessServerBuilder.generateName();
             catalogServer = InProcessServerBuilder.forName(catalogName).directExecutor()
-                    .addService(new ai.pipestream.sync.v1.ConnectionServiceGrpc.ConnectionServiceImplBase() {
+                    .addService(new ConnectionServiceGrpc.ConnectionServiceImplBase() {
                         @Override
-                        public void getConnection(ai.pipestream.sync.v1.GetConnectionRequest request,
-                                StreamObserver<ai.pipestream.sync.v1.GetConnectionResponse> observer) {
+                        public void getConnection(GetConnectionRequest request,
+                                StreamObserver<GetConnectionResponse> observer) {
                             if (catalogDown.get() != null) {
                                 observer.onError(catalogDown.get().asRuntimeException());
                                 return;
                             }
-                            observer.onNext(ai.pipestream.sync.v1.GetConnectionResponse.newBuilder()
+                            observer.onNext(GetConnectionResponse.newBuilder()
                                     .setConnection(row.get()).build());
                             observer.onCompleted();
                         }
 
                         @Override
-                        public void getSettings(ai.pipestream.sync.v1.GetSettingsRequest request,
-                                StreamObserver<ai.pipestream.sync.v1.GetSettingsResponse> observer) {
-                            observer.onNext(ai.pipestream.sync.v1.GetSettingsResponse
+                        public void getSettings(GetSettingsRequest request,
+                                StreamObserver<GetSettingsResponse> observer) {
+                            observer.onNext(GetSettingsResponse
                                     .getDefaultInstance());
                             observer.onCompleted();
                         }
                     }).build().start();
             catalogChannel = InProcessChannelBuilder.forName(catalogName).directExecutor().build();
             service = ConfluenceGrpcService.builder()
-                    .catalog(ai.pipestream.sync.v1.ConnectionServiceGrpc.newBlockingStub(catalogChannel))
+                    .catalog(ConnectionServiceGrpc.newBlockingStub(catalogChannel))
                     .limits(new ConfluenceLimits(8, 0, 16))
                     .build();
-            service.sessions().catalogClock(new java.time.Clock() {
+            service.sessions().catalogClock(new Clock() {
                 @Override
-                public java.time.ZoneId getZone() {
-                    return java.time.ZoneOffset.UTC;
+                public ZoneId getZone() {
+                    return ZoneOffset.UTC;
                 }
 
                 @Override
-                public java.time.Clock withZone(java.time.ZoneId zone) {
+                public Clock withZone(ZoneId zone) {
                     return this;
                 }
 
@@ -2499,9 +2531,9 @@ class ConfluenceGrpcServiceTest {
 
         /** Sets the API token the catalog holds for the connection. */
         void token(String token) {
-            row.set(ai.pipestream.sync.v1.Connection.newBuilder()
+            row.set(Connection.newBuilder()
                     .setConnectionId("tenant-a")
-                    .setKind(ai.pipestream.sync.v1.ConnectionKind.CONNECTION_KIND_CONFLUENCE)
+                    .setKind(ConnectionKind.CONNECTION_KIND_CONFLUENCE)
                     .setBaseUrl(fake.baseUrl())
                     .setEmail("bot@pipestream.ai")
                     .setToken(token)
@@ -2509,7 +2541,7 @@ class ConfluenceGrpcServiceTest {
         }
 
         /** Moves the catalog cache's clock forward. */
-        void advance(java.time.Duration step) {
+        void advance(Duration step) {
             now.updateAndGet(t -> t.plus(step));
         }
 
@@ -2532,7 +2564,7 @@ class ConfluenceGrpcServiceTest {
     }
 
     private static String basicAuth(String token) {
-        return "Basic " + java.util.Base64.getEncoder()
+        return "Basic " + Base64.getEncoder()
                 .encodeToString(("bot@pipestream.ai:" + token).getBytes(StandardCharsets.UTF_8));
     }
 
@@ -2587,7 +2619,7 @@ class ConfluenceGrpcServiceTest {
             assertThat(catalog.service.sessions().catalogReads()).isEqualTo(1);
 
             fake.clearRequests();
-            catalog.advance(java.time.Duration.ofSeconds(1));
+            catalog.advance(Duration.ofSeconds(1));
             catalog.sync();
 
             assertThat(catalog.service.sessions().catalogReads()).isEqualTo(2);
@@ -2611,7 +2643,7 @@ class ConfluenceGrpcServiceTest {
         stubWorkspace();
         try (CatalogStack catalog = new CatalogStack();
                 var pool = Executors.newVirtualThreadPerTaskExecutor()) {
-            List<java.util.concurrent.Future<Boolean>> probes = new ArrayList<>();
+            List<Future<Boolean>> probes = new ArrayList<>();
             for (int i = 0; i < 16; i++) {
                 probes.add(pool.submit(() -> catalog.facade.probeConnection(
                         ProbeConnectionRequest.newBuilder().setConnectionId("tenant-a").build())
@@ -2631,7 +2663,7 @@ class ConfluenceGrpcServiceTest {
         stubWorkspace();
         try (CatalogStack catalog = new CatalogStack()) {
             catalog.sync();
-            catalog.catalogDown.set(io.grpc.Status.UNAVAILABLE.withDescription("catalog down"));
+            catalog.catalogDown.set(Status.UNAVAILABLE.withDescription("catalog down"));
 
             assertThat(catalog.sync()).isNotBlank();
 
@@ -2733,7 +2765,7 @@ class ConfluenceGrpcServiceTest {
         assertThat(error.get()).isNull();
         assertThat(response.get().hasFileDescriptorResponse()).isTrue();
         List<String> files = new ArrayList<>();
-        for (com.google.protobuf.ByteString bytes
+        for (ByteString bytes
                 : response.get().getFileDescriptorResponse().getFileDescriptorProtoList()) {
             files.add(DescriptorProtos.FileDescriptorProto.parseFrom(bytes).getName());
         }

@@ -5,6 +5,7 @@ import ai.pipestream.confluence.v1.*;
 import com.google.protobuf.Message;
 import java.io.IOException;
 import java.util.Map;
+import java.util.HashMap;
 
 /**
  * The write rpcs: the {@link Op} type and the registry of every unary write by its request
@@ -35,7 +36,7 @@ final class ConfluenceWriter {
     static final Map<Class<? extends Message>, Op<Message, Message>> OPS = ops();
 
     private static Map<Class<? extends Message>, Op<Message, Message>> ops() {
-        Map<Class<? extends Message>, Op<Message, Message>> ops = new java.util.HashMap<>();
+        Map<Class<? extends Message>, Op<Message, Message>> ops = new HashMap<>();
         register(ops, CreatePageRequest.class, PageWrites::createPage);
         register(ops, UpdatePageRequest.class, PageWrites::updatePage);
         register(ops, DeletePageRequest.class, PageWrites::deletePage);

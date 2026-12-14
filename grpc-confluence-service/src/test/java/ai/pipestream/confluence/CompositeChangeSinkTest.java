@@ -6,6 +6,7 @@ import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.ArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -77,7 +78,7 @@ class CompositeChangeSinkTest {
 
     @Test
     void aSinkThatOnlyKnowsFullSweepsIsNotToldAboutOtherPasses() {
-        List<String> reconciled = new java.util.ArrayList<>();
+        List<String> reconciled = new ArrayList<>();
         ChangeSink ledgerLike = new ChangeSink() {
             @Override
             public void emit(ConfluenceChange change) {
@@ -102,7 +103,7 @@ class CompositeChangeSinkTest {
 
     @Test
     void forConnectionBindsEverySink() {
-        List<String> bound = new java.util.ArrayList<>();
+        List<String> bound = new ArrayList<>();
         InMemoryChangeSink inner = new InMemoryChangeSink();
         ChangeSink stateful = new ChangeSink() {
             @Override

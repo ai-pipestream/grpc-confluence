@@ -23,6 +23,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.io.ByteArrayInputStream;
+import java.io.Closeable;
+import java.io.SequenceInputStream;
+import java.net.URISyntaxException;
+import java.util.Collections;
+import java.util.UUID;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A thin authorized client for the Confluence Cloud REST API: JSON in, JSON
@@ -143,7 +150,7 @@ public final class ConfluenceClient implements AutoCloseable {
             throws IOException, InterruptedException {
         ForgeApp app = forgeApp;
         URI target = URI.create(url);
-        tools.jackson.databind.node.ObjectNode call = JSON.createObjectNode();
+        ObjectNode call = JSON.createObjectNode();
         call.put("method", method);
         call.put("path", target.getRawQuery() == null ? target.getRawPath()
                 : target.getRawPath() + "?" + target.getRawQuery());
@@ -563,7 +570,7 @@ public final class ConfluenceClient implements AutoCloseable {
     public JsonNode uploadMultipart(String method, String path, Map<String, String> fields,
             String fileName, String mediaType, InputStream content)
             throws IOException, InterruptedException {
-        String boundary = "----confluence-" + java.util.UUID.randomUUID();
+        String boundary = "----confluence-" + UUID.randomUUID();
         StringBuilder head = new StringBuilder();
         for (Map.Entry<String, String> field : fields.entrySet()) {
             head.append("--").append(boundary).append("\r\n")
@@ -576,10 +583,10 @@ public final class ConfluenceClient implements AutoCloseable {
                 .append(quoted(fileName)).append("\"\r\n")
                 .append("Content-Type: ").append(quoted(mediaType)).append("\r\n\r\n");
         byte[] tail = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
-        InputStream body = new java.io.SequenceInputStream(java.util.Collections.enumeration(
-                java.util.List.of(
-                        new java.io.ByteArrayInputStream(head.toString().getBytes(StandardCharsets.UTF_8)),
-                        content, new java.io.ByteArrayInputStream(tail))));
+        InputStream body = new SequenceInputStream(Collections.enumeration(
+                List.of(
+                        new ByteArrayInputStream(head.toString().getBytes(StandardCharsets.UTF_8)),
+                        content, new ByteArrayInputStream(tail))));
         HttpRequest req = request(url(path, Map.of()))
                 .timeout(UPLOAD_TIMEOUT)
                 .header("content-type", "multipart/form-data; boundary=" + boundary)
@@ -707,7 +714,7 @@ public final class ConfluenceClient implements AutoCloseable {
     static Optional<String> nextFromLinkHeader(HttpResponse<?> response) {
         return response.headers().firstValue("Link").flatMap(header -> {
             for (String part : Strings.split(header, ',')) {
-                java.util.List<String> segments = Strings.split(part, ';');
+                List<String> segments = Strings.split(part, ';');
                 if (segments.size() == 2 && segments.get(1).trim().equals("rel=\"next\"")) {
                     String url = segments.get(0).trim();
                     if (url.startsWith("<") && url.endsWith(">")) {
@@ -787,7 +794,7 @@ public final class ConfluenceClient implements AutoCloseable {
         URI target;
         try {
             target = new URI(url);
-        } catch (java.net.URISyntaxException e) {
+        } catch (URISyntaxException e) {
             return false;
         }
         URI base = URI.create(origin);
@@ -861,7 +868,7 @@ public final class ConfluenceClient implements AutoCloseable {
             } else {
                 return response;
             }
-            if (response.body() instanceof java.io.Closeable streamed) {
+            if (response.body() instanceof Closeable streamed) {
                 streamed.close();
             }
             if (!backoff.isZero()) {

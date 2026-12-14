@@ -24,6 +24,8 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Semaphore;
 import java.util.function.Function;
+import io.grpc.StatusRuntimeException;
+import java.io.UncheckedIOException;
 
 /**
  * One call of the connector platform's Write: takes the frames of its
@@ -208,7 +210,7 @@ final class ConfluenceWriteStream implements StreamObserver<WriteRequest> {
             ConfluenceWrite writer;
             try {
                 writer = writers.apply(header.getConnection());
-            } catch (io.grpc.StatusRuntimeException e) {
+            } catch (StatusRuntimeException e) {
                 throw new ConfluenceWrite.Refused(e.getStatus().getCode(), "",
                         String.valueOf(e.getStatus().getDescription()));
             }
@@ -388,7 +390,7 @@ final class ConfluenceWriteStream implements StreamObserver<WriteRequest> {
             asked.writeTo(out);
             out.flush();
         } catch (IOException e) {
-            throw new java.io.UncheckedIOException(e);
+            throw new UncheckedIOException(e);
         }
         return HexFormat.of().formatHex(Sha256.digest().digest(bytes.toByteString().toByteArray()));
     }
@@ -398,7 +400,7 @@ final class ConfluenceWriteStream implements StreamObserver<WriteRequest> {
     }
 
     /** A frame the framing of the stream does not allow. */
-    private static io.grpc.StatusRuntimeException framing(String message) {
+    private static StatusRuntimeException framing(String message) {
         return Status.INVALID_ARGUMENT.withDescription(message).asRuntimeException();
     }
 }

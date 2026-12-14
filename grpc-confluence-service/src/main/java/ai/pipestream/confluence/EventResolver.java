@@ -17,6 +17,10 @@ import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.UnresolvedReason;
 import java.time.Instant;
 import java.util.UUID;
+import ai.pipestream.confluence.v1.Database;
+import ai.pipestream.confluence.v1.Folder;
+import ai.pipestream.confluence.v1.SmartLink;
+import ai.pipestream.confluence.v1.Whiteboard;
 
 import static ai.pipestream.confluence.ProtoTime.timestamp;
 
@@ -60,7 +64,7 @@ final class EventResolver {
         switch (event.getObject()) {
             case CONFLUENCE_EVENT_OBJECT_PAGE, CONFLUENCE_EVENT_OBJECT_BLOG_POST -> {
                 boolean blog = event.getObject()
-                        == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_BLOG_POST;
+                        == ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_BLOG_POST;
                 if (gone) {
                     sink.emit(delete(blog ? ConfluenceEntity.newBuilder().setEntityId(id)
                             .setBlogPost(BlogPost.newBuilder().setId(id))
@@ -77,9 +81,9 @@ final class EventResolver {
             case CONFLUENCE_EVENT_OBJECT_ATTACHMENT, CONFLUENCE_EVENT_OBJECT_COMMENT,
                     CONFLUENCE_EVENT_OBJECT_LABEL -> {
                 boolean attachment = event.getObject()
-                        == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_ATTACHMENT;
+                        == ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_ATTACHMENT;
                 boolean comment = event.getObject()
-                        == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_COMMENT;
+                        == ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_COMMENT;
                 String owner = labelOwner(event);
                 if (owner != null) {
                     sink.emit(delete(ConfluenceEntity.newBuilder()
@@ -177,11 +181,11 @@ final class EventResolver {
         ConfluenceEntity.Builder entity = ConfluenceEntity.newBuilder().setEntityId(id);
         return switch (type) {
             case "whiteboard" -> entity.setWhiteboard(
-                    ai.pipestream.confluence.v1.Whiteboard.newBuilder().setId(id));
+                    Whiteboard.newBuilder().setId(id));
             case "database" -> entity.setDatabase(
-                    ai.pipestream.confluence.v1.Database.newBuilder().setId(id));
-            case "folder" -> entity.setFolder(ai.pipestream.confluence.v1.Folder.newBuilder().setId(id));
-            default -> entity.setSmartLink(ai.pipestream.confluence.v1.SmartLink.newBuilder().setId(id));
+                    Database.newBuilder().setId(id));
+            case "folder" -> entity.setFolder(Folder.newBuilder().setId(id));
+            default -> entity.setSmartLink(SmartLink.newBuilder().setId(id));
         };
     }
 

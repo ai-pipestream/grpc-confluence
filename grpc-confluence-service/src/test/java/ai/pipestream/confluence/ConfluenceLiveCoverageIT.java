@@ -44,6 +44,19 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import com.google.protobuf.ByteString;
+import com.google.protobuf.Descriptors;
+import com.google.protobuf.InvalidProtocolBufferException;
+import com.google.protobuf.Timestamp;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.util.Collection;
+import java.util.HexFormat;
+import java.util.Locale;
+import java.util.TreeSet;
+import java.util.function.Predicate;
+import java.util.function.ToLongFunction;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -866,8 +879,8 @@ class ConfluenceLiveCoverageIT {
      */
     private <T extends Message> void download(String rpc, String label,
             Function<ConfluenceServiceGrpc.ConfluenceServiceBlockingStub, Iterator<T>> call,
-            java.util.function.Predicate<T> isHead, java.util.function.ToLongFunction<T> declared,
-            Function<T, com.google.protobuf.ByteString> data, long metadataSize) {
+            Predicate<T> isHead, ToLongFunction<T> declared,
+            Function<T, ByteString> data, long metadataSize) {
         Context.CancellableContext ctx = Context.current().withCancellation();
         Context previous = ctx.attach();
         try {
@@ -1081,7 +1094,7 @@ class ConfluenceLiveCoverageIT {
                         case CHANGE -> {
                             ConfluenceEntity entity = response.getChange().getEntity();
                             ConfluenceEntity.EntityCase kind = entity.getEntityCase();
-                            counts.merge(kind.name().toLowerCase(java.util.Locale.ROOT), 1L, Long::sum);
+                            counts.merge(kind.name().toLowerCase(Locale.ROOT), 1L, Long::sum);
                             List<ConfluenceValidator.Violation> v = validate(response);
                             if (!v.isEmpty()) {
                                 rows.add(new Row("Sync", "Sync [validation " + entity.getEntityId() + "]",
@@ -1090,7 +1103,7 @@ class ConfluenceLiveCoverageIT {
                             if (SECURITY_OWNERS.contains(kind) && entity.getSecurityCompleteness()
                                     != AclCompleteness.ACL_COMPLETENESS_COMPLETE
                                     && incomplete.size() < 50) {
-                                incomplete.add(kind.name().toLowerCase(java.util.Locale.ROOT) + " "
+                                incomplete.add(kind.name().toLowerCase(Locale.ROOT) + " "
                                         + entity.getEntityId() + ": " + entity.getSecurityCompleteness().name());
                             }
                             ConfluenceEntity previous = byId.putIfAbsent(entity.getEntityId(), entity);
@@ -1098,8 +1111,8 @@ class ConfluenceLiveCoverageIT {
                                 boolean same = previous.toBuilder().clearIngestedAt().build()
                                         .equals(entity.toBuilder().clearIngestedAt().build());
                                 duplicates.add(entity.getEntityId() + " ("
-                                        + previous.getEntityCase().name().toLowerCase(java.util.Locale.ROOT)
-                                        + " then " + kind.name().toLowerCase(java.util.Locale.ROOT)
+                                        + previous.getEntityCase().name().toLowerCase(Locale.ROOT)
+                                        + " then " + kind.name().toLowerCase(Locale.ROOT)
                                         + (same ? ", identical payload" : ", different payload") + ")");
                             }
                         }
@@ -1267,7 +1280,7 @@ class ConfluenceLiveCoverageIT {
      * with the digest of the chunks, and refused under a lower ceiling.
      */
     private void fetch(PlatformStack platform, PassRecorder recorder, String connectionId,
-            java.util.Collection<Entity> passed) {
+            Collection<Entity> passed) {
         Map<String, Entity> picked = new LinkedHashMap<>();
         for (String kind : List.of("space", "page", "blog_post", "footer comment", "inline comment",
                 "attachment", "whiteboard", "database", "folder", "smart_link")) {
@@ -1319,7 +1332,7 @@ class ConfluenceLiveCoverageIT {
         FetchRequest content = FetchRequest.newBuilder().setConnection(platform.context(connectionId))
                 .setRef(attachment.getRef()).setIncludeContent(true).build();
         try {
-            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
             long read = 0;
             FetchCompleted completed = null;
             Iterator<FetchResponse> frames = connector.fetch(content);
@@ -1335,7 +1348,7 @@ class ConfluenceLiveCoverageIT {
             List<String> problems = new ArrayList<>();
             if (completed == null || completed.getContentBytes() != read) {
                 problems.add("COUNT");
-            } else if (!completed.getSha256().equals(java.util.HexFormat.of().formatHex(digest.digest()))) {
+            } else if (!completed.getSha256().equals(HexFormat.of().formatHex(digest.digest()))) {
                 problems.add("DIGEST");
             }
             if (read != attachment.getContent().getSizeBytes()) {
@@ -1374,7 +1387,7 @@ class ConfluenceLiveCoverageIT {
         try {
             return entity.getPayload().unpack(Comment.class).getKind() == CommentKind.COMMENT_KIND_INLINE
                     ? "inline comment" : "footer comment";
-        } catch (com.google.protobuf.InvalidProtocolBufferException e) {
+        } catch (InvalidProtocolBufferException e) {
             return "comment";
         }
     }
@@ -1440,7 +1453,7 @@ class ConfluenceLiveCoverageIT {
         if (problems.isEmpty()) {
             rows.add(new Row(rpc, label, "OK", detail, false));
         } else {
-            rows.add(new Row(rpc, label, String.join(" ", new java.util.TreeSet<>(problems)), detail, true));
+            rows.add(new Row(rpc, label, String.join(" ", new TreeSet<>(problems)), detail, true));
         }
     }
 
@@ -1582,9 +1595,9 @@ class ConfluenceLiveCoverageIT {
     }
 
     private void siteSettingsAndConversions(String spaceKey, String pageId) {
-        com.google.protobuf.Timestamp weekAgo = com.google.protobuf.Timestamp.newBuilder()
+        Timestamp weekAgo = Timestamp.newBuilder()
                 .setSeconds(Instant.now().minusSeconds(7 * 86_400L).getEpochSecond()).build();
-        com.google.protobuf.Timestamp dayAgo = com.google.protobuf.Timestamp.newBuilder()
+        Timestamp dayAgo = Timestamp.newBuilder()
                 .setSeconds(Instant.now().minusSeconds(86_400L).getEpochSecond()).build();
         stream("ListAuditRecords", "ListAuditRecords [the last week]", LIST_CAP,
                 s -> s.listAuditRecords(ListAuditRecordsRequest.newBuilder().setStartDate(weekAgo)
@@ -1677,7 +1690,7 @@ class ConfluenceLiveCoverageIT {
                     r -> r.getConversionsList().stream()
                             .map(c -> c.getStatus().name()
                                     .substring("BODY_CONVERSION_STATUS_".length()))
-                            .collect(java.util.stream.Collectors.joining(", ")));
+                            .collect(Collectors.joining(", ")));
         }
         for (ConvertedBodyExpansion expansion : List.of(
                 ConvertedBodyExpansion.CONVERTED_BODY_EXPANSION_EMBEDDED_CONTENT,
@@ -1827,7 +1840,7 @@ class ConfluenceLiveCoverageIT {
     private static List<ConfluenceValidator.Violation> validate(Message message) {
         List<ConfluenceValidator.Violation> out = new ArrayList<>(VALIDATOR.validate(message).violations());
         message.getAllFields().forEach((field, value) -> {
-            if (field.getJavaType() != com.google.protobuf.Descriptors.FieldDescriptor.JavaType.MESSAGE
+            if (field.getJavaType() != Descriptors.FieldDescriptor.JavaType.MESSAGE
                     || field.isMapField()) {
                 return;
             }
@@ -1946,7 +1959,7 @@ class ConfluenceLiveCoverageIT {
         md.append("# Confluence live coverage\n\n");
         md.append("- Site: ").append(host).append('\n');
         md.append("- Run: ").append(started).append(" (")
-                .append(java.time.Duration.between(started, Instant.now()).toSeconds()).append(" s)\n");
+                .append(Duration.between(started, Instant.now()).toSeconds()).append(" s)\n");
         long failures = rows.stream().filter(Row::failure).count();
         Map<String, Integer> outcomes = new TreeMap<>();
         rows.forEach(row -> outcomes.merge(row.outcome(), 1, Integer::sum));
@@ -1973,11 +1986,11 @@ class ConfluenceLiveCoverageIT {
         fetchLines.forEach(line -> md.append(cell(line)).append('\n'));
 
         md.append("\n## Needs other credentials\n\n");
-        md.append("- App (Connect/Forge) credentials only: ").append(String.join(", ", new java.util.TreeSet<>(
+        md.append("- App (Connect/Forge) credentials only: ").append(String.join(", ", new TreeSet<>(
                 APP_CREDENTIAL_RPCS))).append(". With an API token they answer PERMISSION_DENIED / NOT_FOUND;"
                 + " reported, never failed.\n");
         md.append("- Admin user (or an enabled admin key): ").append(String.join(", ",
-                new java.util.TreeSet<>(ADMIN_RPCS))).append(".\n");
+                new TreeSet<>(ADMIN_RPCS))).append(".\n");
 
         md.append("\n## Failures\n\n");
         if (failures == 0) {

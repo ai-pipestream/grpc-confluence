@@ -2,6 +2,7 @@ package ai.pipestream.confluence;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * The request budget one {@link ConfluenceClient} keeps to, the number of
@@ -66,11 +67,11 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
         if (crawlWorkers < 1) {
             throw new IllegalArgumentException(ENV_CRAWL_WORKERS + " must be at least 1");
         }
-        java.util.Objects.requireNonNull(catalogCache, "catalogCache");
+        Objects.requireNonNull(catalogCache, "catalogCache");
         if (catalogCache.isNegative()) {
             throw new IllegalArgumentException(ENV_CATALOG_CACHE_SECONDS + " must not be negative");
         }
-        java.util.Objects.requireNonNull(actionTaskWait, "actionTaskWait");
+        Objects.requireNonNull(actionTaskWait, "actionTaskWait");
         if (actionTaskWait.isNegative()) {
             throw new IllegalArgumentException(ENV_ACTION_TASK_WAIT_SECONDS + " must not be negative");
         }

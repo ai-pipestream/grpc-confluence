@@ -41,6 +41,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -265,6 +266,6 @@ class ConfluenceLiveSmokeIT {
         if (node.isArray()) {
             return "[" + node.size() + "x " + (node.isEmpty() ? "?" : shape(node.get(0), depth + 1)) + "]";
         }
-        return node.getNodeType().name().toLowerCase(java.util.Locale.ROOT);
+        return node.getNodeType().name().toLowerCase(Locale.ROOT);
     }
 }

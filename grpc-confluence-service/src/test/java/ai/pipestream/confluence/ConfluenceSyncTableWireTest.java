@@ -21,6 +21,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -106,7 +107,7 @@ class ConfluenceSyncTableWireTest {
         confluenceServer = InProcessServerBuilder.forName(confluenceName)
                 // The service blocks on outbound flow control, as in production:
                 // a direct executor would run it on the client thread and stall.
-                .executor(java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor())
+                .executor(Executors.newVirtualThreadPerTaskExecutor())
                 .addService(ConfluenceGrpcService.builder()
                         .defaultConnection(config, client)
                         .downstream(new SyncTableChangeSink(syncChannel))
@@ -196,7 +197,7 @@ class ConfluenceSyncTableWireTest {
         confluenceServer = InProcessServerBuilder.forName(confluenceName)
                 // The service blocks on outbound flow control, as in production:
                 // a direct executor would run it on the client thread and stall.
-                .executor(java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor())
+                .executor(Executors.newVirtualThreadPerTaskExecutor())
                 .addService(ConfluenceGrpcService.builder()
                         .defaultConnection(config, client)
                         .ledgerSink(new SyncTableChangeSink(syncChannel))

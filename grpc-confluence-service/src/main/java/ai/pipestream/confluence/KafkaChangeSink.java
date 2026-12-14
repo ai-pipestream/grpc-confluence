@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.io.Serial;
 
 /**
  * Publishes crawler output to Kafka as raw protobuf bytes. Changes land on
@@ -154,7 +155,7 @@ public final class KafkaChangeSink implements ChangeSink, AutoCloseable {
      */
     public static final class DeliveryFailedException extends RuntimeException {
         /** Serialization identifier. */
-        @java.io.Serial
+        @Serial
         private static final long serialVersionUID = 1L;
 
         /** How many records of the pass failed so far. */

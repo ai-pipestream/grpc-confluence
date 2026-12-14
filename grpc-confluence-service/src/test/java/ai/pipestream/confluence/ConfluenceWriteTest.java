@@ -61,6 +61,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -513,7 +516,7 @@ class ConfluenceWriteTest {
                         .setContent(Content.newBuilder().setMediaType("image/png").setSizeBytes(bytes.length)
                                 .setSha256(sha256(bytes)))),
                 chunk("w1", bytes, 0, 100_000), chunk("w1", bytes, 100_000, 300_000),
-                end("w1", sha256(bytes).toUpperCase(java.util.Locale.ROOT))).get("w1"));
+                end("w1", sha256(bytes).toUpperCase(Locale.ROOT))).get("w1"));
 
         FakeConfluenceServer.RecordedRequest upload = fake.lastTo("POST", V1_CONTENT + "200/child/attachment");
         assertThat(upload.header("content-type")).startsWith("multipart/form-data");
@@ -818,7 +821,7 @@ class ConfluenceWriteTest {
     @Test
     void aStreamHoldsAsManyOpenUploadsAsItRunsWritesAtATime() throws Exception {
         Any patch = Any.pack(UploadAttachmentHeader.newBuilder().setFileName("a.bin").build());
-        List<WriteRequest> frames = new java.util.ArrayList<>();
+        List<WriteRequest> frames = new ArrayList<>();
         for (int upload = 0; upload < WriteHandlers.MUTATE_CONCURRENCY; upload++) {
             frames.add(frame(header("upload-" + upload).setOperation(WriteOperation.WRITE_OPERATION_CREATE)
                     .setParent(ref("page", "200")).setPatch(patch).setDryRun(true)
@@ -916,7 +919,7 @@ class ConfluenceWriteTest {
     private static List<String> reasons(WriteResponse response) throws Exception {
         assertThat(response).as("the write was answered").isNotNull();
         assertThat(response.hasError()).as(response.toString()).isTrue();
-        List<String> reasons = new java.util.ArrayList<>();
+        List<String> reasons = new ArrayList<>();
         for (Any detail : response.getError().getDetailsList()) {
             if (detail.is(ErrorInfo.class)) {
                 ErrorInfo info = detail.unpack(ErrorInfo.class);
@@ -1002,7 +1005,7 @@ class ConfluenceWriteTest {
     private static String sha256(byte[] bytes) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (java.security.NoSuchAlgorithmException e) {
+        } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
     }

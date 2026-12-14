@@ -41,6 +41,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
+import java.time.DateTimeException;
 
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 
@@ -538,7 +539,7 @@ final class ConfluenceWatch implements StreamObserver<WatchChangesRequest> {
     private static Instant plus(Instant instant, Duration wait) {
         try {
             return instant.plus(wait);
-        } catch (java.time.DateTimeException | ArithmeticException e) {
+        } catch (DateTimeException | ArithmeticException e) {
             return Instant.MAX;
         }
     }

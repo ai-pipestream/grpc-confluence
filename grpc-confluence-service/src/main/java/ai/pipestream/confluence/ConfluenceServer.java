@@ -19,6 +19,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import ai.pipestream.okf.OkfOutput;
+import java.net.http.HttpClient;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Objects;
 
 /**
  * Standalone Confluence gRPC proxy. Config comes from the environment; the
@@ -101,7 +106,7 @@ public final class ConfluenceServer {
         if (SyncTableChangeSink.enabled()) {
             String target = System.getenv(SyncTableChangeSink.ENV_TARGET);
             boolean plaintext = !"false".equalsIgnoreCase(
-                    java.util.Objects.toString(System.getenv(SyncTableChangeSink.ENV_PLAINTEXT),
+                    Objects.toString(System.getenv(SyncTableChangeSink.ENV_PLAINTEXT),
                             "true"));
             ManagedChannelBuilder<?> builder = ManagedChannelBuilder.forTarget(target.trim());
             if (plaintext) {
@@ -123,9 +128,9 @@ public final class ConfluenceServer {
         } else if (OkfChangeSink.enabled()) {
             sinks.add(OkfChangeSink.fromEnvironment());
             LOG.log(System.Logger.Level.INFO, "grpc-confluence OKF sink active dir={0} zip={1} warc={2}",
-                    System.getenv(ai.pipestream.okf.OkfOutput.ENV_DIR),
-                    System.getenv(ai.pipestream.okf.OkfOutput.ENV_ZIP),
-                    System.getenv(ai.pipestream.okf.OkfOutput.ENV_WARC));
+                    System.getenv(OkfOutput.ENV_DIR),
+                    System.getenv(OkfOutput.ENV_ZIP),
+                    System.getenv(OkfOutput.ENV_WARC));
         }
         if (!sinks.isEmpty()) {
             downstream = sinks.size() == 1 ? sinks.get(0) : new CompositeChangeSink(sinks);
@@ -152,12 +157,12 @@ public final class ConfluenceServer {
             closables.add(client);
         }
         ForgeEventQueue queue = ForgeEventQueue.fromEnvironment(
-                java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(20)).build());
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build());
         if (queue != null) {
             LOG.log(System.Logger.Level.INFO, "grpc-confluence Forge event queue on");
         }
         ConfluenceChangeGrpcService changes = new ConfluenceChangeGrpcService(service, queue,
-                java.time.Clock.systemUTC(), RereadRetry.fromEnvironment(System.getenv()),
+                Clock.systemUTC(), RereadRetry.fromEnvironment(System.getenv()),
                 ContentInventory.Settings.fromEnvironment(System.getenv()));
         ConfluenceConnectorGrpcService connector = new ConfluenceConnectorGrpcService(limits,
                 RereadRetry.fromEnvironment(System.getenv()));

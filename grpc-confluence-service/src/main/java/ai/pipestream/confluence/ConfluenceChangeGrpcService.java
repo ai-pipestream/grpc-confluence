@@ -31,6 +31,17 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import io.grpc.BindableService;
+import io.grpc.ServerInterceptors;
+import io.grpc.ServerServiceDefinition;
+import java.io.Serial;
+import java.time.DateTimeException;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.TreeSet;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import static ai.pipestream.confluence.ProtoTime.timestamp;
 
@@ -40,7 +51,7 @@ import static ai.pipestream.confluence.ProtoTime.timestamp;
  * the object it names.
  */
 public final class ConfluenceChangeGrpcService
-        implements ConfluenceChangeServiceGrpc.AsyncService, io.grpc.BindableService {
+        implements ConfluenceChangeServiceGrpc.AsyncService, BindableService {
 
     /** Wait between Sync passes when a request leaves it unset. */
     static final Duration DEFAULT_POLL_INTERVAL = Duration.ofMinutes(15);
@@ -67,7 +78,7 @@ public final class ConfluenceChangeGrpcService
      * after a stream ends so that the next one goes on from it, and dropped
      * after {@link ContentInventory.Settings#idle} with no stream on it.
      */
-    private final java.util.Map<String, Kept> inventories = new java.util.HashMap<>();
+    private final Map<String, Kept> inventories = new HashMap<>();
 
     /**
      * One scope's inventory.
@@ -79,10 +90,10 @@ public final class ConfluenceChangeGrpcService
     private record Kept(ContentInventory inventory, boolean leased, Instant since) {
     }
     /** The failed re-reads of each queued event still waiting, by queue key. */
-    private final java.util.Map<String, Attempts> attempts =
-            new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, Attempts> attempts =
+            new ConcurrentHashMap<>();
     private final AtomicLong drainRequests = new AtomicLong();
-    private volatile java.util.function.Consumer<Drain> drainListener = drain -> { };
+    private volatile Consumer<Drain> drainListener = drain -> { };
 
     /**
      * Creates the service.
@@ -124,8 +135,8 @@ public final class ConfluenceChangeGrpcService
         this.confluence = confluence;
         this.queue = queue;
         this.clock = clock;
-        this.retry = java.util.Objects.requireNonNull(retry, "retry");
-        this.inventorySettings = java.util.Objects.requireNonNull(inventorySettings,
+        this.retry = Objects.requireNonNull(retry, "retry");
+        this.inventorySettings = Objects.requireNonNull(inventorySettings,
                 "inventorySettings");
     }
 
@@ -139,8 +150,8 @@ public final class ConfluenceChangeGrpcService
      * @return the intercepted service definition
      */
     @Override
-    public io.grpc.ServerServiceDefinition bindService() {
-        return io.grpc.ServerInterceptors.intercept(ConfluenceChangeServiceGrpc.bindService(this),
+    public ServerServiceDefinition bindService() {
+        return ServerInterceptors.intercept(ConfluenceChangeServiceGrpc.bindService(this),
                 new FlowControlInterceptor());
     }
 
@@ -247,7 +258,7 @@ public final class ConfluenceChangeGrpcService
     /** The connection and space scope a stream's inventory belongs to. */
     static String inventoryScope(SyncRequest sync) {
         return sync.getConnectionId() + "|"
-                + String.join(",", new java.util.TreeSet<>(sync.getSpaceKeysList()));
+                + String.join(",", new TreeSet<>(sync.getSpaceKeysList()));
     }
 
     /**
@@ -264,7 +275,7 @@ public final class ConfluenceChangeGrpcService
     }
 
     /** Sets what is told each drain, after it ends. */
-    void onDrain(java.util.function.Consumer<Drain> listener) {
+    void onDrain(Consumer<Drain> listener) {
         this.drainListener = listener;
     }
 
@@ -355,8 +366,8 @@ public final class ConfluenceChangeGrpcService
                     e.getMessage());
             return;
         }
-        java.util.Map<String, Integer> last = new java.util.HashMap<>();
-        Set<String> taken = new java.util.HashSet<>();
+        Map<String, Integer> last = new HashMap<>();
+        Set<String> taken = new HashSet<>();
         for (int i = 0; i < batch.size(); i++) {
             taken.add(batch.get(i).key());
             String key = coalesceKey(batch.get(i).event());
@@ -479,7 +490,7 @@ public final class ConfluenceChangeGrpcService
     private static Instant plus(Instant instant, Duration wait) {
         try {
             return instant.plus(wait);
-        } catch (java.time.DateTimeException | ArithmeticException e) {
+        } catch (DateTimeException | ArithmeticException e) {
             return Instant.MAX;
         }
     }
@@ -490,7 +501,7 @@ public final class ConfluenceChangeGrpcService
      * the stream did not take a message.
      */
     static final class OutsideReadException extends RuntimeException {
-        @java.io.Serial
+        @Serial
         private static final long serialVersionUID = 1L;
 
         OutsideReadException(RuntimeException cause) {
@@ -499,7 +510,7 @@ public final class ConfluenceChangeGrpcService
     }
 
     /** Runs {@code call}; an unchecked failure of it is an {@link OutsideReadException}. */
-    private static <T> T outsideRead(java.util.function.Supplier<T> call) {
+    private static <T> T outsideRead(Supplier<T> call) {
         try {
             return call.get();
         } catch (RuntimeException e) {
@@ -510,7 +521,7 @@ public final class ConfluenceChangeGrpcService
     /** The id of the object an event is about: the space of a space event, else the content. */
     private static String objectId(ConfluenceEvent event) {
         return event.getObject()
-                == ai.pipestream.confluence.v1.ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_SPACE
+                == ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_SPACE
                 && !event.getSpaceId().isBlank() ? event.getSpaceId() : event.getContentId();
     }
 

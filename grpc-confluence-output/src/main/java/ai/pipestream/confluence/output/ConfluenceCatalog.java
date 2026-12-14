@@ -23,6 +23,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import ai.pipestream.okf.warc.WarcDigest;
+import java.util.Optional;
 
 /**
  * Maps Confluence protobuf entities onto OKF catalog entries (one concept
@@ -49,9 +51,9 @@ public final class ConfluenceCatalog {
      * @param change a crawler change
      * @return the catalog entry, or empty when the change has no entity
      */
-    public static java.util.Optional<CatalogEntry> from(ConfluenceChange change) {
+    public static Optional<CatalogEntry> from(ConfluenceChange change) {
         if (!change.hasEntity()) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
         CatalogEntry entry = from(change.getEntity());
         if (change.getOperation() == ChangeOperation.CHANGE_OPERATION_DELETE) {
@@ -59,7 +61,7 @@ public final class ConfluenceCatalog {
             entry = new CatalogEntry(entry.path(), deprecated, entry.targetUri(),
                     entry.mediaType(), entry.resourceBody(), entry.kind(), entry.capture());
         }
-        return java.util.Optional.of(entry);
+        return Optional.of(entry);
     }
 
     /**
@@ -164,7 +166,7 @@ public final class ConfluenceCatalog {
                     "attachment");
         }
         byte[] payload = attachment.getContent().toByteArray();
-        b.extra("sha256", ai.pipestream.okf.warc.WarcDigest.sha256Hex(payload));
+        b.extra("sha256", WarcDigest.sha256Hex(payload));
         String media = attachment.getMediaType().isBlank()
                 ? "application/octet-stream" : attachment.getMediaType();
         return new CatalogEntry(path, b.build(), uri, media, payload, "attachment");

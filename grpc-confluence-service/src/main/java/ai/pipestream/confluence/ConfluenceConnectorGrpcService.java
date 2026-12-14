@@ -363,7 +363,7 @@ public final class ConfluenceConnectorGrpcService
                 Thread.currentThread().interrupt();
             }
             observer.onError(t instanceof ConfluenceWrite.Refused refused
-                    ? io.grpc.protobuf.StatusProto.toStatusRuntimeException(refused.status())
+                    ? StatusProto.toStatusRuntimeException(refused.status())
                     : ConnectorErrors.of(t));
         }
     }
@@ -375,7 +375,7 @@ public final class ConfluenceConnectorGrpcService
      * rpc started has ended; one of {@link ConfluenceActions#PARENTS} also
      * names what was under the item it deleted.
      */
-    private List<InvokeActionResponse> change(Site site, String connectionId, io.grpc.MethodDescriptor<?, ?> method,
+    private List<InvokeActionResponse> change(Site site, String connectionId, MethodDescriptor<?, ?> method,
             Message asked, String key) throws InterruptedException {
         ConfluenceActions.Lookup lookup = new ConfluenceActions.Lookup() {
             @Override
@@ -462,7 +462,7 @@ public final class ConfluenceConnectorGrpcService
             LOG.log(System.Logger.Level.INFO, "{0}: {1} access control entities of {2} owner(s) before,"
                     + " {3} after, {4}", ConfluenceActions.id(rpc), before.size(), owners.size(), after.size(),
                     sameAccess(before, after) ? "none changed" : "some changed");
-            java.time.Instant now = clock.instant();
+            Instant now = clock.instant();
             Timestamp at = Timestamp.newBuilder().setSeconds(now.getEpochSecond()).setNanos(now.getNano()).build();
             before.keySet().stream().filter(ref -> !after.containsKey(ref))
                     .forEach(ref -> frames.add(InvokeActionResponse.newBuilder().setReceipt(WriteReceipt.newBuilder()
