@@ -1,6 +1,7 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.*;
+import ai.pipestream.server.FlowControlInterceptor;
 import ai.pipestream.sync.v1.ConnectionServiceGrpc;
 import com.google.protobuf.CodedOutputStream;
 import io.grpc.BindableService;

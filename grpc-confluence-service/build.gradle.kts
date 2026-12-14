@@ -9,6 +9,7 @@ dependencies {
     implementation(libs.integration.okf)
     implementation(project(":grpc-confluence-output"))
     implementation(libs.integration.output.spi)
+    implementation(libs.integration.server.support)
     runtimeOnly(libs.integration.output.filesystem)
     runtimeOnly(libs.integration.output.s3)
     implementation(libs.grpc.netty.shaded)
