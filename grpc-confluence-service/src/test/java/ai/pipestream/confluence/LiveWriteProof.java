@@ -528,6 +528,7 @@ final class LiveWriteProof {
     /** One pass of the space: the revision each written entity is sent with against its last receipt. */
     private String pass() throws InterruptedException {
         Map<EntityRef, String> sent = new HashMap<>();
+        Map<EntityRef, Entity> entities = new HashMap<>();
         List<EntityRef> missing = new ArrayList<>();
         // A listing can lag a write by a few seconds.
         for (int attempt = 1; attempt <= 3; attempt++) {
@@ -543,6 +544,7 @@ final class LiveWriteProof {
                         if (response.getEvent().hasChange()) {
                             Entity entity = response.getEvent().getChange().getEntity();
                             sent.put(entity.getRef(), entity.getRevisionId());
+                            entities.put(entity.getRef(), entity);
                         }
                     });
             missing.clear();
@@ -557,7 +559,46 @@ final class LiveWriteProof {
             TimeUnit.SECONDS.sleep(10);
         }
         return "OTHER_REVISION " + missing.stream()
-                .map(ref -> ref.getKind() + (sent.containsKey(ref) ? "" : ":not-sent")).sorted().toList();
+                .map(ref -> ref.getKind() + (sent.containsKey(ref) ? differs(entities.get(ref)) : ":not-sent"))
+                .sorted().toList();
+    }
+
+    /** The fields, by name alone, in which {@code passed} differs from what Fetch reads for it now. */
+    private String differs(Entity passed) {
+        try {
+            Entity fetched = fetch(passed.getRef());
+            List<String> names = new ArrayList<>();
+            differs("", passed.toBuilder().clearObservedAt().clearRevisionId().clearPayload().build(),
+                    fetched.toBuilder().clearObservedAt().clearRevisionId().clearPayload().build(), names);
+            if (passed.getPayload().is(ai.pipestream.confluence.v1.Comment.class)) {
+                differs("payload.", passed.getPayload().unpack(ai.pipestream.confluence.v1.Comment.class),
+                        fetched.getPayload().unpack(ai.pipestream.confluence.v1.Comment.class), names);
+            } else if (!passed.getPayload().equals(fetched.getPayload())) {
+                names.add("payload");
+            }
+            return names.toString();
+        } catch (StatusRuntimeException e) {
+            return ":fetch-" + e.getStatus().getCode();
+        } catch (com.google.protobuf.InvalidProtocolBufferException e) {
+            return ":payload-unreadable";
+        }
+    }
+
+    /** Adds the paths of the fields in which {@code a} and {@code b} differ, one message level deep. */
+    private static void differs(String prefix, Message a, Message b, List<String> names) {
+        for (com.google.protobuf.Descriptors.FieldDescriptor field : a.getDescriptorForType().getFields()) {
+            Object left = a.getField(field);
+            Object right = b.getField(field);
+            if (left.equals(right)) {
+                continue;
+            }
+            if (field.getJavaType() == com.google.protobuf.Descriptors.FieldDescriptor.JavaType.MESSAGE
+                    && !field.isRepeated() && prefix.chars().filter(c -> c == '.').count() < 2) {
+                differs(prefix + field.getName() + ".", (Message) left, (Message) right, names);
+            } else {
+                names.add(prefix + field.getName());
+            }
+        }
     }
 
     /** Whether Fetch streams exactly these bytes for an attachment. */
