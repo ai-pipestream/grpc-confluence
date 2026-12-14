@@ -83,13 +83,14 @@ final class ContentCrawl extends CrawlerBase {
                     fullyCrawled.add(node.path("id").asString(""));
                     observe(p -> p.listed(node.path("id").asString(""), !"page".equals(kind),
                             space.getId(), live(node)));
-                    submitWorker(executor, failure, () -> {
-                        if ("page".equals(kind)) {
-                            crawlPage(node, source, changeCursor, counts, seenTree, stopAt);
-                        } else {
-                            crawlBlogPost(node, source, changeCursor, counts);
-                        }
-                    });
+                    submitWorker(executor, failure, () -> walkItem(space.getId(), platformKind(kind),
+                            node.path("id").asString(""), () -> {
+                                if ("page".equals(kind)) {
+                                    crawlPage(node, source, changeCursor, counts, seenTree, stopAt);
+                                } else {
+                                    crawlBlogPost(node, source, changeCursor, counts);
+                                }
+                            }));
                 }
             }
             if (stopAt != null && failure.get() == null) {
@@ -130,15 +131,20 @@ final class ContentCrawl extends CrawlerBase {
                 if (id.isEmpty() || !crawled.add(id)) {
                     continue; // already crawled in full this run
                 }
-                submitWorker(executor, failure, () -> {
+                submitWorker(executor, failure, () -> walkItem(space.getId(), platformKind(kind), id, () -> {
                     securityCrawl.crawlSecurity(segment, kind, id, space.getId(), source, changeCursor, counts);
                     if ("page".equals(kind)) {
                         crawlTreeChildren("pages", id, space.getId(), source, changeCursor,
                                 counts, seenTree, stopAt);
                     }
-                });
+                }));
             }
         }
+    }
+
+    /** The platform's kind of a crawled kind: {@code page}, or {@code blog_post} for {@code blogpost}. */
+    private static String platformKind(String kind) {
+        return "page".equals(kind) ? "page" : "blog_post";
     }
 
     private void crawlPage(JsonNode node, ChangeSource source, String changeCursor,
