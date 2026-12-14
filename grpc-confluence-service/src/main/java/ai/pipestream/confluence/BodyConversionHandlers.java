@@ -2,10 +2,8 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.ConfluenceRoutes.Query;
 import ai.pipestream.confluence.v1.*;
-import com.google.protobuf.Timestamp;
 import io.grpc.stub.StreamObserver;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -16,10 +14,10 @@ import tools.jackson.databind.node.ObjectNode;
 
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 
-/** REST v1 site routes: audit, settings, themes, look and feel, body conversion, macros and analytics. */
-final class V1SiteHandlers extends ConfluenceHandlers {
+/** Body and macro body conversions. */
+final class BodyConversionHandlers extends ConfluenceHandlers {
 
-    V1SiteHandlers(Shared shared) {
+    BodyConversionHandlers(Shared shared) {
         super(shared);
     }
 
@@ -27,155 +25,6 @@ final class V1SiteHandlers extends ConfluenceHandlers {
     static final int BULK_CONVERSION_MAX_INPUTS = 10;
     /** {@code GET /contentbody/convert/async/bulk/tasks} answers at most this many tasks per call. */
     static final int BULK_CONVERSION_MAX_RESULTS = 50;
-
-    void listAuditRecords(ListAuditRecordsRequest request,
-            StreamObserver<ListAuditRecordsResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            Query query = new Query()
-                    .put("startDate", request.hasStartDate() ? epochMillis(request.getStartDate(), "start_date") : null)
-                    .put("endDate", request.hasEndDate() ? epochMillis(request.getEndDate(), "end_date") : null)
-                    .put("searchString", request.getSearchString());
-            walkV1(session, "/rest/api/audit", query.map(), request.getPageSize(),
-                    request.getMaxResults(), 1000,
-                    node -> observer.onNext(ListAuditRecordsResponse.newBuilder()
-                            .setRecord(ConfluenceSiteMapper.toAuditRecord(session.mapper(), node))
-                            .build()), null);
-            observer.onCompleted();
-        });
-    }
-
-    void listRecentAuditRecords(ListRecentAuditRecordsRequest request,
-            StreamObserver<ListRecentAuditRecordsResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            if (request.getNumber() < 0) {
-                throw invalid("number must not be negative, got " + request.getNumber());
-            }
-            String units = switch (request.getUnits()) {
-                case AUDIT_TIME_UNIT_UNSPECIFIED -> null;
-                case AUDIT_TIME_UNIT_MILLENNIA, AUDIT_TIME_UNIT_ERAS, AUDIT_TIME_UNIT_FOREVER,
-                        UNRECOGNIZED -> throw invalid("units must be NANOS to CENTURIES");
-                default -> request.getUnits().name().substring("AUDIT_TIME_UNIT_".length());
-            };
-            Query query = new Query()
-                    .put("number", request.getNumber() > 0 ? String.valueOf(request.getNumber()) : null)
-                    .put("units", units).put("searchString", request.getSearchString());
-            walkV1(session, "/rest/api/audit/since", query.map(), request.getPageSize(),
-                    request.getMaxResults(), 1000,
-                    node -> observer.onNext(ListRecentAuditRecordsResponse.newBuilder()
-                            .setRecord(ConfluenceSiteMapper.toAuditRecord(session.mapper(), node))
-                            .build()), null);
-            observer.onCompleted();
-        });
-    }
-
-    void exportAuditRecords(ExportAuditRecordsRequest request,
-            StreamObserver<ExportAuditRecordsResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            if (request.getChunkBytes() < 0) {
-                throw invalid("chunk_bytes must not be negative");
-            }
-            String format = switch (request.getFormat()) {
-                case AUDIT_EXPORT_FORMAT_UNSPECIFIED -> null;
-                case AUDIT_EXPORT_FORMAT_CSV -> "csv";
-                case AUDIT_EXPORT_FORMAT_ZIP -> "zip";
-                case UNRECOGNIZED -> throw invalid("format is not a known value");
-            };
-            Query query = new Query()
-                    .put("startDate", request.hasStartDate() ? epochMillis(request.getStartDate(), "start_date") : null)
-                    .put("endDate", request.hasEndDate() ? epochMillis(request.getEndDate(), "end_date") : null)
-                    .put("searchString", request.getSearchString()).put("format", format);
-            ConfluenceClient.StreamedBinary binary = session.client().openBinaryStream(
-                    "/rest/api/audit/export", query.map());
-            try (InputStream in = binary.body()) {
-                FlowControl<ExportAuditRecordsResponse> flow = FlowControl.of(observer);
-                if (!flow.send(ExportAuditRecordsResponse.newBuilder()
-                        .setMediaType(binary.contentType()).build())) {
-                    return;
-                }
-                if (!streamChunks(in, chunkBytes(request.getChunkBytes()), 0, "the audit export",
-                        flow, bytes -> ExportAuditRecordsResponse.newBuilder().setData(bytes).build())) {
-                    return; // the client cancelled; nothing left to answer
-                }
-            }
-            observer.onCompleted();
-        });
-    }
-
-    void getAuditRetentionPeriod(GetAuditRetentionPeriodRequest request,
-            StreamObserver<GetAuditRetentionPeriodResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            reply(observer, GetAuditRetentionPeriodResponse.newBuilder()
-                    .setPeriod(ConfluenceSiteMapper.toRetentionPeriod(
-                            session.client().get("/rest/api/audit/retention"))).build());
-        });
-    }
-
-    void listThemes(ListThemesRequest request, StreamObserver<ListThemesResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            walkV1(session, "/rest/api/settings/theme", Map.of(), request.getPageSize(),
-                    request.getMaxResults(), 100,
-                    node -> observer.onNext(ListThemesResponse.newBuilder()
-                            .setTheme(ConfluenceSiteMapper.toTheme(node)).build()), null);
-            observer.onCompleted();
-        });
-    }
-
-    void getGlobalTheme(GetGlobalThemeRequest request,
-            StreamObserver<GetGlobalThemeResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            reply(observer, GetGlobalThemeResponse.newBuilder()
-                    .setTheme(ConfluenceSiteMapper.toTheme(
-                            session.client().get("/rest/api/settings/theme/selected"))).build());
-        });
-    }
-
-    void getTheme(GetThemeRequest request, StreamObserver<GetThemeResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            reply(observer, GetThemeResponse.newBuilder()
-                    .setTheme(ConfluenceSiteMapper.toTheme(session.client().get(
-                            "/rest/api/settings/theme/"
-                                    + ConfluenceWriter.pathId(request.getThemeKey(), "theme_key"))))
-                    .build());
-        });
-    }
-
-    void getSpaceTheme(GetSpaceThemeRequest request,
-            StreamObserver<GetSpaceThemeResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            reply(observer, GetSpaceThemeResponse.newBuilder()
-                    .setTheme(ConfluenceSiteMapper.toTheme(session.client().get(
-                            ConfluenceWriter.spacePath(request.getSpaceKey()) + "/theme"))).build());
-        });
-    }
-
-    void getLookAndFeelSettings(GetLookAndFeelSettingsRequest request,
-            StreamObserver<GetLookAndFeelSettingsResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            JsonNode node = session.client().get("/rest/api/settings/lookandfeel",
-                    new Query().put("spaceKey", request.getSpaceKey()).map());
-            reply(observer, GetLookAndFeelSettingsResponse.newBuilder()
-                    .setSettings(ConfluenceSiteMapper.toLookAndFeelSettings(node)).build());
-        });
-    }
-
-    void getSystemInfo(GetSystemInfoRequest request,
-            StreamObserver<GetSystemInfoResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            reply(observer, GetSystemInfoResponse.newBuilder()
-                    .setInfo(ConfluenceSiteMapper.toSystemInfo(
-                            session.client().get("/rest/api/settings/systemInfo"))).build());
-        });
-    }
 
     void startBodyConversion(StartBodyConversionRequest request,
             StreamObserver<StartBodyConversionResponse> observer) {
@@ -358,42 +207,5 @@ final class V1SiteHandlers extends ConfluenceHandlers {
             case EMBEDDED_CONTENT_RENDER_VERSION_AT_SAVE -> "version-at-save";
             case UNRECOGNIZED -> throw invalid("embedded_content_render is not a known value");
         };
-    }
-
-    void getContentViews(GetContentViewsRequest request,
-            StreamObserver<GetContentViewsResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            JsonNode node = analytics(session, request.getContentId(), "views",
-                    request.hasFromDate() ? request.getFromDate() : null);
-            reply(observer, GetContentViewsResponse.newBuilder()
-                    .setContentId(ConfluenceMapper.scalar(node.path("id")))
-                    .setCount(node.path("count").asLong(0L)).build());
-        });
-    }
-
-    void getContentViewers(GetContentViewersRequest request,
-            StreamObserver<GetContentViewersResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            JsonNode node = analytics(session, request.getContentId(), "viewers",
-                    request.hasFromDate() ? request.getFromDate() : null);
-            reply(observer, GetContentViewersResponse.newBuilder()
-                    .setContentId(ConfluenceMapper.scalar(node.path("id")))
-                    .setCount(node.path("count").asLong(0L)).build());
-        });
-    }
-
-    /** One count of the analytics routes; a count that is no number fails the read. */
-    private static JsonNode analytics(Session session, String contentId, String what,
-            Timestamp from) throws IOException, InterruptedException {
-        String path = "/rest/api/analytics/content/"
-                + ConfluenceWriter.pathId(contentId, "content_id") + "/" + what;
-        JsonNode node = session.client().get(path, new Query().put("fromDate", from == null ? null
-                : ConfluenceWriter.instant(from, "from_date").toString()).map());
-        if (!node.path("count").isNumber()) {
-            throw ConfluenceClient.MalformedResponseException.missing(path, "count", node);
-        }
-        return node;
     }
 }

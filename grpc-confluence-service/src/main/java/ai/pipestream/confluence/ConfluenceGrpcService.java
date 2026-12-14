@@ -64,15 +64,15 @@ public final class ConfluenceGrpcService
 
     private final ConfluenceSessions sessions;
     private final SpaceHandlers spaces;
-    private final PageHandlers pages;
+    private final ContentHandlers content;
     private final AttachmentHandlers attachments;
     private final CommentHandlers comments;
     private final ContentTreeHandlers contentTree;
-    private final ContentDetailHandlers contentDetails;
+    private final CollaborationHandlers collaboration;
     private final PeopleHandlers people;
     private final PermissionHandlers permissions;
-    private final V1ContentHandlers v1Content;
-    private final V1SiteHandlers v1Site;
+    private final SiteHandlers site;
+    private final BodyConversionHandlers conversions;
     private final SyncHandlers sync;
     private final WriteHandlers writes;
 
@@ -92,15 +92,15 @@ public final class ConfluenceGrpcService
                 builder.attachmentMaxBytes, builder.downloadChunkBytes, builder.downloadMaxChunkBytes,
                 builder.downstream, builder.ledgerSink);
         this.spaces = new SpaceHandlers(shared);
-        this.pages = new PageHandlers(shared);
+        this.content = new ContentHandlers(shared);
         this.attachments = new AttachmentHandlers(shared);
         this.comments = new CommentHandlers(shared);
         this.contentTree = new ContentTreeHandlers(shared);
-        this.contentDetails = new ContentDetailHandlers(shared);
-        this.people = new PeopleHandlers(shared, contentTree);
-        this.permissions = new PermissionHandlers(shared);
-        this.v1Content = new V1ContentHandlers(shared);
-        this.v1Site = new V1SiteHandlers(shared);
+        this.collaboration = new CollaborationHandlers(shared);
+        this.people = new PeopleHandlers(shared);
+        this.permissions = new PermissionHandlers(shared, contentTree);
+        this.site = new SiteHandlers(shared);
+        this.conversions = new BodyConversionHandlers(shared);
         this.sync = new SyncHandlers(shared);
         this.writes = new WriteHandlers(shared);
     }
@@ -259,25 +259,99 @@ public final class ConfluenceGrpcService
     }
 
     @Override
+    public void listSpaceProperties(ListSpacePropertiesRequest request,
+            StreamObserver<ListSpacePropertiesResponse> observer) {
+        spaces.listSpaceProperties(request, observer);
+    }
+
+    @Override
+    public void getSpaceSettings(GetSpaceSettingsRequest request,
+            StreamObserver<GetSpaceSettingsResponse> observer) {
+        spaces.getSpaceSettings(request, observer);
+    }
+
+    @Override
+    public void getSpaceProperty(GetSpacePropertyRequest request,
+            StreamObserver<GetSpacePropertyResponse> observer) {
+        spaces.getSpaceProperty(request, observer);
+    }
+
+    @Override
     public void getPage(GetPageRequest request, StreamObserver<GetPageResponse> observer) {
-        pages.getPage(request, observer);
+        content.getPage(request, observer);
     }
 
     @Override
     public void getBlogPost(GetBlogPostRequest request,
             StreamObserver<GetBlogPostResponse> observer) {
-        pages.getBlogPost(request, observer);
+        content.getBlogPost(request, observer);
     }
 
     @Override
     public void listPages(ListPagesRequest request, StreamObserver<ListPagesResponse> observer) {
-        pages.listPages(request, observer);
+        content.listPages(request, observer);
     }
 
     @Override
     public void listBlogPosts(ListBlogPostsRequest request,
             StreamObserver<ListBlogPostsResponse> observer) {
-        pages.listBlogPosts(request, observer);
+        content.listBlogPosts(request, observer);
+    }
+
+    @Override
+    public void listLabels(ListLabelsRequest request, StreamObserver<ListLabelsResponse> observer) {
+        content.listLabels(request, observer);
+    }
+
+    @Override
+    public void listVersions(ListVersionsRequest request,
+            StreamObserver<ListVersionsResponse> observer) {
+        content.listVersions(request, observer);
+    }
+
+    @Override
+    public void listTasks(ListTasksRequest request, StreamObserver<ListTasksResponse> observer) {
+        content.listTasks(request, observer);
+    }
+
+    @Override
+    public void getTask(GetTaskRequest request, StreamObserver<GetTaskResponse> observer) {
+        content.getTask(request, observer);
+    }
+
+    @Override
+    public void listContentProperties(ListContentPropertiesRequest request,
+            StreamObserver<ListContentPropertiesResponse> observer) {
+        content.listContentProperties(request, observer);
+    }
+
+    @Override
+    public void resolveContentTypes(ResolveContentTypesRequest request,
+            StreamObserver<ResolveContentTypesResponse> observer) {
+        content.resolveContentTypes(request, observer);
+    }
+
+    @Override
+    public void getVersion(GetVersionRequest request, StreamObserver<GetVersionResponse> observer) {
+        content.getVersion(request, observer);
+    }
+
+    @Override
+    public void listOperations(ListOperationsRequest request,
+            StreamObserver<ListOperationsResponse> observer) {
+        content.listOperations(request, observer);
+    }
+
+    @Override
+    public void getContentProperty(GetContentPropertyRequest request,
+            StreamObserver<GetContentPropertyResponse> observer) {
+        content.getContentProperty(request, observer);
+    }
+
+    @Override
+    public void searchContent(SearchContentRequest request,
+            StreamObserver<SearchContentResponse> observer) {
+        content.searchContent(request, observer);
     }
 
     @Override
@@ -392,159 +466,98 @@ public final class ConfluenceGrpcService
     }
 
     @Override
-    public void listLabels(ListLabelsRequest request, StreamObserver<ListLabelsResponse> observer) {
-        contentDetails.listLabels(request, observer);
+    public void getContentState(GetContentStateRequest request,
+            StreamObserver<GetContentStateResponse> observer) {
+        collaboration.getContentState(request, observer);
     }
 
     @Override
-    public void listVersions(ListVersionsRequest request,
-            StreamObserver<ListVersionsResponse> observer) {
-        contentDetails.listVersions(request, observer);
+    public void getAvailableContentStates(GetAvailableContentStatesRequest request,
+            StreamObserver<GetAvailableContentStatesResponse> observer) {
+        collaboration.getAvailableContentStates(request, observer);
     }
 
     @Override
-    public void listClassificationLevels(ListClassificationLevelsRequest request,
-            StreamObserver<ListClassificationLevelsResponse> observer) {
-        contentDetails.listClassificationLevels(request, observer);
+    public void listCustomContentStates(ListCustomContentStatesRequest request,
+            StreamObserver<ListCustomContentStatesResponse> observer) {
+        collaboration.listCustomContentStates(request, observer);
     }
 
     @Override
-    public void getClassificationLevel(GetClassificationLevelRequest request,
-            StreamObserver<GetClassificationLevelResponse> observer) {
-        contentDetails.getClassificationLevel(request, observer);
+    public void listSpaceContentStates(ListSpaceContentStatesRequest request,
+            StreamObserver<ListSpaceContentStatesResponse> observer) {
+        collaboration.listSpaceContentStates(request, observer);
     }
 
     @Override
-    public void listDataPolicySpaces(ListDataPolicySpacesRequest request,
-            StreamObserver<ListDataPolicySpacesResponse> observer) {
-        contentDetails.listDataPolicySpaces(request, observer);
+    public void getContentStateSettings(GetContentStateSettingsRequest request,
+            StreamObserver<GetContentStateSettingsResponse> observer) {
+        collaboration.getContentStateSettings(request, observer);
     }
 
     @Override
-    public void getDataPolicyMetadata(GetDataPolicyMetadataRequest request,
-            StreamObserver<GetDataPolicyMetadataResponse> observer) {
-        contentDetails.getDataPolicyMetadata(request, observer);
+    public void listContentWithState(ListContentWithStateRequest request,
+            StreamObserver<ListContentWithStateResponse> observer) {
+        collaboration.listContentWithState(request, observer);
     }
 
     @Override
-    public void listContentProperties(ListContentPropertiesRequest request,
-            StreamObserver<ListContentPropertiesResponse> observer) {
-        contentDetails.listContentProperties(request, observer);
+    public void getWatchStatus(GetWatchStatusRequest request,
+            StreamObserver<GetWatchStatusResponse> observer) {
+        collaboration.getWatchStatus(request, observer);
     }
 
     @Override
-    public void listSpaceProperties(ListSpacePropertiesRequest request,
-            StreamObserver<ListSpacePropertiesResponse> observer) {
-        contentDetails.listSpaceProperties(request, observer);
+    public void listContentWatches(ListContentWatchesRequest request,
+            StreamObserver<ListContentWatchesResponse> observer) {
+        collaboration.listContentWatches(request, observer);
     }
 
     @Override
-    public void resolveContentTypes(ResolveContentTypesRequest request,
-            StreamObserver<ResolveContentTypesResponse> observer) {
-        contentDetails.resolveContentTypes(request, observer);
+    public void listSpaceWatches(ListSpaceWatchesRequest request,
+            StreamObserver<ListSpaceWatchesResponse> observer) {
+        collaboration.listSpaceWatches(request, observer);
     }
 
     @Override
-    public void getVersion(GetVersionRequest request, StreamObserver<GetVersionResponse> observer) {
-        contentDetails.getVersion(request, observer);
+    public void listRelationTargets(ListRelationTargetsRequest request,
+            StreamObserver<ListRelationTargetsResponse> observer) {
+        collaboration.listRelationTargets(request, observer);
+    }
+
+    @Override
+    public void listRelationSources(ListRelationSourcesRequest request,
+            StreamObserver<ListRelationSourcesResponse> observer) {
+        collaboration.listRelationSources(request, observer);
+    }
+
+    @Override
+    public void getRelation(GetRelationRequest request,
+            StreamObserver<GetRelationResponse> observer) {
+        collaboration.getRelation(request, observer);
+    }
+
+    @Override
+    public void getContentViews(GetContentViewsRequest request,
+            StreamObserver<GetContentViewsResponse> observer) {
+        collaboration.getContentViews(request, observer);
+    }
+
+    @Override
+    public void getContentViewers(GetContentViewersRequest request,
+            StreamObserver<GetContentViewersResponse> observer) {
+        collaboration.getContentViewers(request, observer);
     }
 
     @Override
     public void listLikes(ListLikesRequest request, StreamObserver<ListLikesResponse> observer) {
-        contentDetails.listLikes(request, observer);
+        collaboration.listLikes(request, observer);
     }
 
     @Override
     public void getLikeCount(GetLikeCountRequest request,
             StreamObserver<GetLikeCountResponse> observer) {
-        contentDetails.getLikeCount(request, observer);
-    }
-
-    @Override
-    public void listOperations(ListOperationsRequest request,
-            StreamObserver<ListOperationsResponse> observer) {
-        contentDetails.listOperations(request, observer);
-    }
-
-    @Override
-    public void getContentProperty(GetContentPropertyRequest request,
-            StreamObserver<GetContentPropertyResponse> observer) {
-        contentDetails.getContentProperty(request, observer);
-    }
-
-    @Override
-    public void getSpaceProperty(GetSpacePropertyRequest request,
-            StreamObserver<GetSpacePropertyResponse> observer) {
-        contentDetails.getSpaceProperty(request, observer);
-    }
-
-    @Override
-    public void listAppProperties(ListAppPropertiesRequest request,
-            StreamObserver<ListAppPropertiesResponse> observer) {
-        contentDetails.listAppProperties(request, observer);
-    }
-
-    @Override
-    public void getAppProperty(GetAppPropertyRequest request,
-            StreamObserver<GetAppPropertyResponse> observer) {
-        contentDetails.getAppProperty(request, observer);
-    }
-
-    @Override
-    public void getSpaceRole(GetSpaceRoleRequest request, StreamObserver<GetSpaceRoleResponse> observer) {
-        contentDetails.getSpaceRole(request, observer);
-    }
-
-    @Override
-    public void listSpacePermissions(ListSpacePermissionsRequest request,
-            StreamObserver<ListSpacePermissionsResponse> observer) {
-        contentDetails.listSpacePermissions(request, observer);
-    }
-
-    @Override
-    public void listSpacePermissionTransitionCombinations(
-            ListSpacePermissionTransitionCombinationsRequest request,
-            StreamObserver<ListSpacePermissionTransitionCombinationsResponse> observer) {
-        contentDetails.listSpacePermissionTransitionCombinations(request, observer);
-    }
-
-    @Override
-    public void getSpacePermissionTransitionTask(GetSpacePermissionTransitionTaskRequest request,
-            StreamObserver<GetSpacePermissionTransitionTaskResponse> observer) {
-        contentDetails.getSpacePermissionTransitionTask(request, observer);
-    }
-
-    @Override
-    public void getAdminKey(GetAdminKeyRequest request, StreamObserver<GetAdminKeyResponse> observer) {
-        contentDetails.getAdminKey(request, observer);
-    }
-
-    @Override
-    public void searchContent(SearchContentRequest request,
-            StreamObserver<SearchContentResponse> observer) {
-        contentDetails.searchContent(request, observer);
-    }
-
-    @Override
-    public void searchUsers(SearchUsersRequest request,
-            StreamObserver<SearchUsersResponse> observer) {
-        contentDetails.searchUsers(request, observer);
-    }
-
-    @Override
-    public void checkAccessByEmail(CheckAccessByEmailRequest request,
-            StreamObserver<CheckAccessByEmailResponse> observer) {
-        contentDetails.checkAccessByEmail(request, observer);
-    }
-
-    @Override
-    public void listTasks(ListTasksRequest request, StreamObserver<ListTasksResponse> observer) {
-        people.listTasks(request, observer);
-    }
-
-    @Override
-    public void getTask(GetTaskRequest request, StreamObserver<GetTaskResponse> observer) {
-        people.getTask(request, observer);
+        collaboration.getLikeCount(request, observer);
     }
 
     @Override
@@ -576,21 +589,63 @@ public final class ConfluenceGrpcService
     }
 
     @Override
-    public void getContentAccess(GetContentAccessRequest request,
-            StreamObserver<GetContentAccessResponse> observer) {
-        people.getContentAccess(request, observer);
+    public void searchGroups(SearchGroupsRequest request,
+            StreamObserver<SearchGroupsResponse> observer) {
+        people.searchGroups(request, observer);
     }
 
     @Override
-    public void getSpaceRoleMode(GetSpaceRoleModeRequest request,
-            StreamObserver<GetSpaceRoleModeResponse> observer) {
-        people.getSpaceRoleMode(request, observer);
+    public void getAnonymousUser(GetAnonymousUserRequest request,
+            StreamObserver<GetAnonymousUserResponse> observer) {
+        people.getAnonymousUser(request, observer);
     }
 
     @Override
-    public void getLongRunningTask(GetLongRunningTaskRequest request,
-            StreamObserver<GetLongRunningTaskResponse> observer) {
-        people.getLongRunningTask(request, observer);
+    public void listUserPropertyKeys(ListUserPropertyKeysRequest request,
+            StreamObserver<ListUserPropertyKeysResponse> observer) {
+        people.listUserPropertyKeys(request, observer);
+    }
+
+    @Override
+    public void getUserProperty(GetUserPropertyRequest request,
+            StreamObserver<GetUserPropertyResponse> observer) {
+        people.getUserProperty(request, observer);
+    }
+
+    @Override
+    public void searchUsers(SearchUsersRequest request,
+            StreamObserver<SearchUsersResponse> observer) {
+        people.searchUsers(request, observer);
+    }
+
+    @Override
+    public void checkAccessByEmail(CheckAccessByEmailRequest request,
+            StreamObserver<CheckAccessByEmailResponse> observer) {
+        people.checkAccessByEmail(request, observer);
+    }
+
+    @Override
+    public void listClassificationLevels(ListClassificationLevelsRequest request,
+            StreamObserver<ListClassificationLevelsResponse> observer) {
+        permissions.listClassificationLevels(request, observer);
+    }
+
+    @Override
+    public void getClassificationLevel(GetClassificationLevelRequest request,
+            StreamObserver<GetClassificationLevelResponse> observer) {
+        permissions.getClassificationLevel(request, observer);
+    }
+
+    @Override
+    public void listDataPolicySpaces(ListDataPolicySpacesRequest request,
+            StreamObserver<ListDataPolicySpacesResponse> observer) {
+        permissions.listDataPolicySpaces(request, observer);
+    }
+
+    @Override
+    public void getDataPolicyMetadata(GetDataPolicyMetadataRequest request,
+            StreamObserver<GetDataPolicyMetadataResponse> observer) {
+        permissions.getDataPolicyMetadata(request, observer);
     }
 
     @Override
@@ -630,241 +685,186 @@ public final class ConfluenceGrpcService
     }
 
     @Override
-    public void getContentState(GetContentStateRequest request,
-            StreamObserver<GetContentStateResponse> observer) {
-        v1Content.getContentState(request, observer);
+    public void getContentAccess(GetContentAccessRequest request,
+            StreamObserver<GetContentAccessResponse> observer) {
+        permissions.getContentAccess(request, observer);
     }
 
     @Override
-    public void getAvailableContentStates(GetAvailableContentStatesRequest request,
-            StreamObserver<GetAvailableContentStatesResponse> observer) {
-        v1Content.getAvailableContentStates(request, observer);
+    public void getSpaceRoleMode(GetSpaceRoleModeRequest request,
+            StreamObserver<GetSpaceRoleModeResponse> observer) {
+        permissions.getSpaceRoleMode(request, observer);
     }
 
     @Override
-    public void listCustomContentStates(ListCustomContentStatesRequest request,
-            StreamObserver<ListCustomContentStatesResponse> observer) {
-        v1Content.listCustomContentStates(request, observer);
+    public void getSpaceRole(GetSpaceRoleRequest request, StreamObserver<GetSpaceRoleResponse> observer) {
+        permissions.getSpaceRole(request, observer);
     }
 
     @Override
-    public void listSpaceContentStates(ListSpaceContentStatesRequest request,
-            StreamObserver<ListSpaceContentStatesResponse> observer) {
-        v1Content.listSpaceContentStates(request, observer);
+    public void listSpacePermissions(ListSpacePermissionsRequest request,
+            StreamObserver<ListSpacePermissionsResponse> observer) {
+        permissions.listSpacePermissions(request, observer);
     }
 
     @Override
-    public void getContentStateSettings(GetContentStateSettingsRequest request,
-            StreamObserver<GetContentStateSettingsResponse> observer) {
-        v1Content.getContentStateSettings(request, observer);
+    public void listSpacePermissionTransitionCombinations(
+            ListSpacePermissionTransitionCombinationsRequest request,
+            StreamObserver<ListSpacePermissionTransitionCombinationsResponse> observer) {
+        permissions.listSpacePermissionTransitionCombinations(request, observer);
     }
 
     @Override
-    public void listContentWithState(ListContentWithStateRequest request,
-            StreamObserver<ListContentWithStateResponse> observer) {
-        v1Content.listContentWithState(request, observer);
+    public void getSpacePermissionTransitionTask(GetSpacePermissionTransitionTaskRequest request,
+            StreamObserver<GetSpacePermissionTransitionTaskResponse> observer) {
+        permissions.getSpacePermissionTransitionTask(request, observer);
     }
 
     @Override
-    public void getSpaceSettings(GetSpaceSettingsRequest request,
-            StreamObserver<GetSpaceSettingsResponse> observer) {
-        v1Content.getSpaceSettings(request, observer);
-    }
-
-    @Override
-    public void searchGroups(SearchGroupsRequest request,
-            StreamObserver<SearchGroupsResponse> observer) {
-        v1Content.searchGroups(request, observer);
+    public void getLongRunningTask(GetLongRunningTaskRequest request,
+            StreamObserver<GetLongRunningTaskResponse> observer) {
+        site.getLongRunningTask(request, observer);
     }
 
     @Override
     public void listLongRunningTasks(ListLongRunningTasksRequest request,
             StreamObserver<ListLongRunningTasksResponse> observer) {
-        v1Content.listLongRunningTasks(request, observer);
-    }
-
-    @Override
-    public void getAnonymousUser(GetAnonymousUserRequest request,
-            StreamObserver<GetAnonymousUserResponse> observer) {
-        v1Content.getAnonymousUser(request, observer);
-    }
-
-    @Override
-    public void getWatchStatus(GetWatchStatusRequest request,
-            StreamObserver<GetWatchStatusResponse> observer) {
-        v1Content.getWatchStatus(request, observer);
-    }
-
-    @Override
-    public void listContentWatches(ListContentWatchesRequest request,
-            StreamObserver<ListContentWatchesResponse> observer) {
-        v1Content.listContentWatches(request, observer);
-    }
-
-    @Override
-    public void listSpaceWatches(ListSpaceWatchesRequest request,
-            StreamObserver<ListSpaceWatchesResponse> observer) {
-        v1Content.listSpaceWatches(request, observer);
+        site.listLongRunningTasks(request, observer);
     }
 
     @Override
     public void listContentTemplates(ListContentTemplatesRequest request,
             StreamObserver<ListContentTemplatesResponse> observer) {
-        v1Content.listContentTemplates(request, observer);
+        site.listContentTemplates(request, observer);
     }
 
     @Override
     public void listBlueprintTemplates(ListBlueprintTemplatesRequest request,
             StreamObserver<ListBlueprintTemplatesResponse> observer) {
-        v1Content.listBlueprintTemplates(request, observer);
+        site.listBlueprintTemplates(request, observer);
     }
 
     @Override
     public void getContentTemplate(GetContentTemplateRequest request,
             StreamObserver<GetContentTemplateResponse> observer) {
-        v1Content.getContentTemplate(request, observer);
-    }
-
-    @Override
-    public void listRelationTargets(ListRelationTargetsRequest request,
-            StreamObserver<ListRelationTargetsResponse> observer) {
-        v1Content.listRelationTargets(request, observer);
-    }
-
-    @Override
-    public void listRelationSources(ListRelationSourcesRequest request,
-            StreamObserver<ListRelationSourcesResponse> observer) {
-        v1Content.listRelationSources(request, observer);
-    }
-
-    @Override
-    public void getRelation(GetRelationRequest request,
-            StreamObserver<GetRelationResponse> observer) {
-        v1Content.getRelation(request, observer);
-    }
-
-    @Override
-    public void listUserPropertyKeys(ListUserPropertyKeysRequest request,
-            StreamObserver<ListUserPropertyKeysResponse> observer) {
-        v1Content.listUserPropertyKeys(request, observer);
-    }
-
-    @Override
-    public void getUserProperty(GetUserPropertyRequest request,
-            StreamObserver<GetUserPropertyResponse> observer) {
-        v1Content.getUserProperty(request, observer);
+        site.getContentTemplate(request, observer);
     }
 
     @Override
     public void listAuditRecords(ListAuditRecordsRequest request,
             StreamObserver<ListAuditRecordsResponse> observer) {
-        v1Site.listAuditRecords(request, observer);
+        site.listAuditRecords(request, observer);
     }
 
     @Override
     public void listRecentAuditRecords(ListRecentAuditRecordsRequest request,
             StreamObserver<ListRecentAuditRecordsResponse> observer) {
-        v1Site.listRecentAuditRecords(request, observer);
+        site.listRecentAuditRecords(request, observer);
     }
 
     @Override
     public void exportAuditRecords(ExportAuditRecordsRequest request,
             StreamObserver<ExportAuditRecordsResponse> observer) {
-        v1Site.exportAuditRecords(request, observer);
+        site.exportAuditRecords(request, observer);
     }
 
     @Override
     public void getAuditRetentionPeriod(GetAuditRetentionPeriodRequest request,
             StreamObserver<GetAuditRetentionPeriodResponse> observer) {
-        v1Site.getAuditRetentionPeriod(request, observer);
+        site.getAuditRetentionPeriod(request, observer);
     }
 
     @Override
     public void listThemes(ListThemesRequest request, StreamObserver<ListThemesResponse> observer) {
-        v1Site.listThemes(request, observer);
+        site.listThemes(request, observer);
     }
 
     @Override
     public void getGlobalTheme(GetGlobalThemeRequest request,
             StreamObserver<GetGlobalThemeResponse> observer) {
-        v1Site.getGlobalTheme(request, observer);
+        site.getGlobalTheme(request, observer);
     }
 
     @Override
     public void getTheme(GetThemeRequest request, StreamObserver<GetThemeResponse> observer) {
-        v1Site.getTheme(request, observer);
+        site.getTheme(request, observer);
     }
 
     @Override
     public void getSpaceTheme(GetSpaceThemeRequest request,
             StreamObserver<GetSpaceThemeResponse> observer) {
-        v1Site.getSpaceTheme(request, observer);
+        site.getSpaceTheme(request, observer);
     }
 
     @Override
     public void getLookAndFeelSettings(GetLookAndFeelSettingsRequest request,
             StreamObserver<GetLookAndFeelSettingsResponse> observer) {
-        v1Site.getLookAndFeelSettings(request, observer);
+        site.getLookAndFeelSettings(request, observer);
     }
 
     @Override
     public void getSystemInfo(GetSystemInfoRequest request,
             StreamObserver<GetSystemInfoResponse> observer) {
-        v1Site.getSystemInfo(request, observer);
+        site.getSystemInfo(request, observer);
+    }
+
+    @Override
+    public void listAppProperties(ListAppPropertiesRequest request,
+            StreamObserver<ListAppPropertiesResponse> observer) {
+        site.listAppProperties(request, observer);
+    }
+
+    @Override
+    public void getAppProperty(GetAppPropertyRequest request,
+            StreamObserver<GetAppPropertyResponse> observer) {
+        site.getAppProperty(request, observer);
+    }
+
+    @Override
+    public void getAdminKey(GetAdminKeyRequest request, StreamObserver<GetAdminKeyResponse> observer) {
+        site.getAdminKey(request, observer);
     }
 
     @Override
     public void startBodyConversion(StartBodyConversionRequest request,
             StreamObserver<StartBodyConversionResponse> observer) {
-        v1Site.startBodyConversion(request, observer);
+        conversions.startBodyConversion(request, observer);
     }
 
     @Override
     public void getBodyConversion(GetBodyConversionRequest request,
             StreamObserver<GetBodyConversionResponse> observer) {
-        v1Site.getBodyConversion(request, observer);
+        conversions.getBodyConversion(request, observer);
     }
 
     @Override
     public void startBodyConversions(StartBodyConversionsRequest request,
             StreamObserver<StartBodyConversionsResponse> observer) {
-        v1Site.startBodyConversions(request, observer);
+        conversions.startBodyConversions(request, observer);
     }
 
     @Override
     public void batchGetBodyConversions(BatchGetBodyConversionsRequest request,
             StreamObserver<BatchGetBodyConversionsResponse> observer) {
-        v1Site.batchGetBodyConversions(request, observer);
+        conversions.batchGetBodyConversions(request, observer);
     }
 
     @Override
     public void getMacroBody(GetMacroBodyRequest request,
             StreamObserver<GetMacroBodyResponse> observer) {
-        v1Site.getMacroBody(request, observer);
+        conversions.getMacroBody(request, observer);
     }
 
     @Override
     public void convertMacroBody(ConvertMacroBodyRequest request,
             StreamObserver<ConvertMacroBodyResponse> observer) {
-        v1Site.convertMacroBody(request, observer);
+        conversions.convertMacroBody(request, observer);
     }
 
     @Override
     public void startMacroBodyConversion(StartMacroBodyConversionRequest request,
             StreamObserver<StartMacroBodyConversionResponse> observer) {
-        v1Site.startMacroBodyConversion(request, observer);
-    }
-
-    @Override
-    public void getContentViews(GetContentViewsRequest request,
-            StreamObserver<GetContentViewsResponse> observer) {
-        v1Site.getContentViews(request, observer);
-    }
-
-    @Override
-    public void getContentViewers(GetContentViewersRequest request,
-            StreamObserver<GetContentViewersResponse> observer) {
-        v1Site.getContentViewers(request, observer);
+        conversions.startMacroBodyConversion(request, observer);
     }
 
     /** Delegates to {@link SyncHandlers}. */

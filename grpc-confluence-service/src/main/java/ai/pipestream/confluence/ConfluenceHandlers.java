@@ -251,6 +251,29 @@ abstract class ConfluenceHandlers {
         }
     }
 
+    /**
+     * Streams the results of a search page by page, each page followed by
+     * its {@link SearchPage}, until the last page or {@code maxResults}
+     * results (0 = no cap).
+     */
+    static void searchPages(CqlSearch search, String route, Map<String, String> query,
+            String cursor, int maxResults, Consumer<JsonNode> onResult, Consumer<SearchPage> onPage)
+            throws IOException, InterruptedException {
+        long[] sent = {0};
+        search.walk(route, query, cursor, (results, page) -> {
+            requireNotCancelled();
+            for (JsonNode node : results) {
+                if (maxResults > 0 && sent[0] == maxResults) {
+                    break;
+                }
+                onResult.accept(node);
+                sent[0]++;
+            }
+            onPage.accept(page);
+            return maxResults == 0 || sent[0] < maxResults;
+        });
+    }
+
     /** One rpc body: blocking, may throw anything {@link #fail} maps. */
     @FunctionalInterface
     interface Handler {

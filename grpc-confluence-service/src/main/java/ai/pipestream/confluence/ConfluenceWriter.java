@@ -72,7 +72,7 @@ final class ConfluenceWriter {
             ContentType.CONTENT_TYPE_BLOG_POST, ContentType.CONTENT_TYPE_DATABASE,
             ContentType.CONTENT_TYPE_WHITEBOARD);
     /** {@code POST /user/access/invite-by-email} takes at most this many emails per call. */
-    private static final int INVITE_MAX_EMAILS = ContentDetailHandlers.CHECK_ACCESS_MAX_EMAILS;
+    private static final int INVITE_MAX_EMAILS = PeopleHandlers.CHECK_ACCESS_MAX_EMAILS;
 
     private ConfluenceWriter() {
     }
@@ -1170,7 +1170,7 @@ final class ConfluenceWriter {
                 request.getLabelsList(), request.getSpaceKey(), "CreateContentTemplate");
         JsonNode node = session.client().post("/rest/api/template", NO_QUERY, body);
         return CreateContentTemplateResponse.newBuilder()
-                .setTemplate(valid(V1ContentHandlers.toTemplate(session, node))).build();
+                .setTemplate(valid(SiteHandlers.toTemplate(session, node))).build();
     }
 
     static UpdateContentTemplateResponse updateContentTemplate(Session session,
@@ -1181,7 +1181,7 @@ final class ConfluenceWriter {
         body.put("templateId", templateId);
         JsonNode node = session.client().put("/rest/api/template", NO_QUERY, body);
         return UpdateContentTemplateResponse.newBuilder()
-                .setTemplate(valid(V1ContentHandlers.toTemplate(session, node))).build();
+                .setTemplate(valid(SiteHandlers.toTemplate(session, node))).build();
     }
 
     static DeleteContentTemplateResponse deleteContentTemplate(Session session,
@@ -1225,7 +1225,7 @@ final class ConfluenceWriter {
                 relationPath(request.getRelationName(), source, target),
                 relationQuery(source, target).map(), null);
         return CreateRelationResponse.newBuilder().setRelation(valid(
-                V1ContentHandlers.toRelation(session, node, source.getType(), target.getType())))
+                CollaborationHandlers.toRelation(session, node, source.getType(), target.getType())))
                 .build();
     }
 

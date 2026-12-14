@@ -2,19 +2,117 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.ConfluenceRoutes.Query;
 import ai.pipestream.confluence.v1.*;
+import ai.pipestream.sync.v1.AclCompleteness;
+import com.google.protobuf.Timestamp;
+import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 import static ai.pipestream.confluence.ConfluenceRoutes.requireId;
+import static ai.pipestream.confluence.ConfluenceRoutes.values;
 
-/** Space and content permission reads. */
+/**
+ * Content permissions and restrictions, space permissions and roles, permission transitions,
+ * classification levels and data policies.
+ */
 final class PermissionHandlers extends ConfluenceHandlers {
 
-    PermissionHandlers(Shared shared) {
+    private final ContentTreeHandlers tree;
+
+    PermissionHandlers(Shared shared, ContentTreeHandlers tree) {
         super(shared);
+        this.tree = tree;
+    }
+
+    void listClassificationLevels(ListClassificationLevelsRequest request,
+            StreamObserver<ListClassificationLevelsResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode body = session.client().get("/api/v2/classification-levels");
+            // The route answers a bare array; tolerate a {results:[...]} wrapper too.
+            JsonNode levels = body.isArray() ? body : body.path("results");
+            ListClassificationLevelsResponse.Builder response = ListClassificationLevelsResponse.newBuilder();
+            levels.forEach(node -> response.addLevels(requireValid(
+                    session.mapper().toClassificationLevel(node))));
+            reply(observer, response.build());
+        });
+    }
+
+    void getClassificationLevel(GetClassificationLevelRequest request,
+            StreamObserver<GetClassificationLevelResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            Query query = new Query();
+            String path;
+            switch (request.getTargetCase()) {
+                case CONTENT -> {
+                    ContentRef content = request.getContent();
+                    path = ConfluenceRoutes.contentPath(content, EnumSet.of(
+                            ContentType.CONTENT_TYPE_PAGE, ContentType.CONTENT_TYPE_BLOG_POST,
+                            ContentType.CONTENT_TYPE_DATABASE, ContentType.CONTENT_TYPE_WHITEBOARD),
+                            "GetClassificationLevel") + "/classification-level";
+                    String route = "GET /" + ConfluenceRoutes.segment(content.getType())
+                            + "/{id}/classification-level";
+                    boolean statusRoute = content.getType() == ContentType.CONTENT_TYPE_PAGE
+                            || content.getType() == ContentType.CONTENT_TYPE_BLOG_POST;
+                    if (request.getStatus() != ContentStatus.CONTENT_STATUS_UNSPECIFIED) {
+                        reject(!statusRoute, "status", route);
+                        query.put("status", ConfluenceRoutes.status(
+                                request.getStatus().getValueDescriptor().getName(), "CONTENT_STATUS_",
+                                values("current", "draft", "archived"), route));
+                    }
+                }
+                case SPACE_ID -> {
+                    path = "/api/v2/spaces/" + requireId(request.getSpaceId(), "space_id")
+                            + "/classification-level/default";
+                    reject(request.getStatus() != ContentStatus.CONTENT_STATUS_UNSPECIFIED, "status",
+                            "GET /spaces/{id}/classification-level/default");
+                }
+                default -> throw invalid("content or space_id is required");
+            }
+            JsonNode node = session.client().get(path, query.map());
+            if (node.path("id").asString("").isEmpty()) {
+                throw Status.NOT_FOUND.withDescription("no classification level applied")
+                        .asRuntimeException();
+            }
+            reply(observer, GetClassificationLevelResponse.newBuilder()
+                    .setLevel(requireValid(session.mapper().toClassificationLevel(node))).build());
+        });
+    }
+
+    void listDataPolicySpaces(ListDataPolicySpacesRequest request,
+            StreamObserver<ListDataPolicySpacesResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            Query query = limit(session)
+                    .list("ids", request.getIdsList())
+                    .list("keys", request.getKeysList())
+                    .put("sort", ConfluenceRoutes.sort(request.getSort(), ConfluenceRoutes.SPACE_SORT,
+                            "GET /data-policies/spaces"));
+            stream(session, "/api/v2/data-policies/spaces", query, observer, node ->
+                    ListDataPolicySpacesResponse.newBuilder()
+                            .setDataPolicy(requireValid(session.mapper().toDataPolicy(node))).build());
+        });
+    }
+
+    void getDataPolicyMetadata(GetDataPolicyMetadataRequest request,
+            StreamObserver<GetDataPolicyMetadataResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = session.client().get("/api/v2/data-policies/metadata");
+            reply(observer, GetDataPolicyMetadataResponse.newBuilder()
+                    .setDataPolicyMetadata(session.mapper().toDataPolicyMetadata(node)).build());
+        });
     }
 
     void checkContentPermission(CheckContentPermissionRequest request,
@@ -124,6 +222,91 @@ final class PermissionHandlers extends ConfluenceHandlers {
         });
     }
 
+    void getContentAccess(GetContentAccessRequest request,
+            StreamObserver<GetContentAccessResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            ContentRef content = request.getContent();
+            String path = ConfluenceRoutes.contentPath(content, ConfluenceRoutes.PERMISSION_TARGETS,
+                    "GetContentAccess");
+            String spaceId = session.client().get(path).path("spaceId").asString("");
+            if (spaceId.isEmpty()) {
+                throw Status.INTERNAL.withDescription("GetContentAccess: " + path
+                        + " answered without a spaceId").asRuntimeException();
+            }
+            GetContentAccessResponse.Builder response = GetContentAccessResponse.newBuilder()
+                    .setSpaceId(spaceId);
+            walk(session, "/api/v2/spaces/" + spaceId + "/permissions",
+                    Map.of("limit", String.valueOf(MAX_LIMIT)), node ->
+                    response.addSpacePermissions(session.mapper().toSpacePermissionAssignment(node)));
+            walkIfFound(session, "/api/v2/spaces/" + spaceId + "/role-assignments",
+                    Map.of("limit", String.valueOf(MAX_LIMIT)), node ->
+                    response.addSpaceRoleAssignments(session.mapper().toSpaceRoleAssignment(node)));
+            List<ContentRef> owners = new ArrayList<>();
+            owners.add(content);
+            if (ConfluenceRoutes.TREE_NODES.contains(content.getType())) {
+                List<ContentRef> ancestors = new ArrayList<>();
+                tree.listAncestors(ListAncestorsRequest.newBuilder().setContent(content)
+                        .setConnectionId(request.getConnectionId()).build(), collector(item -> {
+                            ContentType type = ancestorContentType(item.getAncestor().getType());
+                            if (type != null) {
+                                ancestors.add(ContentRef.newBuilder().setType(type)
+                                        .setId(item.getAncestor().getId()).build());
+                            }
+                        }));
+                owners.addAll(ancestors.reversed());
+            }
+            for (ContentRef owner : owners) {
+                String ownerPath = ConfluenceRoutes.contentPath(owner, ConfluenceRoutes.PERMISSION_TARGETS,
+                        "GetContentAccess");
+                RestrictionState state = session.mapper().toRestrictionState(
+                        session.client().get(ownerPath + "/restriction-state"));
+                ContentAccessOwner.Builder entry = ContentAccessOwner.newBuilder().setContent(owner)
+                        .setRestrictionState(state);
+                if (state.getState() != ContentRestrictionState.CONTENT_RESTRICTION_STATE_OPEN) {
+                    walk(session, ownerPath + "/permissions", Map.of("limit", String.valueOf(MAX_LIMIT)),
+                            node -> entry.addPermissions(session.mapper().toContentPermission(node)));
+                }
+                response.addOwners(entry);
+            }
+            reply(observer, response.setCompleteness(AclCompleteness.ACL_COMPLETENESS_COMPLETE)
+                    .build());
+        });
+    }
+
+    /** The content kind of an ancestor that can carry restrictions; null for others. */
+    private static ContentType ancestorContentType(AncestorType type) {
+        return switch (type) {
+            case ANCESTOR_TYPE_PAGE -> ContentType.CONTENT_TYPE_PAGE;
+            case ANCESTOR_TYPE_WHITEBOARD -> ContentType.CONTENT_TYPE_WHITEBOARD;
+            case ANCESTOR_TYPE_DATABASE -> ContentType.CONTENT_TYPE_DATABASE;
+            case ANCESTOR_TYPE_FOLDER -> ContentType.CONTENT_TYPE_FOLDER;
+            default -> null;
+        };
+    }
+
+    /** A stream observer that hands each item to {@code onItem} and rethrows an error. */
+    private static <T> StreamObserver<T> collector(Consumer<T> onItem) {
+        return new StreamObserver<>() {
+            @Override
+            public void onNext(T value) {
+                onItem.accept(value);
+            }
+
+            @Override
+            public void onError(Throwable t) {
+                if (t instanceof RuntimeException runtime) {
+                    throw runtime;
+                }
+                throw new IllegalStateException(t);
+            }
+
+            @Override
+            public void onCompleted() {
+            }
+        };
+    }
+
     /** {@code role-type} and the paired {@code principal-type}/{@code principal-id} (upper-case wire). */
     private static void roleFilters(Query query, RoleType roleType, boolean hasPrincipal,
             Principal principal) {
@@ -139,5 +322,83 @@ final class PermissionHandlers extends ConfluenceHandlers {
                     .toUpperCase(Locale.ROOT));
             query.put("principal-id", principal.getPrincipalId());
         }
+    }
+
+    void getSpaceRoleMode(GetSpaceRoleModeRequest request,
+            StreamObserver<GetSpaceRoleModeResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = session.client().get("/api/v2/space-role-mode");
+            reply(observer, GetSpaceRoleModeResponse.newBuilder()
+                    .setMode(ConfluenceMapper.toSpaceRoleMode(node)).build());
+        });
+    }
+
+    void getSpaceRole(GetSpaceRoleRequest request, StreamObserver<GetSpaceRoleResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = session.client().get("/api/v2/space-roles/" + requireId(request.getId(), "id"));
+            reply(observer, GetSpaceRoleResponse.newBuilder()
+                    .setRole(session.mapper().toSpaceRole(node)).build());
+        });
+    }
+
+    void listSpacePermissions(ListSpacePermissionsRequest request,
+            StreamObserver<ListSpacePermissionsResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            stream(session, "/api/v2/space-permissions", limit(session), observer, node ->
+                    ListSpacePermissionsResponse.newBuilder()
+                            .setPermission(session.mapper().toSpacePermission(node)).build());
+        });
+    }
+
+    /**
+     * The combinations route pages through a body-level {@code cursor}
+     * (not {@code _links.next}): each page's cursor is sent back as the
+     * {@code cursor} query parameter until the API answers none.
+     */
+    void listSpacePermissionTransitionCombinations(
+            ListSpacePermissionTransitionCombinationsRequest request,
+            StreamObserver<ListSpacePermissionTransitionCombinationsResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            String path = "/api/v2/space-permissions/transition/combinations";
+            Set<String> seen = new HashSet<>();
+            String cursor = null;
+            do {
+                Query query = limit(session).put("cursor", cursor);
+                JsonNode page = session.client().getList(path, query.map());
+                Timestamp generatedAt =
+                        ConfluenceMapper.timestamp(page.path("generatedAt").asString(""));
+                for (JsonNode node : page.path("results")) {
+                    ListSpacePermissionTransitionCombinationsResponse.Builder out =
+                            ListSpacePermissionTransitionCombinationsResponse.newBuilder()
+                                    .setCombination(session.mapper().toBulkTransitionCombination(node));
+                    if (generatedAt != null) {
+                        out.setGeneratedAt(generatedAt);
+                    }
+                    observer.onNext(out.build());
+                }
+                JsonNode next = page.path("cursor");
+                cursor = next.isString() && !next.asString().isBlank() ? next.asString() : null;
+                if (cursor != null && !seen.add(cursor)) {
+                    throw Status.INTERNAL.withDescription("GET " + path
+                            + " repeated the cursor " + cursor + "; refusing to loop").asRuntimeException();
+                }
+            } while (cursor != null);
+            observer.onCompleted();
+        });
+    }
+
+    void getSpacePermissionTransitionTask(GetSpacePermissionTransitionTaskRequest request,
+            StreamObserver<GetSpacePermissionTransitionTaskResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = session.client().get("/api/v2/space-permissions/transition/tasks/"
+                    + requireId(request.getTaskId(), "task_id"));
+            reply(observer, GetSpacePermissionTransitionTaskResponse.newBuilder()
+                    .setTask(requireValid(session.mapper().toBulkTransitionTaskStatus(node))).build());
+        });
     }
 }

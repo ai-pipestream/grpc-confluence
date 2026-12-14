@@ -16,7 +16,10 @@ import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 import static ai.pipestream.confluence.ConfluenceRoutes.requireId;
 import static ai.pipestream.confluence.ConfluenceRoutes.values;
 
-/** Custom content, whiteboards, databases and their data, folders, Smart Links and the content tree. */
+/**
+ * Custom content, whiteboards, databases and their data, folders, Smart Links and the content
+ * tree.
+ */
 final class ContentTreeHandlers extends ConfluenceHandlers {
 
     ContentTreeHandlers(Shared shared) {

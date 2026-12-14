@@ -10,7 +10,7 @@ import tools.jackson.databind.JsonNode;
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 import static ai.pipestream.confluence.ConfluenceRoutes.requireId;
 
-/** Space reads: {@code GetSpace} and {@code StreamSpaces}. */
+/** Spaces, their properties and settings. */
 final class SpaceHandlers extends ConfluenceHandlers {
 
     SpaceHandlers(Shared shared) {
@@ -98,6 +98,39 @@ final class SpaceHandlers extends ConfluenceHandlers {
             JsonNode node = session.client().get("/api/v2/spaces/" + id, query.map());
             reply(observer, GetSpaceResponse.newBuilder()
                     .setSpace(requireValid(session.mapper().toSpace(node))).build());
+        });
+    }
+
+    void listSpaceProperties(ListSpacePropertiesRequest request,
+            StreamObserver<ListSpacePropertiesResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            Query query = limit(session).put("key", request.getKey());
+            stream(session, "/api/v2/spaces/" + requireId(request.getSpaceId(), "space_id")
+                    + "/properties", query, observer, node -> ListSpacePropertiesResponse.newBuilder()
+                    .setProperty(requireValid(session.mapper().toSpaceProperty(node))).build());
+        });
+    }
+
+    void getSpaceSettings(GetSpaceSettingsRequest request,
+            StreamObserver<GetSpaceSettingsResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            String key = request.getSpaceKey();
+            JsonNode node = session.client().get(ConfluenceWriter.spacePath(key) + "/settings");
+            reply(observer, GetSpaceSettingsResponse.newBuilder()
+                    .setSettings(ConfluenceMapper.toSpaceSettings(node, key)).build());
+        });
+    }
+
+    void getSpaceProperty(GetSpacePropertyRequest request,
+            StreamObserver<GetSpacePropertyResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = session.client().get("/api/v2/spaces/" + requireId(request.getSpaceId(), "space_id")
+                    + "/properties/" + requireId(request.getPropertyId(), "property_id"));
+            reply(observer, GetSpacePropertyResponse.newBuilder()
+                    .setProperty(requireValid(session.mapper().toSpaceProperty(node))).build());
         });
     }
 }

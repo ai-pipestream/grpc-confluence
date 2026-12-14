@@ -2,11 +2,9 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.ConfluenceRoutes.Query;
 import ai.pipestream.confluence.v1.*;
-import ai.pipestream.sync.v1.AclCompleteness;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -18,60 +16,17 @@ import tools.jackson.databind.node.ObjectNode;
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 import static ai.pipestream.confluence.ConfluenceRoutes.requireId;
 
-/** Users, groups, tasks and content access checks. */
+/** Users, groups, user properties and access checks by email. */
 final class PeopleHandlers extends ConfluenceHandlers {
 
-    private final ContentTreeHandlers tree;
-
-    PeopleHandlers(Shared shared, ContentTreeHandlers tree) {
+    PeopleHandlers(Shared shared) {
         super(shared);
-        this.tree = tree;
     }
 
     /** {@code POST /users-bulk} accepts at most this many account ids per call. */
     static final int USERS_BULK_MAX_IDS = 250;
-
-    void listTasks(ListTasksRequest request, StreamObserver<ListTasksResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            Query query = limit(session)
-                    .list("task-id", request.getTaskIdsList())
-                    .list("space-id", request.getSpaceIdsList())
-                    .list("page-id", request.getPageIdsList())
-                    .list("blogpost-id", request.getBlogPostIdsList())
-                    .list("created-by", request.getCreatedByList())
-                    .list("assigned-to", request.getAssignedToList())
-                    .list("completed-by", request.getCompletedByList());
-            listBodyFormat(query, request.getBodyFormat(), ConfluenceRoutes.PRIMARY_BODY, "GET /tasks");
-            if (request.getExcludeBlankTasks()) {
-                query.put("include-blank-tasks", "false");
-            }
-            if (request.getStatus() != TaskStatus.TASK_STATUS_UNSPECIFIED) {
-                query.put("status", apiValue(request.getStatus(), "TASK_STATUS_"));
-            }
-            epochMillis(query, "created-at-from", request.hasCreatedAtFrom(), request.getCreatedAtFrom());
-            epochMillis(query, "created-at-to", request.hasCreatedAtTo(), request.getCreatedAtTo());
-            epochMillis(query, "due-at-from", request.hasDueAtFrom(), request.getDueAtFrom());
-            epochMillis(query, "due-at-to", request.hasDueAtTo(), request.getDueAtTo());
-            epochMillis(query, "completed-at-from", request.hasCompletedAtFrom(),
-                    request.getCompletedAtFrom());
-            epochMillis(query, "completed-at-to", request.hasCompletedAtTo(), request.getCompletedAtTo());
-            stream(session, "/api/v2/tasks", query, observer, node -> ListTasksResponse.newBuilder()
-                    .setTask(requireValid(session.mapper().toTask(node))).build());
-        });
-    }
-
-    void getTask(GetTaskRequest request, StreamObserver<GetTaskResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            Query query = singleBodyQuery(request.getBodyFormat(), ConfluenceRoutes.PRIMARY_BODY,
-                    "GET /tasks/{id}");
-            JsonNode node = session.client().get("/api/v2/tasks/" + requireId(request.getId(), "id"),
-                    query.map());
-            reply(observer, GetTaskResponse.newBuilder()
-                    .setTask(requireValid(session.mapper().toTask(node))).build());
-        });
-    }
+    /** {@code POST /user/access/check-access-by-email} accepts at most this many emails per call. */
+    static final int CHECK_ACCESS_MAX_EMAILS = 100;
 
     void batchGetUsers(BatchGetUsersRequest request,
             StreamObserver<BatchGetUsersResponse> observer) {
@@ -149,69 +104,6 @@ final class PeopleHandlers extends ConfluenceHandlers {
         });
     }
 
-    void getContentAccess(GetContentAccessRequest request,
-            StreamObserver<GetContentAccessResponse> observer) {
-        handle(observer, () -> {
-            Session session = session(request.getConnectionId());
-            ContentRef content = request.getContent();
-            String path = ConfluenceRoutes.contentPath(content, ConfluenceRoutes.PERMISSION_TARGETS,
-                    "GetContentAccess");
-            String spaceId = session.client().get(path).path("spaceId").asString("");
-            if (spaceId.isEmpty()) {
-                throw Status.INTERNAL.withDescription("GetContentAccess: " + path
-                        + " answered without a spaceId").asRuntimeException();
-            }
-            GetContentAccessResponse.Builder response = GetContentAccessResponse.newBuilder()
-                    .setSpaceId(spaceId);
-            walk(session, "/api/v2/spaces/" + spaceId + "/permissions",
-                    Map.of("limit", String.valueOf(MAX_LIMIT)), node ->
-                    response.addSpacePermissions(session.mapper().toSpacePermissionAssignment(node)));
-            walkIfFound(session, "/api/v2/spaces/" + spaceId + "/role-assignments",
-                    Map.of("limit", String.valueOf(MAX_LIMIT)), node ->
-                    response.addSpaceRoleAssignments(session.mapper().toSpaceRoleAssignment(node)));
-            List<ContentRef> owners = new ArrayList<>();
-            owners.add(content);
-            if (ConfluenceRoutes.TREE_NODES.contains(content.getType())) {
-                List<ContentRef> ancestors = new ArrayList<>();
-                tree.listAncestors(ListAncestorsRequest.newBuilder().setContent(content)
-                        .setConnectionId(request.getConnectionId()).build(), collector(item -> {
-                            ContentType type = ancestorContentType(item.getAncestor().getType());
-                            if (type != null) {
-                                ancestors.add(ContentRef.newBuilder().setType(type)
-                                        .setId(item.getAncestor().getId()).build());
-                            }
-                        }));
-                owners.addAll(ancestors.reversed());
-            }
-            for (ContentRef owner : owners) {
-                String ownerPath = ConfluenceRoutes.contentPath(owner, ConfluenceRoutes.PERMISSION_TARGETS,
-                        "GetContentAccess");
-                RestrictionState state = session.mapper().toRestrictionState(
-                        session.client().get(ownerPath + "/restriction-state"));
-                ContentAccessOwner.Builder entry = ContentAccessOwner.newBuilder().setContent(owner)
-                        .setRestrictionState(state);
-                if (state.getState() != ContentRestrictionState.CONTENT_RESTRICTION_STATE_OPEN) {
-                    walk(session, ownerPath + "/permissions", Map.of("limit", String.valueOf(MAX_LIMIT)),
-                            node -> entry.addPermissions(session.mapper().toContentPermission(node)));
-                }
-                response.addOwners(entry);
-            }
-            reply(observer, response.setCompleteness(AclCompleteness.ACL_COMPLETENESS_COMPLETE)
-                    .build());
-        });
-    }
-
-    /** The content kind of an ancestor that can carry restrictions; null for others. */
-    private static ContentType ancestorContentType(AncestorType type) {
-        return switch (type) {
-            case ANCESTOR_TYPE_PAGE -> ContentType.CONTENT_TYPE_PAGE;
-            case ANCESTOR_TYPE_WHITEBOARD -> ContentType.CONTENT_TYPE_WHITEBOARD;
-            case ANCESTOR_TYPE_DATABASE -> ContentType.CONTENT_TYPE_DATABASE;
-            case ANCESTOR_TYPE_FOLDER -> ContentType.CONTENT_TYPE_FOLDER;
-            default -> null;
-        };
-    }
-
     /**
      * Walks a v1 offset-paged list route ({@code start}/{@code limit}) until a page shorter
      * than the limit Confluence applied.
@@ -234,46 +126,98 @@ final class PeopleHandlers extends ConfluenceHandlers {
         }
     }
 
-    /** A stream observer that hands each item to {@code onItem} and rethrows an error. */
-    private static <T> StreamObserver<T> collector(Consumer<T> onItem) {
-        return new StreamObserver<>() {
-            @Override
-            public void onNext(T value) {
-                onItem.accept(value);
-            }
-
-            @Override
-            public void onError(Throwable t) {
-                if (t instanceof RuntimeException runtime) {
-                    throw runtime;
-                }
-                throw new IllegalStateException(t);
-            }
-
-            @Override
-            public void onCompleted() {
-            }
-        };
-    }
-
-    void getSpaceRoleMode(GetSpaceRoleModeRequest request,
-            StreamObserver<GetSpaceRoleModeResponse> observer) {
+    void searchGroups(SearchGroupsRequest request,
+            StreamObserver<SearchGroupsResponse> observer) {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
-            JsonNode node = session.client().get("/api/v2/space-role-mode");
-            reply(observer, GetSpaceRoleModeResponse.newBuilder()
-                    .setMode(ConfluenceMapper.toSpaceRoleMode(node)).build());
+            Query query = new Query().put("query", requireId(request.getQuery(), "query"))
+                    .flag("shouldReturnTotalSize", request.getReturnTotalSize());
+            walkV1(session, "/rest/api/group/picker", query.map(), request.getPageSize(),
+                    request.getMaxResults(), 200,
+                    node -> observer.onNext(SearchGroupsResponse.newBuilder()
+                            .setGroup(ConfluenceMapper.toGroup(node)).build()),
+                    first -> {
+                        if (request.getReturnTotalSize() && first.path("totalSize").isNumber()) {
+                            observer.onNext(SearchGroupsResponse.newBuilder()
+                                    .setTotalSize(first.path("totalSize").asLong()).build());
+                        }
+                    });
+            observer.onCompleted();
         });
     }
 
-    void getLongRunningTask(GetLongRunningTaskRequest request,
-            StreamObserver<GetLongRunningTaskResponse> observer) {
+    void getAnonymousUser(GetAnonymousUserRequest request,
+            StreamObserver<GetAnonymousUserResponse> observer) {
         handle(observer, () -> {
             Session session = session(request.getConnectionId());
-            JsonNode node = session.client().get("/rest/api/longtask/"
-                    + requireId(request.getTaskId(), "task_id"));
-            reply(observer, GetLongRunningTaskResponse.newBuilder()
-                    .setTask(ConfluenceMapper.toLongRunningTask(node)).build());
+            JsonNode node = session.client().get("/rest/api/user/anonymous", new Query()
+                    .put("expand", request.getIncludeOperations() ? "operations" : null).map());
+            reply(observer, GetAnonymousUserResponse.newBuilder()
+                    .setUser(ConfluenceMapper.toAnonymousUser(node)).build());
+        });
+    }
+
+    void listUserPropertyKeys(ListUserPropertyKeysRequest request,
+            StreamObserver<ListUserPropertyKeysResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            walkV1(session, ConfluenceWriter.userPropertiesPath(request.getUserId()), Map.of(),
+                    request.getPageSize(), request.getMaxResults(), 5,
+                    node -> observer.onNext(ListUserPropertyKeysResponse.newBuilder()
+                            .setKey(node.path("key").asString("")).build()), null);
+            observer.onCompleted();
+        });
+    }
+
+    void getUserProperty(GetUserPropertyRequest request,
+            StreamObserver<GetUserPropertyResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            JsonNode node = session.client().get(ConfluenceWriter.userPropertyPath(
+                    request.getUserId(), request.getKey()));
+            reply(observer, GetUserPropertyResponse.newBuilder()
+                    .setProperty(ConfluenceMapper.toUserProperty(node)).build());
+        });
+    }
+
+    void searchUsers(SearchUsersRequest request,
+            StreamObserver<SearchUsersResponse> observer) {
+        handle(observer, () -> {
+            Map<String, String> query = CqlSearch.userQuery(request);
+            Session session = session(request.getConnectionId());
+            CqlSearch search = new CqlSearch(session.client(), session.mapper());
+            searchPages(search, CqlSearch.USER_ROUTE, query, "", request.getMaxResults(),
+                    node -> observer.onNext(SearchUsersResponse.newBuilder()
+                            .setResult(search.toResult(node)).build()),
+                    page -> observer.onNext(SearchUsersResponse.newBuilder().setPage(page).build()));
+            observer.onCompleted();
+        });
+    }
+
+    void checkAccessByEmail(CheckAccessByEmailRequest request,
+            StreamObserver<CheckAccessByEmailResponse> observer) {
+        handle(observer, () -> {
+            Session session = session(request.getConnectionId());
+            List<String> emails = distinctNonBlank(request.getEmailsList());
+            CheckAccessByEmailResponse.Builder response = CheckAccessByEmailResponse.newBuilder();
+            for (int from = 0; from < emails.size(); from += CHECK_ACCESS_MAX_EMAILS) {
+                ObjectNode body = JSON.createObjectNode();
+                ArrayNode chunk = body.putArray("emails");
+                emails.subList(from, Math.min(emails.size(), from + CHECK_ACCESS_MAX_EMAILS))
+                        .forEach(chunk::add);
+                JsonNode result = session.client().post("/api/v2/user/access/check-access-by-email", body);
+                result.path("emailsWithoutAccess").forEach(email -> {
+                    if (email.isString()) {
+                        response.addEmailsWithoutAccess(email.asString());
+                    }
+                });
+                result.path("invalidEmails").forEach(email -> {
+                    if (email.isString()) {
+                        response.addInvalidEmails(email.asString());
+                    }
+                });
+            }
+            reply(observer, response.build());
         });
     }
 }
