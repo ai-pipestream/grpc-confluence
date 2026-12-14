@@ -58,7 +58,7 @@ build. Do not change how tests are run.
   - `ConfluenceWrite`: one write (its checks, the writes it makes and its receipt; the kinds it writes
     and their patch types are `ConfluenceKinds.WRITTEN`, the kinds each is created under `CREATED_UNDER`). `WriteDedupe` keeps idempotency keys in memory.
   - `ConfluenceWatch`: one `WatchChanges` call (its passes, the events of the connection's Forge queue and their acks).
-  - `ConfluenceActions`: the custom actions `Describe` declares and `InvokeAction` runs. Each rpc of `ConfluenceService` that is in neither `GENERIC` nor `MUTATING` is one, and so is each rpc of `MUTATING` that is in `WRITES` (which names the entity the rpc wrote, for its receipt), `NO_ENTITY`, `ACCESS`, `TASKS` or `TRANSITIONS`. A new rpc that changes Confluence must be added to `MUTATING`, and is an action once it is in one of those five.
+  - `ConfluenceActions`: the custom actions `Describe` declares and `InvokeAction` runs. Each rpc of `ConfluenceService` carries an `rpc_role` option (`rpc_role.proto`) that says what it is: a read, served by a generic action, or a change of one kind (`RPC_KIND_WRITE`, `NO_ENTITY`, `ACCESS`, `TASK`, `TRANSITION`, or `UNDECLARED_CHANGE` for one that is no action). A new rpc needs one; the class refuses to load without it.
   - `ConfluenceTreeAction`: the receipts of an action whose rpc starts a background task of Confluence, and of what is under an item an action deletes.
   - `ConfluenceTransition`: the wait for the task of a bulk space permission transition.
   - `ConnectorErrors`: the contract's error reasons.
@@ -235,7 +235,7 @@ on the test site and both receive its events, so run one change run at a time.
   thread and turns each response into a `result` frame; the handler's
   failure reaches the dispatch through `ConfluenceHandlers.FAILURE_TAP`,
   which is how 401 and 429 get the contract's reasons. A rpc that changes
-  Confluence must be in `MUTATING` (a test pins the set to
+  Confluence must have a changing `rpc_role` kind (a test pins those rpcs to
   `ConfluenceWriteRoutes`), or it is declared as an action that reads.
   An action that changes Confluence sends the rpc's result and then a
   receipt whose revision comes from a read after the rpc (`ConfluenceWrite.receiptOf`),
@@ -243,7 +243,7 @@ on the test site and both receive its events, so run one change run at a time.
   wrote that `Fetch` reads by id, also one the rpc is not named for
   (`CreateInlineComment` names the page it marks; `LiveActionProof` reads
   every page and blog post of its run again after each action and fails on
-  one that changed with no receipt), and a rpc is in `NO_ENTITY` only when
+  one that changed with no receipt), and a rpc is of kind `RPC_KIND_NO_ENTITY` only when
   nothing it writes is in an entity envelope. `ActionShadow` never makes a
   changing call again.
   On the platform path the native id of a property names its owner
@@ -252,7 +252,7 @@ on the test site and both receive its events, so run one change run at a time.
   owner. A label or content property action looks its item's kind up
   before the rpc (`ConfluenceActions.named`) and is refused for a kind
   whose labels and properties no pass reads.
-  An rpc of `ConfluenceActions.ACCESS` rewrites access control: its
+  An rpc of kind `RPC_KIND_ACCESS` rewrites access control: its
   receipts are the difference between two reads of the owner's access
   entities (`ConfluenceFetch.access`, which runs
   `ConfluenceCrawler.readAccess`), one before the rpc and one after, so
@@ -262,24 +262,24 @@ on the test site and both receive its events, so run one change run at a time.
   a group and its members late after a write (the live change recordings
   show a deleted group read once more, and an added member not listed at
   first), so a read after the rpc cannot tell what changed.
-  An rpc of `ConfluenceActions.TASKS` answers the id of a background
+  An rpc of kind `RPC_KIND_TASK` answers the id of a background
   task: `ConfluenceTreeAction` reads the pages the request names and
   lists what is under them before the rpc, waits for the task
   (`ConfluenceLimits.actionTaskWait`), and then reads each item again:
   the receipts are what is gone, moved, archived or new. Every frame of
   such an action is sent after the task has ended, and a task that has
   not ended in time or ended with errors sends none.
-  An rpc of `ConfluenceActions.PARENTS` deletes one item of the content
+  An rpc whose `rpc_role` sets `deletes_tree_item` deletes one item of the content
   tree, and Confluence moves what is right under it up (seen live for a
   page): `ConfluenceTreeAction` lists what is under the item before the
   rpc and reads after it what was right under it, and what was under an
   item that is gone. An rpc that deletes an item of the content tree
-  belongs in `PARENTS`.
-  An rpc of `ConfluenceActions.TRANSITIONS` rewrites the access control
+  sets `deletes_tree_item`.
+  An rpc of kind `RPC_KIND_TRANSITION` rewrites the access control
   of many spaces in a task: `ConfluenceActions.transitionOwners` names
   the spaces of the connection the request selects, the service reads
   their access control, `ConfluenceTransition` waits for the task, and
-  the receipts are the difference of a second read, as for `ACCESS`.
+  the receipts are the difference of a second read, as for `RPC_KIND_ACCESS`.
   The client of a connection is set with `forgeAppOnly`: it sends app
   property calls through the Forge app the connection names and refuses
   them without one, and never takes the app of the process environment,
