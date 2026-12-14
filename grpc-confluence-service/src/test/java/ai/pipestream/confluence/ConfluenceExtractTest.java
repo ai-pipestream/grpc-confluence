@@ -591,6 +591,42 @@ class ConfluenceExtractTest {
         assertThat(events).noneMatch(ExtractEvent::hasScopeCompleted);
     }
 
+    @Test
+    void aPageThatCannotBeReadIsAnEntityErrorAndThePassGoesOnWithoutDeletingWhatHangsOnIt() {
+        pass(request().setIncludeSecurity(true));
+        assertThat(status("label", "page:200/label/l1")).isNotEqualTo(AssetStatus.ASSET_STATUS_DELETED);
+        fake.stub(PAGES + "/200/labels", new FakeConfluenceServer.Stub(403, "{\"message\":\"not allowed\"}", Map.of()));
+        fake.stub(PAGES + "/200/properties", ConfluenceFixtures.emptyListJson());
+
+        PassRecorder.Pass pass = pass(request().setIncludeSecurity(true));
+
+        assertThat(pass.errors()).singleElement().satisfies(error -> {
+            assertThat(error.getRef()).isEqualTo(ref("page", "200"));
+            assertThat(Status.fromCodeValue(error.getStatus().getCode()).getCode())
+                    .isEqualTo(Status.Code.PERMISSION_DENIED);
+            assertThat(error.getStatus().getMessage()).contains("403").doesNotContain("token-123");
+        });
+        // The other items of the space were read in full.
+        assertThat(byLabel(pass)).containsKeys("page 201", "blog_post 300");
+        // What hangs on a page is not listed in full, so the label and the property the page may still have stay.
+        assertThat(spaceMarker(pass, "100").getEnumeratedKindsList())
+                .containsExactlyInAnyOrder("page", "blog_post", "space_property");
+        assertThat(pass.deleted()).isEmpty();
+        assertThat(status("label", "page:200/label/l1")).isNotEqualTo(AssetStatus.ASSET_STATUS_DELETED);
+        assertThat(status("content_property", "page:200/property/p1")).isNotEqualTo(AssetStatus.ASSET_STATUS_DELETED);
+        // The space keeps the cursor it had, so the next pass reads the page again.
+        assertThat(pass.completed().getErrors()).isEqualTo(1);
+        assertThat(pass.completed().getCursorsList()).isEmpty();
+        assertThat(pass.checkpoint().getCursorsList()).containsExactly(cursor("100", PASS_CURSOR));
+    }
+
+    @Test
+    void aSignInThatIsRefusedOnOneItemStillFailsThePass() {
+        fake.stub(PAGES + "/200/labels", new FakeConfluenceServer.Stub(401, "{\"message\":\"expired\"}", Map.of()));
+
+        assertThat(code(request())).isEqualTo(Status.Code.UNAUTHENTICATED);
+    }
+
     // ======================================================================
     // THROUGH THE LEDGER
     // ======================================================================
