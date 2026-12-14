@@ -901,7 +901,7 @@ class ConfluenceActionTest {
         fake.stub("/wiki/rest/api/longtask/t5", "{\"id\":\"t5\",\"finished\":false,\"percentageComplete\":10}");
         try (ConfluenceClient client = new ConfluenceClient(fake.baseUrl(), "bot@pipestream.ai", "token-123",
                 ConfluenceLimits.DEFAULTS.withRequestGap(Duration.ZERO))) {
-            ConfluenceTreeAction action = new ConfluenceTreeAction(client, 250, Duration.ZERO);
+            ConfluenceTreeAction action = new ConfluenceTreeAction(client, 250, TaskPoller.of(ConfluenceLimits.DEFAULTS.withActionTaskWait(Duration.ZERO)));
             ConfluenceTreeAction.Before before = new ConfluenceTreeAction.Before(List.of(), Map.of(), "100");
 
             assertThat(code(() -> {
@@ -985,7 +985,7 @@ class ConfluenceActionTest {
         try (ConfluenceClient client = new ConfluenceClient(fake.baseUrl(), "bot@pipestream.ai", "token-123",
                 ConfluenceLimits.DEFAULTS.withRequestGap(Duration.ZERO))) {
             ConfluenceTransition wait = new ConfluenceTransition(client, new ConfluenceMapper(fake.baseUrl()),
-                    Duration.ZERO);
+                    TaskPoller.of(ConfluenceLimits.DEFAULTS.withActionTaskWait(Duration.ZERO)));
             int before = fake.requestsTo(task).size();
             assertThat(code(() -> {
                 try {
@@ -1009,7 +1009,7 @@ class ConfluenceActionTest {
         fake.stub(V2 + "pages/310/descendants", ConfluenceFixtures.listJson(null, "", descendant("311", "310", 1)));
         try (ConfluenceClient client = new ConfluenceClient(fake.baseUrl(), "bot@pipestream.ai", "token-123",
                 ConfluenceLimits.DEFAULTS.withRequestGap(Duration.ZERO))) {
-            ConfluenceTreeAction.Before before = new ConfluenceTreeAction(client, 250, Duration.ZERO)
+            ConfluenceTreeAction.Before before = new ConfluenceTreeAction(client, 250, TaskPoller.of(ConfluenceLimits.DEFAULTS.withActionTaskWait(Duration.ZERO)))
                     .before(DeletePageTreeRequest.newBuilder().setPageId("300").build(), null);
 
             assertThat(before.roots()).extracting(ConfluenceTreeAction.Node::id).containsExactly("300");

@@ -36,10 +36,11 @@ import java.util.Objects;
  *   {@code CONFLUENCE_API_TOKEN} and the rest of the crawler config, per
  *   {@link ConfluenceConnectorConfig#fromEnvironment()}</li>
  *   <li>{@code CONFLUENCE_MAX_IN_FLIGHT}, {@code CONFLUENCE_REQUESTS_PER_SECOND},
- *   {@code CONFLUENCE_CRAWL_WORKERS}, {@code CONFLUENCE_CATALOG_CACHE_SECONDS} and
- *   {@code CONFLUENCE_ACTION_TASK_WAIT_SECONDS}: the request budget of each
+ *   {@code CONFLUENCE_CRAWL_WORKERS}, {@code CONFLUENCE_CATALOG_CACHE_SECONDS},
+ *   {@code CONFLUENCE_ACTION_TASK_WAIT_SECONDS}, {@code CONFLUENCE_TASK_POLL_FIRST_MILLIS} and
+ *   {@code CONFLUENCE_TASK_POLL_MAX_MILLIS}: the request budget of each
  *   connection's client, the crawl worker limit, how long a catalog
- *   connection is kept and how long an action waits for a background task, per
+ *   connection is kept, and how long and how often an action reads a background task, per
  *   {@link ConfluenceLimits#fromEnvironment}</li>
  *   <li>{@code CONFLUENCE_CHANGE_RETRY_INITIAL_SECONDS},
  *   {@code CONFLUENCE_CHANGE_RETRY_MAX_DELAY_SECONDS} and

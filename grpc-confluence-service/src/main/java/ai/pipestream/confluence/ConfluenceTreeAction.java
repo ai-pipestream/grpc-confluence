@@ -41,10 +41,6 @@ final class ConfluenceTreeAction {
 
     private static final System.Logger LOG = System.getLogger(ConfluenceTreeAction.class.getName());
 
-    /** The waits between the reads of a task; the last one repeats. */
-    private static final List<Duration> POLLS =
-            List.of(Duration.ofMillis(500), Duration.ofSeconds(1), Duration.ofSeconds(2));
-
     /** The waits for a tree that does not list every copy of an ended task yet; none passes the task's time. */
     private static final List<Duration> SETTLE = List.of(Duration.ofSeconds(1), Duration.ofSeconds(2),
             Duration.ofSeconds(2), Duration.ofSeconds(5), Duration.ofSeconds(5), Duration.ofSeconds(5),
@@ -85,19 +81,19 @@ final class ConfluenceTreeAction {
 
     private final ConfluenceClient client;
     private final int pageSize;
-    private final Duration wait;
+    private final TaskPoller poller;
 
     /**
      * Creates the reader of one connection.
      *
      * @param client the connection's REST client
      * @param pageSize how many items one read of a tree asks for
-     * @param wait how long a task may take to end; zero reads the task once
+     * @param poller how a task is read until it ends
      */
-    ConfluenceTreeAction(ConfluenceClient client, int pageSize, Duration wait) {
+    ConfluenceTreeAction(ConfluenceClient client, int pageSize, TaskPoller poller) {
         this.client = client;
         this.pageSize = pageSize;
-        this.wait = wait;
+        this.poller = poller;
     }
 
     /**
@@ -288,32 +284,18 @@ final class ConfluenceTreeAction {
             throw Status.INTERNAL.withDescription("Confluence named no task for " + action
                     + ", so the action cannot tell when its writes are made").asRuntimeException();
         }
-        for (int poll = 0;; poll++) {
-            LongRunningTask task = ContentMetadataMapper.toLongRunningTask(client.get("/rest/api/longtask/" + taskId));
-            if (task.getFinished()) {
-                if (!task.getSuccessful()) {
-                    throw Status.ABORTED.withDescription("task " + taskId + " of " + action
-                            + " ended with errors " + task.getErrorsList() + ": the next pass reads what it"
-                            + " wrote before").asRuntimeException();
-                }
-                return task;
-            }
-            pause(POLLS.get(Math.min(poll, POLLS.size() - 1)), started, "task " + taskId + " of " + action
-                    + " has not ended after " + wait.toSeconds() + " s (" + task.getPercentageComplete()
-                    + "% done): it goes on in Confluence, the action sent no receipt and the next pass reads"
-                    + " what it writes");
+        LongRunningTask task = poller.await(started,
+                () -> ContentMetadataMapper.toLongRunningTask(client.get("/rest/api/longtask/" + taskId)),
+                LongRunningTask::getFinished,
+                read -> "task " + taskId + " of " + action + " has not ended after "
+                        + poller.taskWait().toSeconds() + " s (" + read.getPercentageComplete()
+                        + "% done): it goes on in Confluence, the action sent no receipt and the next pass"
+                        + " reads what it writes");
+        if (!task.getSuccessful()) {
+            throw Status.ABORTED.withDescription("task " + taskId + " of " + action + " ended with errors "
+                    + task.getErrorsList() + ": the next pass reads what it wrote before").asRuntimeException();
         }
-    }
-
-    /** Sleeps, unless the caller went away or the sleep would pass the time a task may take. */
-    private void pause(Duration time, long started, String late) throws InterruptedException {
-        if (Context.current().isCancelled()) {
-            throw Status.CANCELLED.withDescription("the caller cancelled").asRuntimeException();
-        }
-        if (System.nanoTime() - started + time.toNanos() > wait.toNanos()) {
-            throw Status.DEADLINE_EXCEEDED.withDescription(late).asRuntimeException();
-        }
-        Thread.sleep(time);
+        return task;
     }
 
     /**
@@ -350,7 +332,7 @@ final class ConfluenceTreeAction {
             descend(before.roots().getFirst(), now);
             before.below().keySet().forEach(now::remove);
             boolean last = read == SETTLE.size()
-                    || System.nanoTime() - started + SETTLE.get(read).toNanos() > wait.toNanos();
+                    || System.nanoTime() - started + SETTLE.get(read).toNanos() > poller.taskWait().toNanos();
             if (now.size() >= Math.max(expected, 1) || last) {
                 if (now.size() < expected) {
                     LOG.log(System.Logger.Level.WARNING, "{0}: task {1} named {2} pages to copy and the tree"

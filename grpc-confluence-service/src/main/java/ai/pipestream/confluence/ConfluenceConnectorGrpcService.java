@@ -424,7 +424,7 @@ public final class ConfluenceConnectorGrpcService
         Map<EntityRef, Entity> before = access(site, connectionId, owners);
         boolean task = ConfluenceActions.TASKS.contains(rpc);
         ConfluenceTreeAction tree = task || ConfluenceActions.PARENTS.contains(rpc)
-                ? new ConfluenceTreeAction(site.client, site.config.pageSize(), limits.actionTaskWait()) : null;
+                ? new ConfluenceTreeAction(site.client, site.config.pageSize(), TaskPoller.of(limits)) : null;
         ConfluenceTreeAction.Before below = null;
         if (tree != null) {
             try {
@@ -450,7 +450,7 @@ public final class ConfluenceConnectorGrpcService
         }
         if (transition) {
             try {
-                new ConfluenceTransition(site.client, site.mapper, limits.actionTaskWait())
+                new ConfluenceTransition(site.client, site.mapper, TaskPoller.of(limits))
                         .await(rpc, asked, outcome.result().getResult());
             } catch (IOException e) {
                 throw ConnectorErrors.of(e);
