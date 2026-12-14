@@ -104,6 +104,13 @@ build. Do not change how tests are run.
 | read coverage, three `Extract` passes of one space recorded into the platform's ledger, a `Fetch` of one entity of each kind against what the passes sent, and every read of the run made again through `InvokeAction` (`ActionShadow`: one row for each custom action) | `liveCoverageTest` | `ConfluenceExtractTest` for `Extract`, `ConfluenceFetchTest` for `Fetch` and `ConfluenceActionTest` for `InvokeAction` (fake server, not a replay) | report only |
 | smoke, and `ConnectorService` through the platform's catalog | `liveSmokeTest` (read-only; runs in each CI run that has the credentials) | `ConfluenceConnectorServiceTest` (fake server, not a replay) | none |
 
+`WriteScenarios` and `ChangeScenarios` list the steps in run order; the
+steps themselves are in classes by subject (`PageWriteSteps`,
+`SpaceWriteSteps`, ..., `PageChangeSteps`, `GroupChangeSteps`, ...) over the
+run state `WriteSteps` and `ChangeSteps` share. The rpc tests against the
+fake server are split the same way (`ConfluenceSpaceAndPageRpcTest`,
+`ConfluenceAttachmentRpcTest`, ...) over `ConfluenceRpcTestBase`.
+
 Recording and scrubbing rules:
 `grpc-confluence-service/src/test/resources/recordings/README.md`.
 `RecordingsGuardTest` checks every committed file in every build.
