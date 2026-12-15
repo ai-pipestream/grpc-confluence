@@ -37,6 +37,7 @@ import ai.pipestream.integration.v1.WriteReceipt;
 import ai.pipestream.integration.v1.WriteRequest;
 import ai.pipestream.integration.v1.WriteResponse;
 import ai.pipestream.server.FlowControlInterceptor;
+import ai.pipestream.server.WatchStream;
 import ai.pipestream.server.WriteDedupe;
 import ai.pipestream.server.WriteRefused;
 import ai.pipestream.server.WriteStream;
@@ -603,10 +604,11 @@ public final class ConfluenceConnectorGrpcService
 
     @Override
     public StreamObserver<WatchChangesRequest> watchChanges(StreamObserver<WatchChangesResponse> observer) {
-        return new ConfluenceWatch(observer, connection -> {
-            Site site = site(connection);
-            return new ConfluenceWatch.Site(site.config, site.client, site.queue);
-        }, clock, retry, limits.crawlWorkers());
+        return new WatchStream(observer, open -> {
+            Site site = site(open.getConnection());
+            return new ConfluenceWatch(open, new ConfluenceWatch.Site(site.config, site.client, site.queue), clock,
+                    retry, limits.crawlWorkers());
+        }, ConnectorErrors::of, ConfluenceWatch.DEFAULT_POLL_INTERVAL, clock);
     }
 
     private static FetchResponse frame(FetchFrame.Builder frame) {

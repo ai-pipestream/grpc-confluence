@@ -452,6 +452,19 @@ class ConfluenceWatchTest {
     }
 
     @Test
+    void theQueueReusesTheSpaceLookupFromThePass() throws Exception {
+        queue.add("evt:1", pageEvent("updated", "201"));
+        WatchCall call = open(watch().setPollInterval(HOUR).addScope(ref("space", "100")));
+
+        call.await("the first queued change after the scoped pass",
+                all -> all.stream().anyMatch(frame -> frame.getEvent().getChange().getCursor().equals("evt:1")));
+
+        assertThat(fake.requestsTo(V2 + "spaces")).filteredOn(request -> request.query().contains("ids=100"))
+                .as("the queue reuses the pass's scope resolution instead of querying it again")
+                .hasSize(1);
+    }
+
+    @Test
     void anEventOfASpaceTheWatchDoesNotCoverSendsNothingAndLeavesTheQueue() throws Exception {
         spaces.add(new String[] {"101", "OPS", "Operations"});
         queue.add("evt:1", "{\"eventType\":\"avi:confluence:updated:page\",\"content\":{\"id\":\"900\","

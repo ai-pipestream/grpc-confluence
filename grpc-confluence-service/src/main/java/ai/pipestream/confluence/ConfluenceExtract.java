@@ -100,6 +100,12 @@ final class ConfluenceExtract {
      */
     void run(ExtractRequest request, ExtractOptions options, Consumer<ExtractEvent> out, BooleanSupplier cancelled)
             throws IOException, InterruptedException {
+        run(request, options, out, cancelled, null);
+    }
+
+    /** Runs the pass and optionally shares its resolved scope with a watch. */
+    void run(ExtractRequest request, ExtractOptions options, Consumer<ExtractEvent> out, BooleanSupplier cancelled,
+            Consumer<Set<String>> coverage) throws IOException, InterruptedException {
         String connectionId = request.getConnection().getConnectionId();
         Set<String> kinds = new LinkedHashSet<>(request.getKindsList());
         check(request, options);
@@ -116,6 +122,9 @@ final class ConfluenceExtract {
         }
         Instant started = clock.instant();
         List<Space> spaces = spaces(request, options, connectionId);
+        if (coverage != null) {
+            coverage.accept(coveredKeys(request, options, spaces));
+        }
         Map<String, List<Space>> groups = new LinkedHashMap<>();
         for (Space space : spaces) {
             groups.computeIfAbsent(cursors.getOrDefault(space.getId(), everywhere), cursor -> new ArrayList<>())
@@ -216,12 +225,21 @@ final class ConfluenceExtract {
      * @throws InterruptedException when the calling thread is interrupted
      */
     Set<String> coveredKeys(ExtractRequest request, ExtractOptions options) throws IOException, InterruptedException {
-        if (request.getScopeCount() == 0 && options.getSpaceKeysCount() == 0 && !config.hasSpaceAllowlist()) {
+        return coversAllSpaces(request, options) ? Set.of()
+                : coveredKeys(request, options, spaces(request, options, request.getConnection().getConnectionId()));
+    }
+
+    private Set<String> coveredKeys(ExtractRequest request, ExtractOptions options, List<Space> spaces) {
+        if (coversAllSpaces(request, options)) {
             return Set.of();
         }
         Set<String> keys = new LinkedHashSet<>();
-        spaces(request, options, request.getConnection().getConnectionId()).forEach(space -> keys.add(space.getKey()));
-        return keys;
+        spaces.forEach(space -> keys.add(space.getKey()));
+        return Set.copyOf(keys);
+    }
+
+    private boolean coversAllSpaces(ExtractRequest request, ExtractOptions options) {
+        return request.getScopeCount() == 0 && options.getSpaceKeysCount() == 0 && !config.hasSpaceAllowlist();
     }
 
     /**

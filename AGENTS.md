@@ -57,7 +57,7 @@ build. Do not change how tests are run.
   - `WriteStream` (grpc-integration `grpc-server-support`): the frames of one `Write` call (uploads, dependencies, how many writes run at a time).
   - `ConfluenceWrite`: one write (its checks, the writes it makes and its receipt; the kinds it writes
     and their patch types are `ConfluenceKinds.WRITTEN`, the kinds each is created under `CREATED_UNDER`); it is the stream's `WriteTarget`. `WriteDedupe` (grpc-server-support) keeps idempotency keys in memory.
-  - `ConfluenceWatch`: one `WatchChanges` call (its passes, the events of the connection's Forge queue and their acks).
+  - `ConfluenceWatch`: the `WatchSource` of one `WatchChanges` call (its passes, the events of the connection's Forge queue and their acks); the stream itself (open, acks, sequences, pass timing) is `WatchStream` of grpc-server-support.
   - `ConfluenceActions`: the custom actions `Describe` declares and `InvokeAction` runs. Each rpc of `ConfluenceService` carries an `rpc_role` option (`rpc_role.proto`) that says what it is: a read, served by a generic action, or a change of one kind (`RPC_KIND_WRITE`, `NO_ENTITY`, `ACCESS`, `TASK`, `TRANSITION`, or `UNDECLARED_CHANGE` for one that is no action). A new rpc needs one; the class refuses to load without it.
   - `ConfluenceTreeAction`: the receipts of an action whose rpc starts a background task of Confluence, and of what is under an item an action deletes.
   - `ConfluenceTransition`: the wait for the task of a bulk space permission transition.
