@@ -14,6 +14,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Locale;
 
 /**
  * The access-control read steps: a parent page restricted to the caller with
@@ -254,12 +260,12 @@ final class AclScenarios {
                                         .setPrincipalId(callerGroup))).build());
             }
             Timestamp created = parent.getCreatedAt();
-            String since = java.time.Instant.ofEpochSecond(created.getSeconds() - 120).toString();
-            Map<String, ConfluenceEntity> byId = new java.util.HashMap<>();
+            String since = Instant.ofEpochSecond(created.getSeconds() - 120).toString();
+            Map<String, ConfluenceEntity> byId = new HashMap<>();
             String cursor = null;
             backend.tape().unordered(true);
             try {
-                java.util.Iterator<SyncResponse> stream = stub().sync(SyncRequest.newBuilder()
+                Iterator<SyncResponse> stream = stub().sync(SyncRequest.newBuilder()
                         .addSpaceKeys(backend.spaceKey()).setSinceCursor(since).build());
                 while (stream.hasNext()) {
                     SyncResponse response = stream.next();
@@ -276,7 +282,7 @@ final class AclScenarios {
             syncRecords.clear();
             byId.values().stream().filter(e -> e.hasSpaceAccess() || e.hasAccessChain() || e.hasUser()
                     || e.hasGroup() || e.hasGroupMember())
-                    .sorted(java.util.Comparator.comparing(ConfluenceEntity::getEntityId))
+                    .sorted(Comparator.comparing(ConfluenceEntity::getEntityId))
                     .forEach(syncRecords::add);
             check(cursor != null, "no resume cursor");
             ConfluenceEntity chain = byId.get("page:" + child.getId() + "/access");
@@ -342,7 +348,7 @@ final class AclScenarios {
                         "the caller's email is not the login email");
                 login = ", the caller's email is the login email";
             }
-            var domains = new java.util.TreeMap<String, Integer>();
+            var domains = new TreeMap<String, Integer>();
             users.stream().map(User::getEmail).filter(e -> e.indexOf('@') > 0)
                     .forEach(e -> domains.merge(domainClass(e), 1, Integer::sum));
             return "chain of " + owners.size() + " owners, parent VIEW_RESTRICTED, " + groups + ", "
@@ -409,7 +415,7 @@ final class AclScenarios {
         String caller = parent.getAuthorId();
         step("CreateSpace", "a private space with a page granted to users who cannot view the space", () -> {
             String key = "ACLP" + Integer.toHexString(backend.run().hashCode() & 0x7fffffff)
-                    .toUpperCase(java.util.Locale.ROOT);
+                    .toUpperCase(Locale.ROOT);
             privateSpace = stub().createSpace(CreateSpaceRequest.newBuilder().setName(backend.run() + " private")
                     .setKey(key).setCreatePrivateSpace(true)
                     .setDescription("Private space of the ACL run " + backend.run()).build()).getSpace();
@@ -460,7 +466,7 @@ final class AclScenarios {
             }
             check(denied > 0, "every granted user can view the private space");
 
-            Map<String, ConfluenceEntity> byId = new java.util.HashMap<>();
+            Map<String, ConfluenceEntity> byId = new HashMap<>();
             backend.tape().unordered(true);
             try {
                 stub().sync(SyncRequest.newBuilder().addSpaceKeys(key).build()).forEachRemaining(response -> {
@@ -475,7 +481,7 @@ final class AclScenarios {
             privateRecords.clear();
             byId.values().stream().filter(e -> e.hasSpaceAccess() || e.hasAccessChain() || e.hasUser()
                     || e.hasGroup() || e.hasGroupMember())
-                    .sorted(java.util.Comparator.comparing(ConfluenceEntity::getEntityId))
+                    .sorted(Comparator.comparing(ConfluenceEntity::getEntityId))
                     .forEach(privateRecords::add);
             check(byId.containsKey("page:" + page.getId() + "/access"), "no access chain for the private page");
             check(byId.containsKey("space:" + privateSpace.getId() + "/access"), "no space grants record");
@@ -501,7 +507,7 @@ final class AclScenarios {
                     privateSpace = null;
                     return "the private space is deleted";
                 }
-                backend.tape().pause(java.time.Duration.ofSeconds(2));
+                backend.tape().pause(Duration.ofSeconds(2));
             }
             leftBehind.add("space " + privateSpace.getKey() + ": the delete did not finish in two minutes");
             throw new AssertionError("the delete did not finish in two minutes");
@@ -523,13 +529,13 @@ final class AclScenarios {
                 .setPrincipalId(account).build();
     }
 
-    private static final java.util.Set<String> CONSUMER_DOMAINS = java.util.Set.of("gmail.com", "googlemail.com",
+    private static final Set<String> CONSUMER_DOMAINS = Set.of("gmail.com", "googlemail.com",
             "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "icloud.com", "me.com", "proton.me",
             "protonmail.com", "example.invalid");
 
     /** A consumer mail domain by name; any other domain only as onmicrosoft.com or custom. */
     private static String domainClass(String email) {
-        String domain = email.substring(email.indexOf('@') + 1).toLowerCase(java.util.Locale.ROOT);
+        String domain = email.substring(email.indexOf('@') + 1).toLowerCase(Locale.ROOT);
         if (CONSUMER_DOMAINS.contains(domain)) return domain;
         return domain.endsWith(".onmicrosoft.com") ? "onmicrosoft.com" : "custom";
     }

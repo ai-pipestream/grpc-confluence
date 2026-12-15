@@ -20,6 +20,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -134,7 +135,7 @@ class ConfluenceChangeGroupEventTest {
     @Test
     void aGroupWhoseMembersAreRefusedIsEmittedUnavailable() throws Exception {
         fake.stub(BY_ID, "{\"id\":\"" + GROUP_ID + "\",\"name\":\"release-managers\",\"type\":\"group\"}");
-        fake.stub(MEMBERS, new FakeConfluenceServer.Stub(403, "{\"message\":\"no\"}", java.util.Map.of()));
+        fake.stub(MEMBERS, new FakeConfluenceServer.Stub(403, "{\"message\":\"no\"}", Map.of()));
 
         service.resolve(SyncRequest.getDefaultInstance(), groupEvent("created"), out);
 
@@ -167,7 +168,7 @@ class ConfluenceChangeGroupEventTest {
         for (int status : List.of(400, 404)) {
             sent.clear();
             fake.stub(BY_ID, new FakeConfluenceServer.Stub(status, "{\"statusCode\":" + status + "}",
-                    java.util.Map.of()));
+                    Map.of()));
 
             service.resolve(SyncRequest.getDefaultInstance(), groupEvent("created"), out);
 
@@ -181,7 +182,7 @@ class ConfluenceChangeGroupEventTest {
     @Test
     void aRefusedOrFailedGroupReadLeavesTheEventUnresolved() throws Exception {
         for (int status : List.of(403, 500)) {
-            fake.stub(BY_ID, new FakeConfluenceServer.Stub(status, "{}", java.util.Map.of()));
+            fake.stub(BY_ID, new FakeConfluenceServer.Stub(status, "{}", Map.of()));
             ConfluenceEvent event = groupEvent("created");
 
             assertThatThrownBy(() -> service.resolve(SyncRequest.getDefaultInstance(), event, out))

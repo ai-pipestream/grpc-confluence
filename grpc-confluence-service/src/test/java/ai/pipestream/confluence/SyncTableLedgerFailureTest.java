@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -236,7 +237,7 @@ class SyncTableLedgerFailureTest {
         confluenceServer = InProcessServerBuilder.forName(name)
                 // The service blocks on outbound flow control, as in production:
                 // a direct executor would run it on the client thread and stall.
-                .executor(java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor())
+                .executor(Executors.newVirtualThreadPerTaskExecutor())
                 .addService(ConfluenceGrpcService.builder()
                         .defaultConnection(config, client)
                         .downstream(new SyncTableChangeSink(syncChannel))

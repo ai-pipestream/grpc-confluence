@@ -367,15 +367,6 @@ abstract class CrawlerBase {
         }
     }
 
-    Map<String, String> spacesQuery() {
-        Map<String, String> query = new TreeMap<>();
-        query.put("limit", String.valueOf(config.pageSize()));
-        query.put("description-format", "view");
-        if (config.hasSpaceAllowlist()) {
-            query.put("keys", String.join(",", config.spaces()));
-        }
-        return query;
-    }
 
     /** Every resolution status of an inline comment, as the v2 listings name them. */
     static final String INLINE_RESOLUTIONS = "resolved,open,dangling,reopened";

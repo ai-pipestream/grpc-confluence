@@ -39,6 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import ai.pipestream.integration.v1.ExtractRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -145,7 +146,7 @@ class ConfluenceWatchTest {
         PassRecorder.Pass recorded = recorder.record(connectionId, WatchCall.asExtract(pass));
         assertThat(recorded.written()).isPositive();
         assertThat(recorder.record(connectionId, platform.connector().extract(
-                ai.pipestream.integration.v1.ExtractRequest.newBuilder()
+                ExtractRequest.newBuilder()
                         .setConnection(platform.context(connectionId)).build())).written())
                 .as("an Extract pass after the watch's pass writes no row").isZero();
     }

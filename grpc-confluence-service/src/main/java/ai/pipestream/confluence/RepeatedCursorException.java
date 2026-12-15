@@ -1,6 +1,7 @@
 package ai.pipestream.confluence;
 
 import java.io.IOException;
+import java.io.Serial;
 
 /**
  * A list route handed back a next-page URL it had already returned in
@@ -8,7 +9,7 @@ import java.io.IOException;
  */
 public final class RepeatedCursorException extends IOException {
     /** Serialization identifier. */
-    @java.io.Serial
+    @Serial
     private static final long serialVersionUID = 1L;
 
     RepeatedCursorException(String message) {

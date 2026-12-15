@@ -38,6 +38,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.LinkedHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -418,7 +419,7 @@ class ConfluenceWriteRpcTest {
     void copyPageNamesEveryDestinationKind() throws Exception {
         fake.stub("POST", "/wiki/rest/api/content/501/copy", 200,
                 "{\"id\":\"777\",\"status\":\"current\",\"title\":\"T\",\"space\":{\"id\":100}}");
-        Map<CopyPageDestination, String> wire = new java.util.LinkedHashMap<>();
+        Map<CopyPageDestination, String> wire = new LinkedHashMap<>();
         wire.put(CopyPageDestination.newBuilder().setSpaceKey("ENG").build(),
                 "{\"type\":\"space\",\"value\":\"ENG\"}");
         wire.put(CopyPageDestination.newBuilder().setParentContentId("9").build(),
@@ -682,8 +683,8 @@ class ConfluenceWriteRpcTest {
                         .setKey(PropertyKey.PROPERTY_KEY_CUSTOM).setCustomKey("exact")
                         .setValue(PropertyValue.newBuilder()
                                 .setDecimalValue("1.00000000000000000001")).build()))
-                .isInstanceOfSatisfying(io.grpc.StatusRuntimeException.class, e ->
-                        assertThat(e.getStatus().getCode()).isEqualTo(io.grpc.Status.Code.INVALID_ARGUMENT));
+                .isInstanceOfSatisfying(StatusRuntimeException.class, e ->
+                        assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.INVALID_ARGUMENT));
         assertThat(fake.requestsTo("/wiki/api/v2/pages/501/properties")).isEmpty();
     }
 

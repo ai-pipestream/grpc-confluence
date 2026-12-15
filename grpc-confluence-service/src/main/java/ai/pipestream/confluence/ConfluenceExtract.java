@@ -36,6 +36,7 @@ import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import tools.jackson.databind.JsonNode;
+import ai.pipestream.sync.v1.AclCompleteness;
 
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 import static ai.pipestream.confluence.ProtoTime.timestamp;
@@ -419,7 +420,7 @@ final class ConfluenceExtract {
                     }
                 }
                 if (record.getSecurityCompleteness()
-                        == ai.pipestream.sync.v1.AclCompleteness.ACL_COMPLETENESS_UNAVAILABLE) {
+                        == AclCompleteness.ACL_COMPLETENESS_UNAVAILABLE) {
                     securityGaps.add(spaceId);
                 }
             }

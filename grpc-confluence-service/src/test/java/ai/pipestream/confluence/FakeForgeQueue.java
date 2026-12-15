@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import tools.jackson.databind.JsonNode;
+import java.io.InputStream;
 
 /**
  * A stand-in for the event queue web trigger of the Forge app: holds events
@@ -43,7 +44,7 @@ final class FakeForgeQueue implements AutoCloseable {
         FakeForgeQueue queue = new FakeForgeQueue(server);
         server.createContext("/queue", exchange -> {
             String text;
-            try (java.io.InputStream in = exchange.getRequestBody()) {
+            try (InputStream in = exchange.getRequestBody()) {
                 text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             }
             String answer;

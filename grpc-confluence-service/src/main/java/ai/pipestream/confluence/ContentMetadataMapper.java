@@ -32,6 +32,7 @@ import com.google.protobuf.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import static ai.pipestream.confluence.MapperSupport.setBody;
 import static ai.pipestream.confluence.MapperSupport.setTimestamp;
@@ -155,8 +156,8 @@ final class ContentMetadataMapper {
 
     /** The well-known keys map by name; anything else is CUSTOM plus the raw key. */
     static void applyPropertyKey(JsonNode node,
-            java.util.function.Consumer<PropertyKey> keySetter,
-            java.util.function.Consumer<String> customKeySetter) {
+            Consumer<PropertyKey> keySetter,
+            Consumer<String> customKeySetter) {
         String key = text(node, "key");
         switch (key) {
             case "editor" -> keySetter.accept(PropertyKey.PROPERTY_KEY_EDITOR);
@@ -182,7 +183,7 @@ final class ContentMetadataMapper {
      * @param valueSetter receives the mapped value
      */
     static void setPropertyValue(JsonNode node,
-            java.util.function.Consumer<PropertyValue> valueSetter) {
+            Consumer<PropertyValue> valueSetter) {
         JsonNode value = node.path("value");
         if (value.isMissingNode()) {
             return;
@@ -393,7 +394,7 @@ final class ContentMetadataMapper {
      * @return the operations, in API order
      */
     static List<Operation> toOperations(JsonNode node) {
-        List<Operation> operations = new java.util.ArrayList<>();
+        List<Operation> operations = new ArrayList<>();
         node.path("operations").forEach(operation -> operations.add(toOperation(operation)));
         return operations;
     }
@@ -425,8 +426,8 @@ final class ContentMetadataMapper {
         for (String key : List.of("page", "blogpost", "attachment", "comment", "custom")) {
             JsonNode snapshot = node.path(key);
             if (snapshot.isObject()) {
-                ai.pipestream.confluence.v1.VersionedEntity.Builder entity =
-                        ai.pipestream.confluence.v1.VersionedEntity.newBuilder()
+                VersionedEntity.Builder entity =
+                        VersionedEntity.newBuilder()
                                 .setId(text(snapshot, "id"))
                                 .setTitle(text(snapshot, "title"));
                 setBody(snapshot, entity::setBody);

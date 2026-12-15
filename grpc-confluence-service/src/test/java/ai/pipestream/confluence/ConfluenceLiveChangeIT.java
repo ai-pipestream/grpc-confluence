@@ -36,6 +36,9 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -297,7 +300,7 @@ class ConfluenceLiveChangeIT {
     private static void await(ForgeEventQueue queue, Predicate<ConfluenceEvent> match,
             Duration wait) throws Exception {
         Instant until = Instant.now().plus(wait);
-        java.util.Set<String> seen = new java.util.TreeSet<>();
+        Set<String> seen = new TreeSet<>();
         while (Instant.now().isBefore(until)) {
             for (ForgeEventQueue.Queued queued : queue.take(ForgeEventQueue.DEFAULT_TAKE)) {
                 if (match.test(queued.event())) {
@@ -339,7 +342,7 @@ class ConfluenceLiveChangeIT {
         out.append("\nEvents still queued when the run started (queued after the run before ended): ")
                 .append(left.size()).append("\n\n");
         left.forEach(event -> out.append("- ").append(event.line()).append('\n'));
-        Duration oldest = left.stream().map(Leftover::age).filter(java.util.Objects::nonNull)
+        Duration oldest = left.stream().map(Leftover::age).filter(Objects::nonNull)
                 .max(Duration::compareTo).orElse(null);
         out.append("\nExpiry: Forge drops an event ").append(ChangeScenarios.EVENT_TTL.toDays())
                 .append(" days after it is stored, up to ").append(ChangeScenarios.EXPIRY_LAG.toHours())

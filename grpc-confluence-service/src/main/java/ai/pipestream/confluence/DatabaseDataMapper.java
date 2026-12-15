@@ -147,24 +147,7 @@ final class DatabaseDataMapper {
                     b.setText(text);
                 }
             }
-            case DATABASE_FIELD_TYPE_AI_SUMMARY -> {
-                DatabaseAiSummaryValue.Builder summary = DatabaseAiSummaryValue.newBuilder()
-                        .setPlain(text(node, "plain"));
-                if (node.path("rich").isObject()) {
-                    summary.setRich(adf(node.path("rich")));
-                }
-                JsonNode metadata = node.path("metadata");
-                if (metadata.isObject()) {
-                    DatabaseAiSummaryValueMetadata.Builder mb = DatabaseAiSummaryValueMetadata.newBuilder()
-                            .setLastUpdatedBy(wireEnum(DatabaseAiSummaryUpdater.class,
-                                    "DATABASE_AI_SUMMARY_UPDATER_", text(metadata, "lastUpdatedBy"),
-                                    DatabaseAiSummaryUpdater.DATABASE_AI_SUMMARY_UPDATER_UNSPECIFIED))
-                            .setLastUpdatedUserAccountId(text(metadata, "lastUpdatedUserAccountId"));
-                    setTimestamp(metadata, "lastUpdatedAt", mb::setLastUpdatedAt);
-                    summary.setSummaryMetadata(mb);
-                }
-                b.setAiSummary(summary);
-            }
+            case DATABASE_FIELD_TYPE_AI_SUMMARY -> b.setAiSummary(aiSummary(node));
             case DATABASE_FIELD_TYPE_NUMBER -> {
                 if (value.isString()) {
                     b.setNumber(value.asString());
@@ -180,59 +163,15 @@ final class DatabaseDataMapper {
                     b.setDate(value.asString());
                 }
             }
-            case DATABASE_FIELD_TYPE_SELECT -> {
+            case DATABASE_FIELD_TYPE_SELECT,
+                    DATABASE_FIELD_TYPE_HYPERLINK,
+                    DATABASE_FIELD_TYPE_USER,
+                    DATABASE_FIELD_TYPE_ATTACHMENT,
+                    DATABASE_FIELD_TYPE_JIRA_ISSUE,
+                    DATABASE_FIELD_TYPE_PAGE_LINK,
+                    DATABASE_FIELD_TYPE_ENTRY_LINK -> {
                 if (value.isArray()) {
-                    DatabaseSelectValue.Builder select = DatabaseSelectValue.newBuilder();
-                    value.forEach(option -> select.addOptions(toSelectOption(option)));
-                    b.setSelect(select);
-                }
-            }
-            case DATABASE_FIELD_TYPE_HYPERLINK -> {
-                if (value.isArray()) {
-                    DatabaseHyperlinkValue.Builder links = DatabaseHyperlinkValue.newBuilder();
-                    value.forEach(item -> links.addItems(DatabaseHyperlinkItem.newBuilder()
-                            .setUrl(text(item, "url")).setLabel(text(item, "label"))));
-                    b.setHyperlink(links);
-                }
-            }
-            case DATABASE_FIELD_TYPE_USER -> {
-                if (value.isArray()) {
-                    DatabaseUserValue.Builder users = DatabaseUserValue.newBuilder();
-                    value.forEach(item -> users.addAccountIds(text(item, "accountId")));
-                    b.setUser(users);
-                }
-            }
-            case DATABASE_FIELD_TYPE_ATTACHMENT -> {
-                if (value.isArray()) {
-                    DatabaseAttachmentValue.Builder media = DatabaseAttachmentValue.newBuilder();
-                    value.forEach(item -> media.addMediaIds(text(item, "mediaId")));
-                    b.setAttachment(media);
-                }
-            }
-            case DATABASE_FIELD_TYPE_JIRA_ISSUE -> {
-                if (value.isArray()) {
-                    DatabaseJiraIssueValue.Builder issues = DatabaseJiraIssueValue.newBuilder();
-                    value.forEach(item -> issues.addIssues(DatabaseJiraIssueRef.newBuilder()
-                            .setKey(text(item, "key"))
-                            .setCloudId(text(item, "cloudId"))
-                            .setServerId(text(item, "serverId"))));
-                    b.setJiraIssue(issues);
-                }
-            }
-            case DATABASE_FIELD_TYPE_PAGE_LINK -> {
-                if (value.isArray()) {
-                    DatabasePageLinkValue.Builder pages = DatabasePageLinkValue.newBuilder();
-                    value.forEach(item -> pages.addContentIds(text(item, "contentId")));
-                    b.setPageLink(pages);
-                }
-            }
-            case DATABASE_FIELD_TYPE_ENTRY_LINK -> {
-                if (value.isArray()) {
-                    DatabaseEntryLinkValue.Builder entries = DatabaseEntryLinkValue.newBuilder();
-                    value.forEach(item -> entries.addEntries(DatabaseEntryRef.newBuilder()
-                            .setEntryId(text(item, "entryId"))
-                            .setDatabaseContentId(text(item, "databaseContentId"))));
-                    b.setEntryLink(entries);
+                    setListValue(type, value, b);
                 }
             }
             default -> {
@@ -241,6 +180,74 @@ final class DatabaseDataMapper {
             }
         }
         return b.build();
+    }
+
+    /** The value of an AI summary field. */
+    private static DatabaseAiSummaryValue aiSummary(JsonNode node) {
+        DatabaseAiSummaryValue.Builder summary = DatabaseAiSummaryValue.newBuilder()
+                .setPlain(text(node, "plain"));
+        if (node.path("rich").isObject()) {
+            summary.setRich(adf(node.path("rich")));
+        }
+        JsonNode metadata = node.path("metadata");
+        if (metadata.isObject()) {
+            DatabaseAiSummaryValueMetadata.Builder mb = DatabaseAiSummaryValueMetadata.newBuilder()
+                    .setLastUpdatedBy(wireEnum(DatabaseAiSummaryUpdater.class,
+                            "DATABASE_AI_SUMMARY_UPDATER_", text(metadata, "lastUpdatedBy"),
+                            DatabaseAiSummaryUpdater.DATABASE_AI_SUMMARY_UPDATER_UNSPECIFIED))
+                    .setLastUpdatedUserAccountId(text(metadata, "lastUpdatedUserAccountId"));
+            setTimestamp(metadata, "lastUpdatedAt", mb::setLastUpdatedAt);
+            summary.setSummaryMetadata(mb);
+        }
+        return summary.build();
+    }
+
+    /** Sets a field value that is a list: options, links, users, media, issues, pages, entries. */
+    private static void setListValue(DatabaseFieldType type, JsonNode value, DatabaseFieldValue.Builder b) {
+        switch (type) {
+            case DATABASE_FIELD_TYPE_SELECT -> {
+                DatabaseSelectValue.Builder select = DatabaseSelectValue.newBuilder();
+                value.forEach(option -> select.addOptions(toSelectOption(option)));
+                b.setSelect(select);
+            }
+            case DATABASE_FIELD_TYPE_HYPERLINK -> {
+                DatabaseHyperlinkValue.Builder links = DatabaseHyperlinkValue.newBuilder();
+                value.forEach(item -> links.addItems(DatabaseHyperlinkItem.newBuilder()
+                        .setUrl(text(item, "url")).setLabel(text(item, "label"))));
+                b.setHyperlink(links);
+            }
+            case DATABASE_FIELD_TYPE_USER -> {
+                DatabaseUserValue.Builder users = DatabaseUserValue.newBuilder();
+                value.forEach(item -> users.addAccountIds(text(item, "accountId")));
+                b.setUser(users);
+            }
+            case DATABASE_FIELD_TYPE_ATTACHMENT -> {
+                DatabaseAttachmentValue.Builder media = DatabaseAttachmentValue.newBuilder();
+                value.forEach(item -> media.addMediaIds(text(item, "mediaId")));
+                b.setAttachment(media);
+            }
+            case DATABASE_FIELD_TYPE_JIRA_ISSUE -> {
+                DatabaseJiraIssueValue.Builder issues = DatabaseJiraIssueValue.newBuilder();
+                value.forEach(item -> issues.addIssues(DatabaseJiraIssueRef.newBuilder()
+                        .setKey(text(item, "key"))
+                        .setCloudId(text(item, "cloudId"))
+                        .setServerId(text(item, "serverId"))));
+                b.setJiraIssue(issues);
+            }
+            case DATABASE_FIELD_TYPE_PAGE_LINK -> {
+                DatabasePageLinkValue.Builder pages = DatabasePageLinkValue.newBuilder();
+                value.forEach(item -> pages.addContentIds(text(item, "contentId")));
+                b.setPageLink(pages);
+            }
+            case DATABASE_FIELD_TYPE_ENTRY_LINK -> {
+                DatabaseEntryLinkValue.Builder entries = DatabaseEntryLinkValue.newBuilder();
+                value.forEach(item -> entries.addEntries(DatabaseEntryRef.newBuilder()
+                        .setEntryId(text(item, "entryId"))
+                        .setDatabaseContentId(text(item, "databaseContentId"))));
+                b.setEntryLink(entries);
+            }
+            default -> throw new IllegalArgumentException("not a list-valued field type: " + type);
+        }
     }
 
     /**

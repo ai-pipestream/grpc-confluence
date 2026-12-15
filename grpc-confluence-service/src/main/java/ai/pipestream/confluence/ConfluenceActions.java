@@ -359,6 +359,15 @@ final class ConfluenceActions {
 
     private static Map<String, Writes> writes() {
         Map<String, Writes> writes = new LinkedHashMap<>();
+        creates(writes);
+        updates(writes);
+        labelsAndProperties(writes);
+        deletes(writes);
+        return Map.copyOf(writes);
+    }
+
+    /** The rpcs that create an entity. */
+    private static void creates(Map<String, Writes> writes) {
         created(writes, "CreatePage", "page", CreatePageResponse.class, r -> r.getPage().getId());
         created(writes, "CopyPage", "page", CopyPageResponse.class, r -> r.getPage().getId());
         created(writes, "PublishBlueprintDraft", "page", PublishBlueprintDraftResponse.class,
@@ -388,6 +397,10 @@ final class ConfluenceActions {
                 r -> r.getSmartLink().getId());
         created(writes, "CreateSpace", ConfluenceKinds.SPACE, CreateSpaceResponse.class, r -> r.getSpace().getId());
         created(writes, "CreateGroup", "group", CreateGroupResponse.class, r -> r.getGroup().getId());
+    }
+
+    /** The rpcs that change an entity. */
+    private static void updates(Map<String, Writes> writes) {
         // A task is a mark in the body of its page or blog post; no pass sends the task itself.
         writes.put("UpdateTask", (asked, answered, named) -> {
             Task task = ((UpdateTaskResponse) answered).getTask();
@@ -396,13 +409,6 @@ final class ConfluenceActions {
             }
             return task.getBlogPostId().isEmpty() ? List.of()
                     : List.of(new Written("blog_post", task.getBlogPostId(), false));
-        });
-        // The members of a group go with it: each was an entity of its own.
-        writes.put("DeleteGroup", (asked, answered, named) -> {
-            List<Written> written = new ArrayList<>();
-            written.add(new Written("group", ((DeleteGroupRequest) asked).getGroupId(), true));
-            named.members().forEach(member -> written.add(new Written("group_member", member, true)));
-            return List.copyOf(written);
         });
         named(writes, "AddGroupMember", "group_member", AddGroupMemberRequest.class,
                 request -> member(request.getGroupId(), request.getAccountId()), false);
@@ -432,6 +438,10 @@ final class ConfluenceActions {
         // The delete of an old version gives the versions after it, the current one too, another number.
         named(writes, "DeleteContentVersion", CONTENT, DeleteContentVersionRequest.class,
                 DeleteContentVersionRequest::getContentId, false);
+    }
+
+    /** The rpcs that write labels and properties. */
+    private static void labelsAndProperties(Map<String, Writes> writes) {
         writes.put("AddLabels", (asked, answered, named) -> {
             AddLabelsRequest request = (AddLabelsRequest) asked;
             Set<String> names = new HashSet<>();
@@ -471,6 +481,17 @@ final class ConfluenceActions {
                 r -> ConfluenceEntities.propertyId(ConfluenceKinds.SPACE, r.getSpaceId(), r.getPropertyId()), false);
         named(writes, "DeleteSpaceProperty", "space_property", DeleteSpacePropertyRequest.class,
                 r -> ConfluenceEntities.propertyId(ConfluenceKinds.SPACE, r.getSpaceId(), r.getPropertyId()), true);
+    }
+
+    /** The rpcs that delete an entity. */
+    private static void deletes(Map<String, Writes> writes) {
+        // The members of a group go with it: each was an entity of its own.
+        writes.put("DeleteGroup", (asked, answered, named) -> {
+            List<Written> written = new ArrayList<>();
+            written.add(new Written("group", ((DeleteGroupRequest) asked).getGroupId(), true));
+            named.members().forEach(member -> written.add(new Written("group_member", member, true)));
+            return List.copyOf(written);
+        });
         named(writes, "DeletePage", "page", DeletePageRequest.class, DeletePageRequest::getId, true);
         named(writes, "DeleteBlogPost", "blog_post", DeleteBlogPostRequest.class, DeleteBlogPostRequest::getId,
                 true);
@@ -486,7 +507,6 @@ final class ConfluenceActions {
                 true);
         named(writes, "DeleteAttachment", "attachment", DeleteAttachmentRequest.class,
                 DeleteAttachmentRequest::getId, true);
-        return Map.copyOf(writes);
     }
 
     /** An rpc whose response holds the entity it created or changed. */

@@ -20,6 +20,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
 
 import static ai.pipestream.confluence.ContentMetadataMapper.toVersion;
 
@@ -55,7 +57,7 @@ final class MapperSupport {
     }
 
     /** The members of a REST {@code body} object that {@link Body} has a slot for. */
-    static final java.util.Set<String> BODY_SLOTS = java.util.Set.of("storage",
+    static final Set<String> BODY_SLOTS = Set.of("storage",
             "atlas_doc_format", "view", "raw", "export_view", "anonymous_export_view",
             "styled_view", "editor");
 
@@ -82,7 +84,7 @@ final class MapperSupport {
      * Body slots: one per member of the REST {@code body} object (see
      * {@link #BODY_SLOTS}). Representation string wins over the slot default.
      */
-    static void setBody(JsonNode node, java.util.function.Consumer<Body> bodySetter) {
+    static void setBody(JsonNode node, Consumer<Body> bodySetter) {
         JsonNode body = node.path("body");
         if (!body.isObject()) {
             return;
@@ -156,7 +158,7 @@ final class MapperSupport {
         };
     }
 
-    static void setVersion(JsonNode node, java.util.function.Consumer<Version> versionSetter) {
+    static void setVersion(JsonNode node, Consumer<Version> versionSetter) {
         JsonNode version = node.path("version");
         if (version.isObject()) {
             versionSetter.accept(toVersion(version));
@@ -164,7 +166,7 @@ final class MapperSupport {
     }
 
     static void setTimestamp(JsonNode node, String field,
-            java.util.function.Consumer<Timestamp> setter) {
+            Consumer<Timestamp> setter) {
         Timestamp at = timestamp(text(node, field));
         if (at != null) {
             setter.accept(at);

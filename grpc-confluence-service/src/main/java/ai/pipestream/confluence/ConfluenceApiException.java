@@ -1,11 +1,12 @@
 package ai.pipestream.confluence;
 
 import java.io.IOException;
+import java.io.Serial;
 
 /** A Confluence API error, carrying the service's status and raw body. */
 public final class ConfluenceApiException extends IOException {
     /** Serialization identifier. */
-    @java.io.Serial
+    @Serial
     private static final long serialVersionUID = 1L;
 
     /** HTTP status of the failing response. */

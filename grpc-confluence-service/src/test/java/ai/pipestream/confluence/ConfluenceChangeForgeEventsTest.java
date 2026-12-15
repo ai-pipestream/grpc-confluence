@@ -18,6 +18,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -101,7 +102,7 @@ class ConfluenceChangeForgeEventsTest {
     void theTreeItemEventsMapAndAreReReadAsTheirItem() throws Exception {
         record Case(String event, String id, String type, String segment,
                 ConfluenceEventObject object, ConfluenceEventAction action, String extra,
-                java.util.function.Predicate<ConfluenceEntity> holds) {
+                Predicate<ConfluenceEntity> holds) {
         }
         List<Case> cases = List.of(
                 new Case("avi:confluence:created:whiteboard", "838205441", "whiteboard",

@@ -2,6 +2,7 @@ package ai.pipestream.confluence;
 
 import tools.jackson.databind.JsonNode;
 import java.io.IOException;
+import java.io.Serial;
 
 import static ai.pipestream.confluence.ConfluenceClient.writeJson;
 
@@ -13,7 +14,7 @@ import static ai.pipestream.confluence.ConfluenceClient.writeJson;
  */
 public final class MalformedResponseException extends IOException {
     /** Serialization identifier. */
-    @java.io.Serial
+    @Serial
     private static final long serialVersionUID = 1L;
 
     MalformedResponseException(String route, JsonNode body) {

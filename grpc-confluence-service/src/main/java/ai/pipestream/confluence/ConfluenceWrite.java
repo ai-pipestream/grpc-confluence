@@ -93,6 +93,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import tools.jackson.databind.JsonNode;
+import ai.pipestream.sync.v1.ConnectionOutput;
+import java.io.OutputStream;
+import java.io.Serial;
 
 /**
  * One write of the connector platform's Write stream: checks the header
@@ -130,7 +133,7 @@ final class ConfluenceWrite {
 
     /** A write that was refused or failed, as the status its response carries. */
     static final class Refused extends RuntimeException {
-        @java.io.Serial
+        @Serial
         private static final long serialVersionUID = 1L;
 
         private final transient com.google.rpc.Status status;
@@ -159,15 +162,15 @@ final class ConfluenceWrite {
      * @param client the connection's REST client
      * @param mapper the connection's response mapper
      * @param clock the time source
-     * @param taskWait how long a write waits for a background task of Confluence (a space delete)
+     * @param poller the wait for a background task of Confluence (a space delete)
      */
     ConfluenceWrite(String connectionId, ConfluenceConnectorConfig config, ConfluenceClient client,
-            ConfluenceMapper mapper, InstantSource clock, Duration taskWait) {
+            ConfluenceMapper mapper, InstantSource clock, TaskPoller poller) {
         this.connectionId = connectionId;
         this.session = new ConfluenceHandlers.Session(connectionId, config, client, mapper,
-                ai.pipestream.sync.v1.ConnectionOutput.getDefaultInstance());
+                ConnectionOutput.getDefaultInstance());
         this.clock = clock;
-        this.tasks = new ConfluenceTreeAction(client, config.pageSize(), taskWait);
+        this.tasks = new ConfluenceTreeAction(client, config.pageSize(), poller);
     }
 
     /**
@@ -295,26 +298,7 @@ final class ConfluenceWrite {
                 id = created(ConfluenceWriter.OPS.get(request.getClass()).apply(session, request));
             }
             case "attachment" -> {
-                UploadAttachmentHeader patch = unpack(header.getPatch(), UploadAttachmentHeader.class);
-                requireEmpty(patch, "connection_id");
-                same(patch, "content_id", parent.getNativeId());
-                if (!patch.getAttachmentId().isEmpty()) {
-                    throw invalidPatch("attachment_id must be empty on a CREATE");
-                }
-                if (header.getDryRun()) {
-                    read(parent, "parent");
-                    long bytes = drain(content);
-                    return receipt.setContentBytes(bytes)
-                            .setReceipt("dry run: would attach " + patch.getFileName() + " to " + label(parent))
-                            .build();
-                }
-                Counted counted = new Counted(content);
-                Attachment stored = upload(patch.getReplaceExisting() ? "PUT" : "POST",
-                        WriteRequests.attachmentUploadPath(parent.getNativeId()), patch, patch.getFileName(),
-                        mediaType(patch.getMediaType(), header, ""), counted);
-                receipt.setContentBytes(counted.count);
-                given = new Given("", null);
-                id = stored.getId();
+                return createAttachment(header, parent, content, receipt);
             }
             case "label", "content_property", "space_property", "group_member" -> {
                 Message request = onOwner(header.getPatch(), kind, parent);
@@ -338,6 +322,32 @@ final class ConfluenceWrite {
             }
         }
         return written(receipt, kind, id, "created " + kind + " " + id + " under " + label(parent), given);
+    }
+
+    /** Uploads a new attachment to {@code parent}. */
+    private WriteReceipt createAttachment(WriteHeader header, EntityRef parent, InputStream content,
+            WriteReceipt.Builder receipt) throws IOException, InterruptedException {
+        UploadAttachmentHeader patch = unpack(header.getPatch(), UploadAttachmentHeader.class);
+        requireEmpty(patch, "connection_id");
+        same(patch, "content_id", parent.getNativeId());
+        if (!patch.getAttachmentId().isEmpty()) {
+            throw invalidPatch("attachment_id must be empty on a CREATE");
+        }
+        if (header.getDryRun()) {
+            read(parent, "parent");
+            long bytes = drain(content);
+            return receipt.setContentBytes(bytes)
+                    .setReceipt("dry run: would attach " + patch.getFileName() + " to " + label(parent))
+                    .build();
+        }
+        Counted counted = new Counted(content);
+        Attachment stored = upload(patch.getReplaceExisting() ? "PUT" : "POST",
+                WriteRequests.attachmentUploadPath(parent.getNativeId()), patch, patch.getFileName(),
+                mediaType(patch.getMediaType(), header, ""), counted);
+        receipt.setContentBytes(counted.count);
+        String id = stored.getId();
+        return written(receipt, "attachment", id, "created attachment " + id + " under " + label(parent),
+                new Given("", null));
     }
 
     /** The kind a patch creates: the one whose create type it is. */
@@ -881,7 +891,41 @@ final class ConfluenceWrite {
         expect(header, current);
         String id = target.getNativeId();
         WriteReceipt.Builder receipt = receipt(header).setEntity(target);
-        List<Message> calls = switch (kind) {
+        List<Message> calls = deleteCalls(target, current, permanent);
+        if (calls.isEmpty()) {
+            return receipt.setUnchanged(true).setReceipt(kind + " " + id + " is in the trash already").build();
+        }
+        if (header.getDryRun()) {
+            return receipt.setReceipt("dry run: would delete " + kind + " " + id).build();
+        }
+        for (int call = 0; call < calls.size(); call++) {
+            try {
+                Message answered = ConfluenceWriter.OPS.get(calls.get(call).getClass()).apply(session, calls.get(call));
+                if (answered instanceof DeleteSpaceResponse started) {
+                    // The space and everything in it go in a background task of Confluence.
+                    tasks.awaitTask("the delete of space " + id, started.getTaskId());
+                }
+            } catch (IOException e) {
+                if (call == 0) {
+                    throw e;
+                }
+                com.google.rpc.Status failed = status(e, WriteOperation.WRITE_OPERATION_DELETE);
+                throw new Refused(Status.fromCodeValue(failed.getCode()).getCode(), "", kind + " " + id
+                        + " was moved to the trash, and deleting it from there failed: " + failed.getMessage());
+            }
+        }
+        return receipt.setWrittenAt(now())
+                .setReceipt((permanent ? "deleted " : "moved to the trash: ") + kind + " " + id).build();
+    }
+
+    /**
+     * The calls that delete {@code current}, in order; empty when it is in
+     * the trash already and {@code permanent} is false.
+     */
+    private static List<Message> deleteCalls(EntityRef target, Entity current, boolean permanent) {
+        String kind = target.getKind();
+        String id = target.getNativeId();
+        return switch (kind) {
             case "page", "blog_post", "attachment" -> {
                 ContentStatus status = switch (kind) {
                     case "page" -> unpack(current.getPayload(), Page.class).getStatus();
@@ -931,30 +975,6 @@ final class ConfluenceWrite {
                 });
             }
         };
-        if (calls.isEmpty()) {
-            return receipt.setUnchanged(true).setReceipt(kind + " " + id + " is in the trash already").build();
-        }
-        if (header.getDryRun()) {
-            return receipt.setReceipt("dry run: would delete " + kind + " " + id).build();
-        }
-        for (int call = 0; call < calls.size(); call++) {
-            try {
-                Message answered = ConfluenceWriter.OPS.get(calls.get(call).getClass()).apply(session, calls.get(call));
-                if (answered instanceof DeleteSpaceResponse started) {
-                    // The space and everything in it go in a background task of Confluence.
-                    tasks.awaitTask("the delete of space " + id, started.getTaskId());
-                }
-            } catch (IOException e) {
-                if (call == 0) {
-                    throw e;
-                }
-                com.google.rpc.Status failed = status(e, WriteOperation.WRITE_OPERATION_DELETE);
-                throw new Refused(Status.fromCodeValue(failed.getCode()).getCode(), "", kind + " " + id
-                        + " was moved to the trash, and deleting it from there failed: " + failed.getMessage());
-            }
-        }
-        return receipt.setWrittenAt(now())
-                .setReceipt((permanent ? "deleted " : "moved to the trash: ") + kind + " " + id).build();
     }
 
     /** The delete of a label, a property, a group, a group member or a space. */
@@ -1156,7 +1176,7 @@ final class ConfluenceWrite {
 
     /** Reads content to its end without storing it. */
     private static long drain(InputStream content) throws IOException {
-        return content.transferTo(java.io.OutputStream.nullOutputStream());
+        return content.transferTo(OutputStream.nullOutputStream());
     }
 
     /** Counts the bytes read through it. */

@@ -24,6 +24,8 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import io.modelcontextprotocol.server.McpSyncServerExchange;
+import java.util.function.BiFunction;
 
 /** MCP tools over {@code ConfluenceService}. */
 public final class ConfluenceMcpTools {
@@ -299,7 +301,7 @@ public final class ConfluenceMcpTools {
 
     private static McpServerFeatures.SyncToolSpecification tool(String name, String description,
             Map<String, Object> schema,
-            java.util.function.BiFunction<io.modelcontextprotocol.server.McpSyncServerExchange,
+            BiFunction<McpSyncServerExchange,
                     McpSchema.CallToolRequest, McpSchema.CallToolResult> handler) {
         return McpServerFeatures.SyncToolSpecification.builder()
                 .tool(McpSchema.Tool.builder(name, schema).description(description).build())

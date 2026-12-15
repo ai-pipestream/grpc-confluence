@@ -24,6 +24,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.io.IOException;
+import java.util.ArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -151,7 +153,7 @@ class ConfluenceSourceConnectorsTest {
         assertThatThrownBy(task::poll)
                 .isInstanceOf(RuntimeException.class)
                 .hasMessage("confluence source poll failed")
-                .hasRootCauseInstanceOf(java.io.IOException.class);
+                .hasRootCauseInstanceOf(IOException.class);
     }
 
     @Test
@@ -167,7 +169,7 @@ class ConfluenceSourceConnectorsTest {
     }
 
     private static List<String> titles(List<SourceRecord> records) throws Exception {
-        List<String> titles = new java.util.ArrayList<>();
+        List<String> titles = new ArrayList<>();
         for (SourceRecord record : records) {
             ConfluenceChange change = ConfluenceChange.parseFrom((byte[]) record.value());
             if (change.getEntity().hasPage()) {

@@ -37,6 +37,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
 import static ai.pipestream.confluence.ContentMetadataMapper.toLabel;
 import static ai.pipestream.confluence.MapperSupport.hasText;
@@ -550,7 +551,7 @@ public final class ConfluenceMapper {
      * paging cursor is transport and is dropped.
      */
     private static void addEach(Message.Builder b, String fieldName, JsonNode expansion,
-            IncludeExpansion kind, java.util.function.Function<JsonNode, Message> map) {
+            IncludeExpansion kind, Function<JsonNode, Message> map) {
         Descriptors.FieldDescriptor field = b.getDescriptorForType().findFieldByName(fieldName);
         JsonNode results = expansion.path("results");
         if (field == null || !field.isRepeated() || !results.isArray()) {

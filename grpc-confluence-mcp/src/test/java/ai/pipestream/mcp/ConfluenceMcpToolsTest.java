@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import io.modelcontextprotocol.server.McpServerFeatures;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -150,7 +151,7 @@ class ConfluenceMcpToolsTest {
                 .start();
         var confluence = ConfluenceServiceGrpc.newBlockingStub(
                 InProcessChannelBuilder.forName(name).directExecutor().build());
-        List<io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification> tools =
+        List<McpServerFeatures.SyncToolSpecification> tools =
                 new ArrayList<>();
         tools.addAll(ConfluenceMcpTools.of(confluence));
         mcp = McpHttpServer.start(0, "test-mcp", tools);
