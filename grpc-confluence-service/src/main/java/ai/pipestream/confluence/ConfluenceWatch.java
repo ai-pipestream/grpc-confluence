@@ -135,7 +135,7 @@ final class ConfluenceWatch implements WatchSource {
                     .setDetail(Any.pack(WatchPassDetail.newBuilder().setTrigger(trigger(trigger))
                             .setEventsWaiting(waiting).build()))
                     .build();
-        }, ended);
+        }, ended, events == null ? null : events::updateCoverage);
         return completed[0];
     }
 
@@ -208,10 +208,9 @@ final class ConfluenceWatch implements WatchSource {
             return eventInterval;
         }
 
-        /** Takes the keys of the spaces the watch covers, as the pass that just ended found them. */
-        @Override
-        public void passed() throws IOException, InterruptedException {
-            this.covered = extract.coveredKeys(pass, passOptions);
+        /** Reuses the scope resolved by the pass instead of doing a second REST lookup. */
+        private void updateCoverage(Set<String> keys) {
+            this.covered = keys;
         }
 
         @Override
