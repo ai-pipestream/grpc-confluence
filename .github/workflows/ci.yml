@@ -93,6 +93,9 @@ jobs:
       - name: Test the core ref lookup offline
         run: python3 scripts/test_core_ref.py
         working-directory: grpc-confluence
+      - name: Check CI's Gradle steps use the Central mirror offline
+        run: python3 scripts/test_central_mirror.py
+        working-directory: grpc-confluence
       - id: core
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:
@@ -113,7 +116,7 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: gradle
-      - run: ./gradlew --no-daemon build -PintegrationDir=../grpc-integration
+      - run: ./gradlew --no-daemon -I gradle/central-mirror.init.gradle build -PintegrationDir=../grpc-integration
         working-directory: grpc-confluence
 
   # The Forge app's own tests (queue, app API, manifest validation), with
@@ -259,7 +262,7 @@ jobs:
           CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
           CONFLUENCE_SPACES: ${{ secrets.CONFLUENCE_SPACES }}
         run: |
-          ./gradlew --no-daemon -PintegrationDir=../grpc-integration :grpc-confluence-service:liveSmokeTest --rerun-tasks
+          ./gradlew --no-daemon -I gradle/central-mirror.init.gradle -PintegrationDir=../grpc-integration :grpc-confluence-service:liveSmokeTest --rerun-tasks
       - name: Require executed live evidence
         working-directory: grpc-confluence
         shell: bash
@@ -346,7 +349,7 @@ jobs:
             echo "Confluence secrets not configured; the live write run needs them"
             exit 1
           fi
-          ./gradlew --no-daemon -PintegrationDir=../grpc-integration :grpc-confluence-service:liveWriteTest
+          ./gradlew --no-daemon -I gradle/central-mirror.init.gradle -PintegrationDir=../grpc-integration :grpc-confluence-service:liveWriteTest
       - name: Report
         if: always()
         working-directory: grpc-confluence
@@ -501,7 +504,7 @@ jobs:
         run: |
           export CONFLUENCE_FORGE_QUEUE_URL="$(cat "$RUNNER_TEMP/queue.url")"
           export CONFLUENCE_FORGE_QUEUE_SECRET="$(cat "$RUNNER_TEMP/queue.secret")"
-          ./gradlew --no-daemon -PintegrationDir=../grpc-integration :grpc-confluence-service:liveChangesTest
+          ./gradlew --no-daemon -I gradle/central-mirror.init.gradle -PintegrationDir=../grpc-integration :grpc-confluence-service:liveChangesTest
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           from pathlib import Path
@@ -523,7 +526,7 @@ jobs:
         run: |
           export CONFLUENCE_FORGE_APP_URL="$(cat "$RUNNER_TEMP/app.url")"
           export CONFLUENCE_FORGE_APP_SECRET="$(cat "$RUNNER_TEMP/queue.secret")"
-          ./gradlew --no-daemon -PintegrationDir=../grpc-integration "${TASK}"
+          ./gradlew --no-daemon -I gradle/central-mirror.init.gradle -PintegrationDir=../grpc-integration "${TASK}"
       - name: Forge logs
         if: failure()
         working-directory: grpc-confluence/grpc-confluence-forge
@@ -631,14 +634,14 @@ jobs:
         continue-on-error: true
         working-directory: grpc-confluence
         run: |
-          ./gradlew --no-daemon -PintegrationDir=../grpc-integration :grpc-confluence-service:test \
+          ./gradlew --no-daemon -I gradle/central-mirror.init.gradle -PintegrationDir=../grpc-integration :grpc-confluence-service:test \
             --tests '*RecordingsGuardTest' --tests '*ConfluenceWriteReplayTest' \
             --tests '*ConfluenceChangeReplayTest'
       - name: Guard test alone decides whether the data may be committed
         if: steps.tests.outcome == 'failure'
         working-directory: grpc-confluence
         run: |
-          ./gradlew --no-daemon -PintegrationDir=../grpc-integration :grpc-confluence-service:test \
+          ./gradlew --no-daemon -I gradle/central-mirror.init.gradle -PintegrationDir=../grpc-integration :grpc-confluence-service:test \
             --tests '*RecordingsGuardTest'
       - name: Commit the recordings
         working-directory: grpc-confluence
@@ -698,7 +701,7 @@ jobs:
             echo "Confluence secrets not configured; the live ACL run needs them"
             exit 1
           fi
-          ./gradlew --no-daemon -PintegrationDir=../grpc-integration :grpc-confluence-service:liveAclTest
+          ./gradlew --no-daemon -I gradle/central-mirror.init.gradle -PintegrationDir=../grpc-integration :grpc-confluence-service:liveAclTest
       - name: Report
         if: always()
         working-directory: grpc-confluence
@@ -780,7 +783,7 @@ jobs:
       - name: Guard and replay tests on the imported recordings
         working-directory: grpc-confluence
         run: |
-          ./gradlew --no-daemon -PintegrationDir=../grpc-integration :grpc-confluence-service:test \
+          ./gradlew --no-daemon -I gradle/central-mirror.init.gradle -PintegrationDir=../grpc-integration :grpc-confluence-service:test \
             --tests '*RecordingsGuardTest' --tests '*ConfluenceAclReplayTest'
       - name: Commit the recordings
         working-directory: grpc-confluence
@@ -859,7 +862,7 @@ jobs:
             exit 1
           fi
           status=0
-          ./gradlew --no-daemon -PintegrationDir=../grpc-integration :grpc-confluence-service:liveCoverageTest --rerun-tasks > "$RUNNER_TEMP/coverage.log" 2>&1 || status=$?
+          ./gradlew --no-daemon -I gradle/central-mirror.init.gradle -PintegrationDir=../grpc-integration :grpc-confluence-service:liveCoverageTest --rerun-tasks > "$RUNNER_TEMP/coverage.log" 2>&1 || status=$?
           report=grpc-confluence-service/build/live-coverage.md
           if [ -f "$report" ]; then
             grep -E '^- Calls:' "$report" || true

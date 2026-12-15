@@ -1,0 +1,28 @@
+// CI only: every ./gradlew step of .github/workflows/ci.yml passes it with -I.
+// Maven Central answers the shared addresses of GitHub-hosted runners with
+// HTTP 429 at times, and a cold Gradle cache asks it for every artifact;
+// Gradle's own retries (three attempts, one and two seconds apart) do not
+// outlast such a block. The build of 19c5d3c on main (run 49534889518)
+// failed so on osdetector-gradle-plugin, which the Gradle Plugin Portal
+// redirects to Central.
+//
+// This puts Google's mirror of Maven Central first, in this build and in the
+// included grpc-integration build:
+// - for plugins, ahead of the Gradle Plugin Portal; the mirror answers 404
+//   for plugin markers, so those still come from the portal;
+// - for dependencies, ahead of the repositories settings.gradle.kts declares.
+// An artifact the mirror lacks (404) comes from the next repository; any
+// other error fails the build, as before. Local builds do not use this script.
+gradle.beforeSettings { settings ->
+    def mirror = { repositories ->
+        repositories.maven {
+            name = 'mavenCentralMirror'
+            url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+        }
+    }
+    mirror(settings.pluginManagement.repositories)
+    // Declaring a plugin repository drops the implicit portal; neither build
+    // declares its own plugin repositories, so the portal is added back here.
+    settings.pluginManagement.repositories.gradlePluginPortal()
+    mirror(settings.dependencyResolutionManagement.repositories)
+}
