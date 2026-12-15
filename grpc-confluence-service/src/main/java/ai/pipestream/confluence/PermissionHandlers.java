@@ -2,10 +2,13 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.ConfluenceRoutes.Query;
 import ai.pipestream.confluence.v1.*;
-import ai.pipestream.sync.v1.AclCompleteness;
+import ai.pipestream.integration.v1.AclCompleteness;
 import com.google.protobuf.Timestamp;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
+
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -14,8 +17,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ObjectNode;
 
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 import static ai.pipestream.confluence.ConfluenceRoutes.requireId;

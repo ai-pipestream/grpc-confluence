@@ -1,5 +1,6 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.ContentCrawl.CommentIds;
 import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.BlogPost;
 import ai.pipestream.confluence.v1.ChangeSource;
@@ -9,17 +10,17 @@ import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ContentProperty;
 import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.Page;
-import ai.pipestream.sync.v1.AclCompleteness;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.SpaceProperty;
+import ai.pipestream.integration.v1.AclCompleteness;
 import tools.jackson.databind.JsonNode;
+
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import ai.pipestream.confluence.ContentCrawl.CommentIds;
 
 /**
  * Reads one item again by id and emits it: a page, blog post, space, tree item, comment,

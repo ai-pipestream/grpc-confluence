@@ -1,7 +1,7 @@
 package ai.pipestream.confluence;
 
-import ai.pipestream.sync.v1.AclCompleteness;
 import ai.pipestream.confluence.v1.*;
+import ai.pipestream.integration.v1.AclCompleteness;
 import ai.pipestream.integration.v1.CustomAction;
 import ai.pipestream.integration.v1.DescribeRequest;
 import ai.pipestream.integration.v1.Entity;
@@ -13,23 +13,24 @@ import ai.pipestream.integration.v1.FetchFrame;
 import ai.pipestream.integration.v1.FetchRequest;
 import ai.pipestream.integration.v1.FetchResponse;
 import ai.pipestream.integration.v1.ScopeCompleted;
+import com.google.protobuf.InvalidProtocolBufferException;
 import io.grpc.Context;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
+
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
-import com.google.protobuf.InvalidProtocolBufferException;
-import java.security.MessageDigest;
-import java.util.Collection;
-import java.util.HexFormat;
-import java.util.Locale;
 
 /**
  * The live coverage of Sync, of three Extract passes recorded into the platform's ledger, of Fetch

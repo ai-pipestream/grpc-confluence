@@ -19,6 +19,7 @@ import ai.pipestream.confluence.v1.BulkTransitionSpaceTarget;
 import ai.pipestream.confluence.v1.BulkTransitionSpaceType;
 import ai.pipestream.confluence.v1.BulkTransitionTask;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
+import ai.pipestream.confluence.v1.ConfluenceServiceOuterClass;
 import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.confluence.v1.ContentPermissionGrant;
@@ -81,6 +82,9 @@ import ai.pipestream.confluence.v1.PropertyValue;
 import ai.pipestream.confluence.v1.RemoveContentStateRequest;
 import ai.pipestream.confluence.v1.RemoveGroupMemberRequest;
 import ai.pipestream.confluence.v1.RemoveLabelRequest;
+import ai.pipestream.confluence.v1.RpcKind;
+import ai.pipestream.confluence.v1.RpcRole;
+import ai.pipestream.confluence.v1.RpcRoleProto;
 import ai.pipestream.confluence.v1.SetAppPropertyRequest;
 import ai.pipestream.confluence.v1.SetAppPropertyResponse;
 import ai.pipestream.confluence.v1.SetContentStateRequest;
@@ -104,9 +108,12 @@ import ai.pipestream.integration.v1.InvokeActionRequest;
 import ai.pipestream.integration.v1.InvokeActionResponse;
 import ai.pipestream.integration.v1.WriteReceipt;
 import com.google.protobuf.Any;
+import com.google.protobuf.ByteString;
 import com.google.protobuf.DescriptorProtos.FileDescriptorProto;
+import com.google.protobuf.Descriptors;
 import com.google.protobuf.Message;
 import io.grpc.ClientInterceptors;
+import io.grpc.Context;
 import io.grpc.ManagedChannel;
 import io.grpc.MethodDescriptor;
 import io.grpc.Server;
@@ -114,12 +121,15 @@ import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.inprocess.InProcessChannelBuilder;
 import io.grpc.inprocess.InProcessServerBuilder;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -129,10 +139,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import com.google.protobuf.ByteString;
-import io.grpc.Context;
-import java.io.IOException;
-import org.assertj.core.api.Assertions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -203,6 +209,24 @@ class ConfluenceActionTest {
         writes.removeAll(ConfluenceWriteRoutes.STREAMING);
         assertThat(ConfluenceActions.MUTATING).as("the rpcs that change Confluence are the write rpcs")
                 .containsExactlyInAnyOrderElementsOf(writes);
+    }
+
+    @Test
+    void everyRpcCarriesItsRoleInTheContract() {
+        Map<RpcKind, Integer> kinds = new EnumMap<>(RpcKind.class);
+        for (Descriptors.MethodDescriptor method : ConfluenceServiceOuterClass.getDescriptor()
+                .findServiceByName("ConfluenceService").getMethods()) {
+            RpcRole role = method.getOptions().getExtension(RpcRoleProto.rpcRole);
+            assertThat(role.getKind()).as("the rpc_role of %s", method.getName())
+                    .isNotIn(RpcKind.RPC_KIND_UNSPECIFIED, RpcKind.UNRECOGNIZED);
+            kinds.merge(role.getKind(), 1, Integer::sum);
+        }
+        assertThat(kinds).containsExactlyInAnyOrderEntriesOf(Map.of(RpcKind.RPC_KIND_READ, 106,
+                RpcKind.RPC_KIND_GENERIC, 4, RpcKind.RPC_KIND_WRITE, 47, RpcKind.RPC_KIND_NO_ENTITY, 29,
+                RpcKind.RPC_KIND_ACCESS, 8, RpcKind.RPC_KIND_TASK, 4, RpcKind.RPC_KIND_TRANSITION, 2,
+                RpcKind.RPC_KIND_UNDECLARED_CHANGE, 7));
+        assertThat(ConfluenceActions.PARENTS).containsExactlyInAnyOrder("DeletePage", "DeleteFolder",
+                "DeleteWhiteboard", "DeleteDatabase", "DeleteSmartLink");
     }
 
     @Test

@@ -2,12 +2,14 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ChangeSource;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
-import ai.pipestream.sync.v1.AclCompleteness;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.SpaceProperty;
-import tools.jackson.databind.JsonNode;
+import ai.pipestream.integration.v1.AclCompleteness;
 import com.google.protobuf.Timestamp;
+import tools.jackson.databind.JsonNode;
+
 import java.io.IOException;
+import java.io.Serial;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -23,7 +25,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
-import java.io.Serial;
 
 import static ai.pipestream.confluence.ProtoTime.timestamp;
 
