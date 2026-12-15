@@ -3,8 +3,6 @@ package ai.pipestream.confluence;
 import ai.pipestream.confluence.ConfluenceRoutes.Query;
 import ai.pipestream.confluence.v1.*;
 import ai.pipestream.server.FlowControlInterceptor;
-import ai.pipestream.sync.v1.ConnectionOutput;
-import ai.pipestream.sync.v1.ConnectionServiceGrpc;
 import com.google.protobuf.Any;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Message;
@@ -57,7 +55,6 @@ abstract class ConfluenceHandlers {
 
     final ConfluenceSessions sessions;
     final ConfluenceLimits limits;
-    final ConnectionServiceGrpc.ConnectionServiceBlockingStub connections;
     final long attachmentMaxBytes;
     final int downloadChunkBytes;
     final int downloadMaxChunkBytes;
@@ -67,7 +64,6 @@ abstract class ConfluenceHandlers {
     ConfluenceHandlers(Shared shared) {
         this.sessions = shared.sessions();
         this.limits = shared.sessions().limits();
-        this.connections = shared.sessions().connections();
         this.attachmentMaxBytes = shared.attachmentMaxBytes();
         this.downloadChunkBytes = shared.downloadChunkBytes();
         this.downloadMaxChunkBytes = shared.downloadMaxChunkBytes();
@@ -75,9 +71,9 @@ abstract class ConfluenceHandlers {
         this.ledgerSink = shared.ledgerSink();
     }
 
-    /** The connection a request names: the catalog row, or the process default when empty. */
-    Session session(String connectionId) {
-        return sessions.session(connectionId);
+    /** The process connection every rpc reads and writes. */
+    Session session() {
+        return sessions.session();
     }
 
     /** The largest {@code limit} any v2 list route accepts. */
@@ -555,13 +551,12 @@ abstract class ConfluenceHandlers {
     /**
      * One resolved connection.
      *
-     * @param connectionId the catalog connection id
+     * @param connectionId the connection id receipts and ledger rows carry
      * @param config the connector config
      * @param client the authorized REST client
      * @param mapper the response mapper
-     * @param output the connection's output settings
      */
     record Session(String connectionId, ConfluenceConnectorConfig config,
-            ConfluenceClient client, ConfluenceMapper mapper, ConnectionOutput output) {
+            ConfluenceClient client, ConfluenceMapper mapper) {
     }
 }

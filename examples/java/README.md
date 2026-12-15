@@ -11,7 +11,7 @@ javac -cp "$LIB/*" ConfluenceExample.java
 CONFLUENCE_GRPC_TARGET=localhost:9095 java -cp ".:$LIB/*" ConfluenceExample
 ```
 
-`ConfluenceExample` probes the connection, lists spaces, streams one
+`ConfluenceExample` lists spaces, streams one
 space's pages (server-streaming rpcs surface as an `Iterator` on the
 blocking stub), fetches a page body in storage format, and runs a
 bounded `Sync`, printing the resume cursor to persist for the next

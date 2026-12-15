@@ -33,7 +33,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
     void listCustomContent(ListCustomContentRequest request,
             StreamObserver<ListCustomContentResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = limit(session).put("type", requireId(request.getType(), "type"));
             String path;
             String route;
@@ -75,7 +75,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
     void getCustomContent(GetCustomContentRequest request,
             StreamObserver<GetCustomContentResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = singleBodyQuery(request.getBodyFormat(),
                     ConfluenceRoutes.CUSTOM_SINGLE_BODY, "GET /custom-content/{id}");
             if (request.hasVersion()) {
@@ -93,7 +93,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
     void getWhiteboard(GetWhiteboardRequest request,
             StreamObserver<GetWhiteboardResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = getTreeNode(session, "whiteboards", request.getId(), request.getInclude());
             reply(observer, GetWhiteboardResponse.newBuilder()
                     .setWhiteboard(requireValid(session.mapper().toWhiteboard(node))).build());
@@ -102,7 +102,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
 
     void getDatabase(GetDatabaseRequest request, StreamObserver<GetDatabaseResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = getTreeNode(session, "databases", request.getId(), request.getInclude());
             reply(observer, GetDatabaseResponse.newBuilder()
                     .setDatabase(requireValid(session.mapper().toDatabase(node))).build());
@@ -111,7 +111,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
 
     void getFolder(GetFolderRequest request, StreamObserver<GetFolderResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = getTreeNode(session, "folders", request.getId(), request.getInclude());
             reply(observer, GetFolderResponse.newBuilder()
                     .setFolder(requireValid(session.mapper().toFolder(node))).build());
@@ -121,7 +121,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
     void getSmartLink(GetSmartLinkRequest request,
             StreamObserver<GetSmartLinkResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = getTreeNode(session, "embeds", request.getId(), request.getInclude());
             reply(observer, GetSmartLinkResponse.newBuilder()
                     .setSmartLink(requireValid(session.mapper().toSmartLink(node))).build());
@@ -139,7 +139,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
     void listChildren(ListChildrenRequest request,
             StreamObserver<ListChildrenResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             ContentRef parent = request.getParent();
             String path;
             String route;
@@ -164,7 +164,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
     void listDescendants(ListDescendantsRequest request,
             StreamObserver<ListDescendantsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String path = ConfluenceRoutes.contentPath(request.getRoot(), ConfluenceRoutes.TREE_NODES,
                     "ListDescendants") + "/descendants";
             if (request.getDepth() < 0) {
@@ -188,7 +188,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
     void listAncestors(ListAncestorsRequest request,
             StreamObserver<ListAncestorsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             List<JsonNode> chain = new ArrayList<>();
             Set<String> seen = new HashSet<>();
             String path = ConfluenceRoutes.contentPath(request.getContent(), ConfluenceRoutes.TREE_NODES,
@@ -226,7 +226,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
     void listDatabaseFields(ListDatabaseFieldsRequest request,
             StreamObserver<ListDatabaseFieldsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             stream(session, "/api/v2/databases/" + requireId(request.getDatabaseId(), "database_id")
                     + "/fields", limit(session), observer, node -> ListDatabaseFieldsResponse.newBuilder()
                     .setField(DatabaseDataMapper.toDatabaseField(node)).build());
@@ -236,7 +236,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
     void listDatabaseEntries(ListDatabaseEntriesRequest request,
             StreamObserver<ListDatabaseEntriesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = limit(session);
             for (DatabaseEntryFilter filter : request.getFiltersList()) {
                 putEntryFilter(query, filter);
@@ -323,7 +323,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
     void getDatabaseEntry(GetDatabaseEntryRequest request,
             StreamObserver<GetDatabaseEntryResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get("/api/v2/databases/"
                     + requireId(request.getDatabaseId(), "database_id") + "/entries/"
                     + requireId(request.getEntryId(), "entry_id"));
@@ -335,7 +335,7 @@ final class ContentTreeHandlers extends ConfluenceHandlers {
     void listDatabaseViews(ListDatabaseViewsRequest request,
             StreamObserver<ListDatabaseViewsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             stream(session, "/api/v2/databases/" + requireId(request.getDatabaseId(), "database_id")
                     + "/views", limit(session), observer, node -> ListDatabaseViewsResponse.newBuilder()
                     .setView(DatabaseDataMapper.toDatabaseView(node)).build());

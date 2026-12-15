@@ -22,8 +22,8 @@ option java_package = "ai.pipestream.confluence.v1";
 // The patch of a Write is the request of the rpc that makes the same change
 // on ConfluenceService (CreatePageRequest, UpdatePageRequest and so on), or
 // one of the messages below for a kind with more than one such rpc. In a
-// patch `connection_id` stays empty, and a field that names the target of
-// the write or its parent is left empty or holds the same id.
+// patch a field that names the target of the write or its parent is left
+// empty or holds the same id.
 // ============================================================================
 
 // Settings of one Confluence site (ConnectorDescriptor.settings_type).

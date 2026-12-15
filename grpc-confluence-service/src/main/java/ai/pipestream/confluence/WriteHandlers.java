@@ -32,16 +32,9 @@ final class WriteHandlers extends ConfluenceHandlers {
     /** The most operations one {@code Mutate} call runs at a time. */
     static final int MUTATE_CONCURRENCY = 8;
 
-    /** Runs one unary write on the connection {@code connectionId} names. */
-    <Q extends Message, R> void write(String connectionId, Q request, StreamObserver<R> observer,
-            ConfluenceWriter.Op<Q, R> op) {
-        handle(observer, () -> reply(observer, op.apply(session(connectionId), request)));
-    }
-
-    /** The session of the connection a {@code Mutate} operation names in its {@code connection_id}. */
-    private Session sessionOf(Message operation) {
-        return session((String) operation.getField(
-                operation.getDescriptorForType().findFieldByName("connection_id")));
+    /** Runs one unary write on the process connection. */
+    <Q extends Message, R> void write(Q request, StreamObserver<R> observer, ConfluenceWriter.Op<Q, R> op) {
+        handle(observer, () -> reply(observer, op.apply(session(), request)));
     }
 
     StreamObserver<MutateRequest> mutate(StreamObserver<MutateResponse> observer) {
@@ -98,7 +91,7 @@ final class WriteHandlers extends ConfluenceHandlers {
                     throw Status.UNIMPLEMENTED.withDescription(arm.getName() + " is not served")
                             .asRuntimeException();
                 }
-                return answer(request, op.apply(sessionOf(operation), operation), null);
+                return answer(request, op.apply(session(), operation), null);
             } catch (Throwable t) {
                 return answer(request, null, t);
             }
@@ -194,7 +187,7 @@ final class WriteHandlers extends ConfluenceHandlers {
             if (upload != null) {
                 throw invalid("the header was already sent");
             }
-            Session target = session(header.getConnectionId());
+            Session target = session();
             boolean byId = !header.getAttachmentId().isBlank();
             String path = WriteRequests.attachmentUploadPath(header.getContentId())
                     + (byId ? "/" + WriteRequests.pathId(header.getAttachmentId(), "attachment_id")

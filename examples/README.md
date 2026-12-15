@@ -37,6 +37,6 @@ codegen at all:
 
 ```bash
 grpcurl -plaintext localhost:9095 list
-grpcurl -plaintext -d '{}' localhost:9095 \
-  ai.pipestream.confluence.v1.ConfluenceService/ProbeConnection
+grpcurl -plaintext -d '{"limit": 3}' localhost:9095 \
+  ai.pipestream.confluence.v1.ConfluenceService/StreamSpaces
 ```

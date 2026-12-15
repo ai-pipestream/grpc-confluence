@@ -333,14 +333,6 @@ class ConfluenceChangeDrainTest {
     }
 
     @Test
-    void aConnectionThatCannotBeOpenedLeavesEveryEvent() throws Exception {
-        service.drain(SyncRequest.newBuilder().setConnectionId("not-in-the-catalog").build(), out);
-
-        assertThat(sent).isEmpty();
-        assertThat(acknowledged()).isEmpty();
-    }
-
-    @Test
     void aFailureOnAnInterruptedThreadIsNeverSentUnresolved() throws Exception {
         fake.stub(QUEUE, "{\"events\":[" + queued("k1", "g1") + ",{\"key\":\"evt:k2\",\"event\":"
                 + "{\"eventType\":\"avi:confluence:updated:page\",\"content\":{\"id\":\"..\","

@@ -87,8 +87,6 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # CONFLUENCE_MAX_IN_FLIGHT=8          # requests in flight per connection
 # CONFLUENCE_REQUESTS_PER_SECOND=10   # requests started per second per connection; 0 = no rate limit
 # CONFLUENCE_CRAWL_WORKERS=16         # content items walked at a time per Sync
-# optional: seconds a connection read from the catalog (credentials included) is kept; 0 = read on every rpc
-# CONFLUENCE_CATALOG_CACHE_SECONDS=900
 # optional: seconds an action of the connector platform waits for a background task of Confluence to end
 # CONFLUENCE_ACTION_TASK_WAIT_SECONDS=600
 # optional: milliseconds between two reads of that task; the wait doubles from FIRST up to MAX
@@ -138,10 +136,12 @@ the most in flight, the 429 answers and the total time waited. A streamed
 attachment download holds an in-flight slot until the response headers
 arrive, not while the body is read.
 
-An rpc that names a catalog connection reads it, secret included, from the
-catalog once per `CONFLUENCE_CATALOG_CACHE_SECONDS` (default 900): a changed
-credential or output is used at most that long after the change, and rpcs on
-a connection read within that time go on while the catalog is unreachable.
+`ConfluenceService` and `ConfluenceChangeService` read and write the site of
+this process connection only, and are served only when it is set. A saved
+connection of the platform's catalog is reached through `ConnectorService`
+(below): `InvokeAction` runs the same rpcs with the connection the call
+carries. Without `CONFLUENCE_BASE_URL` the process serves `ConnectorService`
+alone.
 
 ```
 ./gradlew :grpc-confluence-service:run
@@ -155,11 +155,8 @@ it needs, and which of that is proven against a real site.
 
 RPCs: `StreamSpaces`, `GetPage`, `GetBlogPost`, `ListPages`, `ListBlogPosts`,
 `GetAttachment` (`include_content`, optional `CONFLUENCE_ATTACHMENT_MAX_BYTES` cap), `ListAttachments` (stream),
-`SearchContent` and `SearchUsers` (CQL, streams; below), `Sync` (stream),
-`ProbeConnection`. Handlers run on virtual threads.
-`ProbeConnection` reports a failed probe in-band (`ok=false` +
-`error_message`); only catalog-resolution problems (unknown connection,
-wrong kind, missing credentials) fail the rpc.
+`SearchContent` and `SearchUsers` (CQL, streams; below), `Sync` (stream).
+Handlers run on virtual threads.
 
 Point the proxy at a running sync-table (`grpc-sync-service` from
 grpc-integration) to record crawl / update / delete rows (attachments
@@ -387,8 +384,7 @@ incremental `Sync` (`since_cursor` set), or a `Sync` of requested
 its changes into the bundle of the last full crawl and rewrites the tree, zip
 and WARC. The process keeps that bundle in memory only for the output set
 through `OUTPUT_DIR` or `OKF_DIR`. When there is no full crawl to merge into
-(the process restarted, or the output comes from the catalog, which is opened
-for one `Sync` at a time), the pass writes its own changes as an increment
+(the process restarted), the pass writes its own changes as an increment
 and leaves the full bundle alone: under `{prefix}/increments/{run-id}/` in an
 output store, or beside the `OKF_DIR` / `OKF_ZIP` / `OKF_WARC` paths with
 `-increments-{run-id}` added to each name. The run id of an incremental pass
@@ -398,16 +394,6 @@ connection id comes before it. A pass that emitted nothing writes nothing.
 Per-record formats (`protobuf`, `json`) are written as each change arrives,
 in every kind of pass.
 
-Output can also be set at runtime through MCP (`app_set_output` or
-`connection_set_output`) without restarting the process.
-
-A `Sync` runs without an output only when none is configured. When the
-connection or the process has one and it cannot be used, the `Sync` fails
-before it streams anything: `FAILED_PRECONDITION` when the store is not
-loaded or cannot be opened (the text names the store or the path),
-`UNAVAILABLE` when the catalog could not be reached to read the process
-output (run the `Sync` again), `INTERNAL` when the catalog refused that
-read.
 
 ## Connector platform
 
@@ -579,8 +565,7 @@ revision than the full envelope of the same state.
   | `group` | `CreateGroupRequest` | none |
   | `group_member` | `AddGroupMemberRequest` | none |
 
-  In a patch `connection_id` stays empty, and a field that names the target
-  or the parent is empty or the same id. A CREATE names its kind by its
+  In a patch a field that names the target or the parent is empty or the same id. A CREATE names its kind by its
   patch type alone.
 - CREATE: `parent` is the space or the content item the entity goes under:
   a space or a page, whiteboard, database, folder or Smart Link for a page
@@ -719,12 +704,10 @@ revision than the full envelope of the same state.
   (`download_attachment` sends the chunks). The action runs the handler of
   the rpc for the site of the call's connection, so page sizes, limits and
   retries are those of that connection.
-- No action: `Sync` (`Extract`), `ProbeConnection` (`Probe`),
-  `UploadAttachment` and `Mutate` (`Write`).
+- No action: `Sync` (`Extract`), `UploadAttachment` and `Mutate` (`Write`).
 - Refused with `INVALID_ARGUMENT`: a `request` of another type than the
   action declares or one that cannot be read, a `target` (the request
-  names what it reads or writes), and a `connection_id` inside the packed request
-  (the call's connection names the site). An id that is not declared is
+  names what it reads or writes). An id that is not declared is
   `UNIMPLEMENTED` with `ACTION_UNSUPPORTED`. A call Confluence refuses ends
   with the status the rpc ends with, except that a 401 is `UNAUTHENTICATED`
   with `UPSTREAM_UNAUTHENTICATED` where the rpc answers
@@ -884,23 +867,6 @@ revision than the full envelope of the same state.
   `description` names the rpc only: the comments of the proto file are not
   in the descriptors the process holds.
 
-## Multiple connections
-
-The grpc-integration sync-table process hosts `ConnectionService` on the
-same port as `SyncTableService` (`:9097`). That gRPC service is the catalog: create,
-get, list, update, delete, record-probe, plus process settings. Confluence,
-MCP, and a future UI call the generated stub. They never open the SQLite file.
-
-```
-SYNC_TABLE_JDBC_URL=jdbc:sqlite:/data/sync-table.db
-# or SYNC_TABLE_DB=/data/sync-table.db
-```
-
-`connection_id` on Confluence `StreamSpaces` / `Sync` / `ProbeConnection`
-selects the catalog row. Ledger `asset_id` is
-`{source}:{connection_id}:{kind}:{native_id}`. Env credentials still work
-as connection `default`.
-
 ## Kafka Connect
 
 `./gradlew :grpc-confluence-connect:connectPluginZip` builds
@@ -937,7 +903,6 @@ confluence_list_spaces / confluence_get_page / confluence_list_attachments
 confluence_search      # ConfluenceService.SearchContent (CQL)
 confluence_search_users # ConfluenceService.SearchUsers (CQL)
 confluence_sync
-connection_test        # ConfluenceService.ProbeConnection
 ```
 
 next to the core `app_*`, `connection_*`, and `sync_table_*` tools. To run

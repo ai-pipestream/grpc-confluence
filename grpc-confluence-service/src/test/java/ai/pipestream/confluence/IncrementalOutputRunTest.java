@@ -4,16 +4,13 @@ import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
 import ai.pipestream.confluence.v1.SyncRequest;
 import ai.pipestream.confluence.v1.SyncResponse;
 import ai.pipestream.okf.OkfOutput;
-import ai.pipestream.sync.v1.ConnectionOutput;
-import ai.pipestream.sync.v1.ConnectionServiceGrpc;
-import ai.pipestream.sync.v1.GetSettingsRequest;
-import ai.pipestream.sync.v1.GetSettingsResponse;
-import ai.pipestream.sync.v1.RuntimeSettings;
+import ai.pipestream.output.OutputEnv;
+import ai.pipestream.output.OutputFormats;
+import ai.pipestream.output.OutputStores;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
 import io.grpc.inprocess.InProcessChannelBuilder;
 import io.grpc.inprocess.InProcessServerBuilder;
-import io.grpc.stub.StreamObserver;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +24,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.stream.Stream;
 import java.util.zip.ZipFile;
@@ -80,7 +78,7 @@ class IncrementalOutputRunTest {
         Path tree = dir.resolve("okf");
         Path zip = dir.resolve("okf.zip");
         ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub = startService(
-                new OkfChangeSink(new OkfOutput(tree, zip, dir.resolve("okf.warc.gz"))), null);
+                new OkfChangeSink(new OkfOutput(tree, zip, dir.resolve("okf.warc.gz"))));
 
         String cursor = resumeCursor(stub, SyncRequest.newBuilder().setIncludeBodies(true).build());
         assertThat(Files.readString(tree.resolve("pages/201.md"))).contains("title: Runbook");
@@ -109,8 +107,7 @@ class IncrementalOutputRunTest {
                 page("201", "100", "Runbook", start.plus(10, ChronoUnit.MINUTES)),
                 page("202", "100", "Roadmap", start.minus(3, ChronoUnit.HOURS))));
         Path out = dir.resolve("out");
-        ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub = startService(null,
-                ConnectionOutput.newBuilder().setDirectory(out.toString()).addFormats("okf").build());
+        ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub = startService(okfOutput(out));
 
         resumeCursor(stub, SyncRequest.newBuilder()
                 .setSinceCursor(start.minus(1, ChronoUnit.HOURS).toString())
@@ -141,8 +138,7 @@ class IncrementalOutputRunTest {
                 page("201", "100", "Runbook", start.minus(2, ChronoUnit.HOURS)),
                 page("301", "200", "On-call rota", start.minus(3, ChronoUnit.HOURS))));
         Path out = dir.resolve("out");
-        ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub = startService(null,
-                ConnectionOutput.newBuilder().setDirectory(out.toString()).addFormats("okf").build());
+        ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub = startService(okfOutput(out));
 
         resumeCursor(stub, SyncRequest.newBuilder().setIncludeBodies(true).build());
         assertThat(zipEntries(out.resolve("bundle.zip")))
@@ -165,7 +161,7 @@ class IncrementalOutputRunTest {
         fake.stub("/wiki/api/v2/pages", ConfluenceFixtures.pageListJson(null,
                 page("201", "100", "Runbook", start.minus(2, ChronoUnit.HOURS))));
         InMemoryChangeSink downstream = new InMemoryChangeSink();
-        ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub = startService(downstream, null);
+        ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub = startService(downstream);
 
         resumeCursor(stub, SyncRequest.getDefaultInstance());
         assertThat(downstream.completedRuns()).hasSize(1);
@@ -191,8 +187,7 @@ class IncrementalOutputRunTest {
         InMemoryChangeSink passes = new InMemoryChangeSink();
         ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub = startService(
                 new CompositeChangeSink(List.of(passes, new OkfChangeSink(
-                        new OkfOutput(dir.resolve("okf"), zip, dir.resolve("okf.warc.gz"))))),
-                null);
+                        new OkfOutput(dir.resolve("okf"), zip, dir.resolve("okf.warc.gz"))))));
         resumeCursor(stub, SyncRequest.newBuilder().setIncludeBodies(true).build());
 
         fake.stub("/wiki/api/v2/spaces", ConfluenceFixtures.emptyListJson());
@@ -237,34 +232,14 @@ class IncrementalOutputRunTest {
         return ConfluenceFixtures.pageJson(id, spaceId, title, modified.toString());
     }
 
-    /**
-     * Starts the service with a process-wide {@code downstream} sink, or with
-     * a catalog whose settings name {@code catalogOutput}.
-     */
-    private ConfluenceServiceGrpc.ConfluenceServiceBlockingStub startService(ChangeSink downstream,
-            ConnectionOutput catalogOutput) throws Exception {
-        ConnectionServiceGrpc.ConnectionServiceBlockingStub connections = null;
-        if (catalogOutput != null) {
-            String catalogName = InProcessServerBuilder.generateName();
-            servers.add(InProcessServerBuilder.forName(catalogName)
-                    .directExecutor()
-                    .addService(new ConnectionServiceGrpc.ConnectionServiceImplBase() {
-                        @Override
-                        public void getSettings(GetSettingsRequest request,
-                                StreamObserver<GetSettingsResponse> observer) {
-                            observer.onNext(GetSettingsResponse.newBuilder()
-                                    .setSettings(RuntimeSettings.newBuilder().setOutput(catalogOutput))
-                                    .build());
-                            observer.onCompleted();
-                        }
-                    })
-                    .build()
-                    .start());
-            ManagedChannel catalogChannel =
-                    InProcessChannelBuilder.forName(catalogName).directExecutor().build();
-            channels.add(catalogChannel);
-            connections = ConnectionServiceGrpc.newBlockingStub(catalogChannel);
-        }
+    /** The output sink that writes the OKF format to {@code dir}. */
+    private static OutputChangeSink okfOutput(Path dir) {
+        return OutputChangeSink.from(Map.of(OutputEnv.DIR, dir.toString(), OutputEnv.FORMATS, "okf"),
+                OutputStores.load(), OutputFormats.load());
+    }
+
+    /** Starts the service with the process-wide {@code downstream} sink. */
+    private ConfluenceServiceGrpc.ConfluenceServiceBlockingStub startService(ChangeSink downstream) throws Exception {
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
                 .baseUrl(fake.baseUrl())
                 .email("bot@pipestream.ai")
@@ -279,7 +254,6 @@ class IncrementalOutputRunTest {
                         .defaultConnection(config, new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
                                 Duration.ZERO))
                         .downstream(downstream)
-                        .catalog(connections)
                         .build())
                 .build()
                 .start());
