@@ -70,6 +70,9 @@ import ai.pipestream.integration.v1.WriteNote;
 import ai.pipestream.integration.v1.WriteNoteCase;
 import ai.pipestream.integration.v1.WriteOperation;
 import ai.pipestream.integration.v1.WriteReceipt;
+import ai.pipestream.server.WriteRefused;
+import ai.pipestream.server.WriteTarget;
+import ai.pipestream.sync.v1.ConnectionOutput;
 import com.google.protobuf.Any;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.InvalidProtocolBufferException;
@@ -78,9 +81,12 @@ import com.google.protobuf.Timestamp;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.protobuf.StatusProto;
+import tools.jackson.databind.JsonNode;
+
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -92,10 +98,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import tools.jackson.databind.JsonNode;
-import ai.pipestream.sync.v1.ConnectionOutput;
-import java.io.OutputStream;
-import java.io.Serial;
 
 /**
  * One write of the connector platform's Write stream: checks the header
@@ -103,7 +105,7 @@ import java.io.Serial;
  * the connector's own typed write, and reads the entity again so that the
  * receipt carries the revision a later pass sends for it.
  */
-final class ConfluenceWrite {
+final class ConfluenceWrite implements WriteTarget {
 
     /** The waits before each further attempt to read an entity back that Confluence does not serve yet. */
     private static final List<Duration> READ_BACK_WAITS =
@@ -131,23 +133,6 @@ final class ConfluenceWrite {
             Map.entry(ConfluenceKinds.SPACE, Set.of()),
             Map.entry("group", Set.of()));
 
-    /** A write that was refused or failed, as the status its response carries. */
-    static final class Refused extends RuntimeException {
-        @Serial
-        private static final long serialVersionUID = 1L;
-
-        private final transient com.google.rpc.Status status;
-
-        Refused(Status.Code code, String reason, String message) {
-            super(message);
-            this.status = ConnectorErrors.status(code, reason, message);
-        }
-
-        /** The status of the write's response. */
-        com.google.rpc.Status status() {
-            return status;
-        }
-    }
 
     private final String connectionId;
     private final ConfluenceHandlers.Session session;
@@ -178,7 +163,8 @@ final class ConfluenceWrite {
      *
      * @return the limit in bytes; 0 when it is not known
      */
-    long maxContentBytes() {
+    @Override
+    public long maxContentBytes() {
         return session.config().maxAttachmentBytes();
     }
 
@@ -192,9 +178,10 @@ final class ConfluenceWrite {
      * @return the receipt
      * @throws IOException when Confluence refuses or cannot be reached
      * @throws InterruptedException when the calling thread is interrupted
-     * @throws Refused when the write cannot be made as asked
+     * @throws WriteRefused when the write cannot be made as asked
      */
-    WriteReceipt run(WriteHeader header, EntityRef createdParent, InputStream content)
+    @Override
+    public WriteReceipt run(WriteHeader header, EntityRef createdParent, InputStream content)
             throws IOException, InterruptedException {
         if (header.hasSourceOfRecord()) {
             throw unsupported("this connector writes no source-of-record marker; leave source_of_record unset");
@@ -215,7 +202,7 @@ final class ConfluenceWrite {
      * @return the status of the write's response, with the contract's reason where it names one
      */
     static com.google.rpc.Status status(Throwable failure, WriteOperation operation) {
-        if (failure instanceof Refused refused) {
+        if (failure instanceof WriteRefused refused) {
             return refused.status();
         }
         if (failure instanceof ConfluenceApiException api) {
@@ -427,7 +414,7 @@ final class ConfluenceWrite {
                 // Confluence answers every label of the item, and stores a name in lower case.
                 String labelId = ((AddLabelsResponse) answered).getLabelsList().stream()
                         .filter(label -> label.getName().equalsIgnoreCase(name)).map(Label::getId).findFirst()
-                        .orElseThrow(() -> new Refused(Status.Code.INTERNAL, "", "Confluence answered no label "
+                        .orElseThrow(() -> new WriteRefused(Status.Code.INTERNAL, "", "Confluence answered no label "
                                 + name + " after adding it to " + label(parent)));
                 yield ConfluenceEntities.labelId(parent.getKind(), owner, labelId);
             }
@@ -792,7 +779,7 @@ final class ConfluenceWrite {
         Attachment now = unpack(current.getPayload(), Attachment.class);
         String container = first(now.getPageId(), now.getBlogPostId(), now.getCustomContentId());
         if (container.isEmpty()) {
-            throw new Refused(Status.Code.FAILED_PRECONDITION, "", "attachment " + id
+            throw new WriteRefused(Status.Code.FAILED_PRECONDITION, "", "attachment " + id
                     + " names no page, blog post or custom content it is attached to");
         }
         AttachmentUpdate patch = header.hasPatch() ? unpack(header.getPatch(), AttachmentUpdate.class)
@@ -910,7 +897,7 @@ final class ConfluenceWrite {
                     throw e;
                 }
                 com.google.rpc.Status failed = status(e, WriteOperation.WRITE_OPERATION_DELETE);
-                throw new Refused(Status.fromCodeValue(failed.getCode()).getCode(), "", kind + " " + id
+                throw new WriteRefused(Status.fromCodeValue(failed.getCode()).getCode(), "", kind + " " + id
                         + " was moved to the trash, and deleting it from there failed: " + failed.getMessage());
             }
         }
@@ -1277,7 +1264,7 @@ final class ConfluenceWrite {
     private static void expect(WriteHeader header, Entity current) {
         String expected = header.getExpectedRevisionId();
         if (!expected.isEmpty() && !expected.equals(current.getRevisionId())) {
-            throw new Refused(Status.Code.FAILED_PRECONDITION, ConnectorErrors.WRITE_CONFLICT,
+            throw new WriteRefused(Status.Code.FAILED_PRECONDITION, ConnectorErrors.WRITE_CONFLICT,
                     label(current.getRef()) + " is at revision " + current.getRevisionId() + ", not at the expected "
                             + expected);
         }
@@ -1294,13 +1281,13 @@ final class ConfluenceWrite {
             if (e.status() != 404) {
                 throw e;
             }
-            throw new Refused(Status.Code.NOT_FOUND, ConnectorErrors.WRITE_TARGET_MISSING,
+            throw new WriteRefused(Status.Code.NOT_FOUND, ConnectorErrors.WRITE_TARGET_MISSING,
                     "the " + field + " " + label(ref) + " does not exist: " + e.getMessage());
         } catch (StatusRuntimeException e) {
             if (e.getStatus().getCode() != Status.Code.NOT_FOUND) {
                 throw e;
             }
-            throw new Refused(Status.Code.NOT_FOUND, ConnectorErrors.WRITE_TARGET_MISSING,
+            throw new WriteRefused(Status.Code.NOT_FOUND, ConnectorErrors.WRITE_TARGET_MISSING,
                     "the " + field + " " + label(ref) + " does not exist: " + e.getStatus().getDescription());
         }
     }
@@ -1393,15 +1380,15 @@ final class ConfluenceWrite {
         }
     }
 
-    private static Refused invalid(String message) {
-        return new Refused(Status.Code.INVALID_ARGUMENT, "", message);
+    private static WriteRefused invalid(String message) {
+        return new WriteRefused(Status.Code.INVALID_ARGUMENT, "", message);
     }
 
-    private static Refused invalidPatch(String message) {
-        return new Refused(Status.Code.INVALID_ARGUMENT, ConnectorErrors.WRITE_INVALID_PATCH, message);
+    private static WriteRefused invalidPatch(String message) {
+        return new WriteRefused(Status.Code.INVALID_ARGUMENT, ConnectorErrors.WRITE_INVALID_PATCH, message);
     }
 
-    private static Refused unsupported(String message) {
-        return new Refused(Status.Code.FAILED_PRECONDITION, ConnectorErrors.WRITE_UNSUPPORTED, message);
+    private static WriteRefused unsupported(String message) {
+        return new WriteRefused(Status.Code.FAILED_PRECONDITION, ConnectorErrors.WRITE_UNSUPPORTED, message);
     }
 }
