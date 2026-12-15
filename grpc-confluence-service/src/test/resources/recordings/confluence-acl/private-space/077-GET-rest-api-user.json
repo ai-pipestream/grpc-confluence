@@ -8,7 +8,7 @@
     "path" : "/wiki/rest/api/user",
     "query" : [ {
       "name" : "accountId",
-      "value" : "account-1"
+      "value" : "account-2"
     }, {
       "name" : "expand",
       "value" : "operations"
@@ -26,22 +26,19 @@
     "body" : {
       "json" : {
         "type" : "known",
-        "accountId" : "account-1",
-        "accountType" : "atlassian",
-        "email" : "join-proof@example.invalid",
-        "publicName" : "User 1",
+        "accountId" : "account-2",
+        "accountType" : "app",
+        "email" : "",
+        "publicName" : "User 4",
         "profilePicture" : {
-          "path" : "/avatars/avatar-2.png",
+          "path" : "/avatars/avatar-5.png",
           "width" : 48,
           "height" : 48,
           "isDefault" : false
         },
-        "displayName" : "User 1",
+        "displayName" : "User 4",
         "operations" : [ {
           "operation" : "use",
-          "targetType" : "application"
-        }, {
-          "operation" : "administer",
           "targetType" : "application"
         }, {
           "operation" : "create_space",
@@ -52,13 +49,12 @@
         } ],
         "isExternalCollaborator" : false,
         "isGuest" : false,
-        "locale" : "en_US",
         "accountStatus" : "active",
         "_expandable" : {
           "personalSpace" : ""
         },
         "_links" : {
-          "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2",
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki"
         }

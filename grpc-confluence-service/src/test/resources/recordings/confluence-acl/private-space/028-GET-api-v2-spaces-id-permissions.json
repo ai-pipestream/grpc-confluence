@@ -5,10 +5,10 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/spaces/39452674/permissions",
+    "path" : "/wiki/api/v2/spaces/56819868/permissions",
     "query" : [ {
       "name" : "cursor",
-      "value" : "opaque-11"
+      "value" : "opaque-9"
     }, {
       "name" : "limit",
       "value" : "25"
@@ -26,107 +26,258 @@
     "body" : {
       "json" : {
         "results" : [ {
-          "id" : "39452875",
+          "id" : "56819979",
           "principal" : {
             "type" : "user",
-            "id" : "account-1"
+            "id" : "account-3"
           },
           "operation" : {
-            "key" : "export_content",
+            "key" : "export",
             "targetType" : "space"
           }
         }, {
-          "id" : "39452876",
+          "id" : "56819980",
           "principal" : {
             "type" : "user",
-            "id" : "account-1"
-          },
-          "operation" : {
-            "key" : "restrict_content",
-            "targetType" : "space"
-          }
-        }, {
-          "id" : "39452877",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-1"
-          },
-          "operation" : {
-            "key" : "archive_space",
-            "targetType" : "space"
-          }
-        }, {
-          "id" : "39452878",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-1"
-          },
-          "operation" : {
-            "key" : "delete",
-            "targetType" : "comment"
-          }
-        }, {
-          "id" : "39452879",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-1"
-          },
-          "operation" : {
-            "key" : "manage_users",
-            "targetType" : "space"
-          }
-        }, {
-          "id" : "39452880",
-          "principal" : {
-            "type" : "user",
-            "id" : "account-1"
+            "id" : "account-3"
           },
           "operation" : {
             "key" : "create",
+            "targetType" : "attachment"
+          }
+        }, {
+          "id" : "56819981",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "update",
             "targetType" : "page"
           }
         }, {
-          "id" : "39452881",
+          "id" : "56819982",
           "principal" : {
             "type" : "user",
-            "id" : "account-1"
+            "id" : "account-3"
+          },
+          "operation" : {
+            "key" : "manage_public_links",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "56819988",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "manage_content",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "56819989",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "read",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "56819990",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "create",
+            "targetType" : "blogpost"
+          }
+        }, {
+          "id" : "56819991",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "create",
+            "targetType" : "attachment"
+          }
+        }, {
+          "id" : "56819992",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "manage_public_links",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "56819993",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
           },
           "operation" : {
             "key" : "archive",
             "targetType" : "page"
           }
         }, {
-          "id" : "39452882",
+          "id" : "56819994",
           "principal" : {
             "type" : "user",
-            "id" : "account-1"
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "update",
+            "targetType" : "page"
+          }
+        }, {
+          "id" : "56819995",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "create",
+            "targetType" : "page"
+          }
+        }, {
+          "id" : "56819996",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "manage_users",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "56819997",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "delete_space",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "56819998",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "delete",
+            "targetType" : "page"
+          }
+        }, {
+          "id" : "56819999",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "delete",
+            "targetType" : "comment"
+          }
+        }, {
+          "id" : "56820000",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
           },
           "operation" : {
             "key" : "delete",
             "targetType" : "space"
           }
         }, {
-          "id" : "39452883",
+          "id" : "56820001",
           "principal" : {
             "type" : "user",
-            "id" : "account-1"
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "manage_templates",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "56820002",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
           },
           "operation" : {
             "key" : "delete",
             "targetType" : "blogpost"
           }
         }, {
-          "id" : "39452884",
+          "id" : "56820003",
           "principal" : {
             "type" : "user",
-            "id" : "account-1"
+            "id" : "account-4"
           },
           "operation" : {
             "key" : "export",
             "targetType" : "space"
           }
+        }, {
+          "id" : "56820004",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "export_content",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "56820005",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "manage_guest_users",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "56820006",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "manage_nonlicensed_users",
+            "targetType" : "space"
+          }
+        }, {
+          "id" : "56820007",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "create",
+            "targetType" : "comment"
+          }
+        }, {
+          "id" : "56820008",
+          "principal" : {
+            "type" : "user",
+            "id" : "account-4"
+          },
+          "operation" : {
+            "key" : "manage_look_and_feel",
+            "targetType" : "space"
+          }
         } ],
         "_links" : {
+          "next" : "/wiki/api/v2/spaces/56819868/permissions?cursor=opaque-10&limit=25",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

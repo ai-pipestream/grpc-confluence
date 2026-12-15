@@ -5,7 +5,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/39124993/direct-children",
+    "path" : "/wiki/api/v2/pages/56459406/direct-children",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
@@ -22,13 +22,7 @@
     },
     "body" : {
       "json" : {
-        "results" : [ {
-          "id" : "39157761",
-          "status" : "current",
-          "title" : "pipestream-live-acl-20261201T020641Z-05599a86 child",
-          "childPosition" : 496,
-          "type" : "page"
-        } ],
+        "results" : [ ],
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki"
         }

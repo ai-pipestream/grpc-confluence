@@ -8,7 +8,7 @@
     "path" : "/wiki/rest/api/user",
     "query" : [ {
       "name" : "accountId",
-      "value" : "account-7"
+      "value" : "account-3"
     }, {
       "name" : "expand",
       "value" : "operations"
@@ -26,17 +26,17 @@
     "body" : {
       "json" : {
         "type" : "known",
-        "accountId" : "account-7",
+        "accountId" : "account-3",
         "accountType" : "app",
         "email" : "",
-        "publicName" : "User 4",
+        "publicName" : "User 3",
         "profilePicture" : {
-          "path" : "/avatars/avatar-5.png",
+          "path" : "/avatars/avatar-4.png",
           "width" : 48,
           "height" : 48,
           "isDefault" : false
         },
-        "displayName" : "User 4",
+        "displayName" : "User 3",
         "operations" : [ {
           "operation" : "use",
           "targetType" : "application"
@@ -54,7 +54,7 @@
           "personalSpace" : ""
         },
         "_links" : {
-          "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-7",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-3",
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki"
         }

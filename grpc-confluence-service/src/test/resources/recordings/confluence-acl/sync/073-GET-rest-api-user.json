@@ -29,14 +29,14 @@
         "accountId" : "account-8",
         "accountType" : "app",
         "email" : "",
-        "publicName" : "User 4",
+        "publicName" : "User 5",
         "profilePicture" : {
           "path" : "/avatars/avatar-6.png",
           "width" : 48,
           "height" : 48,
           "isDefault" : false
         },
-        "displayName" : "User 4",
+        "displayName" : "User 5",
         "operations" : [ {
           "operation" : "use",
           "targetType" : "application"

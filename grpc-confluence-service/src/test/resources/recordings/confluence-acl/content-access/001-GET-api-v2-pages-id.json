@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/39157761",
+    "path" : "/wiki/api/v2/pages/56459406",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,31 +18,31 @@
     },
     "body" : {
       "json" : {
-        "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "39124993",
+        "parentType" : "page",
+        "parentId" : "55738589",
         "ownerId" : "account-1",
+        "createdAt" : "2026-12-14T22:02:06.560Z",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-01T02:06:45.319Z",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-01T02:06:45.319Z",
+          "createdAt" : "2026-12-14T22:02:06.560Z",
           "ncsStepVersion" : "1"
         },
-        "position" : 496,
-        "id" : "39157761",
+        "position" : 617,
         "spaceId" : "7798786",
         "body" : { },
         "status" : "current",
-        "title" : "pipestream-live-acl-20261201T020641Z-05599a86 child",
+        "title" : "pipestream-live-acl-20261214T220203Z-0e63b46c child",
+        "id" : "56459406",
         "_links" : {
-          "editui" : "/pages/resumedraft.action?draftId=39157761",
-          "webui" : "/spaces/CLAUDEGRPC/pages/39157761/pipestream-live-acl-20261201T020641Z-05599a86+child",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/39157761",
-          "tinyui" : "/x/AYBVAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/56459406",
+          "webui" : "/spaces/CLAUDEGRPC/pages/56459406/pipestream-live-acl-20261214T220203Z-0e63b46c+child",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/56459406",
+          "tinyui" : "/x/joBdAw",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }
