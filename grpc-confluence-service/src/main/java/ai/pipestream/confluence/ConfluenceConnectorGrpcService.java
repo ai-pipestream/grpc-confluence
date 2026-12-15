@@ -37,19 +37,33 @@ import ai.pipestream.integration.v1.WriteReceipt;
 import ai.pipestream.integration.v1.WriteRequest;
 import ai.pipestream.integration.v1.WriteResponse;
 import ai.pipestream.server.FlowControlInterceptor;
+import ai.pipestream.server.WriteDedupe;
+import ai.pipestream.server.WriteRefused;
+import ai.pipestream.server.WriteStream;
 import com.google.protobuf.Any;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
+import io.grpc.BindableService;
+import io.grpc.Context;
+import io.grpc.MethodDescriptor;
+import io.grpc.ServerInterceptors;
+import io.grpc.ServerServiceDefinition;
 import io.grpc.Status;
+import io.grpc.protobuf.StatusProto;
 import io.grpc.stub.ServerCallStreamObserver;
 import io.grpc.stub.StreamObserver;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.http.HttpClient;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
@@ -60,20 +74,10 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.JsonNodeFactory;
-import tools.jackson.databind.node.ObjectNode;
-import io.grpc.BindableService;
-import io.grpc.Context;
-import io.grpc.MethodDescriptor;
-import io.grpc.ServerInterceptors;
-import io.grpc.ServerServiceDefinition;
-import io.grpc.protobuf.StatusProto;
-import java.nio.ByteBuffer;
-import java.util.Objects;
 
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 
@@ -326,11 +330,11 @@ public final class ConfluenceConnectorGrpcService
 
     @Override
     public StreamObserver<WriteRequest> write(StreamObserver<WriteResponse> observer) {
-        return new ConfluenceWriteStream(observer, connection -> {
+        return new WriteStream(observer, connection -> {
             Site site = site(connection);
             return new ConfluenceWrite(connection.getConnectionId(), site.config, site.client, site.mapper, clock,
                     TaskPoller.of(limits));
-        }, dedupe, WriteHandlers.MUTATE_CONCURRENCY);
+        }, ConfluenceWrite::status, dedupe, WriteHandlers.MUTATE_CONCURRENCY);
     }
 
     @Override
@@ -364,7 +368,7 @@ public final class ConfluenceConnectorGrpcService
             if (t instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
-            observer.onError(t instanceof ConfluenceWrite.Refused refused
+            observer.onError(t instanceof WriteRefused refused
                     ? StatusProto.toStatusRuntimeException(refused.status())
                     : ConnectorErrors.of(t));
         }

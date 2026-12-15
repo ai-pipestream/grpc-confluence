@@ -54,9 +54,9 @@ build. Do not change how tests are run.
   - `ConfluenceKinds`: what `Describe` answers. A new `ConfluenceEntity` variant needs a role there.
   - `ConfluenceExtract`: one `Extract` pass over the crawler.
   - `ConfluenceFetch`: one entity by id through the crawler's `readOne`.
-  - `ConfluenceWriteStream`: the frames of one `Write` call (uploads, dependencies, how many writes run at a time).
+  - `WriteStream` (grpc-integration `grpc-server-support`): the frames of one `Write` call (uploads, dependencies, how many writes run at a time).
   - `ConfluenceWrite`: one write (its checks, the writes it makes and its receipt; the kinds it writes
-    and their patch types are `ConfluenceKinds.WRITTEN`, the kinds each is created under `CREATED_UNDER`). `WriteDedupe` keeps idempotency keys in memory.
+    and their patch types are `ConfluenceKinds.WRITTEN`, the kinds each is created under `CREATED_UNDER`); it is the stream's `WriteTarget`. `WriteDedupe` (grpc-server-support) keeps idempotency keys in memory.
   - `ConfluenceWatch`: one `WatchChanges` call (its passes, the events of the connection's Forge queue and their acks).
   - `ConfluenceActions`: the custom actions `Describe` declares and `InvokeAction` runs. Each rpc of `ConfluenceService` carries an `rpc_role` option (`rpc_role.proto`) that says what it is: a read, served by a generic action, or a change of one kind (`RPC_KIND_WRITE`, `NO_ENTITY`, `ACCESS`, `TASK`, `TRANSITION`, or `UNDECLARED_CHANGE` for one that is no action). A new rpc needs one; the class refuses to load without it.
   - `ConfluenceTreeAction`: the receipts of an action whose rpc starts a background task of Confluence, and of what is under an item an action deletes.
@@ -223,7 +223,7 @@ on the test site and both receive its events, so run one change run at a time.
   what the patch leaves unset, and `expected_revision_id` is checked before
   any call that writes. A patch field that names the target or the parent
   must be empty or the same id.
-- `ConfluenceWriteStream`: frames arrive on one thread and writes run on
+- `WriteStream` (grpc-server-support): frames arrive on one thread and writes run on
   others; a chunk must never wait on a write that waits on a later frame.
 - `ConfluenceWatch`: an event leaves the Forge queue only after an ack
   covers the last frame it produced, and an event waiting for its ack is
