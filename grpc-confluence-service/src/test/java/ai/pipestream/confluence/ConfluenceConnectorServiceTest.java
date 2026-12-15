@@ -251,9 +251,10 @@ class ConfluenceConnectorServiceTest {
         assertThat(first.getConnector())
                 .isEqualTo(connector.describe(DescribeRequest.getDefaultInstance()).getConnector());
         assertThat(first.getSchemaFingerprint()).isNotEmpty();
+        // The catalog keeps the bytes; the rpc_role options read back as unknown fields there.
         assertThat(catalogStub.getSchema(GetSchemaRequest.newBuilder()
-                .setSchemaFingerprint(first.getSchemaFingerprint()).build()).getTypes())
-                .isEqualTo(first.getConnector().getTypes());
+                .setSchemaFingerprint(first.getSchemaFingerprint()).build()).getTypes().toByteString())
+                .isEqualTo(first.getConnector().getTypes().toByteString());
 
         ConnectorRegistration again = catalogStub.registerConnector(RegisterConnectorRequest.newBuilder()
                 .setEndpoint(ENDPOINT).setReplace(true).build()).getRegistration();
