@@ -9,12 +9,12 @@ import ai.pipestream.confluence.v1.ConfluenceEventObject;
 import ai.pipestream.confluence.v1.GroupManagedBy;
 import ai.pipestream.confluence.v1.SyncRequest;
 import ai.pipestream.confluence.v1.WatchChangesResponse;
-import ai.pipestream.sync.v1.AclCompleteness;
-import tools.jackson.databind.ObjectMapper;
+import ai.pipestream.integration.v1.AclCompleteness;
 import io.grpc.stub.StreamObserver;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
 import java.time.Duration;

@@ -1,9 +1,10 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.*;
-import ai.pipestream.sync.v1.AclCompleteness;
+import ai.pipestream.integration.v1.AclCompleteness;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
+
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Iterator;

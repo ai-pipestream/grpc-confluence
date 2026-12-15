@@ -7,6 +7,7 @@ import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 import ai.pipestream.confluence.v1.ExtractOptions;
 import ai.pipestream.confluence.v1.Space;
+import ai.pipestream.integration.v1.AclCompleteness;
 import ai.pipestream.integration.v1.Change;
 import ai.pipestream.integration.v1.ChangeSource;
 import ai.pipestream.integration.v1.Entity;
@@ -20,6 +21,8 @@ import ai.pipestream.integration.v1.ScopeCompleted;
 import ai.pipestream.integration.v1.ScopeCursor;
 import io.grpc.Status;
 import io.grpc.protobuf.StatusProto;
+import tools.jackson.databind.JsonNode;
+
 import java.io.IOException;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -35,8 +38,6 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import tools.jackson.databind.JsonNode;
-import ai.pipestream.sync.v1.AclCompleteness;
 
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 import static ai.pipestream.confluence.ProtoTime.timestamp;

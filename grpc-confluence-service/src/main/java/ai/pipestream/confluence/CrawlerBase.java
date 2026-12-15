@@ -2,22 +2,23 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ChangeOperation;
 import ai.pipestream.confluence.v1.ChangeSource;
-import ai.pipestream.confluence.v1.ContentPermission;
-import ai.pipestream.confluence.v1.ContentType;
 import ai.pipestream.confluence.v1.ConfluenceChange;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
+import ai.pipestream.confluence.v1.ContentPermission;
+import ai.pipestream.confluence.v1.ContentType;
 import ai.pipestream.confluence.v1.RestrictionState;
-import ai.pipestream.sync.v1.AclCompleteness;
-import tools.jackson.databind.JsonNode;
+import ai.pipestream.integration.v1.AclCompleteness;
 import com.google.protobuf.Timestamp;
+import tools.jackson.databind.JsonNode;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
