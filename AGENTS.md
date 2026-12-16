@@ -37,7 +37,7 @@ build. Do not change how tests are run.
 | `grpc-confluence-api` | `ai.pipestream.confluence.v1`. `confluence_service.proto` is the service; `write.proto` the write messages; `adf.proto` the typed ADF document model; `property.proto` typed property values (no `Struct`); `permission.proto`, `access.proto` (ACL records); `change_feed.proto` and `events.proto` (the change stream); `connector.proto` (the settings, secrets and action options the connector platform carries for this connector). |
 | `grpc-confluence-service` | The process (port 9095); its classes are listed below the table. |
 | `grpc-confluence-forge` | Forge app with no UI: product events into Forge KVS, `event-queue` and `app-api` web triggers behind a shared-secret header. `npm test`. |
-| `grpc-confluence-output` | Store keys and OKF catalog mapping (`OkfCatalogSource` for sync.v1 records, `ConfluenceOkfMapper` for the OKF sink). |
+| `grpc-confluence-output` | Store keys and OKF catalog mapping (`OkfCatalogSource` for sync.v1 records); `src/main/okf/confluence.okf.txtpb`, the OKF sink's CEL rules, kept equal to `ConfluenceCatalog` by `ConfluenceOkfRulesTest`. |
 | `grpc-confluence-mcp` | `confluence_*` tools for the combined MCP server. |
 | `grpc-confluence-connect` | Kafka Connect source. |
 

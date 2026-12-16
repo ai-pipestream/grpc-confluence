@@ -2,6 +2,7 @@ package ai.pipestream.confluence.output;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.Page;
 import ai.pipestream.integration.sinks.SinkServer;
 import ai.pipestream.integration.sinks.v1.FilesystemSinkSettings;
@@ -13,6 +14,7 @@ import ai.pipestream.integration.v1.DeliverResponse;
 import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.SinkServiceGrpc;
+import ai.pipestream.okf.OkfPluginWriter;
 import com.google.protobuf.Any;
 import com.google.protobuf.Duration;
 import io.grpc.ManagedChannel;
@@ -27,7 +29,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The OKF sink process finds this connector's mapper and writes its bundle. */
+/** The OKF sink process loads this connector's rule files and writes its bundle. */
 class ConfluenceOkfSinkTest {
 
     @TempDir
@@ -39,7 +41,7 @@ class ConfluenceOkfSinkTest {
                 .setWebUrl("https://example.invalid/wiki/pages/200").build();
         DeliverRequest delivery = DeliverRequest.newBuilder().setDeliveryId("d1").setBindingId("okf")
                 .setRunId("run-1").setSettings(Any.pack(OkfSinkSettings.newBuilder()
-                        .setFilesystem(FilesystemSinkSettings.newBuilder().setDirectory(root.toString()))
+                        .setFilesystem(FilesystemSinkSettings.newBuilder().setDirectory(root.resolve("bundles").toString()))
                         .setQuiet(Duration.getDefaultInstance()).build()))
                 .setChange(Change.newBuilder().setChangeId("c1").setOperation(ChangeOperation.CHANGE_OPERATION_UPSERT)
                         .setRowVersion(1).setEntity(Entity.newBuilder().setRef(EntityRef.newBuilder()
@@ -47,8 +49,12 @@ class ConfluenceOkfSinkTest {
                                 .setNativeId("200")).setPayload(Any.pack(page))))
                 .build();
 
+        Path plugins = Files.createDirectories(root.resolve("plugins"));
+        OkfPluginWriter.write(Path.of("src/main/okf/confluence.okf.txtpb"), ConfluenceEntity.getDescriptor().getFile(),
+                plugins);
+        Path bundles = Files.createDirectories(root.resolve("bundles"));
         try (SinkServer server = SinkServer.start(Map.of(SinkServer.ENV_SINK_ID, "okf",
-                SinkServer.ENV_GRPC_PORT, "0"))) {
+                SinkServer.ENV_GRPC_PORT, "0", SinkServer.ENV_PLUGIN_DIR, plugins.toString()))) {
             ManagedChannel channel = NettyChannelBuilder.forAddress("localhost", server.port()).usePlaintext().build();
             try {
                 CompletableFuture<DeliverResponse> answer = new CompletableFuture<>();
@@ -72,13 +78,13 @@ class ConfluenceOkfSinkTest {
                 stream.onCompleted();
                 assertThat(answer.get(10, TimeUnit.SECONDS).getAck().getReceipt()).isEqualTo("confluence/conn-1");
 
-                Path concept = root.resolve("confluence/conn-1/okf/pages/200.md");
+                Path concept = bundles.resolve("confluence/conn-1/okf/pages/200.md");
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-                while (!Files.exists(root.resolve("confluence/conn-1/bundle.warc.gz")) && System.nanoTime() < deadline) {
+                while (!Files.exists(bundles.resolve("confluence/conn-1/bundle.warc.gz")) && System.nanoTime() < deadline) {
                     Thread.sleep(50);
                 }
                 assertThat(Files.readString(concept, StandardCharsets.UTF_8)).contains("Release notes");
-                assertThat(root.resolve("confluence/conn-1/bundle.zip")).isNotEmptyFile();
+                assertThat(bundles.resolve("confluence/conn-1/bundle.zip")).isNotEmptyFile();
             } finally {
                 channel.shutdownNow();
             }
