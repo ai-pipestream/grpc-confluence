@@ -72,7 +72,6 @@ import ai.pipestream.integration.v1.WriteOperation;
 import ai.pipestream.integration.v1.WriteReceipt;
 import ai.pipestream.server.WriteRefused;
 import ai.pipestream.server.WriteTarget;
-import ai.pipestream.sync.v1.ConnectionOutput;
 import com.google.protobuf.Any;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.InvalidProtocolBufferException;
@@ -152,8 +151,7 @@ final class ConfluenceWrite implements WriteTarget {
     ConfluenceWrite(String connectionId, ConfluenceConnectorConfig config, ConfluenceClient client,
             ConfluenceMapper mapper, InstantSource clock, TaskPoller poller) {
         this.connectionId = connectionId;
-        this.session = new ConfluenceHandlers.Session(connectionId, config, client, mapper,
-                ConnectionOutput.getDefaultInstance());
+        this.session = new ConfluenceHandlers.Session(connectionId, config, client, mapper);
         this.clock = clock;
         this.tasks = new ConfluenceTreeAction(client, config.pageSize(), poller);
     }
@@ -315,7 +313,6 @@ final class ConfluenceWrite implements WriteTarget {
     private WriteReceipt createAttachment(WriteHeader header, EntityRef parent, InputStream content,
             WriteReceipt.Builder receipt) throws IOException, InterruptedException {
         UploadAttachmentHeader patch = unpack(header.getPatch(), UploadAttachmentHeader.class);
-        requireEmpty(patch, "connection_id");
         same(patch, "content_id", parent.getNativeId());
         if (!patch.getAttachmentId().isEmpty()) {
             throw invalidPatch("attachment_id must be empty on a CREATE");
@@ -351,7 +348,6 @@ final class ConfluenceWrite implements WriteTarget {
     private WriteReceipt createTopLevel(WriteHeader header, String kind) throws IOException, InterruptedException {
         WriteReceipt.Builder receipt = receipt(header);
         Message request = unpackAs(header.getPatch(), ConfluenceKinds.WRITTEN.get(kind).create());
-        requireEmpty(request, "connection_id");
         String name = text(request, "name");
         if (name.isBlank()) {
             throw invalidPatch("name is required");
@@ -374,7 +370,6 @@ final class ConfluenceWrite implements WriteTarget {
         return switch (kind) {
             case "label" -> {
                 AddLabelsRequest request = unpack(patch, AddLabelsRequest.class);
-                requireEmpty(request, "connection_id");
                 same(request, "content_id", owner);
                 if (request.getLabelsCount() != 1) {
                     throw invalidPatch("a CREATE of a label names one label in labels, not "
@@ -384,18 +379,15 @@ final class ConfluenceWrite implements WriteTarget {
             }
             case "content_property" -> {
                 CreateContentPropertyRequest request = unpack(patch, CreateContentPropertyRequest.class);
-                requireEmpty(request, "connection_id");
                 yield request.toBuilder().setContent(content(request.getContent(), parent.getKind(), owner)).build();
             }
             case "space_property" -> {
                 CreateSpacePropertyRequest request = unpack(patch, CreateSpacePropertyRequest.class);
-                requireEmpty(request, "connection_id");
                 same(request, "space_id", owner);
                 yield request.toBuilder().setSpaceId(owner).build();
             }
             default -> {
                 AddGroupMemberRequest request = unpack(patch, AddGroupMemberRequest.class);
-                requireEmpty(request, "connection_id");
                 same(request, "group_id", owner);
                 if (request.getAccountId().isBlank()) {
                     throw invalidPatch("account_id is required");
@@ -444,7 +436,6 @@ final class ConfluenceWrite implements WriteTarget {
     /** A create request of a page, blog post or tree item with its space and parent content set. */
     private Message placed(Message patch, String kind, EntityRef parent, boolean dryRun)
             throws IOException, InterruptedException {
-        requireEmpty(patch, "connection_id");
         Message.Builder request = patch.toBuilder();
         boolean inSpace = parent.getKind().equals(ConfluenceKinds.SPACE);
         String spaceId = inSpace ? parent.getNativeId() : text(patch, "space_id");
@@ -475,7 +466,6 @@ final class ConfluenceWrite implements WriteTarget {
             case INLINE -> patch.getInline();
             case PLACEMENT_NOT_SET -> throw invalidPatch("the patch names neither a footer nor an inline comment");
         };
-        requireEmpty(request, "connection_id");
         String parentField = COMMENT_PARENT_FIELDS.get(parent.getKind());
         if (!has(request, parentField)) {
             throw invalidPatch("an inline comment is not created under kind " + parent.getKind());
@@ -582,7 +572,6 @@ final class ConfluenceWrite implements WriteTarget {
 
     private Change page(WriteHeader header, String id, Entity current) throws IOException, InterruptedException {
         UpdatePageRequest patch = unpack(header.getPatch(), UpdatePageRequest.class);
-        requireEmpty(patch, "connection_id");
         same(patch, "id", id);
         Page now = unpack(current.getPayload(), Page.class);
         ContentStatus status = status(patch.getStatus(), now.getStatus(), "page " + id);
@@ -612,7 +601,6 @@ final class ConfluenceWrite implements WriteTarget {
 
     private Change blogPost(WriteHeader header, String id, Entity current) throws IOException, InterruptedException {
         UpdateBlogPostRequest patch = unpack(header.getPatch(), UpdateBlogPostRequest.class);
-        requireEmpty(patch, "connection_id");
         same(patch, "id", id);
         BlogPost now = unpack(current.getPayload(), BlogPost.class);
         ContentStatus stored = status(now.getStatus());
@@ -643,7 +631,6 @@ final class ConfluenceWrite implements WriteTarget {
                     throw invalidPatch("comment " + id + " is an inline comment; the patch names a footer comment");
                 }
                 UpdateFooterCommentRequest footer = patch.getFooter();
-                requireEmpty(footer, "connection_id");
                 same(footer, "id", id);
                 if (sameBody(footer.hasBody(), footer.getBody(), now.getBody())
                         && footer.getVersionMessage().isEmpty()) {
@@ -663,7 +650,6 @@ final class ConfluenceWrite implements WriteTarget {
                     throw invalidPatch("comment " + id + " is a footer comment; the patch names an inline comment");
                 }
                 UpdateInlineCommentRequest patched = patch.getInline();
-                requireEmpty(patched, "connection_id");
                 same(patched, "id", id);
                 boolean resolved =
                         now.getResolutionStatus() == InlineCommentResolutionStatus.INLINE_COMMENT_RESOLUTION_STATUS_RESOLVED;
@@ -689,7 +675,6 @@ final class ConfluenceWrite implements WriteTarget {
     private static Change contentProperty(WriteHeader header, EntityRef target, Entity current) {
         Owned owned = owned(target, "target");
         UpdateContentPropertyRequest patch = unpack(header.getPatch(), UpdateContentPropertyRequest.class);
-        requireEmpty(patch, "connection_id");
         same(patch, "property_id", owned.id());
         ContentProperty now = unpack(current.getPayload(), ContentProperty.class);
         PropertyKey key = key(patch.getKey(), patch.getCustomKey(), now.getKey());
@@ -716,7 +701,6 @@ final class ConfluenceWrite implements WriteTarget {
     private static Change spaceProperty(WriteHeader header, EntityRef target, Entity current) {
         Owned owned = owned(target, "target");
         UpdateSpacePropertyRequest patch = unpack(header.getPatch(), UpdateSpacePropertyRequest.class);
-        requireEmpty(patch, "connection_id");
         same(patch, "space_id", owned.ownerId());
         same(patch, "property_id", owned.id());
         SpaceProperty now = unpack(current.getPayload(), SpaceProperty.class);
@@ -760,7 +744,6 @@ final class ConfluenceWrite implements WriteTarget {
      */
     private static Change space(WriteHeader header, Entity current) {
         UpdateSpaceRequest patch = unpack(header.getPatch(), UpdateSpaceRequest.class);
-        requireEmpty(patch, "connection_id");
         Space now = unpack(current.getPayload(), Space.class);
         same(patch, "space_key", now.getKey());
         boolean changes = patch.hasName() && !patch.getName().equals(now.getName())
@@ -790,7 +773,6 @@ final class ConfluenceWrite implements WriteTarget {
                         + " in a write of their own");
             }
             UploadAttachmentHeader upload = patch.getUpload();
-            requireEmpty(upload, "connection_id");
             same(upload, "content_id", container);
             same(upload, "attachment_id", id);
             return new Change(null, Given.NONE, upload,
@@ -803,7 +785,6 @@ final class ConfluenceWrite implements WriteTarget {
             throw invalidPatch("a write without content takes the properties arm of the patch");
         }
         UpdateAttachmentPropertiesRequest properties = patch.getProperties();
-        requireEmpty(properties, "connection_id");
         same(properties, "content_id", container);
         same(properties, "attachment_id", id);
         if (!differs(properties.getTitle(), now.getTitle()) && !differs(properties.getMediaType(), now.getMediaType())
@@ -1342,12 +1323,6 @@ final class ConfluenceWrite implements WriteTarget {
         FieldDescriptor descriptor = message.getDescriptorForType().findFieldByName(field);
         if (descriptor != null) {
             message.setField(descriptor, value);
-        }
-    }
-
-    private static void requireEmpty(Message patch, String field) {
-        if (!text(patch, field).isEmpty()) {
-            throw invalidPatch(field + " must stay empty: the write's connection is the one it runs on");
         }
     }
 

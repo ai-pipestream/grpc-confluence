@@ -43,7 +43,7 @@ build. Do not change how tests are run.
 
 ### `grpc-confluence-service`
 
-- rpc entry: `ConfluenceGrpcService` delegates each rpc to one `*Handlers` class per subject, over `ConfluenceHandlers` (shared plumbing) and `ConfluenceSessions` (the connection a request names).
+- rpc entry: `ConfluenceGrpcService` delegates each rpc to one `*Handlers` class per subject, over `ConfluenceHandlers` (shared plumbing) and `ConfluenceSessions` (the process connection every rpc uses; a saved connection is reached only through `ConnectorService.InvokeAction`).
 - REST: `ConfluenceClient` (sending, paging, retries, downloads, the Forge route), `RequestBudget` (in-flight slots, rate limit, 429 pause), `ConfluenceRoutes`. Its exceptions and answers (`ConfluenceApiException`, `ResultPage`, ...) are top-level classes.
 - JSON to proto: `ConfluenceMapper` (answers that carry a link) and the static `*Mapper` classes, over `MapperSupport`.
 - Proto to JSON: `ConfluenceWriter` (the registry of writes), one `*Writes` class per subject, `WriteRequests`, `AdfCodec`. `ConfluenceValidator` checks outgoing messages.

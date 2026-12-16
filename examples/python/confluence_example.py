@@ -28,11 +28,6 @@ def main() -> None:
     with grpc.insecure_channel(target) as channel:
         stub = rpc.ConfluenceServiceStub(channel)
 
-        probe = stub.ProbeConnection(api.ProbeConnectionRequest(limit=3))
-        if not probe.ok:
-            raise SystemExit(f"probe failed: {probe.error_message}")
-        print(f"connected; sample spaces: {list(probe.space_keys)}")
-
         spaces = [r.space for r in stub.StreamSpaces(api.StreamSpacesRequest())]
         for space in spaces:
             print(f"space {space.key!r} id={space.id} name={space.name!r}")

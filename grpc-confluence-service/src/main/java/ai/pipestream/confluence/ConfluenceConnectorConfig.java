@@ -119,8 +119,7 @@ public record ConfluenceConnectorConfig(
 
     /**
      * Same as {@link #fromEnvironment(Map)} when credentials are present,
-     * otherwise empty so the process can start against
-     * {@code ConnectionService} only.
+     * otherwise empty: the process then serves {@code ConnectorService} only.
      *
      * @param env environment
      * @return config, or empty when base URL / email / token are missing

@@ -55,7 +55,7 @@ final class ContentHandlers extends ConfluenceHandlers {
 
     void getPage(GetPageRequest request, StreamObserver<GetPageResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String route = "GET /pages/{id}";
             Query query = singleBodyQuery(request.getBodyFormat(), ConfluenceRoutes.SINGLE_BODY, route)
                     .flag("get-draft", request.getGetDraft())
@@ -75,7 +75,7 @@ final class ContentHandlers extends ConfluenceHandlers {
     void getBlogPost(GetBlogPostRequest request,
             StreamObserver<GetBlogPostResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String route = "GET /blogposts/{id}";
             Query query = singleBodyQuery(request.getBodyFormat(), ConfluenceRoutes.SINGLE_BODY, route)
                     .flag("get-draft", request.getGetDraft())
@@ -94,7 +94,7 @@ final class ContentHandlers extends ConfluenceHandlers {
 
     void listPages(ListPagesRequest request, StreamObserver<ListPagesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             List<String> spaceIds = spaceIds(request.getSpaceId(), request.getSpaceIdsList());
             Query query = limit(session);
             String path;
@@ -142,7 +142,7 @@ final class ContentHandlers extends ConfluenceHandlers {
     void listBlogPosts(ListBlogPostsRequest request,
             StreamObserver<ListBlogPostsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             List<String> spaceIds = spaceIds(request.getSpaceId(), request.getSpaceIdsList());
             Query query = limit(session).list("space-id", spaceIds);
             String path;
@@ -184,7 +184,7 @@ final class ContentHandlers extends ConfluenceHandlers {
 
     void listLabels(ListLabelsRequest request, StreamObserver<ListLabelsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = limit(session);
             String path;
             String route;
@@ -249,7 +249,7 @@ final class ContentHandlers extends ConfluenceHandlers {
     void listVersions(ListVersionsRequest request,
             StreamObserver<ListVersionsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             ContentRef content = request.getContent();
             String path = ConfluenceRoutes.contentPath(content, EnumSet.of(
                     ContentType.CONTENT_TYPE_PAGE, ContentType.CONTENT_TYPE_BLOG_POST,
@@ -273,7 +273,7 @@ final class ContentHandlers extends ConfluenceHandlers {
 
     void listTasks(ListTasksRequest request, StreamObserver<ListTasksResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = limit(session)
                     .list("task-id", request.getTaskIdsList())
                     .list("space-id", request.getSpaceIdsList())
@@ -303,7 +303,7 @@ final class ContentHandlers extends ConfluenceHandlers {
 
     void getTask(GetTaskRequest request, StreamObserver<GetTaskResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = singleBodyQuery(request.getBodyFormat(), ConfluenceRoutes.PRIMARY_BODY,
                     "GET /tasks/{id}");
             JsonNode node = session.client().get("/api/v2/tasks/" + requireId(request.getId(), "id"),
@@ -316,7 +316,7 @@ final class ContentHandlers extends ConfluenceHandlers {
     void listContentProperties(ListContentPropertiesRequest request,
             StreamObserver<ListContentPropertiesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             ContentRef content = request.getContent();
             String path;
             if (content.getType() == ContentType.CONTENT_TYPE_FOOTER_COMMENT
@@ -343,7 +343,7 @@ final class ContentHandlers extends ConfluenceHandlers {
     void resolveContentTypes(ResolveContentTypesRequest request,
             StreamObserver<ResolveContentTypesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             List<String> ids = distinctNonBlank(request.getIdsList());
             ResolveContentTypesResponse.Builder response = ResolveContentTypesResponse.newBuilder();
             for (int from = 0; from < ids.size(); from += CONVERT_IDS_MAX_IDS) {
@@ -379,7 +379,7 @@ final class ContentHandlers extends ConfluenceHandlers {
 
     void getVersion(GetVersionRequest request, StreamObserver<GetVersionResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             if (request.getNumber() <= 0) {
                 throw invalid("number must be a positive version number");
             }
@@ -393,7 +393,7 @@ final class ContentHandlers extends ConfluenceHandlers {
     void listOperations(ListOperationsRequest request,
             StreamObserver<ListOperationsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String path = switch (request.getTargetCase()) {
                 case CONTENT -> ConfluenceRoutes.contentPath(request.getContent(), OPERABLE,
                         "ListOperations");
@@ -408,7 +408,7 @@ final class ContentHandlers extends ConfluenceHandlers {
     void getContentProperty(GetContentPropertyRequest request,
             StreamObserver<GetContentPropertyResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             ContentRef content = request.getContent();
             String path;
             if (content.getType() == ContentType.CONTENT_TYPE_FOOTER_COMMENT
@@ -429,7 +429,7 @@ final class ContentHandlers extends ConfluenceHandlers {
             StreamObserver<SearchContentResponse> observer) {
         handle(observer, () -> {
             Map<String, String> query = CqlSearch.contentQuery(request);
-            Session session = session(request.getConnectionId());
+            Session session = session();
             CqlSearch search = new CqlSearch(session.client(), session.mapper());
             searchPages(search, CqlSearch.CONTENT_ROUTE, query, request.getCursor(),
                     request.getMaxResults(),

@@ -61,8 +61,6 @@ message Group {
 message GetGroupRequest {
   // The group ID.
   string group_id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -91,8 +89,6 @@ enum GroupAccessType {
 message ListGroupsRequest {
   // Narrows the listing to groups of this permission level; unset = every group.
   GroupAccessType access_type = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -107,8 +103,6 @@ message ListGroupsResponse {
 message ListGroupMembersRequest {
   // The group ID.
   string group_id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -123,8 +117,6 @@ message ListGroupMembersResponse {
 message ListUserGroupsRequest {
   // Atlassian account ID of the user.
   string account_id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -139,8 +131,6 @@ message ListUserGroupsResponse {
 message GetContentAccessRequest {
   // The content: a page, blog post, database, whiteboard or folder.
   ContentRef content = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }

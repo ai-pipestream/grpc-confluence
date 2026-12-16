@@ -229,7 +229,6 @@ class ConfluenceLiveCoverageIT extends LiveCoverageCalls {
         spaces.contentStates(spaceKey, pageId);
         site.siteAndRoles(spaceId, spaceKey, pageId, accountId);
         content.resolveContentTypes(pageId, blogId, attachment, footerId, inlineId);
-        probe();
         platform.sync(syncSpace);
         platform.extract(syncSpace);
     }
@@ -250,13 +249,5 @@ class ConfluenceLiveCoverageIT extends LiveCoverageCalls {
             discovered.put("page", pageId + (page == null ? "" : " \"" + page.getTitle() + "\""));
         }
         return page;
-    }
-
-    /** Probes the configured connection. */
-    private void probe() {
-        unary("ProbeConnection", "ProbeConnection [configured credentials]",
-                s -> s.probeConnection(ProbeConnectionRequest.newBuilder().setLimit(3).build()),
-                r -> "ok=" + r.getOk() + ", " + r.getSpaceKeysCount() + " key(s)"
-                        + (r.getOk() ? "" : ", " + r.getErrorMessage()));
     }
 }

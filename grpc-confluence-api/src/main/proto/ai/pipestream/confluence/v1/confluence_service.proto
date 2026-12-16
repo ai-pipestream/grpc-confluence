@@ -61,6 +61,11 @@ option java_package = "ai.pipestream.confluence.v1";
 // `{content-type}/{id}` path segment; the server answers INVALID_ARGUMENT
 // when the API has no such route for that content kind.
 //
+// Every rpc reads and writes the site of the process connection (the
+// environment the server starts with). A saved connection is reached only
+// through ConnectorService.InvokeAction, which runs these rpcs with the
+// connection the platform resolves.
+//
 // Bulk bytes: there is no fixed payload cap anywhere in this contract.
 // DownloadAttachment streams chunks; a caller that wants a ceiling sets an
 // optional per-request limit (0 = no cap). Any default beyond that is server
@@ -882,11 +887,6 @@ service ConfluenceService {
     option (rpc_role) = {kind: RPC_KIND_GENERIC, generic_action: "Extract"};
   }
 
-  // Lists one space (GET /spaces) with a catalog connection or inline
-  // credentials and reports whether the token works. Starts no crawl.
-  rpc ProbeConnection(ProbeConnectionRequest) returns (ProbeConnectionResponse) {
-    option (rpc_role) = {kind: RPC_KIND_GENERIC, generic_action: "Probe"};
-  }
 
   // ---------------------------------------------------- content writes --
 
@@ -1674,8 +1674,6 @@ message StreamSpacesRequest {
   repeated string keys = 1;
   // Maximum number of spaces to return; 0 = no cap.
   int32 limit = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Space ids to include; combined with `keys` as the API combines them.
   repeated string ids = 4;
   // Only spaces of this type; UNSPECIFIED = any type.
@@ -1711,8 +1709,6 @@ message GetSpaceRequest {
   string id = 1;
   // Key of the space, when the id is not known.
   string key = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // The description representation to fetch; UNSPECIFIED = none.
   SpaceDescriptionFormat description_format = 4;
   // The expansions to include.
@@ -1740,8 +1736,6 @@ message GetPageRequest {
   // The body representation to fetch. UNSPECIFIED = BODY_FORMAT_STORAGE_XHTML
   // (unlike the list rpcs, where UNSPECIFIED means metadata-only).
   BodyFormat body_format = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // A previously published version number to retrieve instead of the current
   // version.
   optional int32 version = 4;
@@ -1771,8 +1765,6 @@ message GetBlogPostRequest {
   // The body representation to fetch. UNSPECIFIED = BODY_FORMAT_STORAGE_XHTML
   // (unlike the list rpcs, where UNSPECIFIED means metadata-only).
   BodyFormat body_format = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // A previously published version number to retrieve instead of the current
   // version.
   optional int32 version = 4;
@@ -1804,8 +1796,6 @@ message ListPagesRequest {
   // listing: no body-format is requested from the API and bodies stay unset,
   // which keeps the stream cheap.
   BodyFormat body_format = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Only these page ids.
   repeated string ids = 4;
   // Only pages in these statuses; empty = the API default (current and
@@ -1844,8 +1834,6 @@ message ListBlogPostsRequest {
   // The body representation to fetch per blog post. UNSPECIFIED =
   // metadata-only listing: no body-format is requested and bodies stay unset.
   BodyFormat body_format = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Only these blog post ids.
   repeated string ids = 4;
   // Only blog posts in these statuses; empty = the API default (current).
@@ -1886,8 +1874,6 @@ message GetAttachmentRequest {
   // inbound messages as large as the attachments they request. Bulk bytes are
   // better served by DownloadAttachment, which streams.
   bool include_content = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Optional ceiling for an inlined binary; 0 = no cap. When set and the
   // attachment is larger (by its file_size, by the length the download
   // declares, or by the bytes read), the rpc fails with FAILED_PRECONDITION
@@ -1919,8 +1905,6 @@ message ListAttachmentsRequest {
   string page_id = 1;
   // Blog post id to list when page_id is empty.
   string blog_post_id = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Custom content id to list when page_id and blog_post_id are empty.
   string custom_content_id = 4;
   // Label id to list (GET /labels/{id}/attachments) when no content
@@ -1964,8 +1948,6 @@ message DownloadAttachmentRequest {
   // chunk is sent; when the bytes outgrow it mid-stream the rpc fails with
   // FAILED_PRECONDITION.
   int64 max_bytes = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2006,8 +1988,6 @@ message DownloadAttachmentThumbnailRequest {
   // rpc fails with FAILED_PRECONDITION before any message is sent; when
   // the bytes outgrow it mid-stream the rpc fails with FAILED_PRECONDITION.
   int64 max_bytes = 6;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 7;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2065,8 +2045,6 @@ message ListCommentsRequest {
   repeated InlineCommentResolutionStatus resolution_statuses = 6;
   // Sort order; unset = the API default.
   SortOrder sort = 7;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 8;
   // The attachment version whose footer comments to list. Only
   // GET /attachments/{id}/footer-comments accepts it (int64 per the spec);
   // with any other scope it is INVALID_ARGUMENT. Unset = the current
@@ -2096,8 +2074,6 @@ message GetCommentRequest {
   optional int32 version = 4;
   // The expansions to include (properties, operations, likes, versions).
   ContentIncludes include = 5;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 6;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2134,8 +2110,6 @@ message ListCustomContentRequest {
   // Sort order; unset = the API default. GET /spaces/{id}/custom-content
   // takes no sort, so a sort with `space_id` is INVALID_ARGUMENT.
   SortOrder sort = 6;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 7;
   // Space whose custom content to list (GET /spaces/{id}/custom-content).
   // Mutually exclusive with `container`; setting both is INVALID_ARGUMENT,
   // and `ids` / `space_ids` / `sort` are not accepted by this route.
@@ -2161,8 +2135,6 @@ message GetCustomContentRequest {
   optional int32 version = 3;
   // The expansions to include (labels, properties, operations, versions).
   ContentIncludes include = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2185,8 +2157,6 @@ message GetWhiteboardRequest {
   string id = 1;
   // The expansions to include (properties, operations, direct children).
   ContentIncludes include = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2205,8 +2175,6 @@ message GetDatabaseRequest {
   string id = 1;
   // The expansions to include (properties, operations, direct children).
   ContentIncludes include = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2225,8 +2193,6 @@ message GetFolderRequest {
   string id = 1;
   // The expansions to include (properties, operations, direct children).
   ContentIncludes include = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2245,8 +2211,6 @@ message GetSmartLinkRequest {
   string id = 1;
   // The expansions to include (properties, operations, direct children).
   ContentIncludes include = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2266,8 +2230,6 @@ message ListChildrenRequest {
   ContentRef parent = 1;
   // Sort order; unset = the API default (child position).
   SortOrder sort = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2285,8 +2247,6 @@ message ListDescendantsRequest {
   // Maximum depth below the root; 0 = the API default (2). The API caps the
   // depth; the server passes the request value through.
   int32 depth = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2301,8 +2261,6 @@ message ListDescendantsResponse {
 message ListAncestorsRequest {
   // The content: a page, whiteboard, database, folder or Smart Link.
   ContentRef content = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2362,8 +2320,6 @@ message DatabaseEntrySort {
 message ListDatabaseFieldsRequest {
   // Content ID of the database.
   string database_id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2382,8 +2338,6 @@ message ListDatabaseEntriesRequest {
   repeated DatabaseEntryFilter filters = 2;
   // Sort order; unset = the API default.
   DatabaseEntrySort sort = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2400,8 +2354,6 @@ message GetDatabaseEntryRequest {
   string database_id = 1;
   // ID of the entry.
   string entry_id = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2418,8 +2370,6 @@ message GetDatabaseEntryResponse {
 message ListDatabaseViewsRequest {
   // Content ID of the database.
   string database_id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2460,8 +2410,6 @@ message ListLabelsRequest {
   repeated LabelPrefix prefixes = 5;
   // Sort order; unset = the API default.
   SortOrder sort = 6;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 7;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2486,8 +2434,6 @@ message ListVersionsRequest {
   BodyFormat body_format = 2;
   // Sort order; unset = the API default. Only MODIFIED_DATE is sortable.
   SortOrder sort = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2537,8 +2483,6 @@ message ListTasksRequest {
   google.protobuf.Timestamp completed_at_from = 15;
   // Only tasks completed at or before this instant.
   google.protobuf.Timestamp completed_at_to = 16;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 17;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2555,8 +2499,6 @@ message GetTaskRequest {
   string id = 1;
   // The body representation to fetch. UNSPECIFIED = BODY_FORMAT_STORAGE_XHTML.
   BodyFormat body_format = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2578,8 +2520,6 @@ message BatchGetUsersRequest {
   // The account ids to look up. Any number; the server chunks to the API's
   // per-call maximum.
   repeated string account_ids = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2598,8 +2538,6 @@ message BatchGetUsersResponse {
 
 // Request to list the site's classification levels.
 message ListClassificationLevelsRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2625,8 +2563,6 @@ message GetClassificationLevelRequest {
   // For pages: the page status to read the level from (current, draft or
   // archived); UNSPECIFIED = current.
   ContentStatus status = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2647,8 +2583,6 @@ message ListDataPolicySpacesRequest {
   repeated string keys = 2;
   // Sort order; unset = the API default (id ascending).
   SortOrder sort = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2661,8 +2595,6 @@ message ListDataPolicySpacesResponse {
 
 // Request to read workspace data-policy metadata.
 message GetDataPolicyMetadataRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2688,8 +2620,6 @@ message ListContentPropertiesRequest {
   string key = 2;
   // Sort order; unset = the API default. Only KEY is sortable.
   SortOrder sort = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2706,8 +2636,6 @@ message ListSpacePropertiesRequest {
   string space_id = 1;
   // Only the property with this key.
   string key = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2731,8 +2659,6 @@ message CheckContentPermissionRequest {
   ContentPermissionPrincipal subject = 2;
   // The operation to check: READ or UPDATE.
   ContentPermissionOperation operation = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2761,8 +2687,6 @@ message CheckContentPermissionResponse {
 message GetRestrictionStateRequest {
   // The content: a page, blog post, database, whiteboard or folder.
   ContentRef content = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2785,8 +2709,6 @@ message ListContentPermissionsRequest {
   ContentPermissionPrincipalType principal_type = 3;
   // Only entries for this principal id (requires principal_type).
   string principal_id = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2801,8 +2723,6 @@ message ListContentPermissionsResponse {
 message ListSpacePermissionAssignmentsRequest {
   // ID of the space.
   string space_id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2821,8 +2741,6 @@ message ListSpaceRolesRequest {
   RoleType role_type = 2;
   // Only roles held by this principal (type and id both required when set).
   Principal principal = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2843,8 +2761,6 @@ message ListSpaceRoleAssignmentsRequest {
   RoleType role_type = 3;
   // Only assignments to this principal (type and id both required when set).
   Principal principal = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2859,8 +2775,6 @@ message ListSpaceRoleAssignmentsResponse {
 message GetLongRunningTaskRequest {
   // ID of the task.
   string task_id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2928,8 +2842,6 @@ message LongRunningTaskDetails {
 
 // Request to read the tenant's space role mode.
 message GetSpaceRoleModeRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2951,8 +2863,6 @@ message ResolveContentTypesRequest {
   // The content ids to resolve. Any number; the server chunks to the API's
   // per-call maximum.
   repeated string ids = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3010,8 +2920,6 @@ message SyncRequest {
   // streamed changes (metadata-only sync; the crawl still runs the same
   // sweep).
   bool include_bodies = 3;
-  // Catalog connection to crawl. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // When true and since_cursor is set, the incremental pass also runs a CQL
   // search (v1 GET /rest/api/search) for the comments and attachments
   // Confluence last modified at or after the cursor, and emits each one
@@ -3028,33 +2936,6 @@ message SyncRequest {
   bool cql_change_step = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
-}
-
-// Request to probe whether a catalog (or inline) connection can list spaces.
-message ProbeConnectionRequest {
-  // Catalog connection to probe. Empty = use inline fields or the process
-  // default.
-  string connection_id = 1;
-  // Inline base URL for a probe that has not been saved yet.
-  string base_url = 2;
-  // Inline email for an unsaved probe.
-  string email = 3;
-  // Inline API token for an unsaved probe. Never logged or echoed.
-  string token = 4;
-  // Max spaces to return as evidence the token works; 0 = 5.
-  int32 limit = 5;
-}
-
-// Result of a connection probe.
-message ProbeConnectionResponse {
-  // True when listing a space succeeded.
-  bool ok = 1;
-  // Catalog id that was probed; empty for a purely inline probe.
-  string connection_id = 2;
-  // Space keys the token can see (capped by the request limit).
-  repeated string space_keys = 3;
-  // Failure detail when ok is false. Never contains the token.
-  string error_message = 4;
 }
 
 // One streamed sync event. The stream is exactly one bounded pass: zero or
@@ -3094,8 +2975,6 @@ message GetVersionRequest {
   // The version number (int64 per the spec's path parameter); must be
   // positive.
   int64 number = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3112,8 +2991,6 @@ message GetVersionResponse {
 message ListLikesRequest {
   // The content: a page, blog post, footer comment or inline comment.
   ContentRef content = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3128,8 +3005,6 @@ message ListLikesResponse {
 message GetLikeCountRequest {
   // The content: a page, blog post, footer comment or inline comment.
   ContentRef content = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3152,8 +3027,6 @@ message ListOperationsRequest {
     // A space (GET /spaces/{id}/operations).
     string space_id = 2;
   }
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3174,8 +3047,6 @@ message GetContentPropertyRequest {
   ContentRef content = 1;
   // ID of the property.
   string property_id = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3194,8 +3065,6 @@ message GetSpacePropertyRequest {
   string space_id = 1;
   // ID of the property.
   string property_id = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3210,8 +3079,6 @@ message GetSpacePropertyResponse {
 
 // Request to stream the calling Forge app's properties.
 message ListAppPropertiesRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3226,8 +3093,6 @@ message ListAppPropertiesResponse {
 message GetAppPropertyRequest {
   // The property key.
   string key = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3244,8 +3109,6 @@ message GetAppPropertyResponse {
 message GetSpaceRoleRequest {
   // ID of the space role.
   string id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3260,8 +3123,6 @@ message GetSpaceRoleResponse {
 
 // Request to stream the tenant's space permission definitions.
 message ListSpacePermissionsRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3274,8 +3135,6 @@ message ListSpacePermissionsResponse {
 
 // Request to stream the unassigned space permission combinations.
 message ListSpacePermissionTransitionCombinationsRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3295,8 +3154,6 @@ message ListSpacePermissionTransitionCombinationsResponse {
 message GetSpacePermissionTransitionTaskRequest {
   // ID of the task.
   string task_id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3311,8 +3168,6 @@ message GetSpacePermissionTransitionTaskResponse {
 
 // Request to read the calling user's admin key.
 message GetAdminKeyRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3330,8 +3185,6 @@ message CheckAccessByEmailRequest {
   // The email addresses to check. Any number; the server chunks to the
   // API's per-call maximum (100). Blanks and duplicates are dropped.
   repeated string emails = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3372,8 +3225,6 @@ message SearchContentRequest {
   bool include_archived_spaces = 8;
   // Only content from archived spaces (`excludeCurrentSpaces`).
   bool exclude_current_spaces = 9;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 10;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3405,8 +3256,6 @@ message SearchUsersRequest {
   // Which kinds of user to return (`sitePermissionTypeFilter`);
   // UNSPECIFIED = the API default.
   SitePermissionTypeFilter site_permission_type_filter = 5;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 6;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3436,8 +3285,6 @@ message LabelInput {
 
 // Request of CreatePage.
 message CreatePageRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the space.
   string space_id = 2;
   // Status of the page: current or draft.
@@ -3466,8 +3313,6 @@ message CreatePageResponse {
 
 // Request of AddLabels.
 message AddLabelsRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the content.
   string content_id = 2;
   // The labels to add.
@@ -3482,8 +3327,6 @@ message AddLabelsResponse {
 
 // Request of AddSpaceLabels.
 message AddSpaceLabelsRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Key of the space.
   string space_key = 2;
   // The labels to add.
@@ -3498,8 +3341,6 @@ message AddSpaceLabelsResponse {
 
 // Request of RemoveSpaceLabel.
 message RemoveSpaceLabelRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Key of the space.
   string space_key = 2;
   // Name of the label.
@@ -3517,8 +3358,6 @@ message GetContentStateRequest {
   string content_id = 1;
   // The version to read the state from (`status`); UNSPECIFIED = current.
   ContentStateTarget target = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3535,8 +3374,6 @@ message GetContentStateResponse {
 message GetAvailableContentStatesRequest {
   // ID of the page or blog post.
   string content_id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3553,8 +3390,6 @@ message GetAvailableContentStatesResponse {
 
 // Request for the content states the caller made.
 message ListCustomContentStatesRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3569,8 +3404,6 @@ message ListCustomContentStatesResponse {
 message ListSpaceContentStatesRequest {
   // Key of the space.
   string space_key = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3585,8 +3418,6 @@ message ListSpaceContentStatesResponse {
 message GetContentStateSettingsRequest {
   // Key of the space.
   string space_key = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3613,8 +3444,6 @@ message ListContentWithStateRequest {
   int32 page_size = 4;
   // The most results to stream in total; 0 = every result.
   int32 max_results = 5;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 6;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3629,8 +3458,6 @@ message ListContentWithStateResponse {
 message GetSpaceSettingsRequest {
   // Key of the space.
   string space_key = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3655,8 +3482,6 @@ message SearchGroupsRequest {
   // Ask for the number of matching groups (`shouldReturnTotalSize`), which
   // Confluence documents as expensive.
   bool return_total_size = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3681,8 +3506,6 @@ message ListLongRunningTasksRequest {
   int32 page_size = 2;
   // The most tasks to stream in total; 0 = every task.
   int32 max_results = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3697,8 +3520,6 @@ message ListLongRunningTasksResponse {
 message GetAnonymousUserRequest {
   // Also read what an anonymous user may do (`expand=operations`).
   bool include_operations = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3718,8 +3539,6 @@ message GetWatchStatusRequest {
   // Account ID of the user; empty = the caller. Naming another user needs
   // the Confluence administrator permission.
   string account_id = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3740,8 +3559,6 @@ message ListContentWatchesRequest {
   int32 page_size = 2;
   // The most watches to stream in total; 0 = every one.
   int32 max_results = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3765,8 +3582,6 @@ message ListSpaceWatchesRequest {
   int32 page_size = 3;
   // The most watches to stream in total; 0 = every one.
   int32 max_results = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3787,8 +3602,6 @@ message ListContentTemplatesRequest {
   int32 page_size = 3;
   // The most templates to stream in total; 0 = every one.
   int32 max_results = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3809,8 +3622,6 @@ message ListBlueprintTemplatesRequest {
   int32 page_size = 3;
   // The most templates to stream in total; 0 = every one.
   int32 max_results = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3827,8 +3638,6 @@ message GetContentTemplateRequest {
   string template_id = 1;
   // Read the template's body in storage format (`expand=body`).
   bool include_body = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3843,8 +3652,6 @@ message GetContentTemplateResponse {
 
 // Request of CreateContentTemplate.
 message CreateContentTemplateRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Name of the template.
   string name = 2;
   // Body of the template; storage format only.
@@ -3865,8 +3672,6 @@ message CreateContentTemplateResponse {
 
 // Request of UpdateContentTemplate.
 message UpdateContentTemplateRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the template.
   string template_id = 2;
   // Name of the template.
@@ -3906,8 +3711,6 @@ message ListRelationTargetsRequest {
   int32 page_size = 7;
   // The most relations to stream in total; 0 = every one.
   int32 max_results = 8;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 9;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3937,8 +3740,6 @@ message ListRelationSourcesRequest {
   int32 page_size = 7;
   // The most relations to stream in total; 0 = every one.
   int32 max_results = 8;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 9;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3959,8 +3760,6 @@ message GetRelationRequest {
   RelationEntity target = 3;
   // What to expand on the relation.
   repeated RelationExpansion expand = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3981,8 +3780,6 @@ message ListUserPropertyKeysRequest {
   int32 page_size = 2;
   // The most keys to stream in total; 0 = every one.
   int32 max_results = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3999,8 +3796,6 @@ message GetUserPropertyRequest {
   string user_id = 1;
   // Key of the property.
   string key = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4029,8 +3824,6 @@ message ListAuditRecordsRequest {
   int32 page_size = 4;
   // The most records to stream in total; 0 = every one.
   int32 max_results = 5;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 6;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4053,8 +3846,6 @@ message ListRecentAuditRecordsRequest {
   int32 page_size = 4;
   // The most records to stream in total; 0 = every one.
   int32 max_results = 5;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 6;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4078,8 +3869,6 @@ message ExportAuditRecordsRequest {
   // Most bytes per `data` message; 0 = the server's default. The server
   // lowers a value above its configured maximum to that maximum.
   int32 chunk_bytes = 5;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 6;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4098,8 +3887,6 @@ message ExportAuditRecordsResponse {
 
 // Request for how long audit records are kept.
 message GetAuditRetentionPeriodRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4118,8 +3905,6 @@ message ListThemesRequest {
   int32 page_size = 1;
   // The most themes to stream in total; 0 = every one.
   int32 max_results = 2;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4132,8 +3917,6 @@ message ListThemesResponse {
 
 // Request for the theme the site uses.
 message GetGlobalThemeRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4150,8 +3933,6 @@ message GetGlobalThemeResponse {
 message GetThemeRequest {
   // Key of the theme.
   string theme_key = 1;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4168,8 +3949,6 @@ message GetThemeResponse {
 message GetSpaceThemeRequest {
   // Key of the space.
   string space_key = 1;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4186,8 +3965,6 @@ message GetSpaceThemeResponse {
 message GetLookAndFeelSettingsRequest {
   // Key of a space; empty = the settings of the site.
   string space_key = 1;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4202,8 +3979,6 @@ message GetLookAndFeelSettingsResponse {
 
 // Request for information about the site.
 message GetSystemInfoRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4220,8 +3995,6 @@ message GetSystemInfoResponse {
 message StartBodyConversionRequest {
   // The body and how to convert it.
   BodyConversionInput input = 1;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4238,8 +4011,6 @@ message StartBodyConversionResponse {
 message GetBodyConversionRequest {
   // ID of the task, as a start rpc answered it.
   string async_id = 1;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4256,8 +4027,6 @@ message GetBodyConversionResponse {
 message StartBodyConversionsRequest {
   // The bodies and how to convert each: 1 to 10.
   repeated BodyConversionInput inputs = 1;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4274,8 +4043,6 @@ message StartBodyConversionsResponse {
 message BatchGetBodyConversionsRequest {
   // IDs of the tasks: 1 to 50, counted without blanks and repeats.
   repeated string async_ids = 1;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4297,8 +4064,6 @@ message GetMacroBodyRequest {
   int32 version = 2;
   // ID of the macro. For a Forge macro, the local ID of its ADF node.
   string macro_id = 3;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4327,8 +4092,6 @@ message ConvertMacroBodyRequest {
   string space_key_context = 6;
   // Which version of embedded content is rendered.
   EmbeddedContentRender embedded_content_render = 7;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 8;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4360,8 +4123,6 @@ message StartMacroBodyConversionRequest {
   EmbeddedContentRender embedded_content_render = 7;
   // Reuse the result of an identical earlier request of the same user.
   bool allow_cache = 8;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 9;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4380,8 +4141,6 @@ message GetContentViewsRequest {
   string content_id = 1;
   // Count only views from this time on; unset = every view.
   google.protobuf.Timestamp from_date = 2;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4402,8 +4161,6 @@ message GetContentViewersRequest {
   string content_id = 1;
   // Count only viewers from this time on; unset = every viewer.
   google.protobuf.Timestamp from_date = 2;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }

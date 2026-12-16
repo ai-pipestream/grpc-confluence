@@ -27,7 +27,7 @@ final class SiteHandlers extends ConfluenceHandlers {
     void getLongRunningTask(GetLongRunningTaskRequest request,
             StreamObserver<GetLongRunningTaskResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get("/rest/api/longtask/"
                     + requireId(request.getTaskId(), "task_id"));
             reply(observer, GetLongRunningTaskResponse.newBuilder()
@@ -38,7 +38,7 @@ final class SiteHandlers extends ConfluenceHandlers {
     void listLongRunningTasks(ListLongRunningTasksRequest request,
             StreamObserver<ListLongRunningTasksResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = new Query().put("key", request.getKey().isEmpty() ? null : request.getKey());
             walkV1(session, "/rest/api/longtask", query.map(), request.getPageSize(),
                     request.getMaxResults(), 100,
@@ -51,7 +51,7 @@ final class SiteHandlers extends ConfluenceHandlers {
     void listContentTemplates(ListContentTemplatesRequest request,
             StreamObserver<ListContentTemplatesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             walkV1(session, "/rest/api/template/page",
                     templateQuery(request.getSpaceKey(), request.getIncludeBody()),
                     request.getPageSize(), request.getMaxResults(), 25,
@@ -64,7 +64,7 @@ final class SiteHandlers extends ConfluenceHandlers {
     void listBlueprintTemplates(ListBlueprintTemplatesRequest request,
             StreamObserver<ListBlueprintTemplatesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             walkV1(session, "/rest/api/template/blueprint",
                     templateQuery(request.getSpaceKey(), request.getIncludeBody()),
                     request.getPageSize(), request.getMaxResults(), 25,
@@ -77,7 +77,7 @@ final class SiteHandlers extends ConfluenceHandlers {
     void getContentTemplate(GetContentTemplateRequest request,
             StreamObserver<GetContentTemplateResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get("/rest/api/template/"
                     + WriteRequests.pathId(request.getTemplateId(), "template_id"),
                     templateQuery("", request.getIncludeBody()));
@@ -107,7 +107,7 @@ final class SiteHandlers extends ConfluenceHandlers {
     void listAuditRecords(ListAuditRecordsRequest request,
             StreamObserver<ListAuditRecordsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = new Query()
                     .put("startDate", request.hasStartDate() ? epochMillis(request.getStartDate(), "start_date") : null)
                     .put("endDate", request.hasEndDate() ? epochMillis(request.getEndDate(), "end_date") : null)
@@ -124,7 +124,7 @@ final class SiteHandlers extends ConfluenceHandlers {
     void listRecentAuditRecords(ListRecentAuditRecordsRequest request,
             StreamObserver<ListRecentAuditRecordsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             if (request.getNumber() < 0) {
                 throw invalid("number must not be negative, got " + request.getNumber());
             }
@@ -149,7 +149,7 @@ final class SiteHandlers extends ConfluenceHandlers {
     void exportAuditRecords(ExportAuditRecordsRequest request,
             StreamObserver<ExportAuditRecordsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             if (request.getChunkBytes() < 0) {
                 throw invalid("chunk_bytes must not be negative");
             }
@@ -183,7 +183,7 @@ final class SiteHandlers extends ConfluenceHandlers {
     void getAuditRetentionPeriod(GetAuditRetentionPeriodRequest request,
             StreamObserver<GetAuditRetentionPeriodResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             reply(observer, GetAuditRetentionPeriodResponse.newBuilder()
                     .setPeriod(ConfluenceSiteMapper.toRetentionPeriod(
                             session.client().get("/rest/api/audit/retention"))).build());
@@ -192,7 +192,7 @@ final class SiteHandlers extends ConfluenceHandlers {
 
     void listThemes(ListThemesRequest request, StreamObserver<ListThemesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             walkV1(session, "/rest/api/settings/theme", Map.of(), request.getPageSize(),
                     request.getMaxResults(), 100,
                     node -> observer.onNext(ListThemesResponse.newBuilder()
@@ -204,7 +204,7 @@ final class SiteHandlers extends ConfluenceHandlers {
     void getGlobalTheme(GetGlobalThemeRequest request,
             StreamObserver<GetGlobalThemeResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             reply(observer, GetGlobalThemeResponse.newBuilder()
                     .setTheme(ConfluenceSiteMapper.toTheme(
                             session.client().get("/rest/api/settings/theme/selected"))).build());
@@ -213,7 +213,7 @@ final class SiteHandlers extends ConfluenceHandlers {
 
     void getTheme(GetThemeRequest request, StreamObserver<GetThemeResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             reply(observer, GetThemeResponse.newBuilder()
                     .setTheme(ConfluenceSiteMapper.toTheme(session.client().get(
                             "/rest/api/settings/theme/"
@@ -225,7 +225,7 @@ final class SiteHandlers extends ConfluenceHandlers {
     void getSpaceTheme(GetSpaceThemeRequest request,
             StreamObserver<GetSpaceThemeResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             reply(observer, GetSpaceThemeResponse.newBuilder()
                     .setTheme(ConfluenceSiteMapper.toTheme(session.client().get(
                             WriteRequests.spacePath(request.getSpaceKey()) + "/theme"))).build());
@@ -235,7 +235,7 @@ final class SiteHandlers extends ConfluenceHandlers {
     void getLookAndFeelSettings(GetLookAndFeelSettingsRequest request,
             StreamObserver<GetLookAndFeelSettingsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get("/rest/api/settings/lookandfeel",
                     new Query().put("spaceKey", request.getSpaceKey()).map());
             reply(observer, GetLookAndFeelSettingsResponse.newBuilder()
@@ -246,7 +246,7 @@ final class SiteHandlers extends ConfluenceHandlers {
     void getSystemInfo(GetSystemInfoRequest request,
             StreamObserver<GetSystemInfoResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             reply(observer, GetSystemInfoResponse.newBuilder()
                     .setInfo(ConfluenceSiteMapper.toSystemInfo(
                             session.client().get("/rest/api/settings/systemInfo"))).build());
@@ -256,7 +256,7 @@ final class SiteHandlers extends ConfluenceHandlers {
     void listAppProperties(ListAppPropertiesRequest request,
             StreamObserver<ListAppPropertiesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             stream(session, "/api/v2/app/properties", limit(session), observer, node ->
                     ListAppPropertiesResponse.newBuilder()
                             .setProperty(requireValid(ContentMetadataMapper.toAppProperty(node))).build());
@@ -266,7 +266,7 @@ final class SiteHandlers extends ConfluenceHandlers {
     void getAppProperty(GetAppPropertyRequest request,
             StreamObserver<GetAppPropertyResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String key = URLEncoder.encode(requireId(request.getKey(), "key"),
                     StandardCharsets.UTF_8).replace("+", "%20");
             JsonNode node = session.client().get("/api/v2/app/properties/" + key);
@@ -277,7 +277,7 @@ final class SiteHandlers extends ConfluenceHandlers {
 
     void getAdminKey(GetAdminKeyRequest request, StreamObserver<GetAdminKeyResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             reply(observer, GetAdminKeyResponse.newBuilder().setAdminKey(requireValid(
                     PermissionMapper.toAdminKey(session.client().get("/api/v2/admin-key")))).build());
         });

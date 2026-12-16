@@ -75,7 +75,7 @@ public final class ConfluenceChangeGrpcService
     /** Whether streams find deletes by absence, and how their {@link ContentInventory} works. */
     private final ContentInventory.Settings inventorySettings;
     /**
-     * What each connection and space scope's streams know to exist, kept
+     * What each space scope's streams know to exist, kept
      * after a stream ends so that the next one goes on from it, and dropped
      * after {@link ContentInventory.Settings#idle} with no stream on it.
      */
@@ -174,7 +174,7 @@ public final class ConfluenceChangeGrpcService
         ContentInventory inventory = lease(scope);
         boolean ownsLease = inventory != null;
         if (!ownsLease) {
-            LOG.log(System.Logger.Level.WARNING, "another WatchChanges stream of connection and "
+            LOG.log(System.Logger.Level.WARNING, "another WatchChanges stream of "
                     + "spaces {0} is open; this one finds deletes by absence from its own memory, "
                     + "which ends with it", scope);
             inventory = new ContentInventory(inventorySettings);
@@ -256,10 +256,9 @@ public final class ConfluenceChangeGrpcService
         return inventories.size();
     }
 
-    /** The connection and space scope a stream's inventory belongs to. */
+    /** The space scope a stream's inventory belongs to. */
     static String inventoryScope(SyncRequest sync) {
-        return sync.getConnectionId() + "|"
-                + String.join(",", new TreeSet<>(sync.getSpaceKeysList()));
+        return String.join(",", new TreeSet<>(sync.getSpaceKeysList()));
     }
 
     /**
@@ -601,7 +600,7 @@ public final class ConfluenceChangeGrpcService
             return;
         }
         EventResolver.resolve(event, outsideRead(
-                () -> confluence.crawler(scope.getConnectionId(), sink)), sink, false);
+                () -> confluence.crawler(sink)), sink, false);
     }
 
     /** Numbers and sends the messages of one stream. */

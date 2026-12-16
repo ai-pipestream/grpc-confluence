@@ -19,7 +19,6 @@ class ConfluenceLimitsTest {
         assertThat(limits.maxInFlight()).isEqualTo(8);
         assertThat(limits.requestsPerSecond()).isEqualTo(10.0);
         assertThat(limits.crawlWorkers()).isEqualTo(16);
-        assertThat(limits.catalogCache()).isEqualTo(Duration.ofMinutes(15));
     }
 
     @Test
@@ -28,19 +27,14 @@ class ConfluenceLimitsTest {
                 ConfluenceLimits.ENV_MAX_IN_FLIGHT, " 3 ",
                 ConfluenceLimits.ENV_REQUESTS_PER_SECOND, "2.5",
                 ConfluenceLimits.ENV_CRAWL_WORKERS, "4",
-                ConfluenceLimits.ENV_CATALOG_CACHE_SECONDS, "60",
                 ConfluenceLimits.ENV_ACTION_TASK_WAIT_SECONDS, "30",
                 ConfluenceLimits.ENV_TASK_POLL_FIRST_MILLIS, "100",
                 ConfluenceLimits.ENV_TASK_POLL_MAX_MILLIS, "800"));
 
-        assertThat(limits).isEqualTo(new ConfluenceLimits(3, 2.5, 4, Duration.ofSeconds(60),
-                Duration.ofSeconds(30), Duration.ofMillis(100), Duration.ofMillis(800)));
+        assertThat(limits).isEqualTo(new ConfluenceLimits(3, 2.5, 4, Duration.ofSeconds(30), Duration.ofMillis(100), Duration.ofMillis(800)));
         // 0 reads a background task once.
         assertThat(ConfluenceLimits.fromEnvironment(Map.of(
                 ConfluenceLimits.ENV_ACTION_TASK_WAIT_SECONDS, "0")).actionTaskWait()).isZero();
-        // 0 reads the catalog on every rpc.
-        assertThat(ConfluenceLimits.fromEnvironment(Map.of(
-                ConfluenceLimits.ENV_CATALOG_CACHE_SECONDS, "0")).catalogCache()).isZero();
         // A blank value is an unset one; a rate of 0 turns the rate limit off.
         assertThat(ConfluenceLimits.fromEnvironment(Map.of(
                 ConfluenceLimits.ENV_MAX_IN_FLIGHT, " ",
@@ -52,7 +46,7 @@ class ConfluenceLimitsTest {
     void aValueThatIsNotALimitIsRefusedByName() {
         for (String name : new String[] {ConfluenceLimits.ENV_MAX_IN_FLIGHT,
                 ConfluenceLimits.ENV_REQUESTS_PER_SECOND, ConfluenceLimits.ENV_CRAWL_WORKERS,
-                ConfluenceLimits.ENV_CATALOG_CACHE_SECONDS, ConfluenceLimits.ENV_ACTION_TASK_WAIT_SECONDS,
+                ConfluenceLimits.ENV_ACTION_TASK_WAIT_SECONDS,
                 ConfluenceLimits.ENV_TASK_POLL_FIRST_MILLIS, ConfluenceLimits.ENV_TASK_POLL_MAX_MILLIS}) {
             assertThatThrownBy(() -> ConfluenceLimits.fromEnvironment(Map.of(name, "many")))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(name);
@@ -88,15 +82,9 @@ class ConfluenceLimitsTest {
     }
 
     @Test
-    void theCatalogCacheCanBeReplaced() {
-        assertThat(ConfluenceLimits.DEFAULTS.withCatalogCache(Duration.ofSeconds(5)))
-                .isEqualTo(new ConfluenceLimits(8, 10.0, 16, Duration.ofSeconds(5)));
-    }
-
-    @Test
     void theWaitForABackgroundTaskCanBeReplaced() {
         assertThat(ConfluenceLimits.DEFAULTS.withActionTaskWait(Duration.ofSeconds(5)))
-                .isEqualTo(new ConfluenceLimits(8, 10.0, 16, Duration.ofMinutes(15), Duration.ofSeconds(5),
+                .isEqualTo(new ConfluenceLimits(8, 10.0, 16, Duration.ofSeconds(5),
                         Duration.ofMillis(500), Duration.ofSeconds(2)));
     }
 

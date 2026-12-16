@@ -1,5 +1,4 @@
-// Reads a Confluence site through the gRPC proxy: probes the connection,
-// lists spaces, streams one space's pages, fetches a page body in storage
+// Reads a Confluence site through the gRPC proxy: lists spaces, streams one space's pages, fetches a page body in storage
 // format, and runs a bounded Sync, printing the resume cursor a consumer
 // would persist for the next incremental pass.
 //
@@ -36,15 +35,6 @@ func main() {
 	client := pb.NewConfluenceServiceClient(conn)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-
-	probe, err := client.ProbeConnection(ctx, &pb.ProbeConnectionRequest{Limit: 3})
-	if err != nil {
-		log.Fatalf("probe rpc: %v", err)
-	}
-	if !probe.GetOk() {
-		log.Fatalf("probe failed: %s", probe.GetErrorMessage())
-	}
-	fmt.Printf("connected; sample spaces: %v\n", probe.GetSpaceKeys())
 
 	spaceStream, err := client.StreamSpaces(ctx, &pb.StreamSpacesRequest{})
 	if err != nil {

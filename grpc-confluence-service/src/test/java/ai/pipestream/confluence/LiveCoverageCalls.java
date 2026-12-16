@@ -163,8 +163,7 @@ abstract class LiveCoverageCalls {
             Map.entry("ResolveContentTypes", "POST /content/convert-ids-to-types"),
             Map.entry("Sync", "crawl of one space"),
             Map.entry("Extract", "crawl of one space"),
-            Map.entry("Fetch", "one entity by id"),
-            Map.entry("ProbeConnection", "GET /spaces"));
+            Map.entry("Fetch", "one entity by id"));
 
     final List<Row> rows;
     final Map<String, String> discovered;

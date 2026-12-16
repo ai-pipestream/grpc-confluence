@@ -6,8 +6,6 @@ import ai.pipestream.confluence.v1.ContentType;
 import ai.pipestream.confluence.v1.GetSpaceRequest;
 import ai.pipestream.confluence.v1.ListAncestorsRequest;
 import ai.pipestream.confluence.v1.ListGroupMembersRequest;
-import ai.pipestream.confluence.v1.ProbeConnectionRequest;
-import ai.pipestream.confluence.v1.ProbeConnectionResponse;
 import ai.pipestream.confluence.v1.SyncRequest;
 import ai.pipestream.confluence.v1.SyncResponse;
 import io.grpc.ManagedChannel;
@@ -95,17 +93,6 @@ class NotAListAnswerTest {
         assertThat(failure.getStatus().getDescription())
                 .contains("302", "https://renamed.example/wiki/api/v2/spaces");
         assertThat(sink.completedRuns()).isEmpty();
-    }
-
-    @Test
-    void aRedirectOnTheSpaceListFailsTheProbe() {
-        fake.stub("/wiki/api/v2/spaces", redirect("https://renamed.example/wiki/api/v2/spaces"));
-
-        ProbeConnectionResponse probe = stub.probeConnection(
-                ProbeConnectionRequest.getDefaultInstance());
-
-        assertThat(probe.getOk()).as("a probe that was redirected away").isFalse();
-        assertThat(probe.getErrorMessage()).contains("302");
     }
 
     @Test

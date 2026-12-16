@@ -20,7 +20,7 @@ final class SpaceHandlers extends ConfluenceHandlers {
     void streamSpaces(StreamSpacesRequest request,
             StreamObserver<StreamSpacesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = spacesQuery(session.config().pageSize(), request.getKeysList(), request.getIdsList(),
                     request.getType(), request.getStatus(), request.getLabelsList(),
                     request.getFavoritedBy(), request.getNotFavoritedBy(), request.getSort(),
@@ -73,7 +73,7 @@ final class SpaceHandlers extends ConfluenceHandlers {
 
     void getSpace(GetSpaceRequest request, StreamObserver<GetSpaceResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String id = request.getId();
             if (id.isBlank()) {
                 String key = requireId(request.getKey(), "id or key");
@@ -104,7 +104,7 @@ final class SpaceHandlers extends ConfluenceHandlers {
     void listSpaceProperties(ListSpacePropertiesRequest request,
             StreamObserver<ListSpacePropertiesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = limit(session).put("key", request.getKey());
             stream(session, "/api/v2/spaces/" + requireId(request.getSpaceId(), "space_id")
                     + "/properties", query, observer, node -> ListSpacePropertiesResponse.newBuilder()
@@ -115,7 +115,7 @@ final class SpaceHandlers extends ConfluenceHandlers {
     void getSpaceSettings(GetSpaceSettingsRequest request,
             StreamObserver<GetSpaceSettingsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String key = request.getSpaceKey();
             JsonNode node = session.client().get(WriteRequests.spacePath(key) + "/settings");
             reply(observer, GetSpaceSettingsResponse.newBuilder()
@@ -126,7 +126,7 @@ final class SpaceHandlers extends ConfluenceHandlers {
     void getSpaceProperty(GetSpacePropertyRequest request,
             StreamObserver<GetSpacePropertyResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get("/api/v2/spaces/" + requireId(request.getSpaceId(), "space_id")
                     + "/properties/" + requireId(request.getPropertyId(), "property_id"));
             reply(observer, GetSpacePropertyResponse.newBuilder()
