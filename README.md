@@ -43,7 +43,7 @@ Group `ai.pipestream.confluence`, version `0.1.0-SNAPSHOT`.
 |---|---|---|
 | `grpc-confluence-api` | | The API proto contract. 1:1 Confluence API fully validated for gRPC. |
 | `grpc-confluence-service` | 9095 | Live Confluence Cloud proxy. REST in, typed gRPC out (reads and writes), plus crawl and sync. Also serves the connector platform's `ConnectorService` (below). |
-| `grpc-confluence-output` | | Confluence store keys, OKF catalog mapping, and its `OkfCatalogSource` registration. |
+| `grpc-confluence-output` | | Confluence store keys, OKF catalog mapping, its `OkfCatalogSource` registration (sync.v1 records) and its `OkfEntityMapper` registration (`ConfluenceOkfMapper`: the OKF sink maps `integration.v1` entities through it). |
 | `grpc-confluence-mcp` | | `confluence_*` and `connection_test` tools for the combined `grpc-mcp` server (`McpToolProvider`). `run` starts that server with these tools. |
 | `grpc-confluence-connect` | | Kafka Connect source (`ConfluenceSourceConnector`) and its plugin zip. |
 
