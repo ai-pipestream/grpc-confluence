@@ -1,8 +1,6 @@
 package ai.pipestream.confluence;
 
 import io.grpc.BindableService;
-import io.grpc.ManagedChannel;
-import io.grpc.ManagedChannelBuilder;
 import io.grpc.Server;
 import io.grpc.health.v1.HealthCheckResponse;
 import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder;
@@ -15,11 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import ai.pipestream.okf.OkfOutput;
-import java.net.http.HttpClient;
-import java.time.Clock;
-import java.time.Duration;
-import java.util.Objects;
 
 /**
  * The standalone Confluence gRPC server: reads its configuration from the environment (listed in
@@ -45,7 +38,7 @@ public final class ConfluenceServer {
     /**
      * Starts the server from the process environment and blocks until shutdown. It always serves
      * the platform's {@code ConnectorService}; with a process connection in the environment it
-     * also serves {@code ConfluenceService} and {@code ConfluenceChangeService} for that site.
+     * also serves {@code ConfluenceService} for that site.
      *
      * @param args unused
      * @throws Exception if the server cannot start or is interrupted
@@ -74,84 +67,22 @@ public final class ConfluenceServer {
     }
 
     /**
-     * {@code ConfluenceService} and {@code ConfluenceChangeService} for the process connection,
-     * with the sinks the environment sets. Each opened resource is added to {@code closables}.
+     * {@code ConfluenceService} for the process connection. Each opened resource is added to
+     * {@code closables}.
      */
     private static List<BindableService> siteServices(ConfluenceConnectorConfig config, ConfluenceLimits limits,
-            List<AutoCloseable> closables) throws Exception {
-        Sinks sinks = sinks(closables);
+            List<AutoCloseable> closables) {
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(), limits);
         closables.add(client);
         ConfluenceGrpcService service = ConfluenceGrpcService.builder()
                 .defaultConnection(config, client)
                 .attachmentMaxBytes(longSetting(System.getenv(), ENV_ATTACHMENT_MAX_BYTES,
                         ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
-                .downstream(sinks.downstream())
-                .ledgerSink(sinks.ledgerSink())
                 .downloadMaxChunkBytes(intSetting(System.getenv(), ENV_DOWNLOAD_MAX_CHUNK_BYTES,
                         ConfluenceGrpcService.DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES))
                 .limits(limits)
                 .build();
-        ForgeEventQueue queue = ForgeEventQueue.fromEnvironment(
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build());
-        if (queue != null) {
-            LOG.log(System.Logger.Level.INFO, "grpc-confluence Forge event queue on");
-        }
-        ConfluenceChangeGrpcService changes = new ConfluenceChangeGrpcService(service, queue,
-                Clock.systemUTC(), RereadRetry.fromEnvironment(System.getenv()),
-                ContentInventory.Settings.fromEnvironment(System.getenv()));
-        return List.of(service, changes);
-    }
-
-    /** Where every change a sync emits goes, as the environment sets it. */
-    private record Sinks(ChangeSink downstream, SyncTableChangeSink ledgerSink) {
-    }
-
-    /**
-     * Opens the sinks the environment sets: Kafka, the sync table ledger, and the output SPI or
-     * OKF. Each opened resource is added to {@code closables}.
-     */
-    private static Sinks sinks(List<AutoCloseable> closables) throws Exception {
-        List<ChangeSink> sinks = new ArrayList<>();
-        SyncTableChangeSink ledgerSink = null;
-        if (KafkaChangeSink.enabled()) {
-            KafkaChangeSink kafka = KafkaChangeSink.fromEnvironment();
-            sinks.add(kafka);
-            closables.add(kafka);
-            LOG.log(System.Logger.Level.INFO, "grpc-confluence kafka sink active on {0}",
-                    System.getenv(KafkaChangeSink.ENV_BOOTSTRAP_SERVERS));
-        }
-        if (SyncTableChangeSink.enabled()) {
-            String target = System.getenv(SyncTableChangeSink.ENV_TARGET);
-            boolean plaintext = !"false".equalsIgnoreCase(
-                    Objects.toString(System.getenv(SyncTableChangeSink.ENV_PLAINTEXT),
-                            "true"));
-            ManagedChannelBuilder<?> builder = ManagedChannelBuilder.forTarget(target.trim());
-            if (plaintext) {
-                builder.usePlaintext();
-            }
-            ManagedChannel ledger = builder.build();
-            closables.add(ledger::shutdownNow);
-            ledgerSink = new SyncTableChangeSink(ledger);
-            closables.add(ledgerSink);
-            LOG.log(System.Logger.Level.INFO, "grpc-confluence ledger on {0}", target);
-        }
-        if (OutputChangeSink.enabled()) {
-            OutputChangeSink output = OutputChangeSink.fromEnvironment();
-            sinks.add(output);
-            closables.add(output);
-        } else if (OkfChangeSink.enabled()) {
-            sinks.add(OkfChangeSink.fromEnvironment());
-            LOG.log(System.Logger.Level.INFO, "grpc-confluence OKF sink active dir={0} zip={1} warc={2}",
-                    System.getenv(OkfOutput.ENV_DIR),
-                    System.getenv(OkfOutput.ENV_ZIP),
-                    System.getenv(OkfOutput.ENV_WARC));
-        }
-        ChangeSink downstream = null;
-        if (!sinks.isEmpty()) {
-            downstream = sinks.size() == 1 ? sinks.get(0) : new CompositeChangeSink(sinks);
-        }
-        return new Sinks(downstream, ledgerSink);
+        return List.of(service);
     }
 
     /** Stops {@code server} and closes {@code closables} when the process shuts down. */
@@ -169,7 +100,7 @@ public final class ConfluenceServer {
                 Thread.currentThread().interrupt();
                 server.shutdownNow();
             } catch (Exception e) {
-                LOG.log(System.Logger.Level.WARNING, "sink close failed: {0}", e.toString());
+                LOG.log(System.Logger.Level.WARNING, "close failed: {0}", e.toString());
             }
         }, "grpc-confluence-shutdown"));
     }

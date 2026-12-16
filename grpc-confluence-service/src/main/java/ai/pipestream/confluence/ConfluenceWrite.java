@@ -151,7 +151,7 @@ final class ConfluenceWrite implements WriteTarget {
     ConfluenceWrite(String connectionId, ConfluenceConnectorConfig config, ConfluenceClient client,
             ConfluenceMapper mapper, InstantSource clock, TaskPoller poller) {
         this.connectionId = connectionId;
-        this.session = new ConfluenceHandlers.Session(connectionId, config, client, mapper);
+        this.session = new ConfluenceHandlers.Session(config, client, mapper);
         this.clock = clock;
         this.tasks = new ConfluenceTreeAction(client, config.pageSize(), poller);
     }

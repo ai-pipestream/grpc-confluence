@@ -2,8 +2,6 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.*;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
-import ai.pipestream.confluence.v1.SyncRequest;
-import ai.pipestream.confluence.v1.SyncResponse;
 import ai.pipestream.confluence.ConfluenceValidator;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
@@ -117,11 +115,5 @@ abstract class ConfluenceRpcTestBase {
                 "properties")) {
             fake.stub("/wiki/api/v2/blogposts/300/" + sub, ConfluenceFixtures.emptyListJson());
         }
-    }
-
-    List<SyncResponse> sync(SyncRequest request) {
-        List<SyncResponse> events = new ArrayList<>();
-        stub.sync(request).forEachRemaining(events::add);
-        return events;
     }
 }

@@ -1,6 +1,5 @@
 package ai.pipestream.confluence;
 
-import ai.pipestream.confluence.ContentCrawl.CommentIds;
 import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.BlogPost;
 import ai.pipestream.confluence.v1.ChangeSource;
@@ -66,12 +65,9 @@ final class ItemReread extends CrawlerBase {
                         page.getSpaceId(), source, cursor, counts);
                 emit(entity(page.getId()).setPage(page).setSecurityCompleteness(security).build(),
                         source, cursor);
-                CommentIds comments = contentCrawl.crawlComments("/api/v2/pages/" + page.getId(), source, cursor,
-                        counts);
-                List<String> attachments = contentCrawl.crawlSubEntities("/api/v2/pages/" + page.getId(),
+                contentCrawl.crawlComments("/api/v2/pages/" + page.getId(), source, cursor, counts);
+                contentCrawl.crawlSubEntities("/api/v2/pages/" + page.getId(),
                         "page:" + page.getId(), source, cursor, counts);
-                observe(p -> p.children(page.getId(), comments.footer(), comments.inline(),
-                        attachments, true, false));
             });
         }
     }

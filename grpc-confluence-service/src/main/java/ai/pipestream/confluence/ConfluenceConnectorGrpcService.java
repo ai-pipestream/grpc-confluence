@@ -105,6 +105,7 @@ public final class ConfluenceConnectorGrpcService
     private final WriteDedupe<List<InvokeActionResponse>> actionDedupe = new WriteDedupe<>(
             WriteDedupe.DEFAULT_CAPACITY, ConfluenceConnectorGrpcService::replayed);
     private final RereadRetry retry;
+    private volatile ConfluenceWatch.QueueListener queueListener = ConfluenceWatch.QueueListener.NONE;
 
     /** One site as a connection reads it, kept while its address and credentials stay the same. */
     private record Site(byte[] fingerprint, ConfluenceConnectorConfig config, ConfluenceClient client,
@@ -135,10 +136,22 @@ public final class ConfluenceConnectorGrpcService
     }
 
     ConfluenceConnectorGrpcService(ConfluenceLimits limits, InstantSource clock, RereadRetry retry) {
+        this(limits, clock, retry, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build());
+    }
+
+    /**
+     * Creates the service over an HTTP client of the caller's.
+     *
+     * @param limits the request budget of each connection
+     * @param clock the time source
+     * @param retry when a failed read of a queued event is tried again, and how often
+     * @param http the client of every REST and queue request; {@link #close} shuts it down
+     */
+    ConfluenceConnectorGrpcService(ConfluenceLimits limits, InstantSource clock, RereadRetry retry, HttpClient http) {
         this.limits = limits;
         this.clock = clock;
         this.retry = Objects.requireNonNull(retry, "retry");
-        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
+        this.http = Objects.requireNonNull(http, "http");
         String version = ConfluenceConnectorGrpcService.class.getPackage().getImplementationVersion();
         this.descriptor = ConfluenceKinds.descriptor(version == null ? "" : version);
     }
@@ -153,6 +166,15 @@ public final class ConfluenceConnectorGrpcService
     public ServerServiceDefinition bindService() {
         return ServerInterceptors.intercept(ConnectorServiceGrpc.bindService(this),
                 new FlowControlInterceptor());
+    }
+
+    /**
+     * Tells {@code listener} of each read and acknowledgement of the event queue by the watches opened after.
+     *
+     * @param listener the listener
+     */
+    void onQueue(ConfluenceWatch.QueueListener listener) {
+        this.queueListener = Objects.requireNonNull(listener, "listener");
     }
 
     /** Ends the requests in flight and releases the HTTP client. */
@@ -607,7 +629,7 @@ public final class ConfluenceConnectorGrpcService
         return new WatchStream(observer, open -> {
             Site site = site(open.getConnection());
             return new ConfluenceWatch(open, new ConfluenceWatch.Site(site.config, site.client, site.queue), clock,
-                    retry, limits.crawlWorkers());
+                    retry, limits.crawlWorkers(), queueListener);
         }, ConnectorErrors::of, ConfluenceWatch.DEFAULT_POLL_INTERVAL, clock);
     }
 

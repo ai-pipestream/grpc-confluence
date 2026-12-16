@@ -1,0 +1,23 @@
+path: entities/data_policy/x_data_policy.md
+target_uri: urn:okf:0.2:confluence:data_policy:x/data_policy
+media_type: text/plain
+kind: data_policy
+capture: CAPTURED
+resource_body: x/data_policy
+---
+---
+type: Data Policy
+title: x/data_policy
+description: data_policy
+resource: "urn:okf:0.2:confluence:data_policy:x/data_policy"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:data_policy:x/data_policy"
+    title: x/data_policy
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/data_policy
+entity_kind: data_policy
+---
+
+Captured Confluence `data_policy` `x/data_policy`.

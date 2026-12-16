@@ -5,9 +5,9 @@ import io.grpc.ManagedChannel;
 import java.util.List;
 
 /**
- * Every step of a {@code ConfluenceChangeService.WatchChanges} run fed by the
- * Forge event queue, shared by the live recording and the replay. Each step's
- * REST and queue exchanges are saved under its id.
+ * Every step of a connector {@code WatchChanges} run fed by the Forge event
+ * queue, shared by the live recording and the replay. Each step's REST and
+ * queue exchanges are saved under its id.
  *
  * <p>This class lists the steps in run order, runs each one and cleans up. The steps live in
  * classes by subject over the state {@link ChangeSteps} shares.</p>
@@ -26,22 +26,22 @@ final class ChangeScenarios extends ChangeSteps {
     /**
      * The steps of one run.
      *
-     * @param channel the channel to the service under test
-     * @param service the change service behind the channel
+     * @param channel the channel to the Confluence service the steps write through
+     * @param config the connection's config, for the crawl passes
+     * @param client the connection's client over {@code tape}, for the crawl passes
+     * @param collector the platform whose watch the steps read
      * @param spaceKey the space the run writes in
      * @param run the name of the run, unique to it
      * @param memberSteps whether the run adds the caller to its throwaway group
      * @param events where queued events come from
-     * @param queue the event queue of {@code service}
-     * @param second a second change service that collects from the same queue
-     * @param passes a change service without an event queue, for the steps that run passes
+     * @param queue the run's event queue, over {@code tape}
+     * @param second a second platform that collects from the same queue
      * @param tape the tape the exchanges go through
      */
-    ChangeScenarios(ManagedChannel channel, ConfluenceChangeGrpcService service, String spaceKey,
-            String run, boolean memberSteps, Events events, ForgeEventQueue queue,
-            ConfluenceChangeGrpcService second, ConfluenceChangeGrpcService passes,
-            ExchangeTape tape) {
-        super(channel, service, spaceKey, run, memberSteps, events, queue, second, passes, tape);
+    ChangeScenarios(ManagedChannel channel, ConfluenceConnectorConfig config, ConfluenceClient client,
+            Collector collector, String spaceKey, String run, boolean memberSteps, Events events,
+            ForgeEventQueue queue, Collector second, ExchangeTape tape) {
+        super(channel, config, client, collector, spaceKey, run, memberSteps, events, queue, second, tape);
         this.watchSteps = new WatchChangeSteps(this);
         this.pages = new PageChangeSteps(this);
         this.commentsAndAttachments = new CommentAttachmentChangeSteps(this);
@@ -58,7 +58,8 @@ final class ChangeScenarios extends ChangeSteps {
         ConfluenceEventObject pageObject = ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_PAGE;
         ConfluenceEventObject blogObject = ConfluenceEventObject.CONFLUENCE_EVENT_OBJECT_BLOG_POST;
         return List.of(
-                new Scenario("01-watch-start", "WatchChanges (open, first drain)", watchSteps::watchStart),
+                new Scenario("01-watch-start", "ConnectorService.WatchChanges (open, first drain)",
+                        watchSteps::watchStart),
                 new Scenario("02-create-pages", "CreatePage (with a task, and a parent)",
                         pages::createPages),
                 new Scenario("03-created-event", "page created event resolved", () -> contentEvent(
@@ -224,21 +225,11 @@ final class ChangeScenarios extends ChangeSteps {
                         "space permissions event resolved (after a role change)",
                         spaces::spaceRoleChangeEvent),
                 new Scenario("45c-pass-setup",
-                        "CreatePage, CreateFooterComment, UploadAttachment, CreateFolder (own space)",
+                        "CreatePage, CreateFooterComment (own space)",
                         passSteps::passSetup),
                 new Scenario("45d-cql-pass",
-                        "WatchChanges pass without the event queue: the CQL step finds a new comment"
-                                + " and attachment",
+                        "crawl pass from a cursor: the CQL step finds a new comment and attachment",
                         passSteps::cqlPass),
-                new Scenario("45e-absence-first-miss",
-                        "pass after deletes: nothing is deleted on the first miss",
-                        passSteps::absenceFirstMiss),
-                new Scenario("45f-absence-deletes",
-                        "pass after the second miss: deletes by absence, each confirmed by a read",
-                        passSteps::absenceDeletes),
-                new Scenario("45g-absence-repair",
-                        "pass after a restore: the page deleted by absence is read again and sent",
-                        passSteps::absenceRepair),
                 new Scenario("45h-search", "SearchContent, SearchUsers", passSteps::search),
                 new Scenario("46-delete-space", "DeleteSpace (own throwaway space)", spaces::deleteSpace),
                 new Scenario("47-space-deleted-event", "space deleted event resolved",
@@ -254,7 +245,8 @@ final class ChangeScenarios extends ChangeSteps {
                         groups::groupDeletedEvent),
                 new Scenario("47f-two-collectors", "two collectors on one queue",
                         watchSteps::twoCollectors),
-                new Scenario("48-watch-stop", "WatchChanges (cancel)", watchSteps::watchStop));
+                new Scenario("48-watch-stop", "ConnectorService.WatchChanges (cancel)",
+                        watchSteps::watchStop));
     }
 
     /** Runs one step and records its row; a failure is a FAIL row, not an exception. */
@@ -276,11 +268,11 @@ final class ChangeScenarios extends ChangeSteps {
 
     /** Removes whatever the steps left behind, newest first, and stops the watch. */
     void cleanUp() {
-        if (fixture.watch != null) {
-            fixture.watch.cancel(null);
+        if (fixture.watched != null) {
+            fixture.watched.close();
         }
-        if (fixture.secondWatch != null) {
-            fixture.secondWatch.cancel(null);
+        if (fixture.secondWatched != null) {
+            fixture.secondWatched.close();
         }
         for (Runnable cleanup : cleanups.reversed()) {
             try {

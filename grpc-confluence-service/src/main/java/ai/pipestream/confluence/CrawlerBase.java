@@ -72,10 +72,6 @@ abstract class CrawlerBase {
         final Set<String> fullyCrawled = ConcurrentHashMap.newKeySet();
         /** The security reads of each owner this run, by {@code <segment>/<id>}. */
         final Map<String, CompletableFuture<OwnerRead>> ownerReads = new ConcurrentHashMap<>();
-        /** What the stream this crawler serves knows to exist; {@code null} = no deletes by absence. */
-        volatile ContentInventory inventory;
-        /** The listings of the running pass for {@link #inventory}; {@code null} without one. */
-        volatile ContentInventory.Pass pass;
         /** Whether passes read permissions and restrictions. */
         volatile boolean security = true;
     }
@@ -119,43 +115,6 @@ abstract class CrawlerBase {
     /** Whether a page listing entry is a live doc ({@code subtype} live). */
     static boolean live(JsonNode node) {
         return "live".equals(node.path("subtype").asString(""));
-    }
-
-    /**
-     * Starts collecting this pass's listings when an inventory is set and
-     * finds deletes by absence, after tying the inventory to this crawl's
-     * site, account and space allowlist.
-     */
-    void startPass() {
-        ContentInventory known = passState.inventory;
-        passState.pass = null;
-        if (known == null || !known.settings().enabled()) {
-            return;
-        }
-        if (known.overLimit()) {
-            LOG.log(System.Logger.Level.ERROR, "deletes by absence are off for this change feed: it "
-                    + "tracked more than {0}={1} ids. No delete by absence is sent; raise the limit "
-                    + "and restart the server, or set {2}=off, and run a full Sync to reconcile the "
-                    + "ledger and the outputs", ContentInventory.ENV_MAX_IDS,
-                    String.valueOf(known.settings().maxIds()), ContentInventory.ENV_ENABLED);
-            return;
-        }
-        if (known.pinScope(config.baseUrl() + "|" + config.email() + "|"
-                + String.join(",", new TreeSet<>(config.spaces())))) {
-            LOG.log(System.Logger.Level.WARNING, "deletes by absence start again: the connection''s "
-                    + "site, account or space allowlist changed. Content only the old scope "
-                    + "covered gets no delete from this feed; run a full Sync to reconcile the "
-                    + "ledger and the outputs");
-        }
-        passState.pass = known.begin();
-    }
-
-    /** Gives {@code what} the running pass's listings, when an inventory is set. */
-    void observe(Consumer<ContentInventory.Pass> what) {
-        ContentInventory.Pass running = passState.pass;
-        if (running != null) {
-            what.accept(running);
-        }
     }
 
     /** The walk of one page or blog post. */

@@ -4,7 +4,7 @@ A Forge app that queues Confluence product events so `grpc-confluence` can
 collect them, and forwards app property calls made as the app. It has no UI. Each event is written to
 Forge storage (`@forge/kvs`, kept 7 days). The `event-queue` web trigger lets
 the connector take the oldest events and acknowledge them once handled.
-`ConfluenceChangeService.WatchChanges` drains it (see `ForgeEventQueue`).
+`ConnectorService.WatchChanges` drains it (see `ForgeEventQueue`).
 
 ## Queue protocol
 
@@ -83,7 +83,7 @@ The app subscribes to `avi:confluence:added:label` and
 `avi:confluence:removed:label`, which the Forge events reference lists with
 the scopes `read:confluence-content.summary` and
 `read:confluence-space.summary` (both held). A label change moves no content
-version and no CQL `lastmodified`, so no `Sync` pass finds it; these events
+version and no CQL `lastmodified`, so no pass from a cursor finds it; these events
 are the only signal. The server re-reads the labelled page or blog post on
 each, and sends a removed label as a delete of its record. Both were
 delivered on the test site (live change run 47829155301).
@@ -103,9 +103,8 @@ The app subscribes to `created`, `moved` and `copied` of `whiteboard`,
 `permissions_updated` of the first three (and of `embed`, which
 `@forge/manifest` maps although the reference does not list it). The server
 re-reads the item on each. Forge has no `updated`, `trashed` or `deleted`
-event for any of them: their deletes reach the change feed from the
-server's deletes by absence (`ContentInventory`), which every
-`WatchChanges` pass runs with or without this app.
+event for any of them: their deletes reach the platform only with a full
+pass, after which the platform deletes what the pass no longer sent.
 
 Delivered on the test site (live change run 47829155301): `created` and
 `permissions_updated` of a folder, a whiteboard and a database, and

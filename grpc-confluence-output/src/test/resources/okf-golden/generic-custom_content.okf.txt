@@ -1,0 +1,23 @@
+path: entities/custom_content/x_custom_content.md
+target_uri: urn:okf:0.2:confluence:custom_content:x/custom_content
+media_type: text/plain
+kind: custom_content
+capture: CAPTURED
+resource_body: x/custom_content
+---
+---
+type: Custom Content
+title: x/custom_content
+description: custom_content
+resource: "urn:okf:0.2:confluence:custom_content:x/custom_content"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:custom_content:x/custom_content"
+    title: x/custom_content
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/custom_content
+entity_kind: custom_content
+---
+
+Captured Confluence `custom_content` `x/custom_content`.

@@ -13,7 +13,9 @@ import ai.pipestream.integration.v1.FetchFrame;
 import ai.pipestream.integration.v1.FetchRequest;
 import ai.pipestream.integration.v1.FetchResponse;
 import ai.pipestream.integration.v1.ScopeCompleted;
+import com.google.protobuf.Descriptors;
 import com.google.protobuf.InvalidProtocolBufferException;
+import com.google.protobuf.Message;
 import io.grpc.Context;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -33,8 +35,8 @@ import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The live coverage of Sync, of three Extract passes recorded into the platform's ledger, of Fetch
- * against what they sent, and of every read again as a custom action.
+ * The live coverage of three Extract passes recorded into the platform's ledger, of Fetch against
+ * what they sent, and of every read again as a custom action.
  */
 final class PlatformCoverage extends LiveCoverageCalls {
 
@@ -42,110 +44,15 @@ final class PlatformCoverage extends LiveCoverageCalls {
         super(shared);
     }
 
-    /** Safety valve on the one Sync pass (SyncRequest has no bound of its own). */
-    private static final int SYNC_MESSAGE_CAP = 5000;
-    private static final long SYNC_DEADLINE_MINUTES = 10;
-    /** Access-control owners: Sync stamps security_completeness on these. */
-    private static final Set<ConfluenceEntity.EntityCase> SECURITY_OWNERS = Set.of(
-            ConfluenceEntity.EntityCase.SPACE, ConfluenceEntity.EntityCase.PAGE,
-            ConfluenceEntity.EntityCase.BLOG_POST, ConfluenceEntity.EntityCase.WHITEBOARD,
-            ConfluenceEntity.EntityCase.DATABASE, ConfluenceEntity.EntityCase.FOLDER,
-            ConfluenceEntity.EntityCase.RESTRICTION_STATE);
-
-    /**
-     * One Sync pass over one space (no bodies): counts by kind, owners whose
-     * security data is not COMPLETE, and duplicate entity ids (a failure).
-     */
-    void sync(Space space) {
-        Map<String, Long> counts = new TreeMap<>();
-        Map<String, ConfluenceEntity> byId = new LinkedHashMap<>();
-        List<String> duplicates = new ArrayList<>();
-        List<String> incomplete = new ArrayList<>();
-        Map<String, Long> snapshotCounts = new TreeMap<>();
-        boolean[] resumed = {false};
-        int[] messages = {0};
-        Context.CancellableContext ctx = Context.current().withCancellation();
-        try {
-            ctx.run(() -> {
-                Iterator<SyncResponse> it = syncStub.withDeadlineAfter(SYNC_DEADLINE_MINUTES, TimeUnit.MINUTES)
-                        .sync(SyncRequest.newBuilder().addSpaceKeys(space.getKey()).build());
-                while (messages[0] < SYNC_MESSAGE_CAP && it.hasNext()) {
-                    SyncResponse response = it.next();
-                    messages[0]++;
-                    switch (response.getEventCase()) {
-                        case CHANGE -> {
-                            ConfluenceEntity entity = response.getChange().getEntity();
-                            ConfluenceEntity.EntityCase kind = entity.getEntityCase();
-                            counts.merge(kind.name().toLowerCase(Locale.ROOT), 1L, Long::sum);
-                            List<ConfluenceValidator.Violation> v = validate(response);
-                            if (!v.isEmpty()) {
-                                rows.add(new Row("Sync", "Sync [validation " + entity.getEntityId() + "]",
-                                        "MAPPING", clip(v.toString()), true));
-                            }
-                            if (SECURITY_OWNERS.contains(kind) && entity.getSecurityCompleteness()
-                                    != AclCompleteness.ACL_COMPLETENESS_COMPLETE
-                                    && incomplete.size() < 50) {
-                                incomplete.add(kind.name().toLowerCase(Locale.ROOT) + " "
-                                        + entity.getEntityId() + ": " + entity.getSecurityCompleteness().name());
-                            }
-                            ConfluenceEntity previous = byId.putIfAbsent(entity.getEntityId(), entity);
-                            if (previous != null) {
-                                boolean same = previous.toBuilder().clearIngestedAt().build()
-                                        .equals(entity.toBuilder().clearIngestedAt().build());
-                                duplicates.add(entity.getEntityId() + " ("
-                                        + previous.getEntityCase().name().toLowerCase(Locale.ROOT)
-                                        + " then " + kind.name().toLowerCase(Locale.ROOT)
-                                        + (same ? ", identical payload" : ", different payload") + ")");
-                            }
-                        }
-                        case SNAPSHOT -> response.getSnapshot().getEntityCountsMap()
-                                .forEach((k, n) -> snapshotCounts.merge(k, n, Long::sum));
-                        case RESUME_CURSOR -> resumed[0] = true;
-                        default -> {
-                        }
-                    }
-                }
-            });
-            boolean truncated = !resumed[0];
-            String detail = "space " + space.getKey() + ": " + messages[0] + " messages, " + byId.size()
-                    + " distinct entity ids" + (truncated ? ", TRUNCATED at the " + SYNC_MESSAGE_CAP
-                    + "-message cap (no resume cursor)" : ", resume cursor received");
-            if (duplicates.isEmpty()) {
-                rows.add(new Row("Sync", "Sync [one space, no bodies]", "OK", detail, false));
-            } else {
-                rows.add(new Row("Sync", "Sync [one space, no bodies]", "DUPLICATE_IDS",
-                        detail + "; " + duplicates.size() + " duplicate entity ids", true));
-            }
-        } catch (Throwable t) {
-            error("Sync", "Sync [one space, no bodies]", t);
-        } finally {
-            ctx.cancel(null);
-        }
-        syncLines.add("Space: " + space.getKey() + " (" + space.getId() + "), " + messages[0] + " messages.");
-        syncLines.add("");
-        syncLines.add("Entity counts by kind (from the change stream): " + (counts.isEmpty() ? "none" : ""));
-        counts.forEach((k, n) -> syncLines.add("- " + k + ": " + n));
-        syncLines.add("");
-        syncLines.add("Snapshot entity_counts: " + (snapshotCounts.isEmpty() ? "none" : ""));
-        snapshotCounts.forEach((k, n) -> syncLines.add("- " + k + ": " + n));
-        syncLines.add("");
-        syncLines.add("Access-control owners whose security_completeness is not COMPLETE: "
-                + (incomplete.isEmpty() ? "none" : ""));
-        incomplete.forEach(line -> syncLines.add("- " + line));
-        syncLines.add("");
-        syncLines.add("Duplicate entity_ids (failure): " + (duplicates.isEmpty() ? "none" : duplicates.size()));
-        duplicates.stream().limit(50).forEach(line -> syncLines.add("- " + line));
-        if (duplicates.size() > 50) {
-            syncLines.add("- ... " + (duplicates.size() - 50) + " more");
-        }
-    }
+    private static final long PASS_DEADLINE_MINUTES = 10;
 
     /**
      * Three Extract passes over one space through the connector platform:
      * its catalog registers the connector and resolves the connection, and
      * its ledger records each pass. The first pass is full, with security:
      * every entity must be of the kind and payload type Describe declares,
-     * carry its scope, and name only controls the pass sent. The second,
+     * carry its scope, pass {@link ConfluenceValidator}, and name only
+     * controls the pass sent. The second,
      * full again, must write no row and delete none. The third starts from
      * the first pass's cursors and must list no kind in full.
      */
@@ -166,7 +73,7 @@ final class PlatformCoverage extends LiveCoverageCalls {
                     .forEach(kind -> kinds.put(kind.getKind(), kind));
 
             PassRecorder.Pass first = recorder.record(connectionId, platform.connector()
-                    .withDeadlineAfter(SYNC_DEADLINE_MINUTES, TimeUnit.MINUTES).extract(request));
+                    .withDeadlineAfter(PASS_DEADLINE_MINUTES, TimeUnit.MINUTES).extract(request));
             List<String> problems = new ArrayList<>();
             Set<EntityRef> sent = new HashSet<>();
             Map<String, Long> counts = new TreeMap<>();
@@ -184,6 +91,13 @@ final class PlatformCoverage extends LiveCoverageCalls {
                 }
                 if (!entity.hasObservedAt() || entity.getRevisionId().isEmpty()) {
                     problems.add("ENVELOPE");
+                }
+                if (kind != null && entity.getPayload().getTypeUrl().endsWith("/" + kind.getPayloadType())) {
+                    List<ConfluenceValidator.Violation> v = validate(payload(entity));
+                    if (!v.isEmpty()) {
+                        rows.add(new Row("Extract", "Extract [validation " + entity.getRef().getNativeId() + "]",
+                                "MAPPING", clip(v.toString()), true));
+                    }
                 }
                 if (entity.hasAccess()) {
                     access.merge(entity.getRef().getKind() + " " + entity.getAccess().getCompleteness().name()
@@ -219,13 +133,13 @@ final class PlatformCoverage extends LiveCoverageCalls {
 
             running = again;
             PassRecorder.Pass second = recorder.record(connectionId, platform.connector()
-                    .withDeadlineAfter(SYNC_DEADLINE_MINUTES, TimeUnit.MINUTES).extract(request));
+                    .withDeadlineAfter(PASS_DEADLINE_MINUTES, TimeUnit.MINUTES).extract(request));
             row("Extract", again, ledgerProblems(second), second.replayed() + " replays, "
                     + second.written() + " written, " + second.deleted().size() + " deleted");
 
             running = since;
             PassRecorder.Pass third = recorder.record(connectionId, platform.connector()
-                    .withDeadlineAfter(SYNC_DEADLINE_MINUTES, TimeUnit.MINUTES)
+                    .withDeadlineAfter(PASS_DEADLINE_MINUTES, TimeUnit.MINUTES)
                     .extract(request.toBuilder().addAllSince(first.completed().getCursorsList()).build()));
             List<String> thirdProblems = ledgerProblems(third);
             if (third.completed() == null || third.completed().getFull()
@@ -285,7 +199,7 @@ final class PlatformCoverage extends LiveCoverageCalls {
                 picked.put(kind, entity);
             }
         }
-        var connector = platform.connector().withDeadlineAfter(SYNC_DEADLINE_MINUTES, TimeUnit.MINUTES);
+        var connector = platform.connector().withDeadlineAfter(PASS_DEADLINE_MINUTES, TimeUnit.MINUTES);
         fetchLines.add("One entity of each kind, by id, against what the passes sent:");
         picked.forEach((kind, sent) -> {
             String label = "ConnectorService.Fetch [" + kind + " by id is the envelope the pass sent]";
@@ -295,7 +209,7 @@ final class PlatformCoverage extends LiveCoverageCalls {
                 return;
             }
             try {
-                List<String> problems = FetchCheck.problems(platform, recorder, sent, SYNC_DEADLINE_MINUTES);
+                List<String> problems = FetchCheck.problems(platform, recorder, sent, PASS_DEADLINE_MINUTES);
                 row("Fetch", label, problems, "a replay in the ledger");
                 fetchLines.add("- " + kind + ": " + (problems.isEmpty() ? "the same envelope, a replay" : problems));
             } catch (Throwable t) {
@@ -422,5 +336,19 @@ final class PlatformCoverage extends LiveCoverageCalls {
         } catch (Throwable t) {
             error("InvokeAction", "ConnectorService.InvokeAction [every read of the run again]", t);
         }
+    }
+
+    /** The payload of {@code entity} as the {@link ConfluenceEntity} variant it packs. */
+    private static Message payload(Entity entity) throws InvalidProtocolBufferException {
+        String url = entity.getPayload().getTypeUrl();
+        String type = url.substring(url.lastIndexOf('/') + 1);
+        for (Descriptors.FieldDescriptor field : ConfluenceEntity.getDescriptor().getFields()) {
+            if (field.getJavaType() == Descriptors.FieldDescriptor.JavaType.MESSAGE
+                    && field.getMessageType().getFullName().equals(type)) {
+                return ConfluenceEntity.newBuilder().newBuilderForField(field)
+                        .mergeFrom(entity.getPayload().getValue()).build();
+            }
+        }
+        throw new InvalidProtocolBufferException("no ConfluenceEntity variant of type " + type);
     }
 }

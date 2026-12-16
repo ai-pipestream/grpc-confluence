@@ -161,18 +161,15 @@ abstract class LiveCoverageCalls {
             Map.entry("GetLongRunningTask", "GET /rest/api/longtask/{id}"),
             Map.entry("GetAdminKey", "GET /admin-key"),
             Map.entry("ResolveContentTypes", "POST /content/convert-ids-to-types"),
-            Map.entry("Sync", "crawl of one space"),
             Map.entry("Extract", "crawl of one space"),
             Map.entry("Fetch", "one entity by id"));
 
     final List<Row> rows;
     final Map<String, String> discovered;
-    final List<String> syncLines;
     final List<String> extractLines;
     final List<String> fetchLines;
     String baseUrl;
     ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub;
-    ConfluenceServiceGrpc.ConfluenceServiceBlockingStub syncStub;
     String email;
     String token;
 
@@ -180,7 +177,6 @@ abstract class LiveCoverageCalls {
     LiveCoverageCalls() {
         this.rows = new ArrayList<>();
         this.discovered = new LinkedHashMap<>();
-        this.syncLines = new ArrayList<>();
         this.extractLines = new ArrayList<>();
         this.fetchLines = new ArrayList<>();
     }
@@ -189,12 +185,10 @@ abstract class LiveCoverageCalls {
     LiveCoverageCalls(LiveCoverageCalls shared) {
         this.rows = shared.rows;
         this.discovered = shared.discovered;
-        this.syncLines = shared.syncLines;
         this.extractLines = shared.extractLines;
         this.fetchLines = shared.fetchLines;
         this.baseUrl = shared.baseUrl;
         this.stub = shared.stub;
-        this.syncStub = shared.syncStub;
         this.email = shared.email;
         this.token = shared.token;
     }
@@ -434,9 +428,6 @@ abstract class LiveCoverageCalls {
                     .append(row.failure() ? "**" + row.outcome() + " (FAIL)**" : row.outcome())
                     .append(" | ").append(cell(row.detail())).append(" |\n");
         }
-
-        md.append("\n## Sync\n\n");
-        syncLines.forEach(line -> md.append(cell(line)).append('\n'));
 
         md.append("\n## Extract\n\n");
         extractLines.forEach(line -> md.append(cell(line)).append('\n'));

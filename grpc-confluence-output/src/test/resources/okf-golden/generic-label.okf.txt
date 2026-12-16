@@ -1,0 +1,18 @@
+path: labels/_.md
+target_uri: urn:okf:0.2:confluence:label:_
+media_type: text/plain
+kind: label
+capture: CAPTURED
+resource_body: 
+---
+---
+type: Label
+resource: "urn:okf:0.2:confluence:label:_"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:label:_"
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+---
+
+Label `:`.

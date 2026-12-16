@@ -48,7 +48,7 @@ final class CqlChangeCrawl extends CrawlerBase {
      * exact {@code lastModified} is before {@code since} (the query starts
      * on a whole minute, before the cursor), when it was already handled
      * this pass, when it is on something other than a page or blog post
-     * (no Sync crawls those comments and attachments), or when its page or
+     * (no pass crawls those comments and attachments), or when its page or
      * blog post was crawled in full this pass. A hit that is gone when it is
      * read (404) is emitted as a delete. Every page of hits is read; a
      * refused or unreadable page fails the pass.

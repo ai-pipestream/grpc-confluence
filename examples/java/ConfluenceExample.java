@@ -7,8 +7,6 @@ import ai.pipestream.confluence.v1.ListPagesResponse;
 import ai.pipestream.confluence.v1.Page;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.StreamSpacesRequest;
-import ai.pipestream.confluence.v1.SyncRequest;
-import ai.pipestream.confluence.v1.SyncResponse;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 
@@ -19,9 +17,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Reads a Confluence site through the gRPC proxy: lists spaces, streams one
- * space's pages, fetches a page body in storage format, and runs a bounded
- * {@code Sync}, printing the resume cursor a consumer would persist for the
- * next incremental pass.
+ * space's pages and fetches a page body in storage format. Crawls go through
+ * the platform core ({@code EntityService.StartExtract}), not this service.
  *
  * <p>See README.md for build and run commands; the classpath is the
  * repo's own {@code grpc-confluence-service} distribution jars.</p>
@@ -71,23 +68,6 @@ public final class ConfluenceExample {
                         got.getPage().getTitle(),
                         got.getPage().getBody().getStorage().getValue().length());
             }
-
-            // One bounded sync pass. Persist the resume cursor and pass it
-            // back as since_cursor to receive only what changed since.
-            int changes = 0;
-            String cursor = "";
-            Iterator<SyncResponse> sync = stub.sync(SyncRequest.newBuilder()
-                    .addSpaceKeys(space.getKey()).build());
-            while (sync.hasNext()) {
-                SyncResponse event = sync.next();
-                switch (event.getEventCase()) {
-                    case CHANGE -> changes++;
-                    case RESUME_CURSOR -> cursor = event.getResumeCursor();
-                    default -> {
-                    }
-                }
-            }
-            System.out.printf("sync: %d changes, resume_cursor=%s%n", changes, cursor);
         } finally {
             channel.shutdownNow().awaitTermination(5, TimeUnit.SECONDS);
         }

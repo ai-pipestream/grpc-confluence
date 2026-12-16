@@ -1663,7 +1663,7 @@ analysis, section 1a):
 
 | Method | Path | operationId | rpc | Status |
 |---|---|---|---|---|
-| GET | `/rest/api/search` | `searchByCQL` | SearchContent; the CQL step of an incremental Sync | covered |
+| GET | `/rest/api/search` | `searchByCQL` | SearchContent; the CQL step of an incremental pass | covered |
 | GET | `/rest/api/search/user` | `searchUser` | SearchUsers | covered |
 | GET | `/rest/api/content/search` | `searchContentByCQL` | SearchContent answers the same content through `/rest/api/search` | covered via `/rest/api/search` |
 | GET | `/rest/api/user/current` | `getCurrentUser` | the CQL step (the time zone CQL reads dates in) | used internally |

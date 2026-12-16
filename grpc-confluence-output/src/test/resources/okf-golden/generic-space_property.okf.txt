@@ -1,0 +1,20 @@
+path: properties/space/_.md
+target_uri: urn:okf:0.2:confluence:space-property:_
+media_type: text/plain
+kind: space-property
+capture: CAPTURED
+resource_body: Space property 
+---
+---
+type: SpaceProperty
+title: Space property
+resource: "urn:okf:0.2:confluence:space-property:_"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:space-property:_"
+    title: "Space property "
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+---
+
+Space property ``.
