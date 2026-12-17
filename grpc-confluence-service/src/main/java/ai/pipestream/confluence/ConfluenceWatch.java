@@ -176,6 +176,7 @@ final class ConfluenceWatch implements WatchSource {
             case START -> PassTrigger.PASS_TRIGGER_START;
             case TIMER -> PassTrigger.PASS_TRIGGER_TIMER;
             case FULL_INTERVAL -> PassTrigger.PASS_TRIGGER_FULL_INTERVAL;
+            case REQUESTED -> throw new IllegalStateException("this watch never requests a pass");
         };
     }
 
