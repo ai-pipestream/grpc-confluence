@@ -167,6 +167,11 @@ class ConfluenceLiveChangeIT {
                 scenarios.run(scenario);
                 System.out.println(TAG + scenario.label() + ": " + scenarios.rows().getLast().outcome()
                         + " " + scenarios.rows().getLast().detail());
+                if (scenarios.rows().getLast().outcome().equals("FAIL")) {
+                    // Events a failed step left queued are read again by every later peek and drain.
+                    System.out.println(TAG + "stopped after the first failed step");
+                    break;
+                }
             }
         } finally {
             tape.scenario("cleanup");

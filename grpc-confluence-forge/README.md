@@ -2,7 +2,9 @@
 
 A Forge app that queues Confluence product events so `grpc-confluence` can
 collect them, and forwards app property calls made as the app. It has no UI. Each event is written to
-Forge storage (`@forge/kvs`, kept 7 days). The `event-queue` web trigger lets
+Forge storage (`@forge/kvs`, kept 7 days) with only the fields `ForgeEventQueue` reads (about 330 bytes
+instead of about 2.4 KB): every take reads each queued event again, and KVS reads are metered. The
+`event-queue` web trigger lets
 the connector take the oldest events and acknowledge them once handled.
 `ConnectorService.WatchChanges` drains it (see `ForgeEventQueue`).
 

@@ -93,6 +93,45 @@ test('store keeps the event under a queue key for 7 days, without its context to
   assert.deepEqual(store.options.get(key), { ttl: { value: 7, unit: 'DAYS' } });
 });
 
+test('store keeps only the fields the connector reads', async () => {
+  const store = memoryStore();
+  await put({
+    eventType: 'avi:confluence:moved:page',
+    updateTrigger: 'move_page',
+    atlassianId: 'acc-1',
+    selfGenerated: false,
+    eventCreatedDate: '2026-12-17T10:00:00Z',
+    originContentId: null,
+    suppressNotifications: true,
+    prevContent: { parentId: '7', title: 'old parent', history: { createdBy: { accountId: 'acc-2' } } },
+    label: { id: 'l1', name: 'x', prefix: 'global' },
+    content: {
+      id: '42', type: 'page', subType: 'live', title: 'T', status: 'current',
+      version: { number: 3, by: { accountId: 'acc-1', displayName: 'A' } },
+      container: { id: '9', type: 'page', title: 'parent' },
+      space: { id: '100', key: 'ENG', name: 'Engineering', icon: { path: '/i.png' } },
+      history: { createdBy: { accountId: 'acc-1', profilePicture: { path: '/a.png' } } },
+      _links: { webui: '/x' },
+    },
+  }, store);
+  const [value] = store.data.values();
+  assert.deepEqual(value, {
+    eventType: 'avi:confluence:moved:page',
+    updateTrigger: 'move_page',
+    atlassianId: 'acc-1',
+    selfGenerated: false,
+    eventCreatedDate: '2026-12-17T10:00:00Z',
+    prevContent: { parentId: '7' },
+    label: { id: 'l1', name: 'x' },
+    content: {
+      id: '42', type: 'page', subType: 'live', title: 'T',
+      version: { number: 3 },
+      container: { id: '9', type: 'page' },
+      space: { id: '100', key: 'ENG' },
+    },
+  });
+});
+
 test('rejects bad bodies and actions', async () => {
   const store = memoryStore();
   assert.equal((await handle({ headers: { [SECRET_HEADER]: 's3cret' }, body: '{' }, store, 's3cret'))
