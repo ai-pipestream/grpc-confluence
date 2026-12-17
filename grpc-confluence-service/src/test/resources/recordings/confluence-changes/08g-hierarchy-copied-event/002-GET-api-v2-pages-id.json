@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/48168961",
+    "path" : "/wiki/api/v2/pages/61276173",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -23,34 +23,34 @@
       "json" : {
         "authorId" : "account-1",
         "parentType" : "page",
-        "spaceId" : "7798786",
-        "parentId" : "47874049",
+        "parentId" : "62324737",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-09T02:01:10.972Z",
-        "position" : 559318835,
+        "createdAt" : "2026-12-17T18:20:34.349Z",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-09T02:01:10.972Z",
-          "ncsStepVersion" : null
+          "createdAt" : "2026-12-17T18:20:34.349Z",
+          "ncsStepVersion" : "1"
         },
+        "position" : 668407386,
+        "id" : "61276173",
+        "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Tree of pipestream-live-change-20261209T015815Z-5c545e79.</p>"
+            "value" : "<p>Tree of pipestream-live-change-20261217T181722Z-dcf5a4e9.</p>"
           }
         },
         "status" : "current",
-        "title" : "Copy of pipestream-live-change-20261209T015815Z-5c545e79 tree",
-        "id" : "48168961",
+        "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 tree",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/48168961",
-          "webui" : "/spaces/CLAUDEGRPC/pages/48168961/Copy+of+pipestream-live-change-20261209T015815Z-5c545e79+tree",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/48168961",
-          "tinyui" : "/x/AQDfAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/61276173",
+          "webui" : "/spaces/CLAUDEGRPC/pages/61276173/pipestream-live-change-20261217T181722Z-dcf5a4e9+tree",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/61276173",
+          "tinyui" : "/x/DQCnAw",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }
