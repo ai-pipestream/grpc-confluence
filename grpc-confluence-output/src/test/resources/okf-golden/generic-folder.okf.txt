@@ -1,0 +1,23 @@
+path: entities/folder/x_folder.md
+target_uri: urn:okf:0.2:confluence:folder:x/folder
+media_type: text/plain
+kind: folder
+capture: CAPTURED
+resource_body: x/folder
+---
+---
+type: Folder
+title: x/folder
+description: folder
+resource: "urn:okf:0.2:confluence:folder:x/folder"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:folder:x/folder"
+    title: x/folder
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/folder
+entity_kind: folder
+---
+
+Captured Confluence `folder` `x/folder`.

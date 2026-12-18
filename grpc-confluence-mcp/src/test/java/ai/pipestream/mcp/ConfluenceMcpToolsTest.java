@@ -168,7 +168,7 @@ class ConfluenceMcpToolsTest {
                     .extracting(McpSchema.Tool::name)
                     .contains("confluence_list_spaces", "confluence_get_page",
                             "confluence_list_attachments", "confluence_search",
-                            "confluence_search_users", "confluence_sync", "connection_test");
+                            "confluence_search_users");
 
             McpSchema.CallToolResult spaces = client.callTool(McpSchema.CallToolRequest.builder("confluence_list_spaces")
                     .arguments(Map.of("limit", 1))

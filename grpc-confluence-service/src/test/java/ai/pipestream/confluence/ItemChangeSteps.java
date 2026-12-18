@@ -145,7 +145,7 @@ final class ItemChangeSteps extends ChangeSteps {
         Drained drained = drainUntil(itemEvent(item), isState);
         ConfluenceChange restriction = find(drained, itemEvent(item), isState);
         String eventId = restriction.getEvent().getEventId();
-        for (WatchChangesResponse message : drained.streamed()) {
+        for (WatchedChanges.Streamed message : drained.streamed()) {
             if (message.hasChange() && message.getChange().getEvent().getEventId().equals(eventId)) {
                 check(!message.getChange().getEntity().getEntityId().startsWith(owner),
                         "a direct permission is still streamed: "

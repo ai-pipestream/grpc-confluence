@@ -1,6 +1,5 @@
 package ai.pipestream.confluence;
 
-import ai.pipestream.confluence.v1.ConfluenceChangeServiceGrpc;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
 import io.grpc.MethodDescriptor;
 import io.grpc.ServiceDescriptor;
@@ -25,8 +24,7 @@ class PermissionsDocTest {
     void everyRpcIsNamedInThePermissionsDoc() throws IOException {
         String doc = Files.readString(DOC, StandardCharsets.UTF_8);
         List<String> missing = new ArrayList<>();
-        for (ServiceDescriptor service : List.of(ConfluenceServiceGrpc.getServiceDescriptor(),
-                ConfluenceChangeServiceGrpc.getServiceDescriptor())) {
+        for (ServiceDescriptor service : List.of(ConfluenceServiceGrpc.getServiceDescriptor())) {
             for (MethodDescriptor<?, ?> method : service.getMethods()) {
                 String rpc = method.getBareMethodName();
                 if (!doc.contains("`" + rpc + "`")) {

@@ -1,0 +1,59 @@
+{
+  "scenario" : "08g-hierarchy-copied-event",
+  "sequence" : 73,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages/60096522",
+    "query" : [ {
+      "name" : "body-format",
+      "value" : "storage"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "authorId" : "account-1",
+        "parentType" : "page",
+        "parentId" : "62324737",
+        "ownerId" : "account-1",
+        "lastOwnerId" : null,
+        "createdAt" : "2026-12-17T18:20:35.804Z",
+        "position" : 668407386,
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-17T18:20:35.804Z",
+          "ncsStepVersion" : null
+        },
+        "id" : "60096522",
+        "spaceId" : "7798786",
+        "body" : {
+          "storage" : {
+            "representation" : "storage",
+            "value" : "<p>Tree of pipestream-live-change-20261217T181722Z-dcf5a4e9.</p>"
+          }
+        },
+        "status" : "current",
+        "title" : "Copy of pipestream-live-change-20261217T181722Z-dcf5a4e9 tree",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/60096522",
+          "webui" : "/spaces/CLAUDEGRPC/pages/60096522/Copy+of+pipestream-live-change-20261217T181722Z-dcf5a4e9+tree",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/60096522",
+          "tinyui" : "/x/CgCVAw",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

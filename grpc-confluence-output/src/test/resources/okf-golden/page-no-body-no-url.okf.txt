@@ -1,0 +1,25 @@
+path: pages/200.md
+target_uri: urn:okf:0.2:confluence:page:200
+media_type: text/html
+kind: page
+capture: NOT_FETCHED
+resource_body: 
+---
+---
+type: Page
+title: Doc
+description: Doc
+resource: "urn:okf:0.2:confluence:page:200"
+tags: [release, notes]
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:page:200"
+    title: Doc
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: "200"
+space_id: S1
+parent_id: "100"
+author_id: u1
+capture: not_fetched
+---

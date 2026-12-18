@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/blogposts/48332807",
+    "path" : "/wiki/api/v2/blogposts/62488578",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -22,30 +22,30 @@
     "body" : {
       "json" : {
         "authorId" : "account-1",
-        "spaceId" : "7798786",
-        "createdAt" : "2026-12-09T02:07:20.347Z",
+        "createdAt" : "2026-12-17T18:27:09.095Z",
         "version" : {
           "number" : 2,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-09T02:07:37.675Z",
+          "createdAt" : "2026-12-17T18:27:27.523Z",
           "ncsStepVersion" : "3"
         },
+        "id" : "62488578",
+        "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Change feed blog pipestream-live-change-20261209T015815Z-5c545e79, edited.</p>"
+            "value" : "<p>Change feed blog pipestream-live-change-20261217T181722Z-dcf5a4e9, edited.</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-change-20261209T015815Z-5c545e79",
-        "id" : "48332807",
+        "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/blog/edit-v2/48332807",
-          "webui" : "/spaces/CLAUDEGRPC/blog/2026/12/08/48332807/pipestream-live-change-20261209T015815Z-5c545e79",
-          "edituiv2" : "/spaces/CLAUDEGRPC/blog/edit-v2/48332807",
-          "tinyui" : "/x/B4DhAg",
+          "editui" : "/spaces/CLAUDEGRPC/blog/edit-v2/62488578",
+          "webui" : "/spaces/CLAUDEGRPC/blog/2026/12/17/62488578/pipestream-live-change-20261217T181722Z-dcf5a4e9",
+          "edituiv2" : "/spaces/CLAUDEGRPC/blog/edit-v2/62488578",
+          "tinyui" : "/x/AoC5Aw",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

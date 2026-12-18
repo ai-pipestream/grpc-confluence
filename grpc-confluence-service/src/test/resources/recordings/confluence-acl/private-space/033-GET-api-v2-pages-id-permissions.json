@@ -1,0 +1,86 @@
+{
+  "scenario" : "private-space",
+  "sequence" : 33,
+  "unordered" : 5,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages/39321608/permissions",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "operation" : "read",
+          "principal" : {
+            "principalType" : "user",
+            "principalId" : "account-5"
+          },
+          "createdAt" : "2026-12-01T02:07:13.117Z",
+          "createdByAaid" : "account-1",
+          "createdBy" : "account-1"
+        }, {
+          "operation" : "read",
+          "principal" : {
+            "principalType" : "user",
+            "principalId" : "account-4"
+          },
+          "createdAt" : "2026-12-01T02:07:12.909Z",
+          "createdByAaid" : "account-1",
+          "createdBy" : "account-1"
+        }, {
+          "operation" : "update",
+          "principal" : {
+            "principalType" : "user",
+            "principalId" : "account-1"
+          },
+          "createdAt" : "2026-12-01T02:07:11.805Z",
+          "createdByAaid" : "account-1",
+          "createdBy" : "account-1"
+        }, {
+          "operation" : "read",
+          "principal" : {
+            "principalType" : "user",
+            "principalId" : "account-2"
+          },
+          "createdAt" : "2026-12-01T02:07:12.492Z",
+          "createdByAaid" : "account-1",
+          "createdBy" : "account-1"
+        }, {
+          "operation" : "read",
+          "principal" : {
+            "principalType" : "user",
+            "principalId" : "account-3"
+          },
+          "createdAt" : "2026-12-01T02:07:12.692Z",
+          "createdByAaid" : "account-1",
+          "createdBy" : "account-1"
+        }, {
+          "operation" : "read",
+          "principal" : {
+            "principalType" : "user",
+            "principalId" : "account-6"
+          },
+          "createdAt" : "2026-12-01T02:07:13.380Z",
+          "createdByAaid" : "account-1",
+          "createdBy" : "account-1"
+        } ],
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

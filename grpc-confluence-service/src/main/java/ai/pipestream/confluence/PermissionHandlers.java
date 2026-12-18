@@ -2,10 +2,13 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.ConfluenceRoutes.Query;
 import ai.pipestream.confluence.v1.*;
-import ai.pipestream.sync.v1.AclCompleteness;
+import ai.pipestream.integration.v1.AclCompleteness;
 import com.google.protobuf.Timestamp;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
+
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -14,8 +17,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ObjectNode;
 
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 import static ai.pipestream.confluence.ConfluenceRoutes.requireId;
@@ -37,7 +38,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
     void listClassificationLevels(ListClassificationLevelsRequest request,
             StreamObserver<ListClassificationLevelsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode body = session.client().get("/api/v2/classification-levels");
             // The route answers a bare array; tolerate a {results:[...]} wrapper too.
             JsonNode levels = body.isArray() ? body : body.path("results");
@@ -51,7 +52,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
     void getClassificationLevel(GetClassificationLevelRequest request,
             StreamObserver<GetClassificationLevelResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = new Query();
             String path;
             switch (request.getTargetCase()) {
@@ -93,7 +94,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
     void listDataPolicySpaces(ListDataPolicySpacesRequest request,
             StreamObserver<ListDataPolicySpacesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = limit(session)
                     .list("ids", request.getIdsList())
                     .list("keys", request.getKeysList())
@@ -108,7 +109,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
     void getDataPolicyMetadata(GetDataPolicyMetadataRequest request,
             StreamObserver<GetDataPolicyMetadataResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get("/api/v2/data-policies/metadata");
             reply(observer, GetDataPolicyMetadataResponse.newBuilder()
                     .setDataPolicyMetadata(PermissionMapper.toDataPolicyMetadata(node)).build());
@@ -118,7 +119,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
     void checkContentPermission(CheckContentPermissionRequest request,
             StreamObserver<CheckContentPermissionResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String type = switch (request.getSubject().getPrincipalType()) {
                 case CONTENT_PERMISSION_PRINCIPAL_TYPE_USER -> "user";
                 case CONTENT_PERMISSION_PRINCIPAL_TYPE_GROUP -> "group";
@@ -155,7 +156,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
     void getRestrictionState(GetRestrictionStateRequest request,
             StreamObserver<GetRestrictionStateResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get(ConfluenceRoutes.contentPath(request.getContent(),
                     ConfluenceRoutes.PERMISSION_TARGETS, "GetRestrictionState") + "/restriction-state");
             reply(observer, GetRestrictionStateResponse.newBuilder()
@@ -166,7 +167,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
     void listContentPermissions(ListContentPermissionsRequest request,
             StreamObserver<ListContentPermissionsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String path = ConfluenceRoutes.contentPath(request.getContent(),
                     ConfluenceRoutes.PERMISSION_TARGETS, "ListContentPermissions") + "/permissions";
             Query query = limit(session);
@@ -189,7 +190,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
     void listSpacePermissionAssignments(ListSpacePermissionAssignmentsRequest request,
             StreamObserver<ListSpacePermissionAssignmentsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             stream(session, "/api/v2/spaces/" + requireId(request.getSpaceId(), "space_id")
                     + "/permissions", limit(session), observer, node ->
                     ListSpacePermissionAssignmentsResponse.newBuilder()
@@ -200,7 +201,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
     void listSpaceRoles(ListSpaceRolesRequest request,
             StreamObserver<ListSpaceRolesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = limit(session).put("space-id", request.getSpaceId());
             roleFilters(query, request.getRoleType(), request.hasPrincipal(), request.getPrincipal());
             stream(session, "/api/v2/space-roles", query, observer, node ->
@@ -212,7 +213,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
     void listSpaceRoleAssignments(ListSpaceRoleAssignmentsRequest request,
             StreamObserver<ListSpaceRoleAssignmentsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = limit(session).put("role-id", request.getRoleId());
             roleFilters(query, request.getRoleType(), request.hasPrincipal(), request.getPrincipal());
             stream(session, "/api/v2/spaces/" + requireId(request.getSpaceId(), "space_id")
@@ -225,7 +226,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
     void getContentAccess(GetContentAccessRequest request,
             StreamObserver<GetContentAccessResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             ContentRef content = request.getContent();
             String path = ConfluenceRoutes.contentPath(content, ConfluenceRoutes.PERMISSION_TARGETS,
                     "GetContentAccess");
@@ -246,8 +247,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
             owners.add(content);
             if (ConfluenceRoutes.TREE_NODES.contains(content.getType())) {
                 List<ContentRef> ancestors = new ArrayList<>();
-                tree.listAncestors(ListAncestorsRequest.newBuilder().setContent(content)
-                        .setConnectionId(request.getConnectionId()).build(), collector(item -> {
+                tree.listAncestors(ListAncestorsRequest.newBuilder().setContent(content).build(), collector(item -> {
                             ContentType type = ancestorContentType(item.getAncestor().getType());
                             if (type != null) {
                                 ancestors.add(ContentRef.newBuilder().setType(type)
@@ -327,7 +327,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
     void getSpaceRoleMode(GetSpaceRoleModeRequest request,
             StreamObserver<GetSpaceRoleModeResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get("/api/v2/space-role-mode");
             reply(observer, GetSpaceRoleModeResponse.newBuilder()
                     .setMode(PermissionMapper.toSpaceRoleMode(node)).build());
@@ -336,7 +336,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
 
     void getSpaceRole(GetSpaceRoleRequest request, StreamObserver<GetSpaceRoleResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get("/api/v2/space-roles/" + requireId(request.getId(), "id"));
             reply(observer, GetSpaceRoleResponse.newBuilder()
                     .setRole(PermissionMapper.toSpaceRole(node)).build());
@@ -346,7 +346,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
     void listSpacePermissions(ListSpacePermissionsRequest request,
             StreamObserver<ListSpacePermissionsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             stream(session, "/api/v2/space-permissions", limit(session), observer, node ->
                     ListSpacePermissionsResponse.newBuilder()
                             .setPermission(PermissionMapper.toSpacePermission(node)).build());
@@ -362,7 +362,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
             ListSpacePermissionTransitionCombinationsRequest request,
             StreamObserver<ListSpacePermissionTransitionCombinationsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String path = "/api/v2/space-permissions/transition/combinations";
             Set<String> seen = new HashSet<>();
             String cursor = null;
@@ -394,7 +394,7 @@ final class PermissionHandlers extends ConfluenceHandlers {
     void getSpacePermissionTransitionTask(GetSpacePermissionTransitionTaskRequest request,
             StreamObserver<GetSpacePermissionTransitionTaskResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get("/api/v2/space-permissions/transition/tasks/"
                     + requireId(request.getTaskId(), "task_id"));
             reply(observer, GetSpacePermissionTransitionTaskResponse.newBuilder()

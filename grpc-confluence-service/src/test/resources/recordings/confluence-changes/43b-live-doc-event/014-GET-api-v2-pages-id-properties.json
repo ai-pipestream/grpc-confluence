@@ -4,10 +4,10 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/48463913/properties",
+    "path" : "/wiki/api/v2/pages/61243417/properties",
     "query" : [ {
       "name" : "limit",
-      "value" : "25"
+      "value" : "100"
     } ],
     "headers" : {
       "accept" : "application/json"
@@ -27,22 +27,22 @@
             "message" : "",
             "minorEdit" : false,
             "authorId" : "account-1",
-            "createdAt" : "2026-12-09T02:11:14.374Z"
+            "createdAt" : "2026-12-17T18:31:34.713Z"
           },
           "value" : "{\"titleLayoutAlignment\":\"LEFT\",\"subtitle\":\"\",\"subtitleEnabled\":false,\"titlePropertyBylineEnabled\":false,\"titlePropertyEmojiEnabled\":false,\"headerImageLayout\":\"ABOVE\",\"headerImageStylingEnabled\":false}",
           "key" : "page-title-property-draft",
-          "id" : "48463932"
+          "id" : "61243436"
         }, {
           "version" : {
             "number" : 1,
             "message" : "",
             "minorEdit" : false,
             "authorId" : "account-1",
-            "createdAt" : "2026-12-09T02:11:14.384Z"
+            "createdAt" : "2026-12-17T18:31:34.719Z"
           },
           "value" : "{\"titleLayoutAlignment\":\"LEFT\",\"subtitle\":\"\",\"subtitleEnabled\":false,\"titlePropertyBylineEnabled\":false,\"titlePropertyEmojiEnabled\":false,\"headerImageLayout\":\"ABOVE\",\"headerImageStylingEnabled\":false}",
           "key" : "page-title-property-published",
-          "id" : "48463934"
+          "id" : "61243438"
         } ],
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki"

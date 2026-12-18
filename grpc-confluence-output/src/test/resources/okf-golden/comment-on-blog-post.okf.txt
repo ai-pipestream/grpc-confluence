@@ -1,0 +1,22 @@
+path: comments/401.md
+target_uri: urn:okf:0.2:confluence:comment:401
+media_type: text/html
+kind: comment
+capture: NOT_FETCHED
+resource_body: 
+---
+---
+type: Comment
+title: Comment 401
+description: Comment 401
+resource: "urn:okf:0.2:confluence:comment:401"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:comment:401"
+    title: Comment 401
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: "401"
+blog_post_id: "300"
+capture: not_fetched
+---

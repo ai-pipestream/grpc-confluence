@@ -29,7 +29,7 @@ final class BodyConversionHandlers extends ConfluenceHandlers {
     void startBodyConversion(StartBodyConversionRequest request,
             StreamObserver<StartBodyConversionResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             BodyConversionInput input = request.getInput();
             String path = "/rest/api/contentbody/convert/async/"
                     + ConfluenceRoutes.representation(input.getTo());
@@ -48,7 +48,7 @@ final class BodyConversionHandlers extends ConfluenceHandlers {
     void getBodyConversion(GetBodyConversionRequest request,
             StreamObserver<GetBodyConversionResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get("/rest/api/contentbody/convert/async/"
                     + WriteRequests.pathId(request.getAsyncId(), "async_id"));
             reply(observer, GetBodyConversionResponse.newBuilder()
@@ -59,7 +59,7 @@ final class BodyConversionHandlers extends ConfluenceHandlers {
     void startBodyConversions(StartBodyConversionsRequest request,
             StreamObserver<StartBodyConversionsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             if (request.getInputsCount() == 0 || request.getInputsCount() > BULK_CONVERSION_MAX_INPUTS) {
                 throw invalid("inputs must hold 1 to " + BULK_CONVERSION_MAX_INPUTS + " bodies, got "
                         + request.getInputsCount());
@@ -100,7 +100,7 @@ final class BodyConversionHandlers extends ConfluenceHandlers {
     void batchGetBodyConversions(BatchGetBodyConversionsRequest request,
             StreamObserver<BatchGetBodyConversionsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             List<String> ids = distinctNonBlank(request.getAsyncIdsList());
             if (ids.isEmpty() || ids.size() > BULK_CONVERSION_MAX_RESULTS) {
                 throw invalid("async_ids must hold 1 to " + BULK_CONVERSION_MAX_RESULTS
@@ -120,7 +120,7 @@ final class BodyConversionHandlers extends ConfluenceHandlers {
     void getMacroBody(GetMacroBodyRequest request,
             StreamObserver<GetMacroBodyResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get(macroPath(request.getContentId(),
                     request.getVersion(), request.getMacroId()));
             reply(observer, GetMacroBodyResponse.newBuilder()
@@ -131,7 +131,7 @@ final class BodyConversionHandlers extends ConfluenceHandlers {
     void convertMacroBody(ConvertMacroBodyRequest request,
             StreamObserver<ConvertMacroBodyResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String path = macroPath(request.getContentId(), request.getVersion(),
                     request.getMacroId()) + "/convert/" + ConfluenceRoutes.representation(request.getTo());
             Query query = new Query().put("expand", conversionExpand(request.getExpandList()))
@@ -146,7 +146,7 @@ final class BodyConversionHandlers extends ConfluenceHandlers {
     void startMacroBodyConversion(StartMacroBodyConversionRequest request,
             StreamObserver<StartMacroBodyConversionResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String to = switch (request.getTo()) {
                 case BODY_FORMAT_EXPORT_XHTML, BODY_FORMAT_RENDERED_XHTML, BODY_FORMAT_STYLED_XHTML ->
                         ConfluenceRoutes.representation(request.getTo());

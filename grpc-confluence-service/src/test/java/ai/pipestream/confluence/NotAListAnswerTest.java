@@ -6,10 +6,6 @@ import ai.pipestream.confluence.v1.ContentType;
 import ai.pipestream.confluence.v1.GetSpaceRequest;
 import ai.pipestream.confluence.v1.ListAncestorsRequest;
 import ai.pipestream.confluence.v1.ListGroupMembersRequest;
-import ai.pipestream.confluence.v1.ProbeConnectionRequest;
-import ai.pipestream.confluence.v1.ProbeConnectionResponse;
-import ai.pipestream.confluence.v1.SyncRequest;
-import ai.pipestream.confluence.v1.SyncResponse;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
 import io.grpc.Status;
@@ -22,7 +18,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
@@ -35,7 +30,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
  * not a list at all must not pass for an empty last page. A redirect with no
  * body (the base URL is {@code http://}, or the site was renamed), a 204
  * from something in between, and a 2xx body with no {@code results} array
- * were all read as "no results": Sync ended OK having emitted nothing, and a
+ * were all read as "no results": a pass ended OK having emitted nothing, and a
  * probe reported the connection healthy.
  */
 class NotAListAnswerTest {
@@ -69,7 +64,6 @@ class NotAListAnswerTest {
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
                 .addService(ConfluenceGrpcService.builder()
                         .defaultConnection(config, client(config))
-                        .downstream(sink)
                         .build())
                 .build()
                 .start();
@@ -85,27 +79,15 @@ class NotAListAnswerTest {
     }
 
     @Test
-    void aRedirectOnTheSpaceListFailsTheSync() {
+    void aRedirectOnTheSpaceListFailsThePass() {
         fake.stub("/wiki/api/v2/spaces", redirect("https://renamed.example/wiki/api/v2/spaces"));
 
-        StatusRuntimeException failure = syncFailure();
+        StatusRuntimeException failure = passFailure();
 
-        assertThat(failure).as("Sync whose space list answered 302 with no body").isNotNull();
+        assertThat(failure).as("a pass whose space list answered 302 with no body").isNotNull();
         assertThat(failure.getStatus().getCode()).isEqualTo(Status.Code.FAILED_PRECONDITION);
         assertThat(failure.getStatus().getDescription())
                 .contains("302", "https://renamed.example/wiki/api/v2/spaces");
-        assertThat(sink.completedRuns()).isEmpty();
-    }
-
-    @Test
-    void aRedirectOnTheSpaceListFailsTheProbe() {
-        fake.stub("/wiki/api/v2/spaces", redirect("https://renamed.example/wiki/api/v2/spaces"));
-
-        ProbeConnectionResponse probe = stub.probeConnection(
-                ProbeConnectionRequest.getDefaultInstance());
-
-        assertThat(probe.getOk()).as("a probe that was redirected away").isFalse();
-        assertThat(probe.getErrorMessage()).contains("302");
     }
 
     @Test
@@ -122,12 +104,12 @@ class NotAListAnswerTest {
     }
 
     @Test
-    void aNoContentAnswerOnAListFailsTheSync() {
+    void aNoContentAnswerOnAListFailsThePass() {
         fake.stub("/wiki/api/v2/spaces", new FakeConfluenceServer.Stub(204, "", Map.of()));
 
-        StatusRuntimeException failure = syncFailure();
+        StatusRuntimeException failure = passFailure();
 
-        assertThat(failure).as("Sync whose space list answered 204").isNotNull();
+        assertThat(failure).as("a pass whose space list answered 204").isNotNull();
         assertThat(failure.getStatus().getCode()).isEqualTo(Status.Code.INTERNAL);
         assertThat(failure.getStatus().getDescription()).contains("/api/v2/spaces", "results");
     }
@@ -150,13 +132,12 @@ class NotAListAnswerTest {
     @Test
     void anEmptyListIsStillAnEmptyList() {
         fake.stub("/wiki/api/v2/spaces", ConfluenceFixtures.emptyListJson());
-        List<SyncResponse> responses = new ArrayList<>();
+        ConfluenceConnectorConfig config = config();
 
-        stub.sync(SyncRequest.getDefaultInstance()).forEachRemaining(responses::add);
+        CrawlPass.Result pass = CrawlPass.full(config, client(config), List.of());
 
-        assertThat(responses).singleElement()
-                .satisfies(r -> assertThat(r.getEventCase())
-                        .isEqualTo(SyncResponse.EventCase.RESUME_CURSOR));
+        assertThat(pass.changes()).isEmpty();
+        assertThat(pass.snapshots()).isEmpty();
     }
 
     @Test
@@ -318,9 +299,10 @@ class NotAListAnswerTest {
         assertThat(failure.getStatus().getCode()).isEqualTo(Status.Code.NOT_FOUND);
     }
 
-    private StatusRuntimeException syncFailure() {
+    private StatusRuntimeException passFailure() {
+        ConfluenceConnectorConfig config = config();
         return catchThrowableOfType(StatusRuntimeException.class,
-                () -> stub.sync(SyncRequest.getDefaultInstance()).forEachRemaining(r -> { }));
+                () -> CrawlPass.full(config, client(config), List.of()));
     }
 
     private static FakeConfluenceServer.Stub redirect(String location) {

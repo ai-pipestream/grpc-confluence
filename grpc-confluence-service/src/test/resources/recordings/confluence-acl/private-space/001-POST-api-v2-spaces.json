@@ -13,10 +13,10 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "name" : "pipestream-live-acl-20261214T220203Z-0e63b46c private",
-        "key" : "ACLP61BE8CB2",
+        "name" : "pipestream-live-acl-20261201T020641Z-05599a86 private",
+        "key" : "ACLP45A6B0D2",
         "description" : {
-          "value" : "Private space of the ACL run pipestream-live-acl-20261214T220203Z-0e63b46c",
+          "value" : "Private space of the ACL run pipestream-live-acl-20261201T020641Z-05599a86",
           "representation" : "plain"
         },
         "createPrivateSpace" : true
@@ -27,30 +27,30 @@
     "status" : 201,
     "headers" : {
       "content-type" : "application/json",
-      "location" : "/wiki/api/v2/spaces/56819868"
+      "location" : "/wiki/api/v2/spaces/39452674"
     },
     "body" : {
       "json" : {
         "authorId" : "account-1",
-        "homepageId" : "56819897",
-        "createdAt" : "2026-12-14T22:02:22.947Z",
+        "homepageId" : "39452768",
+        "createdAt" : "2026-12-01T02:07:09.980Z",
         "icon" : null,
-        "name" : "pipestream-live-acl-20261214T220203Z-0e63b46c private",
-        "key" : "ACLP61BE8CB2",
-        "id" : "56819868",
+        "name" : "pipestream-live-acl-20261201T020641Z-05599a86 private",
+        "key" : "ACLP45A6B0D2",
+        "id" : "39452674",
         "type" : "global",
         "description" : {
           "plain" : {
             "representation" : "plain",
-            "value" : "Private space of the ACL run pipestream-live-acl-20261214T220203Z-0e63b46c"
+            "value" : "Private space of the ACL run pipestream-live-acl-20261201T020641Z-05599a86"
           }
         },
         "status" : "current",
         "_links" : {
-          "webui" : "/spaces/ACLP61BE8CB2",
+          "webui" : "/spaces/ACLP45A6B0D2",
           "base" : "https://site-1.example.invalid/wiki"
         },
-        "currentActiveAlias" : "ACLP61BE8CB2"
+        "currentActiveAlias" : "ACLP45A6B0D2"
       }
     }
   }

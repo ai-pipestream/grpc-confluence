@@ -1,0 +1,23 @@
+path: entities/space_permission_assignment/x_space_permission_assignment.md
+target_uri: urn:okf:0.2:confluence:space_permission_assignment:x/space_permission_assignment
+media_type: text/plain
+kind: space_permission_assignment
+capture: CAPTURED
+resource_body: x/space_permission_assignment
+---
+---
+type: Space Permission Assignment
+title: x/space_permission_assignment
+description: space_permission_assignment
+resource: "urn:okf:0.2:confluence:space_permission_assignment:x/space_permission_assignment"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:space_permission_assignment:x/space_permission_assignment"
+    title: x/space_permission_assignment
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/space_permission_assignment
+entity_kind: space_permission_assignment
+---
+
+Captured Confluence `space_permission_assignment` `x/space_permission_assignment`.

@@ -1,23 +1,14 @@
 package ai.pipestream.confluence;
 
-import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
-import ai.pipestream.confluence.v1.SyncRequest;
-import ai.pipestream.confluence.v1.SyncResponse;
-import io.grpc.ManagedChannel;
-import io.grpc.Server;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
-import io.grpc.inprocess.InProcessChannelBuilder;
-import io.grpc.inprocess.InProcessServerBuilder;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
@@ -34,8 +25,6 @@ class SpaceAllowlistTest {
 
     private FakeConfluenceServer fake;
     private InMemoryChangeSink sink;
-    private Server server;
-    private ManagedChannel channel;
 
     @BeforeEach
     void startFake() throws Exception {
@@ -57,59 +46,42 @@ class SpaceAllowlistTest {
 
     @AfterEach
     void stop() {
-        if (channel != null) {
-            channel.shutdownNow();
-        }
-        if (server != null) {
-            server.shutdownNow();
-        }
         fake.close();
     }
 
     @Test
-    void aRequestedSpaceThatConfluenceDoesNotReturnFailsTheSync() throws Exception {
-        ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub = startService(config());
-        List<SyncResponse> responses = new ArrayList<>();
+    void aRequestedSpaceThatConfluenceDoesNotReturnFailsThePass() {
+        ConfluenceConnectorConfig config = config();
 
         StatusRuntimeException failure = catchThrowableOfType(StatusRuntimeException.class,
-                () -> stub.sync(SyncRequest.newBuilder().addSpaceKeys("ENG").addSpaceKeys("DOCS")
-                        .build()).forEachRemaining(responses::add));
+                () -> CrawlPass.full(config, client(config), List.of("ENG", "DOCS")));
 
-        assertThat(failure).as("Sync of ENG and DOCS when Confluence returns ENG only").isNotNull();
+        assertThat(failure).as("a pass of ENG and DOCS when Confluence returns ENG only").isNotNull();
         assertThat(failure.getStatus().getCode()).isEqualTo(Status.Code.NOT_FOUND);
         assertThat(failure.getStatus().getDescription()).contains("DOCS").doesNotContain("ENG,");
-        assertThat(responses).as("nothing is crawled for a pass that cannot cover its allowlist")
-                .isEmpty();
     }
 
     @Test
-    void aConfiguredSpaceThatConfluenceDoesNotReturnFailsTheSyncBeforeAnyReconcile()
-            throws Exception {
-        ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub = startService(
-                config("ENG", "DOCS", "HR"));
+    void aConfiguredSpaceThatConfluenceDoesNotReturnFailsThePass() {
+        ConfluenceConnectorConfig config = config("ENG", "DOCS", "HR");
 
         StatusRuntimeException failure = catchThrowableOfType(StatusRuntimeException.class,
-                () -> stub.sync(SyncRequest.getDefaultInstance()).forEachRemaining(r -> { }));
+                () -> CrawlPass.full(config, client(config), List.of()));
 
-        assertThat(failure).as("Sync of a configured allowlist with two keys not returned")
+        assertThat(failure).as("a pass of a configured allowlist with two keys not returned")
                 .isNotNull();
         assertThat(failure.getStatus().getCode()).isEqualTo(Status.Code.NOT_FOUND);
         assertThat(failure.getStatus().getDescription()).contains("DOCS", "HR");
-        assertThat(sink.completedRuns()).as("no reconcile over a pass that missed a space")
-                .isEmpty();
-        assertThat(sink.changes()).isEmpty();
     }
 
     @Test
-    void anIncrementalSyncFailsTheSameWay() throws Exception {
-        ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub = startService(config());
+    void aPassFromACursorFailsTheSameWay() {
+        ConfluenceConnectorConfig config = config();
 
         StatusRuntimeException failure = catchThrowableOfType(StatusRuntimeException.class,
-                () -> stub.sync(SyncRequest.newBuilder().addSpaceKeys("DOCS")
-                        .setSinceCursor("2026-01-01T00:00:00Z").build())
-                        .forEachRemaining(r -> { }));
+                () -> CrawlPass.since(config, client(config), List.of("DOCS"), "2026-01-01T00:00:00Z", false));
 
-        assertThat(failure).as("incremental Sync of a space Confluence does not return").isNotNull();
+        assertThat(failure).as("a pass from a cursor of a space Confluence does not return").isNotNull();
         assertThat(failure.getStatus().getCode()).isEqualTo(Status.Code.NOT_FOUND);
         assertThat(failure.getStatus().getDescription()).contains("DOCS");
     }
@@ -153,28 +125,23 @@ class SpaceAllowlistTest {
     }
 
     @Test
-    void anAllowlistThatConfluenceReturnsInFullIsCrawled() throws Exception {
-        ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub = startService(config());
-        List<SyncResponse> responses = new ArrayList<>();
+    void anAllowlistThatConfluenceReturnsInFullIsCrawled() {
+        ConfluenceConnectorConfig config = config();
 
-        stub.sync(SyncRequest.newBuilder().addSpaceKeys("ENG").build())
-                .forEachRemaining(responses::add);
+        CrawlPass.Result pass = CrawlPass.full(config, client(config), List.of("ENG"));
 
-        assertThat(responses.getLast().getEventCase())
-                .isEqualTo(SyncResponse.EventCase.RESUME_CURSOR);
-        assertThat(sink.changes()).anyMatch(c -> c.getEntity().hasPage());
+        assertThat(pass.resumeCursor()).isNotEmpty();
+        assertThat(pass.changes()).anyMatch(c -> c.getEntity().hasPage());
     }
 
     @Test
-    void withoutAnAllowlistWhateverConfluenceReturnsIsCrawled() throws Exception {
-        ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub = startService(config());
-        List<SyncResponse> responses = new ArrayList<>();
+    void withoutAnAllowlistWhateverConfluenceReturnsIsCrawled() {
+        ConfluenceConnectorConfig config = config();
 
-        stub.sync(SyncRequest.getDefaultInstance()).forEachRemaining(responses::add);
+        CrawlPass.Result pass = CrawlPass.full(config, client(config), List.of());
 
-        assertThat(responses.getLast().getEventCase())
-                .isEqualTo(SyncResponse.EventCase.RESUME_CURSOR);
-        assertThat(sink.completedRuns()).hasSize(1);
+        assertThat(pass.resumeCursor()).isNotEmpty();
+        assertThat(pass.snapshots()).extracting(s -> s.getSpaceKey()).containsExactly("ENG");
     }
 
     private ConfluenceConnectorConfig config(String... spaces) {
@@ -189,22 +156,5 @@ class SpaceAllowlistTest {
     private static ConfluenceClient client(ConfluenceConnectorConfig config) {
         return new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
                 Duration.ZERO);
-    }
-
-    private ConfluenceServiceGrpc.ConfluenceServiceBlockingStub startService(
-            ConfluenceConnectorConfig config) throws Exception {
-        String name = InProcessServerBuilder.generateName();
-        server = InProcessServerBuilder.forName(name)
-                // The service blocks on outbound flow control, as in production:
-                // a direct executor would run it on the client thread and stall.
-                .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(ConfluenceGrpcService.builder()
-                        .defaultConnection(config, client(config))
-                        .downstream(sink)
-                        .build())
-                .build()
-                .start();
-        channel = InProcessChannelBuilder.forName(name).directExecutor().build();
-        return ConfluenceServiceGrpc.newBlockingStub(channel);
     }
 }

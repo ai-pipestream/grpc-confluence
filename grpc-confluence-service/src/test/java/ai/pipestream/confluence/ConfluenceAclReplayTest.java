@@ -64,24 +64,24 @@ class ConfluenceAclReplayTest {
                 .build().start();
         channel = InProcessChannelBuilder.forName(name).build();
         AclScenarios scenarios = new AclScenarios(channel, new AclScenarios.Backend(
-                run.path("spaceKey").asString(), run.path("run").asString(), List.of(), tape, ""));
+                run.path("spaceKey").asString(), run.path("run").asString(), List.of(), tape, "", config, client));
         for (AclScenarios.Scenario scenario : scenarios.scenarios()) {
             tape.scenario(scenario.name());
             scenario.body().run();
             tape.finish();
         }
         assertThat(tape.violations()).as("requests that differ from the recording").isEmpty();
-        // The replayed Sync records (scrubbed, as the recording is), for consumers' mapping tests.
+        // The replayed Extract records (scrubbed, as the recording is), for consumers' mapping tests.
         Path records = Path.of("build", "acl-sync", "confluence-sync-records.binpb");
         Files.createDirectories(records.getParent());
         try (OutputStream out = Files.newOutputStream(records)) {
-            for (ConfluenceEntity entity : scenarios.syncRecords()) {
+            for (ConfluenceEntity entity : scenarios.extractRecords()) {
                 entity.writeDelimitedTo(out);
             }
         }
         try (OutputStream out = Files.newOutputStream(
                 records.resolveSibling("confluence-private-sync-records.binpb"))) {
-            for (ConfluenceEntity entity : scenarios.privateSyncRecords()) {
+            for (ConfluenceEntity entity : scenarios.privateExtractRecords()) {
                 entity.writeDelimitedTo(out);
             }
         }

@@ -266,6 +266,7 @@ final class ConfluenceKinds {
         Map<String, FileDescriptor> files = new LinkedHashMap<>();
         collect(ConfluenceEntity.getDescriptor().getFile(), files);
         collect(ConnectorSettings.getDescriptor().getFile(), files);
+        collect(ConfluenceEvent.getDescriptor().getFile(), files);
         ConfluenceActions.types().forEach(type -> collect(type.getFile(), files));
         FileDescriptorSet.Builder set = FileDescriptorSet.newBuilder();
         files.values().forEach(file -> set.addFile(file.toProto()));

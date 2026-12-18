@@ -1,6 +1,6 @@
 # How the Confluence crawler works
 
-The design notes behind `ConfluenceCrawler`, its steps and `ContentInventory`.
+The design notes behind `ConfluenceCrawler` and its steps.
 The javadoc of those classes says what they do; this page says why.
 
 ## What a pass emits
@@ -49,10 +49,10 @@ REST v2, unless its page or blog post was crawled in full this pass. Each
 such change carries the hit's `lastModified` in `modified_at`. CQL answers
 current content only, so a removal is found only when the search index still
 lists a hit whose REST v2 read answers 404 (sent as a delete). Other removals
-reach the feed through the Forge delete and trash events, or a full `Sync`.
+reach the platform through the Forge delete and trash events, or a full pass.
 
 A label add or removal changes no version and no `lastmodified`, so neither
-CQL nor the walk sees it: labels reach the change feed through the Forge
+CQL nor the walk sees it: labels reach the platform through the Forge
 `avi:confluence:added:label` and `removed:label` events.
 
 Security data does not change a content version either, so every incremental
@@ -98,51 +98,8 @@ children, the experimental database routes) are logged at WARN and skipped.
 
 ## Deletes by absence
 
-`ContentInventory` holds the spaces, pages, blog posts, whiteboards,
-databases, folders, Smart Links, comments and attachments a change feed knows
-to exist. `InventoryReconcile` sends the deletes that follow when a pass lists
-its scope in full without them.
-
-An item is known once a pass's listing has shown it, or once the feed has
-sent an upsert of it. A sent delete forgets it. Each pass collects what its
-listings showed in a `ContentInventory.Pass`. When the pass has listed
-everything it covers, `plan` compares: a known item the pass would have
-listed and did not becomes a suspect, and a suspect that the next pass which
-checks it does not list either is due. A due item is deleted only once a
-direct read confirms it (`Candidate`): the read answers 404 or 403 (the
-service user may not view it, which a security-trimmed index treats as
-deleted), or a status outside `current` and `archived`. A page, blog post or
-tree item of a confirmed space, and a comment or attachment of a confirmed
-page or blog post, are confirmed with it. A read that shows the item exists
-clears it. A due item whose read fails, or that the pass's read budget
-(`Settings.confirmReads`) does not reach, stays a suspect for a later pass.
-
-A listed item the inventory does not know, after its first pass, is a repair
-(`Plan.repairs`): an item this feed deleted that is listed again, or an item
-restored, moved into the scope or made visible again. It is read again and
-sent as an upsert, at most `Settings.repairReads` per pass; until then it
-stays unknown, so a later pass tries again. A comment or attachment is a
-repair only under a page or blog post whose comments and attachments an
-earlier pass listed, so the first listing of a page
-learns its comments without reading them. Reads of due items and of repairs
-are spent in the order of their last read, items never read first, so each
-one is read within a bounded number of passes whatever the others answer. A
-live doc is never deleted by absence: the v2 page listing does not document
-whether it lists live docs.
-
-An inventory outlives the stream that used it: `ConfluenceChangeGrpcService`
-keeps one per connection and space scope, so a stream opened again after a
-failure or a disconnect goes on with the same suspects. A pass of another
-site, account or space allowlist than the first (`pinScope`) starts the
-inventory again. More tracked ids than `Settings.maxIds` turn deletes by
-absence off for the inventory.
-
-Pages and blog posts are listed space by space in every pass, and the
-non-page tree below every page; spaces come from the space listing. The
-comments, replies included, and attachments of a page or blog post are
-listed when the pass crawls it in full, and otherwise when it falls in the
-pass's window: at most `Settings.window` pages and blog posts per pass that
-the pass did not crawl in full, in id order, continuing where the previous
-pass stopped. Inline comments are listed with every resolution status.
-
-The state lives in memory and is thread-safe.
+The crawler finds no deletes by absence. A full pass sends a scope marker
+for each space it listed in full, and the platform's ledger deletes what an
+earlier pass sent under that scope and this one did not. Between full
+passes, deletes reach the platform through the Forge delete and trash
+events, and through a CQL hit whose REST v2 read answers 404.

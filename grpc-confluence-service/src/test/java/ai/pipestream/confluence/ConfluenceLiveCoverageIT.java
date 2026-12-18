@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * tree nodes, label, task, user, ...); an entity kind the tenant does not
  * have is reported SKIPPED. The test fails only on defects in this
  * codebase: INTERNAL / UNKNOWN that is not an upstream 5xx, a mapping
- * (validation) failure, a download byte mismatch, duplicate Sync entity ids,
+ * (validation) failure, a download byte mismatch, duplicate Extract entity refs,
  * or a non-gRPC exception. Permission and not-found answers are reported,
  * not failed. Credential values never reach the report or stdout.</p>
  *
@@ -92,31 +92,21 @@ class ConfluenceLiveCoverageIT extends LiveCoverageCalls {
         this.baseUrl = baseUrl;
         this.email = email;
         this.token = token;
-        // Small REST pages for the per-rpc probes; the crawl gets the default.
+        // Small REST pages for the per-rpc probes; Extract uses the connection defaults.
         ConfluenceConnectorConfig probeConfig = ConfluenceConnectorConfig.builder()
                 .baseUrl(baseUrl).email(email).apiToken(token).pageSize(PROBE_PAGE_SIZE).build();
-        ConfluenceConnectorConfig syncConfig = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).email(email).apiToken(token).build();
         ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
         String probeName = InProcessServerBuilder.generateName();
-        String syncName = InProcessServerBuilder.generateName();
         Server probeServer = InProcessServerBuilder.forName(probeName).executor(executor)
                 .addService(ConfluenceGrpcService.builder()
                         .defaultConnection(probeConfig, new ConfluenceClient(probeConfig))
                         .build())
                 .build().start();
-        Server syncServer = InProcessServerBuilder.forName(syncName).executor(executor)
-                .addService(ConfluenceGrpcService.builder()
-                        .defaultConnection(syncConfig, new ConfluenceClient(syncConfig))
-                        .build())
-                .build().start();
         ManagedChannel probeChannel = InProcessChannelBuilder.forName(probeName).build();
-        ManagedChannel syncChannel = InProcessChannelBuilder.forName(syncName).build();
         Instant started = Instant.now();
         try {
             ActionShadow shadow = new ActionShadow();
             stub = ConfluenceServiceGrpc.newBlockingStub(ClientInterceptors.intercept(probeChannel, shadow));
-            syncStub = ConfluenceServiceGrpc.newBlockingStub(syncChannel);
             content = new ContentCoverage(this);
             spaces = new SpaceCoverage(this);
             site = new SiteCoverage(this);
@@ -125,11 +115,8 @@ class ConfluenceLiveCoverageIT extends LiveCoverageCalls {
             platform.actions(shadow);
         } finally {
             probeChannel.shutdownNow();
-            syncChannel.shutdownNow();
             probeServer.shutdownNow();
-            syncServer.shutdownNow();
             probeServer.awaitTermination(10, TimeUnit.SECONDS);
-            syncServer.awaitTermination(10, TimeUnit.SECONDS);
             executor.shutdownNow();
         }
 
@@ -172,7 +159,7 @@ class ConfluenceLiveCoverageIT extends LiveCoverageCalls {
             return;
         }
         Space space = null;
-        Space syncSpace = null;
+        Space extractSpace = null;
         int best = -1;
         int smallest = Integer.MAX_VALUE;
         for (StreamSpacesResponse row : spaceRows) {
@@ -184,15 +171,15 @@ class ConfluenceLiveCoverageIT extends LiveCoverageCalls {
             }
             if (size > 0 && size < smallest) {
                 smallest = size;
-                syncSpace = candidate;
+                extractSpace = candidate;
             }
         }
-        if (syncSpace == null) {
-            syncSpace = space;
+        if (extractSpace == null) {
+            extractSpace = space;
         }
         discovered.put("space (probes)", space.getKey() + " (" + space.getId() + ") \"" + space.getName()
                 + "\", " + best + " pages+blog posts counted (capped at 50)");
-        discovered.put("space (Sync)", syncSpace.getKey() + " (" + syncSpace.getId() + ")");
+        discovered.put("space (Extract)", extractSpace.getKey() + " (" + extractSpace.getId() + ")");
         String spaceId = space.getId();
 
         unary("GetSpace", "GetSpace [id, all includes]",
@@ -229,9 +216,7 @@ class ConfluenceLiveCoverageIT extends LiveCoverageCalls {
         spaces.contentStates(spaceKey, pageId);
         site.siteAndRoles(spaceId, spaceKey, pageId, accountId);
         content.resolveContentTypes(pageId, blogId, attachment, footerId, inlineId);
-        probe();
-        platform.sync(syncSpace);
-        platform.extract(syncSpace);
+        platform.extract(extractSpace);
     }
 
     /** Reads the page with every include; null without a page. */
@@ -250,13 +235,5 @@ class ConfluenceLiveCoverageIT extends LiveCoverageCalls {
             discovered.put("page", pageId + (page == null ? "" : " \"" + page.getTitle() + "\""));
         }
         return page;
-    }
-
-    /** Probes the configured connection. */
-    private void probe() {
-        unary("ProbeConnection", "ProbeConnection [configured credentials]",
-                s -> s.probeConnection(ProbeConnectionRequest.newBuilder().setLimit(3).build()),
-                r -> "ok=" + r.getOk() + ", " + r.getSpaceKeysCount() + " key(s)"
-                        + (r.getOk() ? "" : ", " + r.getErrorMessage()));
     }
 }

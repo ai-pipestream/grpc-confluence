@@ -1,0 +1,25 @@
+path: spaces/ENG.md
+target_uri: https://example.invalid/wiki/spaces/ENG
+media_type: text/plain
+kind: space
+capture: CAPTURED
+resource_body: Engineering
+---
+---
+type: Space
+title: Engineering
+description: ENG
+resource: "https://example.invalid/wiki/spaces/ENG"
+tags: [release, notes]
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "https://example.invalid/wiki/spaces/ENG"
+    title: Engineering
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: S1
+space_key: ENG
+homepage_id: "100"
+---
+
+Space `ENG`.

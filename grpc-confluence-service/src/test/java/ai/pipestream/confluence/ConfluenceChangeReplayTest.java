@@ -1,6 +1,8 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ConfluenceEvent;
+import ai.pipestream.confluence.v1.ConnectorSecrets;
+import ai.pipestream.confluence.v1.ConnectorSettings;
 import tools.jackson.databind.JsonNode;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
@@ -9,7 +11,6 @@ import io.grpc.inprocess.InProcessServerBuilder;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
-import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,18 +47,17 @@ class ConfluenceChangeReplayTest {
         ConfluenceGrpcService read = ConfluenceGrpcService.builder()
                 .defaultConnection(config, client)
                 .build();
-        ForgeEventQueue queue = new ForgeEventQueue(run.path("queueUrl").asString(), "replay", tape,
-                time -> { });
-        ConfluenceChangeGrpcService service = new ConfluenceChangeGrpcService(read, queue,
-                Clock.systemUTC());
-        ConfluenceChangeGrpcService second = new ConfluenceChangeGrpcService(read, queue,
-                Clock.systemUTC());
-        ConfluenceChangeGrpcService passes = new ConfluenceChangeGrpcService(read, null,
-                Clock.systemUTC());
+        String queueUrl = run.path("queueUrl").asString();
+        ForgeEventQueue queue = new ForgeEventQueue(queueUrl, "replay", tape, time -> { });
+        ConnectorSettings settings = ConnectorSettings.newBuilder().setBaseUrl(config.baseUrl())
+                .setEmail(config.email()).setForgeQueueUrl(queueUrl).build();
+        ConnectorSecrets secrets = ConnectorSecrets.newBuilder().setApiToken("replay")
+                .setForgeQueueSecret("replay").build();
+        ConfluenceLimits limits = ConfluenceLimits.DEFAULTS.withRequestGap(Duration.ZERO);
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(read).addService(service).build().start();
+                .addService(read).build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
         String[] current = {""};
         Set<String> lost = new HashSet<>();
@@ -66,7 +66,9 @@ class ConfluenceChangeReplayTest {
                 lost.add(row.path("step").asString());
             }
         });
-        ChangeScenarios scenarios = new ChangeScenarios(channel, service,
+        ChangeSteps.Collector collector = ChangeSteps.Collector.start(tape, limits, settings, secrets);
+        ChangeSteps.Collector second = ChangeSteps.Collector.start(tape, limits, settings, secrets);
+        ChangeScenarios scenarios = new ChangeScenarios(channel, config, client, collector,
                 run.path("spaceKey").asString(), run.path("run").asString(),
                 run.path("groupMembers").asBoolean(), new ChangeScenarios.Events() {
                     @Override
@@ -87,7 +89,7 @@ class ConfluenceChangeReplayTest {
                     public void pause(Duration time) {
                         // Replay does not wait.
                     }
-                }, queue, second, passes, tape);
+                }, queue, second, tape);
         try {
             for (ChangeScenarios.Scenario scenario : scenarios.all()) {
                 tape.scenario(scenario.id());
@@ -101,6 +103,8 @@ class ConfluenceChangeReplayTest {
             scenarios.cleanUp();
             tape.finish();
         } finally {
+            collector.close();
+            second.close();
             channel.shutdownNow();
             server.shutdownNow();
             server.awaitTermination(10, TimeUnit.SECONDS);

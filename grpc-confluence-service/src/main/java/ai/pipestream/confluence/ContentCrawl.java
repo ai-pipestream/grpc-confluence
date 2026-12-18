@@ -5,16 +5,17 @@ import ai.pipestream.confluence.v1.BlogPost;
 import ai.pipestream.confluence.v1.ChangeSource;
 import ai.pipestream.confluence.v1.Comment;
 import ai.pipestream.confluence.v1.CommentKind;
-import ai.pipestream.confluence.v1.DatabaseEntry;
-import ai.pipestream.confluence.v1.DatabaseField;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ContentProperty;
+import ai.pipestream.confluence.v1.DatabaseEntry;
+import ai.pipestream.confluence.v1.DatabaseField;
 import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.Page;
-import ai.pipestream.sync.v1.AclCompleteness;
 import ai.pipestream.confluence.v1.Space;
-import tools.jackson.databind.JsonNode;
+import ai.pipestream.integration.v1.AclCompleteness;
 import com.google.protobuf.Timestamp;
+import tools.jackson.databind.JsonNode;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -81,8 +82,6 @@ final class ContentCrawl extends CrawlerBase {
                     }
                     crawled.add(node.path("id").asString(""));
                     fullyCrawled.add(node.path("id").asString(""));
-                    observe(p -> p.listed(node.path("id").asString(""), !"page".equals(kind),
-                            space.getId(), live(node)));
                     submitWorker(executor, failure, () -> walkItem(space.getId(), platformKind(kind),
                             node.path("id").asString(""), () -> {
                                 if ("page".equals(kind)) {
@@ -127,7 +126,6 @@ final class ContentCrawl extends CrawlerBase {
             params = Map.of();
             for (JsonNode node : resultPage.body().path("results")) {
                 String id = node.path("id").asString("");
-                observe(p -> p.listed(id, !"page".equals(kind), space.getId(), live(node)));
                 if (id.isEmpty() || !crawled.add(id)) {
                     continue; // already crawled in full this run
                 }
@@ -157,11 +155,9 @@ final class ContentCrawl extends CrawlerBase {
             emit(entity(page.getId()).setPage(page).setSecurityCompleteness(security).build(), source,
                     changeCursor);
             count(counts, "page");
-            CommentIds comments = crawlComments(false, page.getId(), source,
-                    changeCursor, counts);
-            List<String> attachments = crawlSubEntities("/api/v2/pages/" + page.getId(),
+            crawlComments(false, page.getId(), source, changeCursor, counts);
+            crawlSubEntities("/api/v2/pages/" + page.getId(),
                     "page:" + page.getId(), source, changeCursor, counts);
-            observe(p -> p.children(page.getId(), comments.footer(), comments.inline(), attachments));
             crawlTreeChildren("pages", page.getId(), page.getSpaceId(), source, changeCursor, counts,
                     seenTree, stopAt);
         });
@@ -176,33 +172,20 @@ final class ContentCrawl extends CrawlerBase {
             emit(entity(blogPost.getId()).setBlogPost(blogPost).setSecurityCompleteness(security)
                     .build(), source, changeCursor);
             count(counts, "blogpost");
-            CommentIds comments = crawlComments(true, blogPost.getId(), source,
-                    changeCursor, counts);
-            List<String> attachments = crawlSubEntities("/api/v2/blogposts/" + blogPost.getId(),
+            crawlComments(true, blogPost.getId(), source, changeCursor, counts);
+            crawlSubEntities("/api/v2/blogposts/" + blogPost.getId(),
                     "blogpost:" + blogPost.getId(), source, changeCursor, counts);
-            observe(p -> p.children(blogPost.getId(), comments.footer(), comments.inline(),
-                    attachments));
         });
     }
 
     /**
-     * The ids of the comments one crawl of a page or blog post listed.
-     *
-     * @param footer the footer comments and their replies
-     * @param inline the inline comments, with every resolution status, and their replies
-     */
-    record CommentIds(List<String> footer, List<String> inline) {
-    }
-
-    /**
      * Every footer and inline comment of one page or blog post, replies
-     * included; their ids. A reply is listed without the id of the page or
-     * blog post, which is set from {@code containerId}.
+     * included. A reply is listed without the id of the page or blog post,
+     * which is set from {@code containerId}.
      */
-    CommentIds crawlComments(boolean blogPost, String containerId, ChangeSource source,
+    void crawlComments(boolean blogPost, String containerId, ChangeSource source,
             String changeCursor, Map<String, Long> counts)
             throws IOException, InterruptedException {
-        CommentIds ids = new CommentIds(new ArrayList<>(), new ArrayList<>());
         String contentPath = "/api/v2/" + (blogPost ? "blogposts/" : "pages/") + containerId;
         Map<String, String> query = Map.of("body-format", config.bodyFormat(),
                 "limit", String.valueOf(config.pageSize()));
@@ -217,38 +200,34 @@ final class ContentCrawl extends CrawlerBase {
                 }
                 emit(entity(comment.getId()).setComment(comment).build(), source, changeCursor);
                 count(counts, "comment");
-                (footer ? ids.footer() : ids.inline()).add(comment.getId());
             }
         }
-        return ids;
     }
 
     /**
-     * Attachments (metadata only), labels and content properties of one page or blog post;
-     * the ids of the attachments. A label is shared by every item that carries it, so its record is keyed
+     * Attachments (metadata only), labels and content properties of one page or blog post.
+     * A label is shared by every item that carries it, so its record is keyed
      * {@code <owner>/label/<labelId>}: one record per (item, label) pair keeps the
      * association and the entity ids unique within a run.
      */
-    List<String> crawlSubEntities(String contentPath, String owner, ChangeSource source,
+    void crawlSubEntities(String contentPath, String owner, ChangeSource source,
             String changeCursor,
             Map<String, Long> counts) throws IOException, InterruptedException {
         int colon = owner.indexOf(':');
-        return readWithin(origin().on(owner.substring(0, colon), owner.substring(colon + 1)),
+        within(origin().on(owner.substring(0, colon), owner.substring(colon + 1)),
                 () -> readSubEntities(contentPath, owner, source, changeCursor, counts));
     }
 
     /** The reads and records of {@link #crawlSubEntities}. */
-    private List<String> readSubEntities(String contentPath, String owner, ChangeSource source,
+    private void readSubEntities(String contentPath, String owner, ChangeSource source,
             String changeCursor,
             Map<String, Long> counts) throws IOException, InterruptedException {
-        List<String> attachments = new ArrayList<>();
         for (JsonNode node : listAll(contentPath + "/attachments",
                 Map.of("limit", String.valueOf(config.pageSize())))) {
             Attachment attachment = mapper.toAttachment(node);
             emit(entity(attachment.getId()).setAttachment(attachment).build(), source,
                     changeCursor);
             count(counts, "attachment");
-            attachments.add(attachment.getId());
         }
         for (JsonNode node : listAll(contentPath + "/labels",
                 Map.of("limit", String.valueOf(config.pageSize())))) {
@@ -263,7 +242,6 @@ final class ContentCrawl extends CrawlerBase {
                     changeCursor);
             count(counts, "content_property");
         }
-        return attachments;
     }
 
     /**
@@ -304,7 +282,6 @@ final class ContentCrawl extends CrawlerBase {
                 treeIncomplete();
                 continue;
             }
-            observe(p -> p.treeItem(childId, ContentInventory.Kind.ofTreeType(type), spaceId));
             Timestamp modified = MapperSupport.timestamp(
                     node.path("version").path("createdAt").asString(""));
             boolean changed = stopAt == null || modified == null || compare(modified, stopAt) > 0;
@@ -333,7 +310,6 @@ final class ContentCrawl extends CrawlerBase {
 
     /** A listing or read of the tree below a content item was not served. */
     private void treeIncomplete() {
-        observe(ContentInventory.Pass::treeIncomplete);
         sink.skipped(origin(), ChangeSink.Gap.TREE);
     }
 

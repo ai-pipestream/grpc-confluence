@@ -1,0 +1,57 @@
+{
+  "scenario" : "45c-pass-setup",
+  "sequence" : 2,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/footer-comments",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "pageId" : "61866016",
+        "body" : {
+          "representation" : "storage",
+          "value" : "<p>earlier comment pipestream-live-change-20261217T181722Z-dcf5a4e9</p>"
+        }
+      }
+    }
+  },
+  "response" : {
+    "status" : 201,
+    "headers" : {
+      "content-type" : "application/json",
+      "location" : "/wiki/api/v2/footer-comments/61702184"
+    },
+    "body" : {
+      "json" : {
+        "id" : "61702184",
+        "status" : "current",
+        "title" : "Re: pipestream-live-change-20261217T181722Z-dcf5a4e9 kept",
+        "pageId" : "61866016",
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-17T18:38:26.641Z",
+          "contributorIds" : [ ]
+        },
+        "body" : {
+          "storage" : {
+            "representation" : "storage",
+            "value" : "<p>earlier comment pipestream-live-change-20261217T181722Z-dcf5a4e9</p>"
+          }
+        },
+        "_links" : {
+          "webui" : "/spaces/LCDCF5A4E9/pages/61866016/pipestream-live-change-20261217T181722Z-dcf5a4e9+kept?focusedCommentId=61702184",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}
