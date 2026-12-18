@@ -27,8 +27,8 @@
     "step" : "READ on the parent for up to 8 other users of the space and the caller's group",
     "outcome" : "PASS"
   }, {
-    "rpc" : "Sync",
-    "step" : "Sync (incremental, after granting one of the caller's groups READ on the parent)",
+    "rpc" : "Extract",
+    "step" : "Extract pass (incremental, after granting one of the caller's groups READ on the parent)",
     "outcome" : "PASS"
   }, {
     "rpc" : "CheckContentPermission",
@@ -43,5 +43,5 @@
     "step" : "delete the private space",
     "outcome" : "PASS"
   } ],
-  "scenarios" : [ "setup", "content-access", "groups", "permission-grants", "sync", "permission-checks", "private-space", "cleanup" ]
+  "scenarios" : [ "setup", "content-access", "groups", "permission-grants", "extract", "permission-checks", "private-space", "cleanup" ]
 }

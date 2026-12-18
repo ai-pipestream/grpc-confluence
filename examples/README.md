@@ -1,9 +1,10 @@
 # Client examples
 
 Runnable clients for the Confluence gRPC proxy, one per language. Each
-example lists spaces, fetches one page with a body format, streams the
-page list, and runs a bounded `Sync` that returns a resume cursor - the
-loop a real consumer runs to keep an archive current.
+example lists spaces, streams the page list and fetches one page with a
+body format. Crawls and change streams go through the connector
+platform's core (`EntityService.StartExtract`, `ConnectorService`), not
+these per-rpc calls.
 
 | Directory | Language | Stubs come from |
 |---|---|---|
@@ -28,9 +29,7 @@ export CONFLUENCE_API_TOKEN=...
 
 Every example takes the target from `CONFLUENCE_GRPC_TARGET`
 (default `localhost:9095`); the MCP example uses `MCP_URL`
-(default `http://localhost:8090/mcp`). The examples are read-only
-except `Sync`, which writes wherever the *server* is configured to
-write (ledger, OKF, Kafka) - point them at a test site first.
+(default `http://localhost:8090/mcp`). The examples are read-only.
 
 The server exposes gRPC reflection, so `grpcurl` works without any
 codegen at all:

@@ -1,6 +1,5 @@
-// Reads a Confluence site through the gRPC proxy: lists spaces, streams one space's pages, fetches a page body in storage
-// format, and runs a bounded Sync, printing the resume cursor a consumer
-// would persist for the next incremental pass.
+// Reads a Confluence site through the gRPC proxy: lists spaces, streams one
+// space's pages and fetches a page body in storage format.
 //
 // Run ./generate.sh once, then:
 //
@@ -91,28 +90,4 @@ func main() {
 		body := got.GetPage().GetBody().GetStorage().GetValue()
 		fmt.Printf("page %q storage body: %d chars\n", got.GetPage().GetTitle(), len(body))
 	}
-
-	// One bounded sync pass. Persist the resume cursor and pass it back as
-	// since_cursor to receive only what changed since this run.
-	sync, err := client.Sync(ctx, &pb.SyncRequest{SpaceKeys: []string{space.GetKey()}})
-	if err != nil {
-		log.Fatalf("sync: %v", err)
-	}
-	changes, cursor := 0, ""
-	for {
-		event, err := sync.Recv()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			log.Fatalf("sync stream: %v", err)
-		}
-		switch event.GetEvent().(type) {
-		case *pb.SyncResponse_Change:
-			changes++
-		case *pb.SyncResponse_ResumeCursor:
-			cursor = event.GetResumeCursor()
-		}
-	}
-	fmt.Printf("sync: %d changes, resume_cursor=%q\n", changes, cursor)
 }

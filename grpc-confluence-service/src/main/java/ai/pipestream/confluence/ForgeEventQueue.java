@@ -30,10 +30,6 @@ import java.util.Locale;
  */
 final class ForgeEventQueue {
 
-    /** Environment variable for the queue web trigger URL; unset = no queue. */
-    static final String ENV_URL = "CONFLUENCE_FORGE_QUEUE_URL";
-    /** Environment variable for the shared secret the web trigger checks. */
-    static final String ENV_SECRET = "CONFLUENCE_FORGE_QUEUE_SECRET";
     /** Header that carries the shared secret. */
     static final String SECRET_HEADER = "x-pipestream-queue-secret";
     /** Most events taken per call. */
@@ -82,29 +78,20 @@ final class ForgeEventQueue {
 
     ForgeEventQueue(String url, String secret, HttpClient http, Sleeper sleeper) {
         if (url == null || url.isBlank()) {
-            throw new IllegalArgumentException(ENV_URL + " is required");
+            throw new IllegalArgumentException("the queue URL is required");
         }
         if (secret == null || secret.isBlank()) {
-            throw new IllegalArgumentException(ENV_SECRET + " is required with " + ENV_URL);
+            throw new IllegalArgumentException("the queue secret is required with its URL");
         }
         this.url = URI.create(url.trim());
         if (!"https".equalsIgnoreCase(this.url.getScheme())
                 && !"localhost".equalsIgnoreCase(this.url.getHost())
                 && !"127.0.0.1".equals(this.url.getHost())) {
-            throw new IllegalArgumentException(ENV_URL + " must be https");
+            throw new IllegalArgumentException("the queue URL must be https");
         }
         this.secret = secret;
         this.http = http;
         this.sleeper = sleeper;
-    }
-
-    /** The queue from the environment, or {@code null} when none is configured. */
-    static ForgeEventQueue fromEnvironment(HttpClient http) {
-        String url = System.getenv(ENV_URL);
-        if (url == null || url.isBlank()) {
-            return null;
-        }
-        return new ForgeEventQueue(url, System.getenv(ENV_SECRET), http);
     }
 
     /** Takes up to {@code max} of the oldest queued events, without removing them. */

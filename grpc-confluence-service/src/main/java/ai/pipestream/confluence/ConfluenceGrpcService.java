@@ -72,7 +72,6 @@ public final class ConfluenceGrpcService
     private final PermissionHandlers permissions;
     private final SiteHandlers site;
     private final BodyConversionHandlers conversions;
-    private final SyncHandlers sync;
     private final WriteHandlers writes;
 
     private ConfluenceGrpcService(Builder builder) {
@@ -88,8 +87,7 @@ public final class ConfluenceGrpcService
         ConfluenceSessions sessions = new ConfluenceSessions(builder.config, builder.client,
                 builder.limits == null ? ConfluenceLimits.fromEnvironment(System.getenv()) : builder.limits);
         ConfluenceHandlers.Shared shared = new ConfluenceHandlers.Shared(sessions,
-                builder.attachmentMaxBytes, builder.downloadChunkBytes, builder.downloadMaxChunkBytes,
-                builder.downstream, builder.ledgerSink);
+                builder.attachmentMaxBytes, builder.downloadChunkBytes, builder.downloadMaxChunkBytes);
         this.spaces = new SpaceHandlers(shared);
         this.content = new ContentHandlers(shared);
         this.attachments = new AttachmentHandlers(shared);
@@ -100,7 +98,6 @@ public final class ConfluenceGrpcService
         this.permissions = new PermissionHandlers(shared, contentTree);
         this.site = new SiteHandlers(shared);
         this.conversions = new BodyConversionHandlers(shared);
-        this.sync = new SyncHandlers(shared);
         this.writes = new WriteHandlers(shared);
     }
 
@@ -119,8 +116,6 @@ public final class ConfluenceGrpcService
         private ConfluenceConnectorConfig config;
         private ConfluenceClient client;
         private long attachmentMaxBytes = DEFAULT_ATTACHMENT_MAX_BYTES;
-        private ChangeSink downstream;
-        private SyncTableChangeSink ledgerSink;
         private int downloadChunkBytes = DEFAULT_DOWNLOAD_CHUNK_BYTES;
         private int downloadMaxChunkBytes = DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES;
         private ConfluenceLimits limits;
@@ -153,28 +148,6 @@ public final class ConfluenceGrpcService
         }
 
         /**
-         * An extra sink every {@code Sync} also writes to.
-         *
-         * @param downstream the sink; {@code null} for none
-         * @return this builder
-         */
-        public Builder downstream(ChangeSink downstream) {
-            this.downstream = downstream;
-            return this;
-        }
-
-        /**
-         * The ledger sink that {@code Sync} stamps with the connection id.
-         *
-         * @param ledgerSink the sink; {@code null} for none
-         * @return this builder
-         */
-        public Builder ledgerSink(SyncTableChangeSink ledgerSink) {
-            this.ledgerSink = ledgerSink;
-            return this;
-        }
-
-        /**
          * The bytes per {@code DownloadAttachment} message when a request sets no
          * {@code chunk_bytes}.
          *
@@ -199,7 +172,7 @@ public final class ConfluenceGrpcService
         }
 
         /**
-         * The crawl worker limit of every {@code Sync}.
+         * The request and worker limits.
          *
          * @param limits the limits
          * @return this builder
@@ -839,27 +812,6 @@ public final class ConfluenceGrpcService
     public void startMacroBodyConversion(StartMacroBodyConversionRequest request,
             StreamObserver<StartMacroBodyConversionResponse> observer) {
         conversions.startMacroBodyConversion(request, observer);
-    }
-
-    /** Delegates to {@link SyncHandlers}. */
-    ConfluenceCrawler crawler(ChangeSink sink) {
-        return sync.crawler(sink);
-    }
-
-    /** Delegates to {@link SyncHandlers}. */
-    List<String> spaceScope(SyncRequest request) {
-        return sync.spaceScope(request);
-    }
-
-    @Override
-    public void sync(SyncRequest request, StreamObserver<SyncResponse> observer) {
-        sync.sync(request, observer);
-    }
-
-    /** Delegates to {@link SyncHandlers}. */
-    void sync(SyncRequest request, StreamObserver<SyncResponse> observer,
-            ContentInventory inventory) {
-        sync.sync(request, observer, inventory);
     }
 
     @Override

@@ -1,0 +1,23 @@
+path: entities/group/x_group.md
+target_uri: urn:okf:0.2:confluence:group:x/group
+media_type: text/plain
+kind: group
+capture: CAPTURED
+resource_body: x/group
+---
+---
+type: Group
+title: x/group
+description: group
+resource: "urn:okf:0.2:confluence:group:x/group"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:group:x/group"
+    title: x/group
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/group
+entity_kind: group
+---
+
+Captured Confluence `group` `x/group`.

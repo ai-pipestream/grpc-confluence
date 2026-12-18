@@ -12,8 +12,6 @@ import ai.pipestream.confluence.v1.SearchResult;
 import ai.pipestream.confluence.v1.SearchUsersRequest;
 import ai.pipestream.confluence.v1.SearchUsersResponse;
 import ai.pipestream.confluence.v1.StreamSpacesRequest;
-import ai.pipestream.confluence.v1.SyncRequest;
-import ai.pipestream.confluence.v1.SyncResponse;
 import io.grpc.Context;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -33,7 +31,7 @@ public final class ConfluenceMcpTools {
     }
 
     /**
-     * Confluence list/get/search/sync tools over the process connection of the
+     * Confluence list/get/search tools over the process connection of the
      * {@code ConfluenceService} the stub reaches.
      *
      * @param stub {@code ConfluenceService} stub
@@ -42,7 +40,7 @@ public final class ConfluenceMcpTools {
     public static List<McpServerFeatures.SyncToolSpecification> of(
             ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub) {
         return List.of(spaces(stub), page(stub), attachments(stub), search(stub),
-                searchUsers(stub), sync(stub));
+                searchUsers(stub));
     }
 
     private static McpServerFeatures.SyncToolSpecification spaces(
@@ -211,52 +209,6 @@ public final class ConfluenceMcpTools {
             row.put("accountId", result.getUser().getAccountId());
         }
         return row;
-    }
-
-    private static McpServerFeatures.SyncToolSpecification sync(
-            ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub) {
-        return tool("confluence_sync",
-                "Run one streaming Confluence Sync pass (initial crawl or incremental)",
-                McpJson.objectSchema(Map.of(
-                        "sinceCursor", McpJson.stringProp("Empty = full crawl"),
-                        "includeBodies", McpJson.boolProp("Include page bodies"),
-                        "limit", McpJson.intProp("Max change events to return")),
-                        List.of()),
-                (exchange, request) -> {
-                    String since = McpJson.argString(request.arguments(), "sinceCursor", "");
-                    int limit = McpJson.argInt(request.arguments(), "limit", 50);
-                    Iterator<SyncResponse> stream = stub.sync(SyncRequest.newBuilder()
-                            .setSinceCursor(since)
-                            .setIncludeBodies(McpJson.argBool(request.arguments(),
-                                    "includeBodies", false))
-                            .build());
-                    List<Map<String, String>> events = new ArrayList<>();
-                    String resume = "";
-                    int changes = 0;
-                    int snapshots = 0;
-                    while (stream.hasNext()) {
-                        SyncResponse event = stream.next();
-                        if (event.hasChange()) {
-                            changes++;
-                            if (events.size() < limit) {
-                                events.add(Map.of(
-                                        "changeId", event.getChange().getChangeId(),
-                                        "kind", event.getChange().getEntity().getEntityCase().name(),
-                                        "entityId", event.getChange().getEntity().getEntityId(),
-                                        "operation", event.getChange().getOperation().name()));
-                            }
-                        } else if (event.hasSnapshot()) {
-                            snapshots++;
-                        } else if (event.getEventCase() == SyncResponse.EventCase.RESUME_CURSOR) {
-                            resume = event.getResumeCursor();
-                        }
-                    }
-                    return text(McpJson.write(Map.of(
-                            "changes", changes,
-                            "snapshots", snapshots,
-                            "resumeCursor", resume,
-                            "sample", events)));
-                });
     }
 
     private static McpServerFeatures.SyncToolSpecification tool(String name, String description,

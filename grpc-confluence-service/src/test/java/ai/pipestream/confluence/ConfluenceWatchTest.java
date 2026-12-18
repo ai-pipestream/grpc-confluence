@@ -465,6 +465,23 @@ class ConfluenceWatchTest {
     }
 
     @Test
+    void aNamedSpaceThatDoesNotExistYetLeavesTheEventsOfTheOthersReadable() throws Exception {
+        queue.add("evt:1", pageEvent("updated", "200"));
+        WatchCall call = open(watch().setPollInterval(HOUR).setSkipInitialPass(true)
+                .setOptions(Any.pack(WatchOptions.newBuilder().setEventInterval(SOON)
+                        .addSpaceKeys("ENG").addSpaceKeys("NEW").build())));
+
+        List<WatchChangesResponse> frames = call.await("the page of the existing space",
+                all -> all.stream().anyMatch(frame -> isUpsert(frame, "page", "200")));
+
+        assertThat(frames).noneMatch(frame -> frame.getEvent().hasSourceEvent());
+        assertThat(fake.requestsTo(V2 + "spaces")).filteredOn(request -> request.query().contains("keys="))
+                .as("the named keys filter the events without a lookup").isEmpty();
+        call.ack(settled(call).getLast().getSequence());
+        awaitAcknowledged("evt:1");
+    }
+
+    @Test
     void anEventOfASpaceTheWatchDoesNotCoverSendsNothingAndLeavesTheQueue() throws Exception {
         spaces.add(new String[] {"101", "OPS", "Operations"});
         queue.add("evt:1", "{\"eventType\":\"avi:confluence:updated:page\",\"content\":{\"id\":\"900\","

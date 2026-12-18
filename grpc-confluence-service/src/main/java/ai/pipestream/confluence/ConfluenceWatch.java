@@ -5,7 +5,6 @@ import ai.pipestream.confluence.v1.ConfluenceEvent;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 import ai.pipestream.confluence.v1.ExtractOptions;
 import ai.pipestream.confluence.v1.PassTrigger;
-import ai.pipestream.confluence.v1.UnresolvedReason;
 import ai.pipestream.confluence.v1.WatchOptions;
 import ai.pipestream.confluence.v1.WatchPassDetail;
 import ai.pipestream.integration.v1.Change;
@@ -66,6 +65,35 @@ final class ConfluenceWatch implements WatchSource {
     record Site(ConfluenceConnectorConfig config, ConfluenceClient client, ForgeEventQueue queue) {
     }
 
+    /** Told of the queue work of a watch. */
+    interface QueueListener {
+
+        /** No listener. */
+        QueueListener NONE = new QueueListener() {
+        };
+
+        /**
+         * One read of the queue ended.
+         *
+         * @param connectionId the watch's connection
+         * @param taken the events the read took, oldest first
+         * @param lastSequence the sequence of the last frame sent when it ended
+         * @param waiting the keys of the events now waiting for the caller's acknowledgement
+         */
+        default void drained(String connectionId, List<ForgeEventQueue.Queued> taken, long lastSequence,
+                Set<String> waiting) {
+        }
+
+        /**
+         * Events were removed from the queue.
+         *
+         * @param connectionId the watch's connection
+         * @param keys their keys
+         */
+        default void acknowledged(String connectionId, List<String> keys) {
+        }
+    }
+
     /** The failed reads of one queued event, and the earliest time of the next. */
     private record Attempts(int failures, Instant next) {
     }
@@ -79,6 +107,7 @@ final class ConfluenceWatch implements WatchSource {
     private final ConfluenceExtract extract;
     private final Duration eventInterval;
     private final QueueEvents events;
+    private final QueueListener listener;
     /** Events whose frames were sent, by queue key, with the sequence the caller must acknowledge. */
     private final Map<String, Long> pending = new LinkedHashMap<>();
     private final Map<String, Attempts> attempts = new HashMap<>();
@@ -91,9 +120,12 @@ final class ConfluenceWatch implements WatchSource {
      * @param clock the time source
      * @param retry when a failed read of a queued event is tried again, and how often
      * @param crawlWorkers the most pages and blog posts a pass walks at a time
+     * @param listener told of each read and acknowledgement of the queue
      */
-    ConfluenceWatch(WatchOpen open, Site site, InstantSource clock, RereadRetry retry, int crawlWorkers) {
+    ConfluenceWatch(WatchOpen open, Site site, InstantSource clock, RereadRetry retry, int crawlWorkers,
+            QueueListener listener) {
         this.site = site;
+        this.listener = listener;
         this.clock = clock;
         this.retry = retry;
         this.crawlWorkers = crawlWorkers;
@@ -144,6 +176,7 @@ final class ConfluenceWatch implements WatchSource {
             case START -> PassTrigger.PASS_TRIGGER_START;
             case TIMER -> PassTrigger.PASS_TRIGGER_TIMER;
             case FULL_INTERVAL -> PassTrigger.PASS_TRIGGER_FULL_INTERVAL;
+            case REQUESTED -> throw new IllegalStateException("this watch never requests a pass");
         };
     }
 
@@ -233,6 +266,7 @@ final class ConfluenceWatch implements WatchSource {
             try {
                 site.queue().ack(keys);
                 keys.forEach(pending::remove);
+                listener.acknowledged(connectionId, keys);
             } catch (ForgeEventQueue.Busy e) {
                 LOG.log(System.Logger.Level.WARNING, "event queue busy, {0} acknowledged events are removed later: {1}",
                         keys.size(), e.getMessage());
@@ -255,13 +289,23 @@ final class ConfluenceWatch implements WatchSource {
                 batch = site.queue().take(ForgeEventQueue.DEFAULT_TAKE);
             } catch (ForgeEventQueue.Busy e) {
                 LOG.log(System.Logger.Level.WARNING, "event queue busy, read again later: {0}", e.getMessage());
+                listener.drained(connectionId, List.of(), sink.sequence(), Set.copyOf(pending.keySet()));
                 return;
             }
+            try {
+                resolveBatch(batch, sink);
+            } finally {
+                listener.drained(connectionId, batch, sink.sequence(), Set.copyOf(pending.keySet()));
+            }
+        }
+
+        /** Resolves the events of one read of the queue that are not sent yet, in order. */
+        private void resolveBatch(List<ForgeEventQueue.Queued> batch, WatchSource.Sink sink) throws Exception {
             Map<String, Integer> last = new HashMap<>();
             Set<String> taken = new HashSet<>();
             for (int i = 0; i < batch.size(); i++) {
                 taken.add(batch.get(i).key());
-                String key = ConfluenceChangeGrpcService.coalesceKey(batch.get(i).event());
+                String key = QueuedEvents.coalesceKey(batch.get(i).event());
                 if (key != null && !pending.containsKey(batch.get(i).key())) {
                     last.put(key, i);
                 }
@@ -276,7 +320,7 @@ final class ConfluenceWatch implements WatchSource {
                 if (pending.containsKey(queued.key())) {
                     continue;
                 }
-                String key = ConfluenceChangeGrpcService.coalesceKey(queued.event());
+                String key = QueuedEvents.coalesceKey(queued.event());
                 if (key == null || last.get(key) == i) {
                     Attempts before;
                     synchronized (attempts) {
@@ -290,9 +334,8 @@ final class ConfluenceWatch implements WatchSource {
                         resolve(queued.event(), sink);
                     } catch (Exception e) {
                         boolean interrupted = Thread.currentThread().isInterrupted();
-                        UnresolvedReason reason = interrupted ? null : ConfluenceChangeGrpcService.permanent(e);
-                        if (reason == null) {
-                            if (interrupted || !ConfluenceChangeGrpcService.countsAsAttempt(e)) {
+                        if (interrupted || !QueuedEvents.permanent(e)) {
+                            if (interrupted || !QueuedEvents.countsAsAttempt(e)) {
                                 throw e;
                             }
                             int failures = before == null ? 1 : before.failures() + 1;
@@ -334,7 +377,7 @@ final class ConfluenceWatch implements WatchSource {
             if (!security) {
                 crawler.withoutSecurity();
             }
-            EventResolver.resolve(event, crawler, output, true);
+            EventResolver.resolve(event, crawler, output);
         }
 
         /** Sends what one event resolves to, each change with the event as its cause. */
@@ -371,7 +414,7 @@ final class ConfluenceWatch implements WatchSource {
             }
 
             @Override
-            public void unresolved(UnresolvedReason reason) {
+            public void unresolved() {
                 deliver(ExtractEvent.newBuilder().setSourceEvent(SourceEvent.newBuilder().setEvent(cause)).build());
             }
 
@@ -380,7 +423,7 @@ final class ConfluenceWatch implements WatchSource {
                 try {
                     sink.send(frame);
                 } catch (RuntimeException e) {
-                    throw new ConfluenceChangeGrpcService.OutsideReadException(e);
+                    throw new QueuedEvents.OutsideReadException(e);
                 }
             }
         }

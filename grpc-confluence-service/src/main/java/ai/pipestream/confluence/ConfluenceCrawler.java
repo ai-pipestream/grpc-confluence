@@ -36,8 +36,8 @@ import static ai.pipestream.confluence.ProtoTime.timestamp;
  * <p>This class runs the passes and sweeps each space. The steps of a pass live in their own
  * classes over the state {@link CrawlerBase} shares: {@link ContentCrawl} (the walk of pages and
  * blog posts), {@link SecurityCrawl}, {@link PrincipalCrawl}, {@link CqlChangeCrawl},
- * {@link ItemReread} (one item by id) and {@link InventoryReconcile} (deletes by absence). Why
- * cursors, the CQL step and security data work as they do is in {@code docs/design/crawl.md}.</p>
+ * and {@link ItemReread} (one item by id). Why cursors, the CQL step and security data work as
+ * they do is in {@code docs/design/crawl.md}.</p>
  */
 public final class ConfluenceCrawler extends CrawlerBase {
 
@@ -53,7 +53,6 @@ public final class ConfluenceCrawler extends CrawlerBase {
     private final CqlChangeCrawl cqlCrawl;
     private final ContentCrawl contentCrawl;
     private final ItemReread itemReread;
-    private final InventoryReconcile inventoryReconcile;
 
     /**
      * Creates a crawler that maps REST entities and emits them to {@code sink},
@@ -119,20 +118,6 @@ public final class ConfluenceCrawler extends CrawlerBase {
         this.cqlCrawl = new CqlChangeCrawl(shared);
         this.contentCrawl = new ContentCrawl(shared, securityCrawl);
         this.itemReread = new ItemReread(shared, contentCrawl, principalCrawl, securityCrawl);
-        this.inventoryReconcile = new InventoryReconcile(shared, itemReread);
-    }
-
-    /**
-     * Makes every later pass find deletes by absence against {@code inventory}:
-     * once a pass has listed everything it covers, it lists the comments and
-     * attachments of the pages and blog posts in the inventory's window,
-     * then emits a delete for each item {@link ContentInventory#reconcile}
-     * finds gone, before the principals.
-     *
-     * @param inventory what the change stream knows to exist
-     */
-    void reconcileWith(ContentInventory inventory) {
-        passState.inventory = Objects.requireNonNull(inventory, "inventory");
     }
 
     /**
@@ -172,16 +157,12 @@ public final class ConfluenceCrawler extends CrawlerBase {
         accountIds.clear();
         ownerReads.clear();
         fullyCrawled.clear();
-        startPass();
         List<Space> spaces = spacesInScope();
-        observe(p -> p.spaces(spaces));
         for (Space space : spaces) {
             crawlSpace(space, runId, ChangeSource.CHANGE_SOURCE_CRAWL, null, runId, resume);
             swept = true;
         }
-        inventoryReconcile.listWindow();
         principalCrawl.crawlPrincipals(ChangeSource.CHANGE_SOURCE_CRAWL, runId);
-        inventoryReconcile.reconcile(ChangeSource.CHANGE_SOURCE_CRAWL, runId);
         return swept ? rfc3339(resume) : "";
     }
 
@@ -203,7 +184,7 @@ public final class ConfluenceCrawler extends CrawlerBase {
     }
 
     /**
-     * An incremental sync, as {@link #crawlIncremental(String)}, and with
+     * An incremental pass, as {@link #crawlIncremental(String)}, and with
      * {@code cqlChangeStep} also the CQL search for the comments and
      * attachments modified at or after the cursor.
      *
@@ -224,9 +205,7 @@ public final class ConfluenceCrawler extends CrawlerBase {
         accountIds.clear();
         ownerReads.clear();
         fullyCrawled.clear();
-        startPass();
         List<Space> spaces = spacesInScope();
-        observe(p -> p.spaces(spaces));
         for (Space space : spaces) {
             crawlSpace(space, UUID.randomUUID().toString(),
                     ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, since, sinceRfc3339, resume);
@@ -234,9 +213,7 @@ public final class ConfluenceCrawler extends CrawlerBase {
         if (cqlChangeStep) {
             cqlCrawl.crawlCqlChanges(spaces, since, sinceRfc3339);
         }
-        inventoryReconcile.listWindow();
         principalCrawl.crawlPrincipals(ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, sinceRfc3339);
-        inventoryReconcile.reconcile(ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, sinceRfc3339);
         return rfc3339(resume);
     }
 

@@ -25,702 +25,152 @@
     "body" : {
       "json" : {
         "events" : [ {
-          "key" : "evt:001796782296723:536c70b0-6f2b-4489-9b9c-e8609aed4e2f",
+          "key" : "evt:001797532318255:e62eeb76-59f0-446c-8fd2-230345aa0d13",
           "event" : {
             "atlassianId" : "account-1",
-            "content" : {
-              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/47907152",
-              "base64EncodedAri" : "opaque-4",
-              "history" : {
-                "createdBy" : {
-                  "accountId" : "account-1",
-                  "accountStatus" : "active",
-                  "accountType" : "atlassian",
-                  "displayName" : "User 2",
-                  "email" : "user-1@example.invalid",
-                  "isExternalCollaborator" : false,
-                  "isGuest" : false,
-                  "locale" : "en_US",
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "User 2",
-                  "timeZone" : "America/New_York",
-                  "type" : "known"
-                },
-                "createdDate" : "2026-12-09T02:11:35.583Z",
-                "latest" : true,
-                "ownedBy" : {
-                  "accountId" : "account-1",
-                  "accountStatus" : "active",
-                  "accountType" : "atlassian",
-                  "displayName" : "User 2",
-                  "email" : "user-1@example.invalid",
-                  "isExternalCollaborator" : false,
-                  "isGuest" : false,
-                  "locale" : "en_US",
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "User 2",
-                  "timeZone" : "America/New_York",
-                  "type" : "known"
-                }
-              },
-              "id" : "47907152",
-              "space" : {
-                "alias" : "LC5C545E79",
-                "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/47906917",
-                "icon" : {
-                  "height" : 48,
-                  "isDefault" : false,
-                  "path" : "/download/attachments/47906916/LC5C545E79-default?version=1&modificationDate=1796782294660&cacheVersion=1&api=v2",
-                  "width" : 48
-                },
-                "id" : 47906917,
-                "key" : "LC5C545E79",
-                "name" : "pipestream-live-change-20261209T015815Z-5c545e79",
-                "status" : "current",
-                "type" : "global"
-              },
-              "status" : "current",
-              "title" : "pipestream-live-change-20261209T015815Z-5c545e79 Home",
-              "type" : "page",
-              "version" : {
-                "by" : {
-                  "accountId" : "account-1",
-                  "accountStatus" : "active",
-                  "accountType" : "atlassian",
-                  "displayName" : "User 2",
-                  "email" : "user-1@example.invalid",
-                  "isExternalCollaborator" : false,
-                  "isGuest" : false,
-                  "locale" : "en_US",
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "User 2",
-                  "timeZone" : "America/New_York",
-                  "type" : "known"
-                },
-                "collaborators" : {
-                  "userAccountIds" : [ ]
-                },
-                "number" : 1,
-                "when" : "2026-12-09T02:11:35.583Z"
-              }
-            },
-            "context" : {
-              "cloudId" : "00000000-0000-0000-0000-000000000001",
-              "moduleKey" : "confluence-events",
-              "userAccess" : {
-                "enabled" : false
-              }
-            },
-            "eventCreatedDate" : "2026-12-09T02:11:35.623Z",
-            "eventType" : "avi:confluence:created:task",
-            "permissions" : {
-              "scopes" : [ "delete:custom-content:confluence", "read:app-data:confluence", "read:confluence-content.all", "read:confluence-content.summary", "read:confluence-groups", "read:confluence-space.summary", "read:confluence-user", "read:custom-content:confluence", "storage:app", "write:app-data:confluence", "write:confluence-content", "write:confluence-space", "write:custom-content:confluence" ]
-            },
-            "selfGenerated" : false,
-            "task" : {
-              "createDate" : "2026-12-09T02:11:35Z",
-              "creator" : "account-1",
-              "globalId" : 11,
-              "id" : 11,
-              "status" : "incomplete",
-              "statusAsString" : "UNCHECKED"
-            },
-            "taskGlobalId" : 0
-          },
-          "expireTime" : "2026-12-16T02:11:36.000Z"
-        }, {
-          "key" : "evt:001796782296726:9f97e77f-be04-42ed-9fcb-ead0bb82ea06",
-          "event" : {
-            "atlassianId" : "account-1",
-            "context" : {
-              "cloudId" : "00000000-0000-0000-0000-000000000001",
-              "moduleKey" : "confluence-events",
-              "userAccess" : {
-                "enabled" : false
-              }
-            },
-            "eventCreatedDate" : "2026-12-09T02:11:35.395Z",
+            "eventCreatedDate" : "2026-12-17T18:31:56.504Z",
             "eventType" : "avi:confluence:created:space:V2",
-            "permissions" : {
-              "scopes" : [ "delete:custom-content:confluence", "read:app-data:confluence", "read:confluence-content.all", "read:confluence-content.summary", "read:confluence-groups", "read:confluence-space.summary", "read:confluence-user", "read:custom-content:confluence", "storage:app", "write:app-data:confluence", "write:confluence-content", "write:confluence-space", "write:custom-content:confluence" ]
-            },
             "selfGenerated" : false,
             "space" : {
-              "alias" : "LC5C545E79",
-              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/47906917",
-              "history" : {
-                "createdBy" : {
-                  "accountId" : "account-1",
-                  "accountStatus" : "active",
-                  "accountType" : "atlassian",
-                  "displayName" : "User 2",
-                  "email" : "user-1@example.invalid",
-                  "isExternalCollaborator" : false,
-                  "isGuest" : false,
-                  "locale" : "en_US",
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "User 2",
-                  "timeZone" : "America/New_York",
-                  "type" : "known"
-                },
-                "createdDate" : "2026-12-09T02:11:34.303Z"
-              },
-              "icon" : {
-                "height" : 48,
-                "isDefault" : false,
-                "path" : "/download/attachments/47906916/LC5C545E79-default?version=1&modificationDate=1796782294660&cacheVersion=1&api=v2",
-                "width" : 48
-              },
-              "id" : 47906917,
-              "key" : "LC5C545E79",
-              "metadata" : {
-                "defaultClassificationLevel" : ""
-              },
-              "name" : "pipestream-live-change-20261209T015815Z-5c545e79",
-              "status" : "current",
+              "id" : 62292002,
+              "key" : "LCDCF5A4E9",
+              "name" : "pipestream-live-change-20261217T181722Z-dcf5a4e9",
               "type" : "global"
             }
           },
-          "expireTime" : "2026-12-16T02:11:36.000Z"
+          "expireTime" : "2026-12-24T18:31:58.000Z"
         }, {
-          "key" : "evt:001796782296776:3966104a-005b-4954-8ef9-a96e62e849ce",
+          "key" : "evt:001797532318257:63c82cbb-672c-4746-9c58-47e4e89b654e",
           "event" : {
             "atlassianId" : "account-1",
             "content" : {
-              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/47907152",
-              "base64EncodedAri" : "opaque-4",
-              "history" : {
-                "createdBy" : {
-                  "accountId" : "account-1",
-                  "accountStatus" : "active",
-                  "accountType" : "atlassian",
-                  "displayName" : "User 2",
-                  "email" : "user-1@example.invalid",
-                  "isExternalCollaborator" : false,
-                  "isGuest" : false,
-                  "locale" : "en_US",
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "User 2",
-                  "timeZone" : "America/New_York",
-                  "type" : "known"
-                },
-                "createdDate" : "2026-12-09T02:11:35.583Z",
-                "latest" : true,
-                "ownedBy" : {
-                  "accountId" : "account-1",
-                  "accountStatus" : "active",
-                  "accountType" : "atlassian",
-                  "displayName" : "User 2",
-                  "email" : "user-1@example.invalid",
-                  "isExternalCollaborator" : false,
-                  "isGuest" : false,
-                  "locale" : "en_US",
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "User 2",
-                  "timeZone" : "America/New_York",
-                  "type" : "known"
-                }
-              },
-              "id" : "47907152",
+              "id" : "62292172",
               "space" : {
-                "alias" : "LC5C545E79",
-                "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/47906917",
-                "icon" : {
-                  "height" : 48,
-                  "isDefault" : false,
-                  "path" : "/download/attachments/47906916/LC5C545E79-default?version=1&modificationDate=1796782294660&cacheVersion=1&api=v2",
-                  "width" : 48
-                },
-                "id" : 47906917,
-                "key" : "LC5C545E79",
-                "name" : "pipestream-live-change-20261209T015815Z-5c545e79",
-                "status" : "current",
-                "type" : "global"
+                "id" : 62292002,
+                "key" : "LCDCF5A4E9"
               },
-              "status" : "current",
-              "title" : "pipestream-live-change-20261209T015815Z-5c545e79 Home",
+              "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 Home",
               "type" : "page",
               "version" : {
-                "by" : {
-                  "accountId" : "account-1",
-                  "accountStatus" : "active",
-                  "accountType" : "atlassian",
-                  "displayName" : "User 2",
-                  "email" : "user-1@example.invalid",
-                  "isExternalCollaborator" : false,
-                  "isGuest" : false,
-                  "locale" : "en_US",
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "User 2",
-                  "timeZone" : "America/New_York",
-                  "type" : "known"
-                },
-                "collaborators" : {
-                  "userAccountIds" : [ ]
-                },
-                "number" : 1,
-                "when" : "2026-12-09T02:11:35.583Z"
+                "number" : 1
               }
             },
-            "context" : {
-              "cloudId" : "00000000-0000-0000-0000-000000000001",
-              "moduleKey" : "confluence-events",
-              "userAccess" : {
-                "enabled" : false
-              }
-            },
-            "eventCreatedDate" : "2026-12-09T02:11:35.624Z",
+            "eventCreatedDate" : "2026-12-17T18:31:56.655Z",
             "eventType" : "avi:confluence:created:task",
-            "permissions" : {
-              "scopes" : [ "delete:custom-content:confluence", "read:app-data:confluence", "read:confluence-content.all", "read:confluence-content.summary", "read:confluence-groups", "read:confluence-space.summary", "read:confluence-user", "read:custom-content:confluence", "storage:app", "write:app-data:confluence", "write:confluence-content", "write:confluence-space", "write:custom-content:confluence" ]
-            },
             "selfGenerated" : false,
             "task" : {
-              "createDate" : "2026-12-09T02:11:35Z",
-              "creator" : "account-1",
-              "globalId" : 15,
-              "id" : 15,
-              "status" : "incomplete",
-              "statusAsString" : "UNCHECKED"
-            },
-            "taskGlobalId" : 0
+              "id" : 11
+            }
           },
-          "expireTime" : "2026-12-16T02:11:36.000Z"
+          "expireTime" : "2026-12-24T18:31:58.000Z"
         }, {
-          "key" : "evt:001796782296851:23beeb18-449b-40cf-9a78-4a1ed09dbaca",
+          "key" : "evt:001797532318277:a30881bb-a161-499d-b3d4-380859e2dbd1",
           "event" : {
             "atlassianId" : "account-1",
             "content" : {
-              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/47907152",
-              "base64EncodedAri" : "opaque-4",
-              "history" : {
-                "createdBy" : {
-                  "accountId" : "account-1",
-                  "accountStatus" : "active",
-                  "accountType" : "atlassian",
-                  "displayName" : "User 2",
-                  "email" : "user-1@example.invalid",
-                  "isExternalCollaborator" : false,
-                  "isGuest" : false,
-                  "locale" : "en_US",
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "User 2",
-                  "timeZone" : "America/New_York",
-                  "type" : "known"
-                },
-                "createdDate" : "2026-12-09T02:11:35.583Z",
-                "latest" : true,
-                "ownedBy" : {
-                  "accountId" : "account-1",
-                  "accountStatus" : "active",
-                  "accountType" : "atlassian",
-                  "displayName" : "User 2",
-                  "email" : "user-1@example.invalid",
-                  "isExternalCollaborator" : false,
-                  "isGuest" : false,
-                  "locale" : "en_US",
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "User 2",
-                  "timeZone" : "America/New_York",
-                  "type" : "known"
-                }
-              },
-              "id" : "47907152",
+              "id" : "62292172",
               "space" : {
-                "alias" : "LC5C545E79",
-                "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/47906917",
-                "icon" : {
-                  "height" : 48,
-                  "isDefault" : false,
-                  "path" : "/download/attachments/47906916/LC5C545E79-default?version=1&modificationDate=1796782294660&cacheVersion=1&api=v2",
-                  "width" : 48
-                },
-                "id" : 47906917,
-                "key" : "LC5C545E79",
-                "name" : "pipestream-live-change-20261209T015815Z-5c545e79",
-                "status" : "current",
-                "type" : "global"
+                "id" : 62292002,
+                "key" : "LCDCF5A4E9"
               },
-              "status" : "current",
-              "title" : "pipestream-live-change-20261209T015815Z-5c545e79 Home",
+              "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 Home",
               "type" : "page",
               "version" : {
-                "by" : {
-                  "accountId" : "account-1",
-                  "accountStatus" : "active",
-                  "accountType" : "atlassian",
-                  "displayName" : "User 2",
-                  "email" : "user-1@example.invalid",
-                  "isExternalCollaborator" : false,
-                  "isGuest" : false,
-                  "locale" : "en_US",
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "User 2",
-                  "timeZone" : "America/New_York",
-                  "type" : "known"
-                },
-                "collaborators" : {
-                  "userAccountIds" : [ ]
-                },
-                "number" : 1,
-                "when" : "2026-12-09T02:11:35.583Z"
+                "number" : 1
               }
             },
-            "context" : {
-              "cloudId" : "00000000-0000-0000-0000-000000000001",
-              "moduleKey" : "confluence-events",
-              "userAccess" : {
-                "enabled" : false
-              }
-            },
-            "eventCreatedDate" : "2026-12-09T02:11:35.623Z",
+            "eventCreatedDate" : "2026-12-17T18:31:56.657Z",
             "eventType" : "avi:confluence:created:task",
-            "permissions" : {
-              "scopes" : [ "delete:custom-content:confluence", "read:app-data:confluence", "read:confluence-content.all", "read:confluence-content.summary", "read:confluence-groups", "read:confluence-space.summary", "read:confluence-user", "read:custom-content:confluence", "storage:app", "write:app-data:confluence", "write:confluence-content", "write:confluence-space", "write:custom-content:confluence" ]
-            },
             "selfGenerated" : false,
             "task" : {
-              "createDate" : "2026-12-09T02:11:35Z",
-              "creator" : "account-1",
-              "globalId" : 13,
-              "id" : 13,
-              "status" : "incomplete",
-              "statusAsString" : "UNCHECKED"
-            },
-            "taskGlobalId" : 0
+              "id" : 14
+            }
           },
-          "expireTime" : "2026-12-16T02:11:36.000Z"
+          "expireTime" : "2026-12-24T18:31:58.000Z"
         }, {
-          "key" : "evt:001796782296853:e3e2aeb0-a11b-4862-9e75-bbfb3bfc6253",
+          "key" : "evt:001797532318368:9925300f-3f24-453f-a5b0-225f11c45a00",
           "event" : {
             "atlassianId" : "account-1",
-            "context" : {
-              "cloudId" : "00000000-0000-0000-0000-000000000001",
-              "moduleKey" : "confluence-events",
-              "userAccess" : {
-                "enabled" : false
+            "content" : {
+              "id" : "62292172",
+              "space" : {
+                "id" : 62292002,
+                "key" : "LCDCF5A4E9"
+              },
+              "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 Home",
+              "type" : "page",
+              "version" : {
+                "number" : 1
               }
             },
-            "eventCreatedDate" : "2026-12-09T02:11:34.549Z",
+            "eventCreatedDate" : "2026-12-17T18:31:56.656Z",
+            "eventType" : "avi:confluence:created:task",
+            "selfGenerated" : false,
+            "task" : {
+              "id" : 13
+            }
+          },
+          "expireTime" : "2026-12-24T18:31:58.000Z"
+        }, {
+          "key" : "evt:001797532318418:4ce6d46f-6a6b-4d3c-b078-9b0a9b4d4113",
+          "event" : {
+            "atlassianId" : "account-1",
+            "eventCreatedDate" : "2026-12-17T18:31:55.846Z",
             "eventType" : "avi:confluence:updated:space:V2",
-            "permissions" : {
-              "scopes" : [ "delete:custom-content:confluence", "read:app-data:confluence", "read:confluence-content.all", "read:confluence-content.summary", "read:confluence-groups", "read:confluence-space.summary", "read:confluence-user", "read:custom-content:confluence", "storage:app", "write:app-data:confluence", "write:confluence-content", "write:confluence-space", "write:custom-content:confluence" ]
-            },
             "selfGenerated" : false,
             "space" : {
-              "alias" : "LC5C545E79",
-              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/47906917",
-              "history" : {
-                "createdBy" : {
-                  "accountId" : "account-1",
-                  "accountStatus" : "active",
-                  "accountType" : "atlassian",
-                  "displayName" : "User 2",
-                  "email" : "user-1@example.invalid",
-                  "isExternalCollaborator" : false,
-                  "isGuest" : false,
-                  "locale" : "en_US",
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "User 2",
-                  "timeZone" : "America/New_York",
-                  "type" : "known"
-                },
-                "createdDate" : "2026-12-09T02:11:34.303Z"
-              },
-              "icon" : {
-                "height" : 48,
-                "isDefault" : false,
-                "path" : "/download/attachments/47906916/LC5C545E79-default?version=1&cacheVersion=1&api=v2",
-                "width" : 48
-              },
-              "id" : 47906917,
-              "key" : "LC5C545E79",
-              "metadata" : {
-                "defaultClassificationLevel" : ""
-              },
-              "name" : "pipestream-live-change-20261209T015815Z-5c545e79",
-              "status" : "current",
+              "id" : 62292002,
+              "key" : "LCDCF5A4E9",
+              "name" : "pipestream-live-change-20261217T181722Z-dcf5a4e9",
               "type" : "global"
             }
           },
-          "expireTime" : "2026-12-16T02:11:37.000Z"
+          "expireTime" : "2026-12-24T18:31:58.000Z"
         }, {
-          "key" : "evt:001796782296860:5018da58-0da6-435a-9c50-89b90a913755",
+          "key" : "evt:001797532318418:abbcae0f-14b9-466d-8177-4be3ff80406a",
           "event" : {
             "atlassianId" : "account-1",
             "content" : {
-              "history" : {
-                "createdBy" : {
-                  "accountId" : "account-1",
-                  "accountType" : "atlassian",
-                  "displayName" : "account-1",
-                  "email" : "account-1",
-                  "isExternalCollaborator" : false,
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "account-1",
-                  "type" : "known",
-                  "username" : "account-1"
-                },
-                "createdDate" : "2026-12-09T02:11:35.583Z",
-                "latest" : true,
-                "ownedBy" : {
-                  "accountId" : "account-1",
-                  "accountType" : "atlassian",
-                  "displayName" : "account-1",
-                  "email" : "account-1",
-                  "isExternalCollaborator" : false,
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "account-1",
-                  "type" : "known",
-                  "username" : "account-1"
-                }
-              },
-              "id" : "47907152",
-              "metadata" : {
-                "notificationsPlatformEmail" : false
-              },
+              "id" : "62292172",
               "space" : {
-                "alias" : "LC5C545E79",
-                "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/47906917",
-                "icon" : {
-                  "height" : 48,
-                  "isDefault" : false,
-                  "path" : "/download/attachments/47906916/LC5C545E79-default?version=1&modificationDate=1796782294660&cacheVersion=1&api=v2",
-                  "width" : 48
-                },
-                "id" : 47906917,
-                "key" : "LC5C545E79",
-                "name" : "pipestream-live-change-20261209T015815Z-5c545e79",
-                "status" : "current",
-                "type" : "global"
+                "id" : 62292002,
+                "key" : "LCDCF5A4E9"
               },
-              "status" : "current",
-              "title" : "pipestream-live-change-20261209T015815Z-5c545e79 Home",
+              "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 Home",
               "type" : "page",
               "version" : {
-                "by" : {
-                  "accountId" : "account-1",
-                  "accountType" : "atlassian",
-                  "displayName" : "account-1",
-                  "email" : "account-1",
-                  "isExternalCollaborator" : false,
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "account-1",
-                  "type" : "known",
-                  "username" : "account-1"
-                },
-                "collaborators" : {
-                  "userAccountIds" : [ ]
-                },
-                "number" : 1,
-                "when" : "2026-12-09T02:11:35.583Z"
+                "number" : 1
               }
             },
-            "context" : {
-              "cloudId" : "00000000-0000-0000-0000-000000000001",
-              "moduleKey" : "confluence-events",
-              "userAccess" : {
-                "enabled" : false
-              }
-            },
-            "eventCreatedDate" : "2026-12-09T02:11:35.610Z",
-            "eventType" : "avi:confluence:created:page",
-            "permissions" : {
-              "scopes" : [ "delete:custom-content:confluence", "read:app-data:confluence", "read:confluence-content.all", "read:confluence-content.summary", "read:confluence-groups", "read:confluence-space.summary", "read:confluence-user", "read:custom-content:confluence", "storage:app", "write:app-data:confluence", "write:confluence-content", "write:confluence-space", "write:custom-content:confluence" ]
-            },
-            "selfGenerated" : false,
-            "suppressNotifications" : false
-          },
-          "expireTime" : "2026-12-16T02:11:36.000Z"
-        }, {
-          "key" : "evt:001796782296951:b5419bfc-9429-4d82-825d-f9d32dff4d32",
-          "event" : {
-            "atlassianId" : "account-1",
-            "content" : {
-              "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/47907152",
-              "base64EncodedAri" : "opaque-4",
-              "history" : {
-                "createdBy" : {
-                  "accountId" : "account-1",
-                  "accountStatus" : "active",
-                  "accountType" : "atlassian",
-                  "displayName" : "User 2",
-                  "email" : "user-1@example.invalid",
-                  "isExternalCollaborator" : false,
-                  "isGuest" : false,
-                  "locale" : "en_US",
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "User 2",
-                  "timeZone" : "America/New_York",
-                  "type" : "known"
-                },
-                "createdDate" : "2026-12-09T02:11:35.583Z",
-                "latest" : true,
-                "ownedBy" : {
-                  "accountId" : "account-1",
-                  "accountStatus" : "active",
-                  "accountType" : "atlassian",
-                  "displayName" : "User 2",
-                  "email" : "user-1@example.invalid",
-                  "isExternalCollaborator" : false,
-                  "isGuest" : false,
-                  "locale" : "en_US",
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "User 2",
-                  "timeZone" : "America/New_York",
-                  "type" : "known"
-                }
-              },
-              "id" : "47907152",
-              "space" : {
-                "alias" : "LC5C545E79",
-                "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/47906917",
-                "icon" : {
-                  "height" : 48,
-                  "isDefault" : false,
-                  "path" : "/download/attachments/47906916/LC5C545E79-default?version=1&modificationDate=1796782294660&cacheVersion=1&api=v2",
-                  "width" : 48
-                },
-                "id" : 47906917,
-                "key" : "LC5C545E79",
-                "name" : "pipestream-live-change-20261209T015815Z-5c545e79",
-                "status" : "current",
-                "type" : "global"
-              },
-              "status" : "current",
-              "title" : "pipestream-live-change-20261209T015815Z-5c545e79 Home",
-              "type" : "page",
-              "version" : {
-                "by" : {
-                  "accountId" : "account-1",
-                  "accountStatus" : "active",
-                  "accountType" : "atlassian",
-                  "displayName" : "User 2",
-                  "email" : "user-1@example.invalid",
-                  "isExternalCollaborator" : false,
-                  "isGuest" : false,
-                  "locale" : "en_US",
-                  "profilePicture" : {
-                    "height" : 48,
-                    "isDefault" : false,
-                    "path" : "/avatars/avatar-1.png",
-                    "width" : 48
-                  },
-                  "publicName" : "User 2",
-                  "timeZone" : "America/New_York",
-                  "type" : "known"
-                },
-                "collaborators" : {
-                  "userAccountIds" : [ ]
-                },
-                "number" : 1,
-                "when" : "2026-12-09T02:11:35.583Z"
-              }
-            },
-            "context" : {
-              "cloudId" : "00000000-0000-0000-0000-000000000001",
-              "moduleKey" : "confluence-events",
-              "userAccess" : {
-                "enabled" : false
-              }
-            },
-            "eventCreatedDate" : "2026-12-09T02:11:35.624Z",
+            "eventCreatedDate" : "2026-12-17T18:31:56.657Z",
             "eventType" : "avi:confluence:created:task",
-            "permissions" : {
-              "scopes" : [ "delete:custom-content:confluence", "read:app-data:confluence", "read:confluence-content.all", "read:confluence-content.summary", "read:confluence-groups", "read:confluence-space.summary", "read:confluence-user", "read:custom-content:confluence", "storage:app", "write:app-data:confluence", "write:confluence-content", "write:confluence-space", "write:custom-content:confluence" ]
-            },
             "selfGenerated" : false,
             "task" : {
-              "createDate" : "2026-12-09T02:11:35Z",
-              "creator" : "account-1",
-              "globalId" : 14,
-              "id" : 14,
-              "status" : "incomplete",
-              "statusAsString" : "UNCHECKED"
-            },
-            "taskGlobalId" : 0
+              "id" : 15
+            }
           },
-          "expireTime" : "2026-12-16T02:11:37.000Z"
+          "expireTime" : "2026-12-24T18:31:58.000Z"
+        }, {
+          "key" : "evt:001797532318463:a46181fe-aef3-4f37-b64b-ec221ff5e632",
+          "event" : {
+            "atlassianId" : "account-1",
+            "content" : {
+              "id" : "62292172",
+              "space" : {
+                "id" : 62292002,
+                "key" : "LCDCF5A4E9"
+              },
+              "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 Home",
+              "type" : "page",
+              "version" : {
+                "number" : 1
+              }
+            },
+            "eventCreatedDate" : "2026-12-17T18:31:56.646Z",
+            "eventType" : "avi:confluence:created:page",
+            "selfGenerated" : false
+          },
+          "expireTime" : "2026-12-24T18:31:58.000Z"
         } ]
       }
     }

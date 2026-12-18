@@ -30,7 +30,7 @@ option java_package = "ai.pipestream.confluence.v1";
 // CONFLUENCE ENTITY - the keystone wrapper.
 //
 // One Confluence entity as the crawler read it, wrapped for transport.
-// The crawler publishes ConfluenceEntity; Sync streams the same wrapper.
+// Extract and Fetch carry it as the payload of an integration.v1 Entity.
 //
 // entity_id is the Confluence id of the wrapped entity (string; Confluence
 // declares ids as strings holding numbers). One arm per entity kind.
@@ -42,12 +42,12 @@ message ConfluenceEntity {
   string entity_id = 1;
   // When the crawler ingested this record.
   google.protobuf.Timestamp ingested_at = 2;
-  // Completeness of the security-trimming data Sync read for this entity,
+  // Completeness of the security-trimming data the crawl read for this entity,
   // set on access-control owners (space, page, blog post, whiteboard,
-  // database, folder) and on the `restriction_state` record Sync emits for
+  // database, folder) and on the `restriction_state` record the crawl emits for
   // each owner on every run, which is the per-run marker for owners whose
   // content did not change. UNSPECIFIED on every other entity and outside
-  // Sync. Consumers deny unless COMPLETE.
+  // a crawl. Consumers deny unless COMPLETE.
   ai.pipestream.integration.v1.AclCompleteness security_completeness = 3;
   // The wrapped entity. Exactly one arm is set; the set arm identifies the
   // entity kind.

@@ -1,0 +1,23 @@
+path: spaces/OPS.md
+target_uri: urn:okf:0.2:confluence:space:OPS
+media_type: text/plain
+kind: space
+capture: CAPTURED
+resource_body: OPS
+---
+---
+type: Space
+title: OPS
+description: OPS
+resource: "urn:okf:0.2:confluence:space:OPS"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:space:OPS"
+    title: OPS
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: S2
+space_key: OPS
+---
+
+Space `OPS`.

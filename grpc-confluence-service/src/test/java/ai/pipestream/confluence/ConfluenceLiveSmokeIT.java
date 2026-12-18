@@ -51,7 +51,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * credentials ({@code CONFLUENCE_EMAIL} + {@code CONFLUENCE_API_TOKEN}) and
  * excluded from the default {@code test} task; run with
  * {@code ./gradlew :grpc-confluence-service:liveSmokeTest}. Never prints
- * the token. Never runs a full {@code Sync} crawl.
+ * the token. Never runs a crawl pass.
  */
 class ConfluenceLiveSmokeIT {
 

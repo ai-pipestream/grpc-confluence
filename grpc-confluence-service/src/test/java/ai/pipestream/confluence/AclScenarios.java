@@ -12,7 +12,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -33,7 +32,7 @@ final class AclScenarios {
     static final String CLEANUP = "cleanup";
     /** The rpcs these scenarios prove. */
     static final List<String> RPCS = List.of("GetContentAccess", "GetGroup", "ListGroupMembers",
-            "ListUserGroups", "Sync", "CheckContentPermission", "CreateSpace", "DeleteSpace");
+            "ListUserGroups", "Extract", "CheckContentPermission", "CreateSpace", "DeleteSpace");
     /** How many other users the permission steps grant and check at most. */
     private static final int MAX_CHECKED_USERS = 8;
     private static final long CALL_DEADLINE_SECONDS = 120;
@@ -46,8 +45,11 @@ final class AclScenarios {
      * @param secrets values that must never reach a row
      * @param tape the recording or replay the calls go through
      * @param loginEmail the email the run signs in with, or empty when replaying
+     * @param config the connection's config, for the crawl passes
+     * @param client the connection's client over {@code tape}, for the crawl passes
      */
-    record Backend(String spaceKey, String run, List<String> secrets, ExchangeTape tape, String loginEmail) {
+    record Backend(String spaceKey, String run, List<String> secrets, ExchangeTape tape, String loginEmail,
+            ConfluenceConnectorConfig config, ConfluenceClient client) {
     }
 
     /** One report row. */
@@ -72,7 +74,7 @@ final class AclScenarios {
     private Page parent;
     private Page child;
     private String callerGroup;
-    private final List<ConfluenceEntity> syncRecords = new ArrayList<>();
+    private final List<ConfluenceEntity> extractRecords = new ArrayList<>();
     private final Set<String> otherUsers = new LinkedHashSet<>();
     private final List<String> granted = new ArrayList<>();
     private final List<Check> checks = new ArrayList<>();
@@ -90,7 +92,7 @@ final class AclScenarios {
 
     /** The scenario names, in the order they run; {@link #CLEANUP} is last. */
     static List<String> names() {
-        return List.of("setup", "content-access", "groups", "permission-grants", "sync", "permission-checks",
+        return List.of("setup", "content-access", "groups", "permission-grants", "extract", "permission-checks",
                 "private-space", CLEANUP);
     }
 
@@ -112,9 +114,9 @@ final class AclScenarios {
                         permissionGrants();
                     }
                 }),
-                new Scenario("sync", () -> {
+                new Scenario("extract", () -> {
                     if (child != null) {
-                        sync();
+                        extract();
                     }
                 }),
                 new Scenario("permission-checks", () -> {
@@ -134,13 +136,13 @@ final class AclScenarios {
         return List.copyOf(rows);
     }
 
-    /** The ACL and directory records the Sync step received, by entity id. */
-    List<ConfluenceEntity> syncRecords() {
-        return List.copyOf(syncRecords);
+    /** The ACL and directory records the Extract pass received, by entity id. */
+    List<ConfluenceEntity> extractRecords() {
+        return List.copyOf(extractRecords);
     }
 
-    /** The ACL and directory records the Sync of the private space received. */
-    List<ConfluenceEntity> privateSyncRecords() {
+    /** The ACL and directory records the full pass of the private space received. */
+    List<ConfluenceEntity> privateExtractRecords() {
         return List.copyOf(privateRecords);
     }
 
@@ -246,8 +248,9 @@ final class AclScenarios {
         });
     }
 
-    private void sync() {
-        step("Sync", "Sync (incremental, after granting one of the caller's groups READ on the parent)", () -> {
+    private void extract() {
+        step("Extract", "Extract pass (incremental, after granting one of the caller's groups READ on the parent)",
+                () -> {
             String caller = parent.getAuthorId();
             ContentRef ref = page(parent.getId());
             if (callerGroup != null) {
@@ -265,25 +268,18 @@ final class AclScenarios {
             String cursor = null;
             backend.tape().unordered(true);
             try {
-                Iterator<SyncResponse> stream = stub().sync(SyncRequest.newBuilder()
-                        .addSpaceKeys(backend.spaceKey()).setSinceCursor(since).build());
-                while (stream.hasNext()) {
-                    SyncResponse response = stream.next();
-                    if (response.hasChange()) {
-                        ConfluenceEntity entity = response.getChange().getEntity();
-                        byId.put(entity.getEntityId(), entity);
-                    } else if (response.getEventCase() == SyncResponse.EventCase.RESUME_CURSOR) {
-                        cursor = response.getResumeCursor();
-                    }
-                }
+                CrawlPass.Result pass = CrawlPass.since(backend.config(), backend.client(),
+                        List.of(backend.spaceKey()), since, false);
+                pass.changes().forEach(change -> byId.put(change.getEntity().getEntityId(), change.getEntity()));
+                cursor = pass.resumeCursor();
             } finally {
                 backend.tape().unordered(false);
             }
-            syncRecords.clear();
+            extractRecords.clear();
             byId.values().stream().filter(e -> e.hasSpaceAccess() || e.hasAccessChain() || e.hasUser()
                     || e.hasGroup() || e.hasGroupMember())
                     .sorted(Comparator.comparing(ConfluenceEntity::getEntityId))
-                    .forEach(syncRecords::add);
+                    .forEach(extractRecords::add);
             check(cursor != null, "no resume cursor");
             ConfluenceEntity chain = byId.get("page:" + child.getId() + "/access");
             check(chain != null, "no access chain for the child");
@@ -469,12 +465,8 @@ final class AclScenarios {
             Map<String, ConfluenceEntity> byId = new HashMap<>();
             backend.tape().unordered(true);
             try {
-                stub().sync(SyncRequest.newBuilder().addSpaceKeys(key).build()).forEachRemaining(response -> {
-                    if (response.hasChange()) {
-                        ConfluenceEntity entity = response.getChange().getEntity();
-                        byId.put(entity.getEntityId(), entity);
-                    }
-                });
+                CrawlPass.full(backend.config(), backend.client(), List.of(key)).changes()
+                        .forEach(change -> byId.put(change.getEntity().getEntityId(), change.getEntity()));
             } finally {
                 backend.tape().unordered(false);
             }

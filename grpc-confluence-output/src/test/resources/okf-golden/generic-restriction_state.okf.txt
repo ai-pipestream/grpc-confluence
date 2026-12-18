@@ -1,0 +1,23 @@
+path: entities/restriction_state/x_restriction_state.md
+target_uri: urn:okf:0.2:confluence:restriction_state:x/restriction_state
+media_type: text/plain
+kind: restriction_state
+capture: CAPTURED
+resource_body: x/restriction_state
+---
+---
+type: Restriction State
+title: x/restriction_state
+description: restriction_state
+resource: "urn:okf:0.2:confluence:restriction_state:x/restriction_state"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:restriction_state:x/restriction_state"
+    title: x/restriction_state
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/restriction_state
+entity_kind: restriction_state
+---
+
+Captured Confluence `restriction_state` `x/restriction_state`.

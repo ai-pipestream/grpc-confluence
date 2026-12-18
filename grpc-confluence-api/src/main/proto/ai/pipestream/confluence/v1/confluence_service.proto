@@ -15,7 +15,6 @@ import "ai/pipestream/confluence/v1/content.proto";
 import "ai/pipestream/confluence/v1/content_body.proto";
 import "ai/pipestream/confluence/v1/content_state.proto";
 import "ai/pipestream/confluence/v1/database.proto";
-import "ai/pipestream/confluence/v1/events.proto";
 import "ai/pipestream/confluence/v1/operation.proto";
 import "ai/pipestream/confluence/v1/label.proto";
 import "ai/pipestream/confluence/v1/page.proto";
@@ -42,8 +41,8 @@ option java_package = "ai.pipestream.confluence.v1";
 // Every rpc delegates to the crawler core (REST client, mapper, crawl
 // orchestration) and answers in the domain model, so a gRPC client can read
 // and write the workspace and stream changes without knowing the REST API
-// exists. REST pagination stays hidden: list rpcs stream, and Sync emits
-// change envelopes plus a resume cursor for the next pass.
+// exists. REST pagination stays hidden: list rpcs stream. Crawls and change
+// streams go through ConnectorService (connector.proto).
 //
 // Scope: the read and write surface of Confluence Cloud REST API v2 (the v2
 // route is named on each rpc), plus attachment upload and label writes,
@@ -51,7 +50,7 @@ option java_package = "ai.pipestream.confluence.v1";
 // number in `expected_version`; a stale one is answered with ABORTED.
 //
 // Streaming responses carry one entity per message in a per-rpc wrapper
-// (ListPagesResponse, SyncResponse, ...) rather than the bare domain message:
+// (ListPagesResponse, ...) rather than the bare domain message:
 // buf STANDARD's RPC_RESPONSE_STANDARD_NAME / RPC_REQUEST_RESPONSE_UNIQUE
 // require it, and the wrapper leaves room for stream-level fields later
 // without a wire break.
@@ -861,32 +860,6 @@ service ConfluenceService {
   rpc ResolveContentTypes(ResolveContentTypesRequest) returns (ResolveContentTypesResponse) {
     option (rpc_role) = {kind: RPC_KIND_READ};
   }
-
-  // ------------------------------------------------------- sync and probe --
-
-  // One bounded sync pass as a stream of ConfluenceChanges, closing with the
-  // resume cursor for the next pass. Deliberately bounded (the resume-token
-  // idiom): a continuously-tailing Watch rpc is a possible additive later,
-  // not part of this surface.
-  //
-  // Security-trimming data fails closed: every access-control owner
-  // (space, page, blog post, whiteboard, database, folder) and its
-  // per-run restriction_state record carry
-  // ConfluenceEntity.security_completeness; consumers should deny access
-  // unless it is COMPLETE. The stream is flow-controlled: the server pages
-  // the REST API only as fast as the client reads, and stops paging when
-  // the client cancels.
-  //
-  // The tree below a page (whiteboards, databases with their fields and
-  // entries, folders, Smart Links) has no such marker, so it fails the
-  // pass instead: only a 404 on the first read of a tree or database route
-  // counts as nothing to read. A 401, 403 or 400 there, or a failure
-  // partway through a list, ends the stream with that status
-  // (PERMISSION_DENIED, INVALID_ARGUMENT, ...) and no resume cursor.
-  rpc Sync(SyncRequest) returns (stream SyncResponse) {
-    option (rpc_role) = {kind: RPC_KIND_GENERIC, generic_action: "Extract"};
-  }
-
 
   // ---------------------------------------------------- content writes --
 
@@ -2884,81 +2857,6 @@ message ResolveContentTypesResponse {
   repeated ResolvedContentType results = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
-}
-
-// ============================================================================
-// SYNC AND PROBE
-// ============================================================================
-
-// Request to run one bounded sync pass.
-message SyncRequest {
-  // Space keys to sync; empty = the server's configured allowlist, or every
-  // space the credentials can see when none is configured. Every key of
-  // the allowlist in force (this field, or the configured one) must come
-  // back from Confluence: when one does not (it is misspelled, keys match
-  // exactly including case, the space is gone, or the credentials cannot
-  // see it) the pass fails with NOT_FOUND naming the keys, before anything
-  // is crawled.
-  repeated string space_keys = 1;
-  // The resume cursor a previous Sync ended with (an RFC3339 timestamp).
-  // Empty = full crawl; set = incremental pass emitting only content modified
-  // after the cursor. Restriction and permission changes do not bump a
-  // content version, so an incremental pass still re-reads the security
-  // data of every in-scope owner. Its cost on top of the changed content:
-  // per space, the space permission and role assignment lists, and one
-  // metadata-only (no body) list walk each of pages and blog posts; per
-  // unchanged page or blog post, GET restriction-state plus the
-  // permissions pages (emitted as permission entries and the owner's
-  // restriction_state marker); per unchanged page, a direct-children walk,
-  // and per whiteboard, database, folder or Smart Link below it one GET
-  // plus its two security reads. Such a node is re-emitted, and a
-  // database's fields and entries re-read, only when its version is newer
-  // than the cursor. Bodies, comments, attachments, labels and properties of
-  // unchanged content are not re-read.
-  string since_cursor = 2;
-  // When false, page, blog post, and comment bodies are stripped from the
-  // streamed changes (metadata-only sync; the crawl still runs the same
-  // sweep).
-  bool include_bodies = 3;
-  // When true and since_cursor is set, the incremental pass also runs a CQL
-  // search (v1 GET /rest/api/search) for the comments and attachments
-  // Confluence last modified at or after the cursor, and emits each one
-  // whose page or blog post the pass did not crawl in full, re-read through
-  // REST v2 (a 404 there is emitted as a delete; CQL answers current content
-  // only, so other deletions are not found this way). Comments and attachments
-  // do not change the version of the content they are on, so without this
-  // step an incremental pass does not see them. Each such change carries
-  // ConfluenceChange.modified_at. Labels are not found this way: a label
-  // change moves no version and no `lastmodified`; the change feed gets
-  // them from the Forge label events. Cost: one GET /rest/api/user/current
-  // (the time zone CQL dates are read in), the search pages, and one read
-  // per hit. WatchChanges passes always run it. Ignored on a full crawl.
-  bool cql_change_step = 5;
-  // Extensible key-value metadata (extension-metadata map - see convention).
-  map<string, string> metadata = 99;
-}
-
-// One streamed sync event. The stream is exactly one bounded pass: zero or
-// more change events, one snapshot per completed space sweep on a full crawl,
-// then one terminal resume_cursor. Clients persist the resume cursor and hand
-// it back as SyncRequest.since_cursor for the next incremental pass.
-message SyncResponse {
-  // The streamed event: exactly one of a change, a snapshot, or the terminal
-  // resume cursor.
-  oneof event {
-    // One entity upsert from the pass.
-    ConfluenceChange change = 1;
-    // Full-crawl marker for one completed space sweep, carrying its per-space
-    // cursor and entity counts.
-    ConfluenceSnapshot snapshot = 2;
-    // Terminal message of every Sync stream: the cursor to pass back as
-    // since_cursor next time. It is the time this pass began, less a few
-    // minutes of overlap, and never a modification time the pass saw, so an
-    // edit made while the pass ran is not behind it. The next pass emits
-    // again what changed inside the overlap. Empty when a full crawl swept
-    // no space.
-    string resume_cursor = 3;
-  }
 }
 
 // ============================================================================

@@ -1,0 +1,30 @@
+path: attachments/att1.md
+target_uri: https://example.invalid/download/att1
+media_type: image/png
+kind: attachment
+capture: NOT_FETCHED
+resource_body: 
+---
+---
+type: Attachment
+title: diagram.png
+description: PNG Image
+resource: "https://example.invalid/download/att1"
+tags: [release, notes]
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "https://example.invalid/download/att1"
+    title: diagram.png
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: att1
+page_id: "200"
+file_id: f1
+media_type: image/png
+file_size: "1234"
+capture: not_fetched
+---
+
+File size: 1234 bytes
+
+Architecture

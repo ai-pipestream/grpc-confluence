@@ -1,0 +1,23 @@
+path: entities/content_permission/x_content_permission.md
+target_uri: urn:okf:0.2:confluence:content_permission:x/content_permission
+media_type: text/plain
+kind: content_permission
+capture: CAPTURED
+resource_body: x/content_permission
+---
+---
+type: Content Permission
+title: x/content_permission
+description: content_permission
+resource: "urn:okf:0.2:confluence:content_permission:x/content_permission"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:content_permission:x/content_permission"
+    title: x/content_permission
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/content_permission
+entity_kind: content_permission
+---
+
+Captured Confluence `content_permission` `x/content_permission`.

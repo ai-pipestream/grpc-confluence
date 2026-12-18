@@ -4,10 +4,10 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/folders/47841297/permissions",
+    "path" : "/wiki/api/v2/folders/61079568/permissions",
     "query" : [ {
       "name" : "limit",
-      "value" : "25"
+      "value" : "100"
     } ],
     "headers" : {
       "accept" : "application/json"
@@ -27,7 +27,7 @@
             "principalType" : "user",
             "principalId" : "account-1"
           },
-          "createdAt" : "2026-12-09T02:04:07.660Z",
+          "createdAt" : "2026-12-17T18:23:44.178Z",
           "createdByAaid" : "account-1",
           "createdBy" : "account-1"
         } ],

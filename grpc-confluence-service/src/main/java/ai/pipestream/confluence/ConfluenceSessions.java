@@ -20,7 +20,7 @@ final class ConfluenceSessions {
     ConfluenceSessions(ConfluenceConnectorConfig config, ConfluenceClient client, ConfluenceLimits limits) {
         Objects.requireNonNull(config, "config");
         Objects.requireNonNull(client, "client");
-        this.session = new Session(SyncTableChangeSink.DEFAULT_CONNECTION_ID, config, client,
+        this.session = new Session(config, client,
                 new ConfluenceMapper(config.baseUrl()));
         this.limits = Objects.requireNonNull(limits, "limits");
     }

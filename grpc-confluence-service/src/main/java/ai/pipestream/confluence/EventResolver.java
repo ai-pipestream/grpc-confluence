@@ -14,7 +14,6 @@ import ai.pipestream.confluence.v1.Group;
 import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.Page;
 import ai.pipestream.confluence.v1.Space;
-import ai.pipestream.confluence.v1.UnresolvedReason;
 import java.time.Instant;
 import java.util.UUID;
 import ai.pipestream.confluence.v1.Database;
@@ -36,12 +35,8 @@ final class EventResolver {
     /** Takes what one event resolves to. */
     interface Output extends ChangeSink {
 
-        /**
-         * The event names nothing that is read again.
-         *
-         * @param reason why
-         */
-        void unresolved(UnresolvedReason reason);
+        /** The event names nothing that is read again. */
+        void unresolved();
     }
 
     private EventResolver() {
@@ -53,12 +48,9 @@ final class EventResolver {
      * @param event the event
      * @param crawler the crawler that reads the site and emits into {@code sink}
      * @param sink takes the changes
-     * @param passEnvelope whether a space is read the way a pass reads it
-     *        (its view description); otherwise as the change service reads it
      * @throws Exception when a read fails
      */
-    static void resolve(ConfluenceEvent event, ConfluenceCrawler crawler, Output sink, boolean passEnvelope)
-            throws Exception {
+    static void resolve(ConfluenceEvent event, ConfluenceCrawler crawler, Output sink) throws Exception {
         boolean gone = event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_TRASHED
                 || event.getAction() == ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_DELETED;
         switch (event.getObject()) {
@@ -66,13 +58,13 @@ final class EventResolver {
                     resolveContent(event, crawler, sink, gone);
             case CONFLUENCE_EVENT_OBJECT_ATTACHMENT, CONFLUENCE_EVENT_OBJECT_COMMENT,
                     CONFLUENCE_EVENT_OBJECT_LABEL -> resolveAttached(event, crawler, sink, gone);
-            case CONFLUENCE_EVENT_OBJECT_SPACE -> resolveSpace(event, crawler, sink, gone, passEnvelope);
+            case CONFLUENCE_EVENT_OBJECT_SPACE -> resolveSpace(event, crawler, sink, gone);
             case CONFLUENCE_EVENT_OBJECT_TASK -> resolveTask(event, crawler, sink);
             case CONFLUENCE_EVENT_OBJECT_WHITEBOARD, CONFLUENCE_EVENT_OBJECT_DATABASE,
                     CONFLUENCE_EVENT_OBJECT_FOLDER, CONFLUENCE_EVENT_OBJECT_EMBED ->
                     resolveTreeItem(event, crawler, sink, gone);
             case CONFLUENCE_EVENT_OBJECT_GROUP -> resolveGroup(event, crawler, sink, gone);
-            default -> sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+            default -> sink.unresolved();
         }
     }
 
@@ -123,7 +115,7 @@ final class EventResolver {
         }
         String container = container(event);
         if (container.isBlank()) {
-            sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+            sink.unresolved();
         } else {
             boolean blog = event.getContentType().equals("blogpost")
                     || containerType(event).equals("blogpost");
@@ -134,7 +126,7 @@ final class EventResolver {
 
     /** Reads again, or deletes, the space an event names. */
     private static void resolveSpace(ConfluenceEvent event, ConfluenceCrawler crawler, Output sink,
-            boolean gone, boolean passEnvelope) throws Exception {
+            boolean gone) throws Exception {
         String id = event.getContentId();
         String cursor = event.getEventId();
         String spaceId = event.getSpaceId().isBlank() ? id : event.getSpaceId();
@@ -142,13 +134,7 @@ final class EventResolver {
             sink.emit(delete(ConfluenceEntity.newBuilder().setEntityId(spaceId)
                     .setSpace(Space.newBuilder().setId(spaceId)), cursor));
         } else {
-            rereadOrDelete(() -> {
-                if (passEnvelope) {
-                    crawler.readOne("space", spaceId);
-                } else {
-                    crawler.rereadSpace(spaceId, SOURCE, cursor);
-                }
-            }, sink,
+            rereadOrDelete(() -> crawler.readOne("space", spaceId), sink,
                     ConfluenceEntity.newBuilder().setEntityId(spaceId)
                             .setSpace(Space.newBuilder().setId(spaceId)), cursor);
         }
@@ -159,7 +145,7 @@ final class EventResolver {
         String cursor = event.getEventId();
         String container = container(event);
         if (container.isBlank()) {
-            sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+            sink.unresolved();
         } else {
             boolean blog = containerType(event).equals("blogpost");
             rereadOrDelete(() -> crawler.reread(blog, container, SOURCE, cursor), sink,
@@ -180,7 +166,7 @@ final class EventResolver {
         };
         ConfluenceEntity.Builder item = treeItem(type, id);
         if (id.isBlank()) {
-            sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+            sink.unresolved();
         } else if (gone) {
             sink.emit(delete(item, cursor));
         } else {
@@ -197,7 +183,7 @@ final class EventResolver {
         ConfluenceEntity.Builder group = ConfluenceEntity.newBuilder().setEntityId(id)
                 .setGroup(Group.newBuilder().setId(id).setName(event.getTitle()));
         if (id.isBlank()) {
-            sink.unresolved(UnresolvedReason.UNRESOLVED_REASON_NOT_REREAD);
+            sink.unresolved();
         } else if (gone) {
             sink.emit(delete(group, cursor));
         } else {

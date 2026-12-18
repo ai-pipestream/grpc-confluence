@@ -1,0 +1,23 @@
+path: entities/space_role_assignment/x_space_role_assignment.md
+target_uri: urn:okf:0.2:confluence:space_role_assignment:x/space_role_assignment
+media_type: text/plain
+kind: space_role_assignment
+capture: CAPTURED
+resource_body: x/space_role_assignment
+---
+---
+type: Space Role Assignment
+title: x/space_role_assignment
+description: space_role_assignment
+resource: "urn:okf:0.2:confluence:space_role_assignment:x/space_role_assignment"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:space_role_assignment:x/space_role_assignment"
+    title: x/space_role_assignment
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/space_role_assignment
+entity_kind: space_role_assignment
+---
+
+Captured Confluence `space_role_assignment` `x/space_role_assignment`.

@@ -1,0 +1,26 @@
+path: pages/200.md
+target_uri: https://example.invalid/wiki/pages/200
+media_type: text/html
+kind: page
+capture: CAPTURED
+resource_body: <p>storage</p>
+---
+---
+type: Page
+title: Doc
+description: Doc
+resource: "https://example.invalid/wiki/pages/200"
+tags: [release, notes]
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "https://example.invalid/wiki/pages/200"
+    title: Doc
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: "200"
+space_id: S1
+parent_id: "100"
+author_id: u1
+---
+
+<p>storage</p>

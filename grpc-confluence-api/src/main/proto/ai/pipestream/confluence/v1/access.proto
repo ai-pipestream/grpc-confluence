@@ -164,8 +164,8 @@ message GetContentAccessResponse {
   map<string, string> metadata = 99;
 }
 
-// The access-control owners of one content item, as Sync emits it under
-// the entity id `<kind>:<id>/access`. Read access needs a space permission
+// The access-control owners of one content item, as a crawl emits it
+// under the entity id `<kind>:<id>/access`. Read access needs a space permission
 // and a grant on every owner whose restriction state limits viewing.
 message ContentAccessChain {
   // ID of the space the item is in.
@@ -175,7 +175,7 @@ message ContentAccessChain {
   repeated ContentAccessOwner owners = 2;
 }
 
-// The space-level grants of one space, as Sync emits it under the entity id
+// The space-level grants of one space, as a crawl emits it under the entity id
 // `space:<id>/access`.
 message SpaceAccess {
   // ID of the space.
@@ -186,7 +186,7 @@ message SpaceAccess {
   repeated SpaceRoleAssignment role_assignments = 3;
 }
 
-// One member of a group, as Sync emits it under the entity id
+// One member of a group, as a crawl emits it under the entity id
 // `group:<group id>/member/<account id>`.
 message GroupMember {
   // ID of the group.

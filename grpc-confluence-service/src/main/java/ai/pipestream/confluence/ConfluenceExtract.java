@@ -216,17 +216,26 @@ final class ConfluenceExtract {
     }
 
     /**
-     * The keys of the spaces a pass of a request covers.
+     * The keys of the spaces whose events a watch of a request reads: the keys it names, as
+     * written, whether or not the space exists now, and the keys of the spaces it names by id.
      *
      * @param request the pass
      * @param options the request's options, or the default instance
-     * @return the keys; empty when the pass covers every space the credentials see
+     * @return the keys; empty when the watch covers every space the credentials see
      * @throws IOException when Confluence cannot be read
      * @throws InterruptedException when the calling thread is interrupted
      */
     Set<String> coveredKeys(ExtractRequest request, ExtractOptions options) throws IOException, InterruptedException {
-        return coversAllSpaces(request, options) ? Set.of()
-                : coveredKeys(request, options, spaces(request, options, request.getConnection().getConnectionId()));
+        if (coversAllSpaces(request, options)) {
+            return Set.of();
+        }
+        if (request.getScopeCount() == 0) {
+            return Set.copyOf(options.getSpaceKeysCount() > 0 ? options.getSpaceKeysList() : config.spaces());
+        }
+        Set<String> keys = new LinkedHashSet<>(options.getSpaceKeysList());
+        spaces(request, ExtractOptions.getDefaultInstance(), request.getConnection().getConnectionId())
+                .forEach(space -> keys.add(space.getKey()));
+        return Set.copyOf(keys);
     }
 
     private Set<String> coveredKeys(ExtractRequest request, ExtractOptions options, List<Space> spaces) {

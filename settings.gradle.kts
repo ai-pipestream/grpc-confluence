@@ -8,7 +8,6 @@ include("grpc-confluence-api")
 include("grpc-confluence-service")
 include("grpc-confluence-output")
 include("grpc-confluence-mcp")
-include("grpc-confluence-connect")
 
 // The shared core (ai.pipestream.integration:*) builds from source when a
 // grpc-integration checkout is next to this one (or at -PintegrationDir);

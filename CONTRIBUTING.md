@@ -21,12 +21,11 @@ https://buf.build or use the version CI pins (`1.76.0`).
 
 - **No JSON bridge** on the typed gRPC path. Domain messages stay protobuf.
 - **Shared code goes to grpc-integration.** Anything source-neutral (the
-  ledger, connection catalog, output stores, OKF writer, MCP server,
-  Kafka Connect base classes) belongs there, not here. This repo plugs in
-  through `OkfCatalogSource`, `OutputFormat`, `McpToolProvider`, and Kafka
-  Connect's `SourceConnector` ServiceLoader entries. A sink that talks to
-  `SyncTableService` lives in the caller and depends on `grpc-sync-api`
-  only.
+  ledger, connection catalog, sinks, OKF writer, MCP server, the
+  `ConnectorService` stream plumbing) belongs there, not here. This repo
+  plugs in through `ConnectorService`, the OKF sink's rule file
+  (`grpc-confluence-output/src/main/okf/confluence.okf.txtpb`) and the
+  `McpToolProvider` ServiceLoader entry.
 - **No backward compatibility.** Nothing has been released. Change or
   remove fields, rpcs and settings outright: no deprecated fields,
   reserved numbers, aliases, fallbacks or legacy modes.
@@ -40,7 +39,7 @@ https://buf.build or use the version CI pins (`1.76.0`).
 - **Virtual threads.** gRPC handlers and MCP tool calls are blocking by
   design; the servers run them on virtual threads. Do not introduce a
   platform-thread pool for I/O.
-- **Live tests are read-only.** No full `Sync` crawl in CI. The smoke is
+- **Live tests are read-only.** No full crawl pass in CI. The smoke is
   `StreamSpaces` / homepage / attachments. The one exception is
   `liveWriteTest`, which only runs with `CONFLUENCE_LIVE_WRITE=1` and keeps
   its writes under a parent page it creates and purges.

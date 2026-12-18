@@ -1,0 +1,23 @@
+path: entities/classification_level/x_classification_level.md
+target_uri: urn:okf:0.2:confluence:classification_level:x/classification_level
+media_type: text/plain
+kind: classification_level
+capture: CAPTURED
+resource_body: x/classification_level
+---
+---
+type: Classification Level
+title: x/classification_level
+description: classification_level
+resource: "urn:okf:0.2:confluence:classification_level:x/classification_level"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:classification_level:x/classification_level"
+    title: x/classification_level
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/classification_level
+entity_kind: classification_level
+---
+
+Captured Confluence `classification_level` `x/classification_level`.

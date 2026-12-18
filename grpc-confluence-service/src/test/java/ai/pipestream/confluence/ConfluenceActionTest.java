@@ -222,7 +222,7 @@ class ConfluenceActionTest {
             kinds.merge(role.getKind(), 1, Integer::sum);
         }
         assertThat(kinds).containsExactlyInAnyOrderEntriesOf(Map.of(RpcKind.RPC_KIND_READ, 106,
-                RpcKind.RPC_KIND_GENERIC, 3, RpcKind.RPC_KIND_WRITE, 47, RpcKind.RPC_KIND_NO_ENTITY, 29,
+                RpcKind.RPC_KIND_GENERIC, 2, RpcKind.RPC_KIND_WRITE, 47, RpcKind.RPC_KIND_NO_ENTITY, 29,
                 RpcKind.RPC_KIND_ACCESS, 8, RpcKind.RPC_KIND_TASK, 4, RpcKind.RPC_KIND_TRANSITION, 2,
                 RpcKind.RPC_KIND_UNDECLARED_CHANGE, 7));
         assertThat(ConfluenceActions.PARENTS).containsExactlyInAnyOrder("DeletePage", "DeleteFolder",

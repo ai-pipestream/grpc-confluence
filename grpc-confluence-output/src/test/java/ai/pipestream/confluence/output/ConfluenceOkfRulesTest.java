@@ -26,18 +26,24 @@ import com.google.protobuf.ByteString;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The OKF rule file maps every Confluence entity as {@link ConfluenceCatalog} maps its sync.v1 record. */
+/** The OKF rule file maps every Confluence entity kind to the entry in its golden file. */
 class ConfluenceOkfRulesTest {
 
     private static final Timestamp READ_AT = Timestamp.newBuilder().setSeconds(1_765_000_000).setNanos(5_000_000)
             .build();
     private static final Timestamp NOW = Timestamp.newBuilder().setSeconds(1_766_000_000).build();
+
+    private static final Path GOLDEN = Path.of("src/test/resources/okf-golden");
 
     private static OkfRules rules;
 
@@ -64,23 +70,23 @@ class ConfluenceOkfRulesTest {
         Page page = Page.newBuilder().setId("200").setTitle("Doc").setSpaceId("S1").setParentId("100")
                 .setAuthorId("u1").setWebUrl("https://example.invalid/wiki/pages/200").addAllLabels(labels())
                 .setBody(body("<p>view</p>", "<p>storage</p>", "")).build();
-        same("200", ConfluenceEntity.newBuilder().setPage(page));
-        same("200", ConfluenceEntity.newBuilder().setPage(page.toBuilder().setBody(body("", "<p>storage</p>", ""))));
-        same("200", ConfluenceEntity.newBuilder().setPage(page.toBuilder().setBody(body(" ", "", "{\"type\":\"doc\"}"))));
-        same("200", ConfluenceEntity.newBuilder().setPage(page.toBuilder().clearBody().clearWebUrl()));
-        same("", ConfluenceEntity.newBuilder().setPage(Page.getDefaultInstance()));
+        same("page", "200", ConfluenceEntity.newBuilder().setPage(page));
+        same("page-storage-body", "200", ConfluenceEntity.newBuilder().setPage(page.toBuilder().setBody(body("", "<p>storage</p>", ""))));
+        same("page-adf-body", "200", ConfluenceEntity.newBuilder().setPage(page.toBuilder().setBody(body(" ", "", "{\"type\":\"doc\"}"))));
+        same("page-no-body-no-url", "200", ConfluenceEntity.newBuilder().setPage(page.toBuilder().clearBody().clearWebUrl()));
+        same("page-empty", "", ConfluenceEntity.newBuilder().setPage(Page.getDefaultInstance()));
     }
 
     @Test
     void blogPostsAndCommentsMatch() {
-        same("300", ConfluenceEntity.newBuilder().setBlogPost(BlogPost.newBuilder().setId("300").setTitle("News")
+        same("blog-post", "300", ConfluenceEntity.newBuilder().setBlogPost(BlogPost.newBuilder().setId("300").setTitle("News")
                 .setSpaceId("S1").setAuthorId("u2").setWebUrl("https://example.invalid/wiki/blog/300")
                 .addAllLabels(labels()).setBody(body("<p>news</p>", "", ""))));
-        same("300", ConfluenceEntity.newBuilder().setBlogPost(BlogPost.newBuilder().setId("300")));
-        same("400", ConfluenceEntity.newBuilder().setComment(Comment.newBuilder().setId("400").setTitle("Re: Doc")
+        same("blog-post-empty", "300", ConfluenceEntity.newBuilder().setBlogPost(BlogPost.newBuilder().setId("300")));
+        same("comment-on-page", "400", ConfluenceEntity.newBuilder().setComment(Comment.newBuilder().setId("400").setTitle("Re: Doc")
                 .setPageId("200").setWebUrl("https://example.invalid/wiki/comments/400")
                 .setBody(body("", "<p>reply</p>", ""))));
-        same("401", ConfluenceEntity.newBuilder().setComment(Comment.newBuilder().setId("401").setBlogPostId("300")));
+        same("comment-on-blog-post", "401", ConfluenceEntity.newBuilder().setComment(Comment.newBuilder().setId("401").setBlogPostId("300")));
     }
 
     @Test
@@ -90,29 +96,29 @@ class ConfluenceOkfRulesTest {
                 .setFileSize(1234).setDownloadUrl("https://example.invalid/download/att1")
                 .setWebUrl("https://example.invalid/wiki/att1").setComment("Architecture").addAllLabels(labels())
                 .build();
-        same("att1", ConfluenceEntity.newBuilder().setAttachment(attachment));
-        same("att1", ConfluenceEntity.newBuilder().setAttachment(attachment.toBuilder()
+        same("attachment-not-fetched", "att1", ConfluenceEntity.newBuilder().setAttachment(attachment));
+        same("attachment-fetched", "att1", ConfluenceEntity.newBuilder().setAttachment(attachment.toBuilder()
                 .setContent(ByteString.copyFromUtf8("png bytes"))));
-        same("att1", ConfluenceEntity.newBuilder().setAttachment(attachment.toBuilder().clearMediaType()
+        same("attachment-fetched-plain", "att1", ConfluenceEntity.newBuilder().setAttachment(attachment.toBuilder().clearMediaType()
                 .clearDownloadUrl().clearComment().setContent(ByteString.copyFromUtf8("bytes"))));
-        same("att2", ConfluenceEntity.newBuilder().setAttachment(Attachment.newBuilder().setId("att2")
+        same("attachment-empty-content", "att2", ConfluenceEntity.newBuilder().setAttachment(Attachment.newBuilder().setId("att2")
                 .setContent(ByteString.EMPTY)));
     }
 
     @Test
     void spacesLabelsAndPropertiesMatch() {
-        same("S1", ConfluenceEntity.newBuilder().setSpace(Space.newBuilder().setId("S1").setKey("ENG")
+        same("space", "S1", ConfluenceEntity.newBuilder().setSpace(Space.newBuilder().setId("S1").setKey("ENG")
                 .setName("Engineering").setHomepageId("100").setWebUrl("https://example.invalid/wiki/spaces/ENG")
                 .addAllLabels(labels())));
-        same("S2", ConfluenceEntity.newBuilder().setSpace(Space.newBuilder().setId("S2").setKey("OPS")));
-        same("S3", ConfluenceEntity.newBuilder().setSpace(Space.newBuilder().setId("S3")));
-        same("L1", ConfluenceEntity.newBuilder().setLabel(Label.newBuilder().setId("L1").setName("release")
+        same("space-key-only", "S2", ConfluenceEntity.newBuilder().setSpace(Space.newBuilder().setId("S2").setKey("OPS")));
+        same("space-id-only", "S3", ConfluenceEntity.newBuilder().setSpace(Space.newBuilder().setId("S3")));
+        same("label", "L1", ConfluenceEntity.newBuilder().setLabel(Label.newBuilder().setId("L1").setName("release")
                 .setPrefix("global")));
-        same("P1", ConfluenceEntity.newBuilder().setContentProperty(ContentProperty.newBuilder().setId("P1")
+        same("content-property-custom", "P1", ConfluenceEntity.newBuilder().setContentProperty(ContentProperty.newBuilder().setId("P1")
                 .setKey(PropertyKey.PROPERTY_KEY_CUSTOM).setCustomKey("my-key")));
-        same("P2", ConfluenceEntity.newBuilder().setContentProperty(ContentProperty.newBuilder().setId("P2")
+        same("content-property-editor", "P2", ConfluenceEntity.newBuilder().setContentProperty(ContentProperty.newBuilder().setId("P2")
                 .setKey(PropertyKey.PROPERTY_KEY_EDITOR)));
-        same("SP1", ConfluenceEntity.newBuilder().setSpaceProperty(SpaceProperty.newBuilder().setId("SP1")));
+        same("space-property", "SP1", ConfluenceEntity.newBuilder().setSpaceProperty(SpaceProperty.newBuilder().setId("SP1")));
     }
 
     @Test
@@ -120,7 +126,7 @@ class ConfluenceOkfRulesTest {
         for (FieldDescriptor variant : ConfluenceEntity.getDescriptor().getOneofs().getFirst().getFields()) {
             ConfluenceEntity.Builder record = ConfluenceEntity.newBuilder();
             record.setField(variant, record.newBuilderForField(variant).build());
-            same("x/" + variant.getName(), record);
+            same("generic-" + variant.getName(), "x/" + variant.getName(), record);
         }
     }
 
@@ -130,24 +136,39 @@ class ConfluenceOkfRulesTest {
         assertThat(rules.kinds()).hasSize(ConfluenceEntity.getDescriptor().getOneofs().getFirst().getFieldCount());
     }
 
-    /** Maps the record's variant through the rules and through ConfluenceCatalog and compares the results. */
-    private static void same(String nativeId, ConfluenceEntity.Builder record) {
+    /**
+     * Maps the record's variant through the rules and compares the entry with the golden file
+     * {@code okf-golden/<name>.okf.txt}.
+     */
+    private static void same(String name, String nativeId, ConfluenceEntity.Builder record) {
         record.setEntityId(nativeId).setIngestedAt(READ_AT);
         FieldDescriptor variant = record.getOneofFieldDescriptor(
                 ConfluenceEntity.getDescriptor().getOneofs().getFirst());
         Entity entity = entity(variant.getName(), nativeId, (Message) record.getField(variant));
 
         CatalogEntry mapped = OkfEntries.catalogEntry(rules.entry(entity, NOW).orElseThrow());
-        CatalogEntry expected = ConfluenceCatalog.from(record.build());
+        Path golden = GOLDEN.resolve(name + ".okf.txt");
+        assertThat(render(mapped)).as("entry of %s", name).isEqualTo(read(golden));
+    }
 
-        assertThat(mapped.path()).as("path of %s", variant.getName()).isEqualTo(expected.path());
-        assertThat(mapped.targetUri()).as("target of %s", variant.getName()).isEqualTo(expected.targetUri());
-        assertThat(mapped.mediaType()).as("media type of %s", variant.getName()).isEqualTo(expected.mediaType());
-        assertThat(mapped.kind()).as("kind of %s", variant.getName()).isEqualTo(expected.kind());
-        assertThat(mapped.capture()).as("capture of %s", variant.getName()).isEqualTo(expected.capture());
-        assertThat(mapped.resourceBody()).as("resource of %s", variant.getName()).isEqualTo(expected.resourceBody());
-        assertThat(OkfYaml.render(mapped.concept())).as("concept of %s", variant.getName())
-                .isEqualTo(OkfYaml.render(expected.concept()));
+    /** The entry as the golden files hold it: its fields, then its concept as OKF markdown. */
+    private static String render(CatalogEntry entry) {
+        return "path: " + entry.path() + "\n"
+                + "target_uri: " + entry.targetUri() + "\n"
+                + "media_type: " + entry.mediaType() + "\n"
+                + "kind: " + entry.kind() + "\n"
+                + "capture: " + entry.capture() + "\n"
+                + "resource_body: " + new String(entry.resourceBody(), StandardCharsets.UTF_8) + "\n"
+                + "---\n"
+                + OkfYaml.render(entry.concept());
+    }
+
+    private static String read(Path file) {
+        try {
+            return Files.readString(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static Entity entity(String kind, String nativeId, Message payload) {

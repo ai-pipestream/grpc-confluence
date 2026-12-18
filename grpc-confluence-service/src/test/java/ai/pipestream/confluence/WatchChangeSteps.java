@@ -1,8 +1,6 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.*;
-import io.grpc.Context;
-import io.grpc.Status;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -27,19 +25,14 @@ final class WatchChangeSteps extends ChangeSteps {
 
     String watchStart() throws Exception {
         fixture.space = stub().getSpace(GetSpaceRequest.newBuilder().setKey(spaceKey).build()).getSpace();
-        fixture.watch = Context.current().withCancellation();
-        fixture.watch.run(() -> changes.watchChanges(watchRequest(), watched));
+        fixture.watched = open(collector);
         return "first drain took " + awaitDrain().size() + " event(s)";
     }
 
-    /** A watch that drains when it opens and after that only when told to. */
-    private WatchChangesRequest watchRequest() {
-        return WatchChangesRequest.newBuilder()
-                .setSync(SyncRequest.newBuilder().addSpaceKeys(spaceKey).addSpaceKeys(ownSpaceKey))
-                .setSkipInitialPass(true)
-                .setPollInterval(com.google.protobuf.Duration.newBuilder().setSeconds(86_400))
-                .setEventInterval(com.google.protobuf.Duration.newBuilder().setSeconds(86_400))
-                .build();
+    /** A watch of the run's spaces that drains when it opens and after that only when told to. */
+    private WatchedChanges open(Collector on) {
+        return WatchedChanges.open(on.service(), on.clock(), on.platform(), on.connectionId(),
+                List.of(spaceKey, ownSpaceKey));
     }
 
     String eventExpiry() {
@@ -84,7 +77,7 @@ final class WatchChangeSteps extends ChangeSteps {
         boolean done = false;
         boolean drained = false;
         for (int round = 0; round < MAX_BACKLOG_DRAINS && !drained; round++) {
-            service.drainNow();
+            fixture.watched.drainNow();
             List<ForgeEventQueue.Queued> taken = awaitDrain();
             sizes.add(taken.size());
             int here = 0;
@@ -97,8 +90,8 @@ final class WatchChangeSteps extends ChangeSteps {
                 }
             }
             updates += here;
-            List<WatchChangesResponse> streamed = new ArrayList<>();
-            watched.drainTo(streamed);
+            List<WatchedChanges.Streamed> streamed = new ArrayList<>();
+            fixture.watched.drainTo(streamed);
             long pageUpserts = streamed.stream().filter(m -> m.hasChange()
                     && m.getChange().getEntity().hasPage()
                     && m.getChange().getEntity().getEntityId().equals(id)
@@ -123,13 +116,13 @@ final class WatchChangeSteps extends ChangeSteps {
     }
 
     String watchStop() throws Exception {
-        fixture.watch.cancel(null);
+        fixture.watched.close();
         Instant until = Instant.now().plus(Duration.ofSeconds(10));
-        while (watched.error() == null && Instant.now().isBefore(until)) {
+        while (fixture.watched.error() == null && Instant.now().isBefore(until)) {
             TimeUnit.MILLISECONDS.sleep(50);
         }
-        check(watched.error() != null, "the stream did not end on cancel");
-        return "stream ended: " + Status.fromThrowable(watched.error()).getCode();
+        check(fixture.watched.error() != null, "the stream did not end on cancel");
+        return "stream ended: " + fixture.watched.error().getCode();
     }
 
     // --- two collectors --------------------------------------------------------------------
@@ -140,11 +133,8 @@ final class WatchChangeSteps extends ChangeSteps {
      * acknowledgement of it is accepted.
      */
     String twoCollectors() throws Exception {
-        fixture.secondWatch = Context.current().withCancellation();
-        Context.CancellableContext opened = fixture.secondWatch;
-        Thread.ofVirtual().name("second-collector").start(
-                () -> opened.run(() -> second.watchChanges(watchRequest(), secondWatched)));
-        int opening = secondWatched.awaitDrain(STREAM_WAIT).size();
+        fixture.secondWatched = open(second);
+        int opening = fixture.secondWatched.awaitDrain(STREAM_WAIT).size();
 
         Page made = stub().createPage(CreatePageRequest.newBuilder().setSpaceId(fixture.space.getId())
                 .setParentId(fixture.parent.getId()).setTitle(run + " collectors")
@@ -176,12 +166,12 @@ final class WatchChangeSteps extends ChangeSteps {
 
         queue.ack(List.of(key));
 
-        second.drainNow();
-        List<ForgeEventQueue.Queued> later = secondWatched.awaitDrain(STREAM_WAIT);
+        fixture.secondWatched.drainNow();
+        List<ForgeEventQueue.Queued> later = fixture.secondWatched.awaitDrain(STREAM_WAIT);
         check(later.stream().noneMatch(queued -> created.test(queued.event())),
                 "the second collector took the acknowledged event");
-        List<WatchChangesResponse> streamed = new ArrayList<>();
-        secondWatched.drainTo(streamed);
+        List<WatchedChanges.Streamed> streamed = new ArrayList<>();
+        fixture.secondWatched.drainTo(streamed);
         check(streamed.stream().noneMatch(message -> message.hasChange()
                 && message.getChange().getEntity().getEntityId().equals(id)),
                 "the second collector streamed the acknowledged event");

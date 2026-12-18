@@ -8,9 +8,8 @@ specific to the Confluence connector.
 
 ## Which branch this describes
 
-`main` has the reads, the write rpcs, the ACL data, custom content and the
-change stream (`ConfluenceChangeService` and the `grpc-confluence-forge`
-app). It also serves the first calls of the connector platform's
+`main` has the reads, the write rpcs, the ACL data and custom content.
+It also serves the connector platform's
 `ai.pipestream.integration.v1.ConnectorService` (`Describe`, `Probe`,
 `Discover`, `Extract`, `Fetch`, `Write`, `WatchChanges`, and `InvokeAction`
 for the rpcs of `ConfluenceService` that read and for 90 of the 97 that
@@ -34,12 +33,11 @@ build. Do not change how tests are run.
 
 | Module | What |
 |---|---|
-| `grpc-confluence-api` | `ai.pipestream.confluence.v1`. `confluence_service.proto` is the service; `write.proto` the write messages; `adf.proto` the typed ADF document model; `property.proto` typed property values (no `Struct`); `permission.proto`, `access.proto` (ACL records); `change_feed.proto` and `events.proto` (the change stream); `connector.proto` (the settings, secrets and action options the connector platform carries for this connector). |
+| `grpc-confluence-api` | `ai.pipestream.confluence.v1`. `confluence_service.proto` is the service; `write.proto` the write messages; `adf.proto` the typed ADF document model; `property.proto` typed property values (no `Struct`); `permission.proto`, `access.proto` (ACL records); `events.proto` (the crawler's change records and the Forge events); `connector.proto` (the settings, secrets and action options the connector platform carries for this connector). |
 | `grpc-confluence-service` | The process (port 9095); its classes are listed below the table. |
 | `grpc-confluence-forge` | Forge app with no UI: product events into Forge KVS, `event-queue` and `app-api` web triggers behind a shared-secret header. `npm test`. |
-| `grpc-confluence-output` | Store keys and OKF catalog mapping (`OkfCatalogSource` for sync.v1 records); `src/main/okf/confluence.okf.txtpb`, the OKF sink's CEL rules, kept equal to `ConfluenceCatalog` by `ConfluenceOkfRulesTest`. |
+| `grpc-confluence-output` | `src/main/okf/confluence.okf.txtpb`, the OKF sink's CEL rules, and the `okfPlugin` task that packs them for the sink's plugin folder; `ConfluenceOkfRulesTest` holds them to the golden OKF entries in `src/test/resources/okf-golden`. |
 | `grpc-confluence-mcp` | `confluence_*` tools for the combined MCP server. |
-| `grpc-confluence-connect` | Kafka Connect source. |
 
 ### `grpc-confluence-service`
 
@@ -47,9 +45,8 @@ build. Do not change how tests are run.
 - REST: `ConfluenceClient` (sending, paging, retries, downloads, the Forge route), `RequestBudget` (in-flight slots, rate limit, 429 pause), `ConfluenceRoutes`. Its exceptions and answers (`ConfluenceApiException`, `ResultPage`, ...) are top-level classes.
 - JSON to proto: `ConfluenceMapper` (answers that carry a link) and the static `*Mapper` classes, over `MapperSupport`.
 - Proto to JSON: `ConfluenceWriter` (the registry of writes), one `*Writes` class per subject, `WriteRequests`, `AdfCodec`. `ConfluenceValidator` checks outgoing messages.
-- `Sync`: `ConfluenceCrawler` runs the passes over `CrawlerBase`, with the steps `ContentCrawl`, `SecurityCrawl`, `PrincipalCrawl`, `CqlChangeCrawl`, `ItemReread` and `InventoryReconcile`. `ContentInventory` finds deletes by absence.
-- Change sinks: `SyncTableChangeSink`, `KafkaChangeSink`, `OutputChangeSink`, `OkfChangeSink`.
-- Change feed: `ConfluenceChangeGrpcService`, `ForgeEventQueue`, `EventResolver` (what is read again for one Forge event; `ConfluenceChangeGrpcService` and `ConfluenceWatch` both call it).
+- Crawl: `ConfluenceCrawler` runs the passes over `CrawlerBase`, with the steps `ContentCrawl`, `SecurityCrawl`, `PrincipalCrawl`, `CqlChangeCrawl` and `ItemReread`, into a `ChangeSink`. Deletes by absence are the platform's, after a full pass.
+- Forge events: `ForgeEventQueue`, `QueuedEvents` (coalescing, which failures are permanent), `EventResolver` (what is read again for one Forge event).
 - The platform's `ConnectorService`: `ConfluenceConnectorGrpcService`, with
   - `ConfluenceKinds`: what `Describe` answers. A new `ConfluenceEntity` variant needs a role there.
   - `ConfluenceExtract`: one `Extract` pass over the crawler.
@@ -247,7 +244,7 @@ on the test site and both receive its events, so run one change run at a time.
   nothing it writes is in an entity envelope. `ActionShadow` never makes a
   changing call again.
   On the platform path the native id of a property names its owner
-  (`ConfluenceEntities.nativeId`; the record ids of `Sync` stay bare), and
+  (`ConfluenceEntities.nativeId`; the crawler's record ids stay bare), and
   `ConfluenceCrawler.readOne` reads a label or a property through that
   owner. A label or content property action looks its item's kind up
   before the rpc (`ConfluenceActions.named`) and is refused for a kind
