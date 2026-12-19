@@ -15,8 +15,9 @@ WORKFLOW = (ROOT / ".github/workflows/ci.yml").read_text()
 KEYS = ['CONFLUENCE_EMAIL', 'CONFLUENCE_API_TOKEN']
 
 
-def run_block(step_name):
-    tail = WORKFLOW.split("      - name: " + step_name + "\n", 1)[1]
+def run_block(step_name, job=None):
+    text = WORKFLOW if job is None else WORKFLOW.split("\n  " + job + ":\n", 1)[1]
+    tail = text.split("      - name: " + step_name + "\n", 1)[1]
     block = tail.split("        run: |\n", 1)[1]
     lines = []
     for line in block.splitlines():
@@ -44,6 +45,27 @@ class LiveGateTest(unittest.TestCase):
             if ready == "false":
                 self.assertIn("FAILED" if required else "SKIPPED", summary)
                 self.assertIn("no live evidence", summary)
+
+    def test_both_non_admin_inputs_are_refused(self):
+        # The step picks the origin for one account; live_minimal_account names another.
+        for job in ["live-confluence", "live-confluence-write", "live-confluence-acl",
+                    "live-confluence-coverage"]:
+            with self.subTest(job=job), tempfile.TemporaryDirectory() as directory:
+                folder = Path(directory)
+                curl = folder / "curl"
+                curl.write_text("#!/bin/sh\ntouch \"$CURL_CALLED\"\nexit 1\n")
+                curl.chmod(0o755)
+                env = {"PATH": directory + os.pathsep + os.defpath,
+                       "GITHUB_ENV": str(folder / "env"), "CURL_CALLED": str(folder / "called"),
+                       "CONFLUENCE_BASE_URL": "https://example.invalid/wiki",
+                       "SCOPED_EMAIL": "synthetic-email", "SCOPED_TOKEN": "synthetic-secret",
+                       "MINIMAL_ACCOUNT": "true"}
+                result = subprocess.run(
+                    ["bash", "-e", "-c", run_block("Pick where the non-admin token is served", job)],
+                    env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("live_non_admin_token and live_minimal_account", result.stdout)
+                self.assertFalse((folder / "called").exists(), "no request before the refusal")
 
     def test_missing_optional(self):
         self.preflight([""] * len(KEYS), False, 0, "false")
