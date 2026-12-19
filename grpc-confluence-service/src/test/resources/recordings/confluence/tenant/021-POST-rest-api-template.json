@@ -1,0 +1,96 @@
+{
+  "scenario" : "tenant",
+  "sequence" : 21,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/rest/api/template",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "name" : "pipestream-live-write-20261213T221851Z-066e1400 template",
+        "templateType" : "page",
+        "body" : {
+          "storage" : {
+            "representation" : "storage",
+            "value" : "<p>template of pipestream-live-write-20261213T221851Z-066e1400</p>"
+          }
+        },
+        "description" : "Created by the live write run",
+        "labels" : [ {
+          "prefix" : "global",
+          "name" : "live-template"
+        } ],
+        "space" : {
+          "key" : "LW066E1400"
+        }
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "templateId" : "55148811",
+        "name" : "pipestream-live-write-20261213T221851Z-066e1400 template",
+        "description" : "Created by the live write run",
+        "space" : {
+          "id" : 55083170,
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/55083170",
+          "key" : "LW066E1400",
+          "alias" : "LW066E1400",
+          "name" : "pipestream-live-write-20261213T221851Z-066e1400 renamed",
+          "type" : "global",
+          "status" : "current",
+          "_expandable" : {
+            "settings" : "/rest/api/space/LW066E1400/settings",
+            "metadata" : "",
+            "identifiers" : "",
+            "roles" : "",
+            "icon" : "",
+            "typeSettings" : "",
+            "description" : "",
+            "history" : "",
+            "operations" : "",
+            "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LW066E1400",
+            "permissions" : "",
+            "theme" : "/rest/api/space/LW066E1400/theme",
+            "homepage" : "/rest/api/content/55083281"
+          },
+          "_links" : {
+            "webui" : "/spaces/LW066E1400",
+            "self" : "https://site-1.example.invalid/wiki/rest/api/space/LW066E1400"
+          }
+        },
+        "labels" : [ {
+          "prefix" : "global",
+          "name" : "live-template",
+          "id" : "41025719",
+          "label" : "live-template"
+        } ],
+        "templateType" : "page",
+        "editorVersion" : "v2",
+        "body" : {
+          "storage" : {
+            "value" : "<p>template of pipestream-live-write-20261213T221851Z-066e1400</p>",
+            "representation" : "storage",
+            "embeddedContent" : [ ]
+          }
+        },
+        "_links" : {
+          "self" : "https://site-1.example.invalid/wiki/rest/api/template/55148811",
+          "base" : "https://site-1.example.invalid/wiki",
+          "context" : "/wiki"
+        }
+      }
+    }
+  }
+}

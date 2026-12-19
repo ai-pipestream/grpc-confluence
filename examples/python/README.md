@@ -8,10 +8,8 @@ CONFLUENCE_GRPC_TARGET=localhost:9095 python3 confluence_example.py
 MCP_URL=http://localhost:8090/mcp python3 mcp_example.py
 ```
 
-`confluence_example.py` probes the connection, lists spaces, streams one
-space's pages, fetches a page body in storage format, and runs a bounded
-`Sync`, printing the resume cursor to persist for the next incremental
-pass.
+`confluence_example.py` lists spaces, streams one
+space's pages and fetches a page body in storage format.
 
 `mcp_example.py` speaks MCP Streamable HTTP with only the standard
 library: initialize, `tools/list`, then `confluence_list_spaces`.

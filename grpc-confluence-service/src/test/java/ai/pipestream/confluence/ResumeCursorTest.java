@@ -1,13 +1,7 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ConfluenceChange;
-import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
-import ai.pipestream.confluence.v1.SyncRequest;
-import ai.pipestream.confluence.v1.SyncResponse;
-import io.grpc.ManagedChannel;
-import io.grpc.Server;
-import io.grpc.inprocess.InProcessChannelBuilder;
-import io.grpc.inprocess.InProcessServerBuilder;
+import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,9 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -32,8 +24,6 @@ class ResumeCursorTest {
 
     private FakeConfluenceServer fake;
     private InMemoryChangeSink sink;
-    private Server server;
-    private ManagedChannel channel;
 
     @BeforeEach
     void startFake() throws Exception {
@@ -54,12 +44,6 @@ class ResumeCursorTest {
 
     @AfterEach
     void stop() {
-        if (channel != null) {
-            channel.shutdownNow();
-        }
-        if (server != null) {
-            server.shutdownNow();
-        }
         fake.close();
     }
 
@@ -132,34 +116,27 @@ class ResumeCursorTest {
     }
 
     @Test
-    void syncHandsOutACursorThatTheNextSyncCanResumeFromWithoutLosingAnEdit() throws Exception {
+    void aPassHandsOutACursorThatTheNextPassCanResumeFromWithoutLosingAnEdit() {
         Instant start = now();
         fake.stub("/wiki/api/v2/pages", ConfluenceFixtures.pageListJson(null,
                 page("201", "Runbook", start.minus(1, ChronoUnit.HOURS)),
                 page("202", "Roadmap", start.plus(40, ChronoUnit.MINUTES))));
-        ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub = startService();
+        ConfluenceConnectorConfig config = config();
+        ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
+                Duration.ZERO);
 
-        List<SyncResponse> full = new ArrayList<>();
-        stub.sync(SyncRequest.getDefaultInstance()).forEachRemaining(full::add);
-        assertThat(full.getLast().getEventCase()).isEqualTo(SyncResponse.EventCase.RESUME_CURSOR);
-        String cursor = full.getLast().getResumeCursor();
+        CrawlPass.Result full = CrawlPass.full(config, client, List.of());
+        String cursor = full.resumeCursor();
 
         fake.stub("/wiki/api/v2/pages", ConfluenceFixtures.pageListJson(null,
                 page("202", "Roadmap", start.plus(40, ChronoUnit.MINUTES)),
                 page("201", "Runbook, edited", start.plus(20, ChronoUnit.MINUTES))));
-        List<ConfluenceChange> next = new ArrayList<>();
-        stub.sync(SyncRequest.newBuilder().setSinceCursor(cursor).setIncludeBodies(true).build())
-                .forEachRemaining(r -> {
-                    if (r.hasChange()) {
-                        next.add(r.getChange());
-                    }
-                });
+        CrawlPass.Result next = CrawlPass.since(config, client, List.of(), cursor, false);
 
-        assertThat(pageTitles(next)).contains("Runbook, edited");
+        assertThat(pageTitles(next.changes())).contains("Runbook, edited");
         assertThat(Instant.parse(cursor)).isBeforeOrEqualTo(start);
         // The snapshot of the sweep carries the same cursor.
-        assertThat(full.stream().filter(SyncResponse::hasSnapshot)
-                .map(r -> r.getSnapshot().getCursor())).containsExactly(cursor);
+        assertThat(full.snapshots()).extracting(ConfluenceSnapshot::getCursor).containsExactly(cursor);
     }
 
     /** Confluence timestamps carry milliseconds. */
@@ -192,22 +169,5 @@ class ResumeCursorTest {
                 new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
                         Duration.ZERO),
                 sink);
-    }
-
-    private ConfluenceServiceGrpc.ConfluenceServiceBlockingStub startService() throws Exception {
-        ConfluenceConnectorConfig config = config();
-        String name = InProcessServerBuilder.generateName();
-        server = InProcessServerBuilder.forName(name)
-                // The service blocks on outbound flow control, as in production:
-                // a direct executor would run it on the client thread and stall.
-                .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config,
-                        new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
-                                Duration.ZERO),
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
-                .build()
-                .start();
-        channel = InProcessChannelBuilder.forName(name).directExecutor().build();
-        return ConfluenceServiceGrpc.newBlockingStub(channel);
     }
 }

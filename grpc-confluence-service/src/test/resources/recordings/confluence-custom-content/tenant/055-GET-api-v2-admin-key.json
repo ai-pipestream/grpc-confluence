@@ -12,7 +12,15 @@
     "authorized" : true
   },
   "response" : {
-    "status" : 404,
-    "headers" : { }
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "accountId" : "account-1",
+        "expirationTime" : "2026-12-13T22:21:36.155Z"
+      }
+    }
   }
 }

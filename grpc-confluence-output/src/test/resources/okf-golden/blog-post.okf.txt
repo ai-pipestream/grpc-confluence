@@ -1,0 +1,25 @@
+path: blogs/300.md
+target_uri: https://example.invalid/wiki/blog/300
+media_type: text/html
+kind: blog
+capture: CAPTURED
+resource_body: <p>news</p>
+---
+---
+type: BlogPost
+title: News
+description: News
+resource: "https://example.invalid/wiki/blog/300"
+tags: [release, notes]
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "https://example.invalid/wiki/blog/300"
+    title: News
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: "300"
+space_id: S1
+author_id: u2
+---
+
+<p>news</p>

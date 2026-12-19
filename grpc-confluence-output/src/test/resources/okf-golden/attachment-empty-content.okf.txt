@@ -1,0 +1,22 @@
+path: attachments/att2.md
+target_uri: urn:okf:0.2:confluence:attachment:att2
+media_type: 
+kind: attachment
+capture: NOT_FETCHED
+resource_body: 
+---
+---
+type: Attachment
+resource: "urn:okf:0.2:confluence:attachment:att2"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:attachment:att2"
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: att2
+file_size: "0"
+capture: not_fetched
+---
+
+File size: 0 bytes
+

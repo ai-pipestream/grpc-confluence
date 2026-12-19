@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/43417759",
+    "path" : "/wiki/api/v2/pages/55443518",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -21,36 +21,36 @@
     },
     "body" : {
       "json" : {
-        "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "43024528",
+        "parentType" : "page",
+        "parentId" : "55247038",
         "ownerId" : "account-1",
-        "createdAt" : "2026-12-07T18:33:52.934Z",
+        "createdAt" : "2026-12-13T22:20:19.543Z",
         "lastOwnerId" : null,
-        "position" : 5162,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T18:33:52.934Z",
+          "createdAt" : "2026-12-13T22:20:19.543Z",
           "ncsStepVersion" : "1"
         },
+        "id" : "55443518",
+        "position" : 6181,
         "spaceId" : "7798786",
+        "status" : "current",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>before the macro</p><ac:structured-macro ac:name=\"info\" ac:schema-version=\"1\" ac:macro-id=\"0c8c4c5e-8bdb-4f93-b5cb-498f462cce7b\"><ac:parameter ac:name=\"title\">live</ac:parameter><ac:rich-text-body><p>macro body of pipestream-live-write-20261207T183232Z-f43190e9</p></ac:rich-text-body></ac:structured-macro>"
+            "value" : "<p>before the macro</p><ac:structured-macro ac:name=\"info\" ac:schema-version=\"1\" ac:macro-id=\"b286f945-b8d6-4af1-8f80-d9b94675e6d5\"><ac:parameter ac:name=\"title\">live</ac:parameter><ac:rich-text-body><p>macro body of pipestream-live-write-20261213T221851Z-066e1400</p></ac:rich-text-body></ac:structured-macro>"
           }
         },
-        "status" : "current",
-        "title" : "pipestream-live-write-20261207T183232Z-f43190e9 macro",
-        "id" : "43417759",
+        "title" : "pipestream-live-write-20261213T221851Z-066e1400 macro",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43417759",
-          "webui" : "/spaces/CLAUDEGRPC/pages/43417759/pipestream-live-write-20261207T183232Z-f43190e9+macro",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43417759",
-          "tinyui" : "/x/n4CWAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/55443518",
+          "webui" : "/spaces/CLAUDEGRPC/pages/55443518/pipestream-live-write-20261213T221851Z-066e1400+macro",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/55443518",
+          "tinyui" : "/x/PgBOAw",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

@@ -1,0 +1,266 @@
+# OKF rules of the Confluence connector: one concept per entity, the live
+# web URL as the target URI (a urn:okf:0.2:confluence:... name without one).
+# Loaded by the OKF sink from SINK_PLUGIN_DIR; see grpc-integration README,
+# "OKF rule files".
+connector_id: "confluence"
+actor: "process:grpc-confluence/okf-producer"
+bundle {
+  title: "Confluence"
+  description: "OKF v0.2 capture of the Confluence entities delivered to the OKF sink."
+  software: "grpc-confluence/okf-producer"
+}
+
+kinds {
+  kind: "page"
+  payload_type: "ai.pipestream.confluence.v1.Page"
+  rules { target: "path" selector: "'pages/' + okf.segment(payload.id) + '.md'" }
+  rules { target: "kind" selector: "'page'" }
+  rules {
+    target: "target_uri"
+    selector: "payload.web_url.trim() != '' ? payload.web_url : 'urn:okf:0.2:confluence:page:' + (payload.id.trim() == '' ? '_' : payload.id)"
+  }
+  rules { target: "media_type" selector: "'text/html'" }
+  rules { target: "concept.type" selector: "'Page'" }
+  rules { target: "concept.title" selector: "payload.title" }
+  rules { target: "concept.description" selector: "payload.title" }
+  rules {
+    target: "concept.attributes"
+    selector: "[OkfAttribute{key: 'confluence_id', value: payload.id}, OkfAttribute{key: 'space_id', value: payload.space_id}, OkfAttribute{key: 'parent_id', value: payload.parent_id}, OkfAttribute{key: 'author_id', value: payload.author_id}]"
+  }
+  rules { target: "concept.tags" selector: "payload.labels.map(l, l.name)" }
+  rules {
+    target: "concept.body.text"
+    selector: "payload.body.view.value.trim() != '' ? payload.body.view.value : payload.body.storage.value.trim() != '' ? payload.body.storage.value : payload.body.atlas_doc_format.value.trim() != '' ? '```json\\n' + payload.body.atlas_doc_format.value + '\\n```\\n' : ''"
+  }
+  rules { filter: "entry.concept.body.text.trim() != ''" target: "resource_body" selector: "bytes(entry.concept.body.text)" }
+}
+
+kinds {
+  kind: "blog_post"
+  payload_type: "ai.pipestream.confluence.v1.BlogPost"
+  rules { target: "path" selector: "'blogs/' + okf.segment(payload.id) + '.md'" }
+  rules { target: "kind" selector: "'blog'" }
+  rules {
+    target: "target_uri"
+    selector: "payload.web_url.trim() != '' ? payload.web_url : 'urn:okf:0.2:confluence:blog:' + (payload.id.trim() == '' ? '_' : payload.id)"
+  }
+  rules { target: "media_type" selector: "'text/html'" }
+  rules { target: "concept.type" selector: "'BlogPost'" }
+  rules { target: "concept.title" selector: "payload.title" }
+  rules { target: "concept.description" selector: "payload.title" }
+  rules {
+    target: "concept.attributes"
+    selector: "[OkfAttribute{key: 'confluence_id', value: payload.id}, OkfAttribute{key: 'space_id', value: payload.space_id}, OkfAttribute{key: 'author_id', value: payload.author_id}]"
+  }
+  rules { target: "concept.tags" selector: "payload.labels.map(l, l.name)" }
+  rules {
+    target: "concept.body.text"
+    selector: "payload.body.view.value.trim() != '' ? payload.body.view.value : payload.body.storage.value.trim() != '' ? payload.body.storage.value : payload.body.atlas_doc_format.value.trim() != '' ? '```json\\n' + payload.body.atlas_doc_format.value + '\\n```\\n' : ''"
+  }
+  rules { filter: "entry.concept.body.text.trim() != ''" target: "resource_body" selector: "bytes(entry.concept.body.text)" }
+}
+
+kinds {
+  kind: "comment"
+  payload_type: "ai.pipestream.confluence.v1.Comment"
+  rules { target: "path" selector: "'comments/' + okf.segment(payload.id) + '.md'" }
+  rules { target: "kind" selector: "'comment'" }
+  rules {
+    target: "target_uri"
+    selector: "payload.web_url.trim() != '' ? payload.web_url : 'urn:okf:0.2:confluence:comment:' + (payload.id.trim() == '' ? '_' : payload.id)"
+  }
+  rules { target: "media_type" selector: "'text/html'" }
+  rules { target: "concept.type" selector: "'Comment'" }
+  rules { target: "concept.title" selector: "payload.title.trim() == '' ? 'Comment ' + payload.id : payload.title" }
+  rules { target: "concept.description" selector: "entry.concept.title" }
+  rules {
+    target: "concept.attributes"
+    selector: "[OkfAttribute{key: 'confluence_id', value: payload.id}, OkfAttribute{key: 'page_id', value: payload.page_id}, OkfAttribute{key: 'blog_post_id', value: payload.blog_post_id}]"
+  }
+  rules {
+    target: "concept.body.text"
+    selector: "payload.body.view.value.trim() != '' ? payload.body.view.value : payload.body.storage.value.trim() != '' ? payload.body.storage.value : payload.body.atlas_doc_format.value.trim() != '' ? '```json\\n' + payload.body.atlas_doc_format.value + '\\n```\\n' : ''"
+  }
+  rules { filter: "entry.concept.body.text.trim() != ''" target: "resource_body" selector: "bytes(entry.concept.body.text)" }
+}
+
+kinds {
+  kind: "attachment"
+  payload_type: "ai.pipestream.confluence.v1.Attachment"
+  rules { target: "path" selector: "'attachments/' + okf.segment(payload.id) + '.md'" }
+  rules { target: "kind" selector: "'attachment'" }
+  rules {
+    target: "target_uri"
+    selector: "payload.download_url.trim() != '' ? payload.download_url : payload.web_url.trim() != '' ? payload.web_url : 'urn:okf:0.2:confluence:attachment:' + (payload.id.trim() == '' ? '_' : payload.id)"
+  }
+  rules { target: "concept.type" selector: "'Attachment'" }
+  rules { target: "concept.title" selector: "payload.title" }
+  rules { target: "concept.description" selector: "payload.media_type_description" }
+  rules {
+    target: "concept.attributes"
+    selector: "[OkfAttribute{key: 'confluence_id', value: payload.id}, OkfAttribute{key: 'page_id', value: payload.page_id}, OkfAttribute{key: 'blog_post_id', value: payload.blog_post_id}, OkfAttribute{key: 'file_id', value: payload.file_id}, OkfAttribute{key: 'media_type', value: payload.media_type}, OkfAttribute{key: 'file_size', value: string(payload.file_size)}]"
+  }
+  rules { target: "concept.tags" selector: "payload.labels.map(l, l.name)" }
+  rules {
+    target: "concept.body.text"
+    selector: "'File size: ' + string(payload.file_size) + ' bytes\\n\\n' + (payload.comment.trim() == '' ? '' : payload.comment + '\\n')"
+  }
+  rules {
+    filter: "!has(payload.content) || size(payload.content) == 0"
+    target: "media_type"
+    selector: "payload.media_type"
+  }
+  rules {
+    filter: "has(payload.content) && size(payload.content) > 0"
+    target: "media_type"
+    selector: "payload.media_type.trim() == '' ? 'application/octet-stream' : payload.media_type"
+  }
+  rules {
+    filter: "has(payload.content) && size(payload.content) > 0"
+    target: "resource_body"
+    selector: "payload.content"
+  }
+  rules {
+    filter: "has(payload.content) && size(payload.content) > 0"
+    target: "concept.attributes"
+    selector: "entry.concept.attributes + [OkfAttribute{key: 'sha256', value: 'sha256:' + okf.sha256Hex(payload.content)}]"
+  }
+}
+
+kinds {
+  kind: "space"
+  payload_type: "ai.pipestream.confluence.v1.Space"
+  rules { target: "kind" selector: "'space'" }
+  rules {
+    target: "path"
+    selector: "'spaces/' + okf.segment(payload.key.trim() == '' ? payload.id : payload.key) + '.md'"
+  }
+  rules {
+    target: "target_uri"
+    selector: "cel.bind(id, payload.key.trim() == '' ? payload.id : payload.key, payload.web_url.trim() != '' ? payload.web_url : 'urn:okf:0.2:confluence:space:' + (id.trim() == '' ? '_' : id))"
+  }
+  rules { target: "media_type" selector: "'text/plain'" }
+  rules { target: "concept.type" selector: "'Space'" }
+  rules { target: "concept.title" selector: "payload.name.trim() == '' ? payload.key : payload.name" }
+  rules { target: "concept.description" selector: "payload.key" }
+  rules {
+    target: "concept.attributes"
+    selector: "[OkfAttribute{key: 'confluence_id', value: payload.id}, OkfAttribute{key: 'space_key', value: payload.key}, OkfAttribute{key: 'homepage_id', value: payload.homepage_id}]"
+  }
+  rules { target: "concept.tags" selector: "payload.labels.map(l, l.name)" }
+  rules { target: "concept.body.text" selector: "'Space `' + payload.key + '`.'" }
+  rules { target: "resource_body" selector: "bytes(payload.name.trim() == '' ? payload.key : payload.name)" }
+}
+
+kinds {
+  kind: "label"
+  payload_type: "ai.pipestream.confluence.v1.Label"
+  rules { target: "path" selector: "'labels/' + okf.segment(payload.id) + '.md'" }
+  rules { target: "kind" selector: "'label'" }
+  rules { target: "target_uri" selector: "'urn:okf:0.2:confluence:label:' + (payload.id.trim() == '' ? '_' : payload.id)" }
+  rules { target: "media_type" selector: "'text/plain'" }
+  rules { target: "concept.type" selector: "'Label'" }
+  rules { target: "concept.title" selector: "payload.name" }
+  rules { target: "concept.description" selector: "payload.prefix" }
+  rules {
+    target: "concept.attributes"
+    selector: "[OkfAttribute{key: 'confluence_id', value: payload.id}, OkfAttribute{key: 'prefix', value: payload.prefix}]"
+  }
+  rules { target: "concept.tags" selector: "[payload.name]" }
+  rules { target: "concept.body.text" selector: "'Label `' + payload.prefix + ':' + payload.name + '`.'" }
+  rules { target: "resource_body" selector: "bytes(payload.name)" }
+}
+
+kinds {
+  kind: "content_property"
+  payload_type: "ai.pipestream.confluence.v1.ContentProperty"
+  rules { target: "path" selector: "'properties/content/' + okf.segment(payload.id) + '.md'" }
+  rules { target: "kind" selector: "'content-property'" }
+  rules {
+    target: "target_uri"
+    selector: "'urn:okf:0.2:confluence:content-property:' + (payload.id.trim() == '' ? '_' : payload.id)"
+  }
+  rules { target: "media_type" selector: "'text/plain'" }
+  rules { target: "concept.type" selector: "'ContentProperty'" }
+  rules { target: "concept.title" selector: "okf.enumName(payload, 'key') + ' ' + payload.id" }
+  rules { target: "concept.description" selector: "payload.custom_key" }
+  rules {
+    target: "concept.attributes"
+    selector: "[OkfAttribute{key: 'confluence_id', value: payload.id}, OkfAttribute{key: 'custom_key', value: payload.custom_key}]"
+  }
+  rules { target: "concept.body.text" selector: "'Content property `' + payload.id + '`.'" }
+  rules { target: "resource_body" selector: "bytes(entry.concept.title)" }
+}
+
+kinds {
+  kind: "space_property"
+  payload_type: "ai.pipestream.confluence.v1.SpaceProperty"
+  rules { target: "path" selector: "'properties/space/' + okf.segment(payload.id) + '.md'" }
+  rules { target: "kind" selector: "'space-property'" }
+  rules {
+    target: "target_uri"
+    selector: "'urn:okf:0.2:confluence:space-property:' + (payload.id.trim() == '' ? '_' : payload.id)"
+  }
+  rules { target: "media_type" selector: "'text/plain'" }
+  rules { target: "concept.type" selector: "'SpaceProperty'" }
+  rules { target: "concept.title" selector: "'Space property ' + payload.id" }
+  rules { target: "concept.attributes" selector: "[OkfAttribute{key: 'confluence_id', value: payload.id}]" }
+  rules { target: "concept.body.text" selector: "'Space property `' + payload.id + '`.'" }
+  rules { target: "resource_body" selector: "bytes(entry.concept.title)" }
+}
+
+# Every other kind of ConfluenceEntity's oneof: a generic entry.
+fallback_kinds: "task"
+fallback_kinds: "user"
+fallback_kinds: "whiteboard"
+fallback_kinds: "database"
+fallback_kinds: "folder"
+fallback_kinds: "custom_content"
+fallback_kinds: "smart_link"
+fallback_kinds: "classification_level"
+fallback_kinds: "app_property"
+fallback_kinds: "data_policy"
+fallback_kinds: "like"
+fallback_kinds: "ancestor"
+fallback_kinds: "version"
+fallback_kinds: "admin_key"
+fallback_kinds: "operation"
+fallback_kinds: "redaction"
+fallback_kinds: "space_role"
+fallback_kinds: "space_permission_assignment"
+fallback_kinds: "tree_entry"
+fallback_kinds: "database_entry"
+fallback_kinds: "database_field_definition"
+fallback_kinds: "content_permission"
+fallback_kinds: "restriction_state"
+fallback_kinds: "space_role_assignment"
+fallback_kinds: "group"
+fallback_kinds: "group_member"
+fallback_kinds: "access_chain"
+fallback_kinds: "space_access"
+fallback { target: "path" selector: "'entities/' + okf.segment(entity.ref.kind) + '/' + okf.segment(entity.ref.native_id) + '.md'" }
+fallback { target: "kind" selector: "entity.ref.kind" }
+fallback {
+  target: "target_uri"
+  selector: "'urn:okf:0.2:confluence:' + entity.ref.kind + ':' + (entity.ref.native_id.trim() == '' ? '_' : entity.ref.native_id)"
+}
+fallback { target: "media_type" selector: "'text/plain'" }
+fallback { target: "concept.type" selector: "okf.titleCase(entity.ref.kind)" }
+fallback { target: "concept.title" selector: "entity.ref.native_id" }
+fallback { target: "concept.description" selector: "entity.ref.kind" }
+fallback {
+  target: "concept.attributes"
+  selector: "[OkfAttribute{key: 'confluence_id', value: entity.ref.native_id}, OkfAttribute{key: 'entity_kind', value: entity.ref.kind}]"
+}
+fallback { target: "concept.body.text" selector: "'Captured Confluence `' + entity.ref.kind + '` `' + entity.ref.native_id + '`.'" }
+fallback { target: "resource_body" selector: "bytes(entity.ref.native_id)" }
+
+common { target: "concept.resource" selector: "entry.target_uri" }
+common {
+  target: "concept.generated"
+  selector: "OkfGenerated{by: actor, at: has(entity.observed_at) ? entity.observed_at : now}"
+}
+common {
+  target: "concept.sources"
+  selector: "[OkfSource{resource: entry.target_uri, title: entry.concept.title, author: actor, last_modified: entry.concept.generated.at}]"
+}

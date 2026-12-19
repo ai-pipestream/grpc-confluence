@@ -1,0 +1,23 @@
+path: entities/database_field_definition/x_database_field_definition.md
+target_uri: urn:okf:0.2:confluence:database_field_definition:x/database_field_definition
+media_type: text/plain
+kind: database_field_definition
+capture: CAPTURED
+resource_body: x/database_field_definition
+---
+---
+type: Database Field Definition
+title: x/database_field_definition
+description: database_field_definition
+resource: "urn:okf:0.2:confluence:database_field_definition:x/database_field_definition"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:database_field_definition:x/database_field_definition"
+    title: x/database_field_definition
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/database_field_definition
+entity_kind: database_field_definition
+---
+
+Captured Confluence `database_field_definition` `x/database_field_definition`.

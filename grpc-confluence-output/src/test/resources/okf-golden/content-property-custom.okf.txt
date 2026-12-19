@@ -1,0 +1,23 @@
+path: properties/content/P1.md
+target_uri: urn:okf:0.2:confluence:content-property:P1
+media_type: text/plain
+kind: content-property
+capture: CAPTURED
+resource_body: PROPERTY_KEY_CUSTOM P1
+---
+---
+type: ContentProperty
+title: PROPERTY_KEY_CUSTOM P1
+description: my-key
+resource: "urn:okf:0.2:confluence:content-property:P1"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:content-property:P1"
+    title: PROPERTY_KEY_CUSTOM P1
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: P1
+custom_key: my-key
+---
+
+Content property `P1`.

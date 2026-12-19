@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
+import java.util.Iterator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -51,8 +52,9 @@ class ConfluenceV1PeopleRoutesRpcTest {
                 config.apiToken(), Duration.ZERO);
         server = InProcessServerBuilder.forName("confluence-v1-people-routes-test")
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build())
                 .build().start();
         channel = InProcessChannelBuilder.forName("confluence-v1-people-routes-test").build();
         stub = ConfluenceServiceGrpc.newBlockingStub(channel);
@@ -492,7 +494,7 @@ class ConfluenceV1PeopleRoutesRpcTest {
         assertThat(fake.requests()).isEmpty();
     }
 
-    private static <T> List<T> drain(java.util.Iterator<T> stream) {
+    private static <T> List<T> drain(Iterator<T> stream) {
         List<T> all = new ArrayList<>();
         stream.forEachRemaining(all::add);
         return all;

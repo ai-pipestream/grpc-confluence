@@ -99,30 +99,6 @@ class ConfluenceConnectorConfigTest {
     }
 
     @Test
-    void environmentAliasesSupplyCredentials() {
-        ConfluenceConnectorConfig config = ConfluenceConnectorConfig.fromEnvironment(Map.of(
-                "CONFLUENCE_BASE_URL", "https://pipestreamai.atlassian.net/wiki",
-                "CONFLUENCE_USER", "me@pipestream.ai",
-                "CONFLUENCE_TOKEN", "alias-token"));
-
-        assertThat(config.email()).isEqualTo("me@pipestream.ai");
-        assertThat(config.apiToken()).isEqualTo("alias-token");
-    }
-
-    @Test
-    void canonicalCredentialNamesBeatAliases() {
-        ConfluenceConnectorConfig config = ConfluenceConnectorConfig.fromEnvironment(Map.of(
-                "CONFLUENCE_BASE_URL", "https://pipestreamai.atlassian.net/wiki",
-                "CONFLUENCE_EMAIL", "bot@pipestream.ai",
-                "CONFLUENCE_USER", "me@pipestream.ai",
-                "CONFLUENCE_API_TOKEN", "canonical-token",
-                "CONFLUENCE_TOKEN", "alias-token"));
-
-        assertThat(config.email()).isEqualTo("bot@pipestream.ai");
-        assertThat(config.apiToken()).isEqualTo("canonical-token");
-    }
-
-    @Test
     void environmentWithoutCredentialsFails() {
         assertThatThrownBy(() -> ConfluenceConnectorConfig.fromEnvironment(Map.of(
                 "CONFLUENCE_BASE_URL", "https://pipestreamai.atlassian.net/wiki")))

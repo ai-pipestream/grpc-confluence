@@ -1,0 +1,28 @@
+path: attachments/att1.md
+target_uri: https://example.invalid/wiki/att1
+media_type: application/octet-stream
+kind: attachment
+capture: CAPTURED
+resource_body: bytes
+---
+---
+type: Attachment
+title: diagram.png
+description: PNG Image
+resource: "https://example.invalid/wiki/att1"
+tags: [release, notes]
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "https://example.invalid/wiki/att1"
+    title: diagram.png
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: att1
+page_id: "200"
+file_id: f1
+file_size: "1234"
+sha256: "sha256:277089d91c0bdf4f2e6862ba7e4a07605119431f5d13f726dd352b06f1b206a9"
+---
+
+File size: 1234 bytes
+

@@ -44,10 +44,8 @@ class ConfluenceLiveAclIT {
 
     @Test
     void everyAclRpcAgainstTheLiveWorkspace() throws Exception {
-        String email = env(ConfluenceConnectorConfig.ENV_EMAIL) != null ? env(ConfluenceConnectorConfig.ENV_EMAIL)
-                : env(ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = env(ConfluenceConnectorConfig.ENV_API_TOKEN) != null
-                ? env(ConfluenceConnectorConfig.ENV_API_TOKEN) : env(ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null, "no live Confluence credentials in the environment; skipping");
         assumeTrue("1".equals(env("CONFLUENCE_LIVE_ACL")), "CONFLUENCE_LIVE_ACL=1 is not set; skipping");
         String baseUrl = env(ConfluenceConnectorConfig.ENV_BASE_URL) != null
@@ -71,15 +69,18 @@ class ConfluenceLiveAclIT {
         scrubber.secret(token);
         RecordingTape tape = new RecordingTape(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build(),
                 recordings, scrubber);
-        AclScenarios.Backend backend = new AclScenarios.Backend(spaceKey, run, List.of(token, email), tape, email);
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
                 .baseUrl(baseUrl).apiBaseUrl(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL))
                 .email(email).apiToken(token).pageSize(25).build();
         ConfluenceClient client = new ConfluenceClient(config.apiBaseUrl(), config.email(), config.apiToken(),
                 Duration.ofMillis(100), tape);
+        AclScenarios.Backend backend = new AclScenarios.Backend(spaceKey, run, List.of(token, email), tape, email,
+                config, client);
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name).executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client, ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build())
                 .build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
         AclScenarios scenarios = new AclScenarios(channel, backend);

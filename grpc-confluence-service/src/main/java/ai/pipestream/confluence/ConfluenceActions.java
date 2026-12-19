@@ -5,7 +5,12 @@ import ai.pipestream.confluence.v1.AddGroupMemberRequest;
 import ai.pipestream.confluence.v1.AddLabelsRequest;
 import ai.pipestream.confluence.v1.AddLabelsResponse;
 import ai.pipestream.confluence.v1.AddSpacePermissionRequest;
+import ai.pipestream.confluence.v1.BulkAssignSpaceRolesRequest;
+import ai.pipestream.confluence.v1.BulkRemoveSpaceAccessRequest;
+import ai.pipestream.confluence.v1.BulkTransitionSpaceSelection;
+import ai.pipestream.confluence.v1.BulkTransitionSpaceTarget;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
+import ai.pipestream.confluence.v1.ConfluenceServiceOuterClass;
 import ai.pipestream.confluence.v1.ContentRef;
 import ai.pipestream.confluence.v1.CopyPageResponse;
 import ai.pipestream.confluence.v1.CreateBlogPostResponse;
@@ -47,6 +52,9 @@ import ai.pipestream.confluence.v1.RemoveGroupMemberRequest;
 import ai.pipestream.confluence.v1.RemoveLabelRequest;
 import ai.pipestream.confluence.v1.RemoveSpacePermissionRequest;
 import ai.pipestream.confluence.v1.RestoreContentVersionRequest;
+import ai.pipestream.confluence.v1.RpcKind;
+import ai.pipestream.confluence.v1.RpcRole;
+import ai.pipestream.confluence.v1.RpcRoleProto;
 import ai.pipestream.confluence.v1.SetContentPermissionsRequest;
 import ai.pipestream.confluence.v1.SetContentStateRequest;
 import ai.pipestream.confluence.v1.SetRestrictionStateRequest;
@@ -66,6 +74,7 @@ import ai.pipestream.confluence.v1.UpdateTaskResponse;
 import ai.pipestream.integration.v1.CustomAction;
 import ai.pipestream.integration.v1.InvokeActionResponse;
 import com.google.protobuf.Any;
+import com.google.protobuf.Descriptors;
 import com.google.protobuf.Descriptors.Descriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.InvalidProtocolBufferException;
@@ -88,57 +97,30 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * The custom actions of the connector platform: one for each rpc of
- * {@code ConfluenceService} that reads and for each rpc that changes
- * Confluence whose written entities are known ({@link #WRITES},
- * {@link #NO_ENTITY}, {@link #ACCESS}, {@link #TASKS}), named after the rpc, with the rpc's request and
- * response messages as its types. An action runs the rpc's own handler for
- * the site of the connection.
+ * {@code ConfluenceService} whose {@code rpc_role} option makes it one
+ * (see {@code rpc_role.proto}), named after the rpc, with the rpc's request
+ * and response messages as its types. An action runs the rpc's own handler
+ * for the site of the connection.
  */
 final class ConfluenceActions {
 
-    /** The rpcs a generic action of the platform serves, by that action; never custom actions. */
-    static final Map<String, String> GENERIC = Map.of(
-            "Sync", "Extract",
-            "ProbeConnection", "Probe",
-            "UploadAttachment", "Write",
-            "Mutate", "Write");
+    /** The {@code rpc_role} option of each rpc of {@code ConfluenceService}, by the rpc's name. */
+    private static final Map<String, RpcRole> ROLES = roles();
 
-    /**
-     * The rpcs that change Confluence. One is a custom action when
-     * {@link #WRITES}, {@link #NO_ENTITY}, {@link #ACCESS} or {@link #TASKS} has it.
-     */
-    static final Set<String> MUTATING = Set.of(
-            "CreatePage", "UpdatePage", "DeletePage", "UpdatePageTitle", "CopyPage", "CopyPageHierarchy",
-            "ArchivePages", "CreateBlogPost", "UpdateBlogPost", "DeleteBlogPost", "CreateFooterComment",
-            "UpdateFooterComment", "DeleteFooterComment", "CreateInlineComment", "UpdateInlineComment",
-            "DeleteInlineComment", "CreateCustomContent", "UpdateCustomContent", "DeleteCustomContent",
-            "CreateDatabase", "DeleteDatabase", "CreateFolder", "DeleteFolder", "CreateWhiteboard",
-            "DeleteWhiteboard", "CreateSmartLink", "DeleteSmartLink", "DeleteAttachment", "CreateSpace",
-            "DeleteSpace", "UpdateTask",
-            "CreateContentProperty", "UpdateContentProperty", "DeleteContentProperty", "CreateSpaceProperty",
-            "UpdateSpaceProperty", "DeleteSpaceProperty", "SetAppProperty", "DeleteAppProperty",
-            "AddLabels", "RemoveLabel",
-            "AddContentPermissions", "SetContentPermissions", "DeleteContentPermissions", "SetRestrictionState",
-            "SetContentClassificationLevel", "ResetContentClassificationLevel",
-            "UpdateSpaceDefaultClassificationLevel", "DeleteSpaceDefaultClassificationLevel",
-            "CreateSpaceRole", "UpdateSpaceRole", "DeleteSpaceRole", "SetSpaceRoleAssignments",
-            "BulkAssignSpaceRoles", "BulkRemoveSpaceAccess", "InviteByEmail",
-            "CreateGroup", "DeleteGroup", "AddGroupMember", "RemoveGroupMember",
-            "RedactPage", "RedactBlogPost",
-            "EnableAdminKey", "DisableAdminKey",
-            "SetContentState", "RemoveContentState",
-            "MovePage", "DeletePageTree", "RestoreContentVersion", "DeleteContentVersion",
-            "UpdateAttachmentProperties",
-            "UpdateSpace", "UpdateSpaceSettings", "AddSpaceLabels", "RemoveSpaceLabel", "AddSpacePermission",
-            "SetSpaceCustomContentPermissions", "RemoveSpacePermission",
-            "AddWatcher", "RemoveWatcher", "CreateContentTemplate", "UpdateContentTemplate",
-            "DeleteContentTemplate", "CreateRelation", "DeleteRelation", "CreateUserProperty",
-            "UpdateUserProperty", "DeleteUserProperty", "PublishBlueprintDraft", "SetAuditRetentionPeriod",
-            "CreateAuditRecord", "SelectLookAndFeel", "UpdateCustomLookAndFeel", "ResetCustomLookAndFeel",
-            "SetSpaceTheme", "ResetSpaceTheme");
+    /** The kinds of the rpcs that change Confluence. */
+    private static final Set<RpcKind> CHANGES = Set.of(RpcKind.RPC_KIND_WRITE, RpcKind.RPC_KIND_NO_ENTITY,
+            RpcKind.RPC_KIND_ACCESS, RpcKind.RPC_KIND_TASK, RpcKind.RPC_KIND_TRANSITION,
+            RpcKind.RPC_KIND_UNDECLARED_CHANGE);
+
+    /** The rpcs a generic action of the platform serves, by that action; never custom actions. */
+    static final Map<String, String> GENERIC = generic();
+
+    /** The rpcs that change Confluence. */
+    static final Set<String> MUTATING = rpcs(role -> CHANGES.contains(role.getKind()));
 
     /**
      * One entity an rpc wrote.
@@ -199,6 +181,25 @@ final class ConfluenceActions {
          * @throws io.grpc.StatusRuntimeException NOT_FOUND for a group Confluence does not know
          */
         List<String> groupMembers(String groupId) throws InterruptedException;
+
+        /**
+         * The spaces of the connection: every space Confluence shows its
+         * credentials, or those of its allowlist.
+         *
+         * @return the spaces
+         * @throws InterruptedException when the calling thread is interrupted
+         */
+        List<InScope> spaces() throws InterruptedException;
+    }
+
+    /**
+     * One space of a connection.
+     *
+     * @param id the space's id
+     * @param key the space's key
+     * @param personal whether it is a user's personal space
+     */
+    record InScope(String id, String key, boolean personal) {
     }
 
     /**
@@ -243,75 +244,113 @@ final class ConfluenceActions {
     private static final Set<String> BY_CONTENT_ID = Set.of("SetContentState", "RemoveContentState",
             "RestoreContentVersion", "DeleteContentVersion");
 
-    /**
-     * The changing rpcs that write nothing the connector has a kind for and
-     * nothing an entity's envelope carries: their actions send no receipt.
-     */
-    static final Set<String> NO_ENTITY = Set.of(
-            "AddWatcher", "RemoveWatcher", "CreateContentTemplate", "UpdateContentTemplate",
-            "DeleteContentTemplate", "CreateUserProperty", "UpdateUserProperty", "DeleteUserProperty",
-            "SetAuditRetentionPeriod", "CreateAuditRecord", "SelectLookAndFeel", "UpdateCustomLookAndFeel",
-            "ResetCustomLookAndFeel", "SetSpaceTheme", "ResetSpaceTheme", "UpdateSpaceSettings",
-            "CreateRelation", "DeleteRelation", "AddSpaceLabels", "RemoveSpaceLabel", "SetAppProperty",
-            "DeleteAppProperty", "CreateCustomContent", "UpdateCustomContent", "DeleteCustomContent",
-            "CreateSpaceRole", "UpdateSpaceRole", "DeleteSpaceRole");
+    /** The changing rpcs of kind {@code RPC_KIND_NO_ENTITY}: their actions send no receipt. */
+    static final Set<String> NO_ENTITY = ofKind(RpcKind.RPC_KIND_NO_ENTITY);
 
     /**
-     * The changing rpcs that rewrite the access control of the item or
-     * space their request names. What each wrote is found by reading the
-     * owner's access control before and after the rpc.
+     * The changing rpcs of kind {@code RPC_KIND_ACCESS}. What each wrote is
+     * found by reading the owner's access control before and after the rpc.
      */
-    static final Set<String> ACCESS = Set.of("AddContentPermissions", "SetContentPermissions",
-            "DeleteContentPermissions", "SetRestrictionState", "AddSpacePermission", "RemoveSpacePermission",
-            "SetSpaceCustomContentPermissions", "SetSpaceRoleAssignments");
+    static final Set<String> ACCESS = ofKind(RpcKind.RPC_KIND_ACCESS);
 
     /**
-     * The changing rpcs Confluence runs as a background task and answers
-     * with the task's id. Their actions wait for the task to end, and what
-     * each wrote is found in the content tree ({@link ConfluenceTreeAction}).
+     * The changing rpcs of kind {@code RPC_KIND_TASK}. Their actions wait for
+     * the task, and what each wrote is found in the content tree ({@link ConfluenceTreeAction}).
      */
-    static final Set<String> TASKS = Set.of("CopyPageHierarchy", "ArchivePages", "DeletePageTree", "DeleteSpace");
+    static final Set<String> TASKS = ofKind(RpcKind.RPC_KIND_TASK);
 
     /**
-     * The rpcs of {@link #WRITES} that delete one item of the content tree.
-     * Confluence moves or deletes what is under that item, so their actions
-     * also send the receipts of those items ({@link ConfluenceTreeAction}).
+     * The changing rpcs of kind {@code RPC_KIND_TRANSITION}. Their actions wait
+     * for the task ({@link ConfluenceTransition}) and read the access control of
+     * each selected space of the connection before the rpc and after the task.
      */
-    static final Set<String> PARENTS = Set.of("DeletePage", "DeleteFolder", "DeleteWhiteboard", "DeleteDatabase",
-            "DeleteSmartLink");
+    static final Set<String> TRANSITIONS = ofKind(RpcKind.RPC_KIND_TRANSITION);
+
+    /**
+     * The rpcs of {@link #WRITES} that delete one item of the content tree
+     * ({@code deletes_tree_item}). Their actions also send the receipts of
+     * what was under it ({@link ConfluenceTreeAction}).
+     */
+    static final Set<String> PARENTS = rpcs(RpcRole::getDeletesTreeItem);
 
     private static final Map<String, MethodDescriptor<?, ?>> METHODS = methods();
 
     /**
      * The changing rpcs whose actions send a receipt.
      *
-     * @return the names of the rpcs of the write table, of {@link #ACCESS} and of {@link #TASKS}
+     * @return the names of the rpcs of the write table, of {@link #ACCESS},
+     *         of {@link #TASKS} and of {@link #TRANSITIONS}
      */
     static Set<String> receipted() {
         Set<String> receipted = new HashSet<>(WRITES.keySet());
         receipted.addAll(ACCESS);
         receipted.addAll(TASKS);
+        receipted.addAll(TRANSITIONS);
         return Set.copyOf(receipted);
     }
 
     private ConfluenceActions() {
     }
 
+    private static Map<String, RpcRole> roles() {
+        Map<String, RpcRole> roles = new LinkedHashMap<>();
+        for (Descriptors.MethodDescriptor method : ConfluenceServiceOuterClass.getDescriptor()
+                .findServiceByName("ConfluenceService").getMethods()) {
+            RpcRole role = method.getOptions().getExtension(RpcRoleProto.rpcRole);
+            boolean generic = role.getKind() == RpcKind.RPC_KIND_GENERIC;
+            if (role.getKind() == RpcKind.RPC_KIND_UNSPECIFIED || role.getKind() == RpcKind.UNRECOGNIZED
+                    || generic == role.getGenericAction().isEmpty()
+                    || role.getDeletesTreeItem() && role.getKind() != RpcKind.RPC_KIND_WRITE) {
+                throw new IllegalStateException("rpc " + method.getName() + " has no valid rpc_role option: " + role);
+            }
+            roles.put(method.getName(), role);
+        }
+        return Map.copyOf(roles);
+    }
+
+    private static Map<String, String> generic() {
+        Map<String, String> generic = new LinkedHashMap<>();
+        ROLES.forEach((rpc, role) -> {
+            if (role.getKind() == RpcKind.RPC_KIND_GENERIC) {
+                generic.put(rpc, role.getGenericAction());
+            }
+        });
+        return Map.copyOf(generic);
+    }
+
+    private static Set<String> ofKind(RpcKind kind) {
+        return rpcs(role -> role.getKind() == kind);
+    }
+
+    private static Set<String> rpcs(Predicate<RpcRole> which) {
+        Set<String> rpcs = new HashSet<>();
+        ROLES.forEach((rpc, role) -> {
+            if (which.test(role)) {
+                rpcs.add(rpc);
+            }
+        });
+        return Set.copyOf(rpcs);
+    }
+
     private static Map<String, MethodDescriptor<?, ?>> methods() {
         Map<String, MethodDescriptor<?, ?>> methods = new LinkedHashMap<>();
         for (MethodDescriptor<?, ?> method : ConfluenceServiceGrpc.getServiceDescriptor().getMethods()) {
             String rpc = method.getBareMethodName();
-            boolean writes = WRITES.containsKey(rpc) || NO_ENTITY.contains(rpc) || ACCESS.contains(rpc)
-                    || TASKS.contains(rpc);
+            RpcKind kind = ROLES.get(rpc).getKind();
+            if (WRITES.containsKey(rpc) != (kind == RpcKind.RPC_KIND_WRITE)) {
+                throw new IllegalStateException("rpc " + rpc + " is of kind RPC_KIND_WRITE exactly when the write"
+                        + " table names what it wrote");
+            }
+            boolean writes = MUTATING.contains(rpc) && kind != RpcKind.RPC_KIND_UNDECLARED_CHANGE;
             if (GENERIC.containsKey(rpc) || MUTATING.contains(rpc) && !writes) {
                 continue;
             }
             if (!method.getType().clientSendsOneMessage()) {
                 throw new IllegalStateException("rpc " + rpc + " takes a stream and is no custom action:"
-                        + " name the generic action that serves it in ConfluenceActions.GENERIC");
+                        + " its rpc_role names the generic action that serves it");
             }
-            if (writes && (!MUTATING.contains(rpc) || method.getType() != MethodDescriptor.MethodType.UNARY)) {
-                throw new IllegalStateException("rpc " + rpc + " must be a unary rpc of MUTATING to send receipts");
+            if (writes && method.getType() != MethodDescriptor.MethodType.UNARY) {
+                throw new IllegalStateException("rpc " + rpc + " must be unary to send receipts");
             }
             methods.put(id(rpc), method);
         }
@@ -320,6 +359,15 @@ final class ConfluenceActions {
 
     private static Map<String, Writes> writes() {
         Map<String, Writes> writes = new LinkedHashMap<>();
+        creates(writes);
+        updates(writes);
+        labelsAndProperties(writes);
+        deletes(writes);
+        return Map.copyOf(writes);
+    }
+
+    /** The rpcs that create an entity. */
+    private static void creates(Map<String, Writes> writes) {
         created(writes, "CreatePage", "page", CreatePageResponse.class, r -> r.getPage().getId());
         created(writes, "CopyPage", "page", CopyPageResponse.class, r -> r.getPage().getId());
         created(writes, "PublishBlueprintDraft", "page", PublishBlueprintDraftResponse.class,
@@ -349,6 +397,10 @@ final class ConfluenceActions {
                 r -> r.getSmartLink().getId());
         created(writes, "CreateSpace", ConfluenceKinds.SPACE, CreateSpaceResponse.class, r -> r.getSpace().getId());
         created(writes, "CreateGroup", "group", CreateGroupResponse.class, r -> r.getGroup().getId());
+    }
+
+    /** The rpcs that change an entity. */
+    private static void updates(Map<String, Writes> writes) {
         // A task is a mark in the body of its page or blog post; no pass sends the task itself.
         writes.put("UpdateTask", (asked, answered, named) -> {
             Task task = ((UpdateTaskResponse) answered).getTask();
@@ -357,13 +409,6 @@ final class ConfluenceActions {
             }
             return task.getBlogPostId().isEmpty() ? List.of()
                     : List.of(new Written("blog_post", task.getBlogPostId(), false));
-        });
-        // The members of a group go with it: each was an entity of its own.
-        writes.put("DeleteGroup", (asked, answered, named) -> {
-            List<Written> written = new ArrayList<>();
-            written.add(new Written("group", ((DeleteGroupRequest) asked).getGroupId(), true));
-            named.members().forEach(member -> written.add(new Written("group_member", member, true)));
-            return List.copyOf(written);
         });
         named(writes, "AddGroupMember", "group_member", AddGroupMemberRequest.class,
                 request -> member(request.getGroupId(), request.getAccountId()), false);
@@ -393,6 +438,10 @@ final class ConfluenceActions {
         // The delete of an old version gives the versions after it, the current one too, another number.
         named(writes, "DeleteContentVersion", CONTENT, DeleteContentVersionRequest.class,
                 DeleteContentVersionRequest::getContentId, false);
+    }
+
+    /** The rpcs that write labels and properties. */
+    private static void labelsAndProperties(Map<String, Writes> writes) {
         writes.put("AddLabels", (asked, answered, named) -> {
             AddLabelsRequest request = (AddLabelsRequest) asked;
             Set<String> names = new HashSet<>();
@@ -432,6 +481,17 @@ final class ConfluenceActions {
                 r -> ConfluenceEntities.propertyId(ConfluenceKinds.SPACE, r.getSpaceId(), r.getPropertyId()), false);
         named(writes, "DeleteSpaceProperty", "space_property", DeleteSpacePropertyRequest.class,
                 r -> ConfluenceEntities.propertyId(ConfluenceKinds.SPACE, r.getSpaceId(), r.getPropertyId()), true);
+    }
+
+    /** The rpcs that delete an entity. */
+    private static void deletes(Map<String, Writes> writes) {
+        // The members of a group go with it: each was an entity of its own.
+        writes.put("DeleteGroup", (asked, answered, named) -> {
+            List<Written> written = new ArrayList<>();
+            written.add(new Written("group", ((DeleteGroupRequest) asked).getGroupId(), true));
+            named.members().forEach(member -> written.add(new Written("group_member", member, true)));
+            return List.copyOf(written);
+        });
         named(writes, "DeletePage", "page", DeletePageRequest.class, DeletePageRequest::getId, true);
         named(writes, "DeleteBlogPost", "blog_post", DeleteBlogPostRequest.class, DeleteBlogPostRequest::getId,
                 true);
@@ -447,7 +507,6 @@ final class ConfluenceActions {
                 true);
         named(writes, "DeleteAttachment", "attachment", DeleteAttachmentRequest.class,
                 DeleteAttachmentRequest::getId, true);
-        return Map.copyOf(writes);
     }
 
     /** An rpc whose response holds the entity it created or changed. */
@@ -486,7 +545,8 @@ final class ConfluenceActions {
      * The actions the connector declares, in the order of the service.
      *
      * @return one action for each rpc that reads, and one marked mutating
-     *         for each rpc of {@link #WRITES}, {@link #NO_ENTITY}, {@link #ACCESS} and {@link #TASKS}
+     *         for each rpc of {@link #WRITES}, {@link #NO_ENTITY}, {@link #ACCESS}, {@link #TASKS} and
+     *         {@link #TRANSITIONS}
      */
     static List<CustomAction> declared() {
         List<CustomAction> actions = new ArrayList<>();
@@ -593,10 +653,10 @@ final class ConfluenceActions {
                 (ServerMethodDefinition<Q, R>) vendor.getMethod(method.getFullMethodName());
         @SuppressWarnings("unchecked")
         Q typed = (Q) request;
-        AtomicReference<ConfluenceGrpcService.Failure> failure = new AtomicReference<>();
+        AtomicReference<ConfluenceHandlers.Failure> failure = new AtomicReference<>();
         Call<Q, R> call = new Call<>(method, observer, failure);
         try {
-            ScopedValue.where(ConfluenceGrpcService.FAILURE_TAP, failure::set).run(() -> {
+            ScopedValue.where(ConfluenceHandlers.FAILURE_TAP, failure::set).run(() -> {
                 ServerCall.Listener<Q> listener = definition.getServerCallHandler().startCall(call, new Metadata());
                 listener.onMessage(typed);
                 listener.onHalfClose();
@@ -746,6 +806,60 @@ final class ConfluenceActions {
         };
     }
 
+    /**
+     * The spaces of the connection whose access control an rpc of
+     * {@link #TRANSITIONS} rewrites, read before the rpc runs.
+     *
+     * @param method the rpc of the action
+     * @param request the rpc's request, from {@link #request}
+     * @param lookup the reads of the connection's site
+     * @return the spaces the request selects that the connection covers;
+     *         empty for an rpc that is not of {@link #TRANSITIONS} and for
+     *         a request that selects no spaces, which the rpc refuses
+     * @throws InterruptedException when the calling thread is interrupted
+     */
+    static List<Owner> transitionOwners(MethodDescriptor<?, ?> method, Message request, Lookup lookup)
+            throws InterruptedException {
+        if (!TRANSITIONS.contains(method.getBareMethodName())) {
+            return List.of();
+        }
+        BulkTransitionSpaceSelection selection = switch (request) {
+            case BulkAssignSpaceRolesRequest assign -> assign.getSpaceSelection();
+            case BulkRemoveSpaceAccessRequest remove -> remove.getSpaceSelection();
+            default -> throw new IllegalStateException("no spaces are read from the request of "
+                    + method.getBareMethodName());
+        };
+        Set<String> ids = new HashSet<>();
+        Set<String> keys = new HashSet<>();
+        for (BulkTransitionSpaceTarget space : selection.getSelectedSpacesList()) {
+            if (!space.getId().isBlank()) {
+                ids.add(space.getId());
+            } else if (!space.getKey().isBlank()) {
+                keys.add(space.getKey());
+            }
+        }
+        Predicate<InScope> selected = switch (selection.getSpaceType()) {
+            case BULK_TRANSITION_SPACE_TYPE_ALL -> space -> true;
+            case BULK_TRANSITION_SPACE_TYPE_ALL_EXCEPT_PERSONAL -> space -> !space.personal();
+            case BULK_TRANSITION_SPACE_TYPE_PERSONAL -> InScope::personal;
+            case BULK_TRANSITION_SPACE_TYPE_SPECIFIC ->
+                    space -> ids.contains(space.id()) || keys.contains(space.key());
+            case BULK_TRANSITION_SPACE_TYPE_ALL_EXCEPT_SPECIFIC ->
+                    space -> !ids.contains(space.id()) && !keys.contains(space.key());
+            case BULK_TRANSITION_SPACE_TYPE_UNSPECIFIED, UNRECOGNIZED -> null;
+        };
+        if (selected == null) {
+            return List.of();
+        }
+        List<Owner> owners = new ArrayList<>();
+        for (InScope space : lookup.spaces()) {
+            if (selected.test(space)) {
+                owners.add(new Owner("space", space.id()));
+            }
+        }
+        return List.copyOf(owners);
+    }
+
     /** The native id of the entity a pass sends for a member of a group. */
     private static String member(String groupId, String accountId) {
         return "group:" + groupId + "/member/" + accountId;
@@ -760,19 +874,17 @@ final class ConfluenceActions {
         if (content.getId().isBlank()) {
             return null;
         }
-        return switch (content.getType()) {
-            case CONTENT_TYPE_UNSPECIFIED, UNRECOGNIZED -> null;
-            case CONTENT_TYPE_PAGE -> new Owner("page", content.getId());
-            case CONTENT_TYPE_BLOG_POST -> new Owner("blogpost", content.getId());
-            case CONTENT_TYPE_WHITEBOARD -> new Owner("whiteboard", content.getId());
-            case CONTENT_TYPE_DATABASE -> new Owner("database", content.getId());
-            case CONTENT_TYPE_FOLDER -> new Owner("folder", content.getId());
-            default -> throw Status.FAILED_PRECONDITION.withDescription("the " + id(rpc)
-                    + " action names an item of kind " + content.getType().name()
-                            .substring("CONTENT_TYPE_".length()).toLowerCase(Locale.ROOT)
-                    + ": a pass of this connector reads the access control of pages, blog posts, whiteboards,"
-                    + " databases and folders only, so the action could send no receipt").asRuntimeException();
-        };
+        ContentKind kind = ContentKind.of(content.getType()).orElse(null);
+        if (kind == null) {
+            return null;
+        }
+        if (!kind.restrictable()) {
+            throw Status.FAILED_PRECONDITION.withDescription("the " + id(rpc) + " action names an item of kind "
+                    + kind.kind() + ": a pass of this connector reads the access control of pages, blog posts,"
+                    + " whiteboards, databases and folders only, so the action could send no receipt")
+                    .asRuntimeException();
+        }
+        return new Owner(kind.wire(), content.getId());
     }
 
     /** The kind of the item a property rpc names; empty for a request that names no type, which the rpc refuses. */
@@ -827,11 +939,11 @@ final class ConfluenceActions {
 
         private final MethodDescriptor<Q, R> method;
         private final StreamObserver<InvokeActionResponse> observer;
-        private final AtomicReference<ConfluenceGrpcService.Failure> failure;
+        private final AtomicReference<ConfluenceHandlers.Failure> failure;
         private volatile boolean closed;
 
         Call(MethodDescriptor<Q, R> method, StreamObserver<InvokeActionResponse> observer,
-                AtomicReference<ConfluenceGrpcService.Failure> failure) {
+                AtomicReference<ConfluenceHandlers.Failure> failure) {
             this.method = method;
             this.observer = observer;
             this.failure = failure;
@@ -859,7 +971,7 @@ final class ConfluenceActions {
                 observer.onCompleted();
                 return;
             }
-            ConfluenceGrpcService.Failure mapped = failure.get();
+            ConfluenceHandlers.Failure mapped = failure.get();
             observer.onError(mapped != null && mapped.status().getCode() == status.getCode()
                     ? ConnectorErrors.of(mapped) : status.asRuntimeException(trailers));
         }

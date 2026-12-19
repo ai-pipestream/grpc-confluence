@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/longtask/48103425",
+    "path" : "/wiki/rest/api/longtask/62455809",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,18 +18,18 @@
     },
     "body" : {
       "json" : {
-        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/48103425",
-        "id" : "48103425",
+        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:long-running-task/activation/b1593a2f-bf8a-4c2e-a0c6-8b31a89d2389/62455809",
+        "id" : "62455809",
         "name" : {
           "key" : "com.atlassian.confluence.api.impl.service.longtasks.BulkPageArchiveTaskRunner_FIFO",
           "args" : [ ]
         },
-        "elapsedTime" : 469,
+        "elapsedTime" : 145,
         "percentageComplete" : 100,
         "successful" : true,
         "finished" : true,
         "messages" : [ {
-          "translation" : "PageArchivedList :: [47939593]",
+          "translation" : "PageArchivedList :: [62390281]",
           "args" : [ ]
         } ],
         "status" : "FINISH_SUCCESS",

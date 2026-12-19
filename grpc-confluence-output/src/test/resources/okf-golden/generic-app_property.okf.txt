@@ -1,0 +1,23 @@
+path: entities/app_property/x_app_property.md
+target_uri: urn:okf:0.2:confluence:app_property:x/app_property
+media_type: text/plain
+kind: app_property
+capture: CAPTURED
+resource_body: x/app_property
+---
+---
+type: App Property
+title: x/app_property
+description: app_property
+resource: "urn:okf:0.2:confluence:app_property:x/app_property"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:app_property:x/app_property"
+    title: x/app_property
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/app_property
+entity_kind: app_property
+---
+
+Captured Confluence `app_property` `x/app_property`.

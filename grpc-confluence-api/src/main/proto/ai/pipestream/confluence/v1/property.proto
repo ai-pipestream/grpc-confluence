@@ -41,11 +41,6 @@ enum PropertyKey {
 // PropertyValues, so any JSON document maps without loss and without
 // google.protobuf.Struct. An unset oneof means the API returned no value.
 message PropertyValue {
-  // Removed google.protobuf.Struct / ListValue arms (json_value = 5,
-  // json_list_value = 6); replaced by object_value and list_value.
-  reserved 5, 6;
-  reserved "json_value", "json_list_value";
-
   // The typed value; the set arm matches the value's actual type.
   oneof value {
     // JSON string.

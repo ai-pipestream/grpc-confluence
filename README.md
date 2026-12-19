@@ -5,11 +5,13 @@ Licensed under Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 A gRPC version of the Confluence API. The proxy speaks Confluence Cloud
 REST v2 upstream and typed gRPC downstream: clients read and write spaces,
 pages, blog posts, comments, attachments, labels, and properties over one
-generated contract (create, update, delete, move, and restore), pick up
-**automatic updates** through cursor-based incremental `Sync` streams, and
-**archive the site live** — every completed crawl can land as an Open
-Knowledge Format bundle with a sibling WARC 1.1 archive, a raw protobuf
-Kafka change stream, and a queryable sync ledger.
+generated contract (create, update, delete, move, and restore). The same
+process serves the connector platform's `ConnectorService`: crawl passes
+(`Extract`), reads by id (`Fetch`), writes, and **automatic updates**
+through `WatchChanges`, fed by cursor-based passes and the Forge app's
+event queue. The platform's ledger records what each pass sent, and its
+sinks deliver it: files, S3, Kafka, and an Open Knowledge Format bundle
+with a sibling WARC 1.1 archive.
 
 The gRPC interface was taken from the latest Confluence API spec and designed
 to have all of the same features. So there's no data loss: if the API sends it,
@@ -19,15 +21,13 @@ Attachments are supported and linked, and `GetAttachment` can inline the
 bytes (no size cap by default, redirect to the media CDN followed server-side).
 
 An **MCP endpoint** (Streamable HTTP, official MCP Java SDK) exposes the
-same surface as tools so an LLM can set up connections, configure output,
-and run syncs at runtime.
+same surface as tools.
 
 Runnable client examples in Python, Go, and Java live under
 [examples/](examples/).
 
-The shared, source-neutral pieces (sync ledger and connection catalog,
-output SPI with filesystem and S3 stores, the OKF / WARC writer, the
-combined MCP server, Kafka Connect base classes) live in
+The shared, source-neutral pieces (the connection catalog, the ledger,
+the sinks with the OKF / WARC writer, the combined MCP server) live in
 [grpc-integration](https://github.com/ai-pipestream/grpc-integration);
 see its `docs/architecture.md` for process topology. The Microsoft Graph
 connector lives in
@@ -42,15 +42,14 @@ Group `ai.pipestream.confluence`, version `0.1.0-SNAPSHOT`.
 | Module | Port | What it is |
 |---|---|---|
 | `grpc-confluence-api` | | The API proto contract. 1:1 Confluence API fully validated for gRPC. |
-| `grpc-confluence-service` | 9095 | Live Confluence Cloud proxy. REST in, typed gRPC out (reads and writes), plus crawl and sync. Also serves the connector platform's `ConnectorService` (below). |
-| `grpc-confluence-output` | | Confluence store keys, OKF catalog mapping, and its `OkfCatalogSource` registration. |
+| `grpc-confluence-service` | 9095 | Live Confluence Cloud proxy. REST in, typed gRPC out (reads and writes). Also serves the connector platform's `ConnectorService` (below). |
+| `grpc-confluence-output` | | The OKF sink's rule file `src/main/okf/confluence.okf.txtpb` (CEL rules over `integration.v1` entities). `./gradlew :grpc-confluence-output:okfPlugin` writes it with its descriptor set to `build/okf/` for the sink's `SINK_PLUGIN_DIR` and compiles the rules; `check` runs it. |
 | `grpc-confluence-mcp` | | `confluence_*` and `connection_test` tools for the combined `grpc-mcp` server (`McpToolProvider`). `run` starts that server with these tools. |
-| `grpc-confluence-connect` | | Kafka Connect source (`ConfluenceSourceConnector`) and its plugin zip. |
 
 ## Building
 
 The core modules are Maven dependencies
-(`ai.pipestream.integration:grpc-sync-api:0.1.0-SNAPSHOT` and friends).
+(`ai.pipestream.integration:grpc-integration-api:0.1.0-SNAPSHOT` and friends).
 There are two ways to get them:
 
 1. **Sibling checkout (recommended).** Clone grpc-integration next to
@@ -80,50 +79,41 @@ CI checks out both repositories side by side and uses option 1.
 CONFLUENCE_BASE_URL=https://example.atlassian.net/wiki
 CONFLUENCE_EMAIL=bot@example.com
 CONFLUENCE_API_TOKEN=...
-# aliases: CONFLUENCE_USER / CONFLUENCE_TOKEN
 CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # optional: where REST calls go when it is not the site; a scoped API token is served only here
 # CONFLUENCE_API_BASE_URL=https://api.atlassian.com/ex/confluence/<cloudId>/wiki
 # optional: the site's attachment size limit; larger uploads are refused before they are sent
 # CONFLUENCE_MAX_ATTACHMENT_BYTES=104857600
-# optional: the request budget of each connection's client, and how many pages and blog posts a Sync walks at a time
+# optional: the request budget of each connection's client, and how many pages and blog posts a pass walks at a time
 # CONFLUENCE_MAX_IN_FLIGHT=8          # requests in flight per connection
 # CONFLUENCE_REQUESTS_PER_SECOND=10   # requests started per second per connection; 0 = no rate limit
-# CONFLUENCE_CRAWL_WORKERS=16         # content items walked at a time per Sync
-# optional: seconds a connection read from the catalog (credentials included) is kept; 0 = read on every rpc
-# CONFLUENCE_CATALOG_CACHE_SECONDS=900
+# CONFLUENCE_CRAWL_WORKERS=16         # content items walked at a time per pass
 # optional: seconds an action of the connector platform waits for a background task of Confluence to end
 # CONFLUENCE_ACTION_TASK_WAIT_SECONDS=600
+# optional: milliseconds between two reads of that task; the wait doubles from FIRST up to MAX
+# CONFLUENCE_TASK_POLL_FIRST_MILLIS=500
+# CONFLUENCE_TASK_POLL_MAX_MILLIS=2000
 # optional: a Forge app's web trigger; the app property rpcs are served to a Forge app only
 # CONFLUENCE_FORGE_APP_URL=https://...
 # CONFLUENCE_FORGE_APP_SECRET=...
 # optional: retries of a failed re-read of a queued change event; the wait doubles from INITIAL up to MAX_DELAY,
-# and after MAX_ATTEMPTS the event is sent unresolved (RETRIES_EXHAUSTED); 0 attempts = no limit
+# and after MAX_ATTEMPTS the event is sent unresolved; 0 attempts = no limit
 # CONFLUENCE_CHANGE_RETRY_INITIAL_SECONDS=15
 # CONFLUENCE_CHANGE_RETRY_MAX_DELAY_SECONDS=900
 # CONFLUENCE_CHANGE_RETRY_MAX_ATTEMPTS=10
-# optional: pages and blog posts per WatchChanges pass whose comments and attachments are listed to find deletes
-# CONFLUENCE_RECONCILE_CONTAINERS=100
-# optional: deletes by absence in WatchChanges (on/off), the direct reads one pass makes to confirm them, and the ids one scope tracks
-# CONFLUENCE_DELETES_BY_ABSENCE=on
-# CONFLUENCE_DELETE_CONFIRM_READS=200
-# CONFLUENCE_REPAIR_READS=200
-# CONFLUENCE_INVENTORY_IDLE_MINUTES=1440
-# CONFLUENCE_RECONCILE_MAX_IDS=2000000
 CONFLUENCE_GRPC_PORT=9095
 # optional: the most bytes in one message of a download stream; a larger chunk_bytes is lowered to it
 # CONFLUENCE_DOWNLOAD_MAX_CHUNK_BYTES=4194299
-# optional raw-bytes Kafka sink
-CONFLUENCE_KAFKA_BOOTSTRAP_SERVERS=localhost:9092
 ```
 
-Every key of the space allowlist (`CONFLUENCE_SPACES`, or `space_keys` on a
-`Sync`) has to come back from Confluence. Confluence lists the spaces it has
-and can show the credentials and says nothing about the other keys, so a
-`Sync` checks the answer first: when a key is missing (misspelled, keys
-match exactly including case; the space is gone; or the credentials cannot
-see it) the `Sync` fails with `NOT_FOUND` naming the keys and crawls
-nothing, instead of crawling the rest and reporting the allowlist covered.
+Every key of the space allowlist (`CONFLUENCE_SPACES`, the connection's
+`space_keys`, or `space_keys` in the options of a pass) has to come back from
+Confluence. Confluence lists the spaces it has and can show the credentials
+and says nothing about the other keys, so a pass checks the answer first:
+when a key is missing (misspelled, keys match exactly including case; the
+space is gone; or the credentials cannot see it) the pass fails with
+`NOT_FOUND` naming the keys and crawls nothing, instead of crawling the rest
+and reporting the allowlist covered.
 
 Every rpc on one connection goes through one client with one request budget:
 at most `CONFLUENCE_MAX_IN_FLIGHT` requests in flight and
@@ -132,16 +122,18 @@ second's worth). A 429 stops every request on the connection until its
 `Retry-After` has passed. A PUT or DELETE that Confluence answers 409 to
 because it still stores an earlier write of the same item ("Batch update
 returned unexpected row count") is sent again up to four times, one to four
-seconds apart; a 409 for a stale version is the caller's (`ABORTED`). A `Sync` walks at most `CONFLUENCE_CRAWL_WORKERS`
+seconds apart; a 409 for a stale version is the caller's (`ABORTED`). A pass walks at most `CONFLUENCE_CRAWL_WORKERS`
 pages and blog posts at a time and logs, per space sweep, the requests sent,
 the most in flight, the 429 answers and the total time waited. A streamed
 attachment download holds an in-flight slot until the response headers
 arrive, not while the body is read.
 
-An rpc that names a catalog connection reads it, secret included, from the
-catalog once per `CONFLUENCE_CATALOG_CACHE_SECONDS` (default 900): a changed
-credential or output is used at most that long after the change, and rpcs on
-a connection read within that time go on while the catalog is unreachable.
+`ConfluenceService` reads and writes the site of this process connection
+only, and is served only when it is set. A saved
+connection of the platform's catalog is reached through `ConnectorService`
+(below): `InvokeAction` runs the same rpcs with the connection the call
+carries. Without `CONFLUENCE_BASE_URL` the process serves `ConnectorService`
+alone.
 
 ```
 ./gradlew :grpc-confluence-service:run
@@ -153,32 +145,20 @@ site admin only for spaces, space roles and groups.
 [docs/permissions.md](docs/permissions.md) lists what each rpc needs, the plan
 it needs, and which of that is proven against a real site.
 
-RPCs: `ListSpaces`, `GetPage`, `GetBlogPost`, `ListPages`, `ListBlogPosts`,
+RPCs: `StreamSpaces`, `GetPage`, `GetBlogPost`, `ListPages`, `ListBlogPosts`,
 `GetAttachment` (`include_content`, optional `CONFLUENCE_ATTACHMENT_MAX_BYTES` cap), `ListAttachments` (stream),
-`SearchContent` and `SearchUsers` (CQL, streams; below), `Sync` (stream),
-`ProbeConnection`. Handlers run on virtual threads.
-`ProbeConnection` reports a failed probe in-band (`ok=false` +
-`error_message`); only catalog-resolution problems (unknown connection,
-wrong kind, missing credentials) fail the rpc.
+`SearchContent` and `SearchUsers` (CQL, streams; below), and every other
+route of the site (see [docs/permissions.md](docs/permissions.md)). Crawl
+passes run through `ConnectorService.Extract` and `WatchChanges` (below).
+Handlers run on virtual threads.
 
-Point the proxy at a running sync-table (`grpc-sync-service` from
-grpc-integration) to record crawl / update / delete rows (attachments
-included):
-
-```
-SYNC_TABLE_TARGET=localhost:9097
-SYNC_TABLE_PLAINTEXT=true
-```
-
-The resume cursor a `Sync` ends with is the time the pass began, less five
+The cursor a pass ends with is the time the pass began, less five
 minutes of overlap (`ConfluenceCrawler.CURSOR_OVERLAP`), read before the
 pass lists anything. It is not the newest modification time the pass saw:
 a crawl runs for a long time, and a page edited after it was listed would
 sit behind such a cursor and never be emitted. The next incremental pass
 emits again whatever changed inside the overlap, so consumers must treat a
-change as an upsert. A cursor stored by an older version may already be
-past edits that version skipped; one full `Sync` (empty `since_cursor`)
-picks them up.
+change as an upsert.
 
 CQL search goes through REST v1, since REST v2 has no CQL search:
 `SearchContent` reads `GET /rest/api/search` and `SearchUsers`
@@ -198,135 +178,33 @@ description starts `cql:` and carries Confluence's message; 401 and 403 are
 
 Comments and attachments do not change the version of the page or blog
 post they are on, so the newest-first walk of an incremental pass does not
-see them. With `SyncRequest.cql_change_step` (always on for the passes of
+see them. With `ExtractOptions.cql_change_step` (always on for the passes of
 `WatchChanges`), an incremental pass then searches
 `type in (comment, attachment) and lastmodified >= "<cursor>"` and emits
 each hit, read again through REST v2, unless its page or blog post was
 crawled in full in the same pass; a hit gone by then is emitted as a delete.
-CQL answers current content only, so other deletions reach the feed through
-the Forge delete and trash events or a full `Sync`.
+CQL answers current content only, so other deletions reach the platform
+through the Forge delete and trash events or a full pass, after which the
+ledger deletes what the pass did not send.
 CQL takes a date to the minute in the calling user's time zone, so the
 query starts at the cursor's minute in that zone (from
 `GET /rest/api/user/current`; twelve hours earlier, written as UTC, when the
 profile shows none), and every hit whose exact `lastModified` is before the
-cursor is dropped. Such a change carries `modified_at`, and `WatchChanges`
-sends one change per entity, operation and `modified_at` within one stream, so
-a hit inside the overlap of two passes is sent once (a delete after an upsert
-is still sent); a new stream, a resume included, starts without that memory. A label change moves no version and no
+cursor is dropped. A hit inside the overlap of two passes is sent by both;
+the ledger takes the second as a replay. A label change moves no version and no
 `lastmodified`, so CQL cannot see it: `WatchChanges` gets labels from the
 Forge `avi:confluence:added:label` and `removed:label` events, and a removed
 label is sent as a delete of its `page:<id>/label/<label id>` record. Any
-refused or unreadable page of the search fails the pass.
-
-`WatchChanges` finds deletes without the Forge app. The server keeps in
-memory what each connection and space scope's streams sent and what their
-passes' listings showed (spaces, pages and blog posts per space, the
-whiteboards, databases, folders and Smart Links below every page, and the
-root comments and attachments of each page or blog post). Once a pass has
-listed everything it covers and read its principals, a known item it would
-have listed and did not becomes a suspect, and a suspect that the next pass
-which checks it does not list either is due. A due item is deleted only
-when a direct read confirms it: `GET /spaces/{id}`, `/pages/{id}`,
-`/attachments/{id}` and so on answer 404 or 403, or a status other than
-`current` or `archived`. A page, blog post or tree item of a confirmed
-space, and a comment or attachment of a confirmed page or blog post, go
-with it without a read of their own, so one read confirms a deleted space
-or a space the service user can no longer view, however large. A read that
-shows the item exists clears it, so a short or empty listing deletes
-nothing. A confirmed item is sent as a delete (identity only, with the
-pass's source and cursor, no `modified_at`) before the pass completes. A
-403 means the service user may not view the item, which a
-security-trimmed index reads as deleted; the pass log counts the deletes
-a 403 confirmed.
-
-From a scope's second pass on, a listed item the memory does not know (one
-the stream deleted, restored from the trash, moved into the scope, or
-visible again) is read again and sent as an upsert, at most
-`CONFLUENCE_REPAIR_READS` (default 200) per pass; one whose read fails or
-that the budget does not reach stays unknown and is read by a later pass
-(`PassCompleted.held_repair_count`). A 404 or 403 on that read means the
-item is not sent. A comment or attachment counts as unknown only under a
-page or blog post whose comments and attachments an earlier pass listed,
-so the first listing of a page learns its comments without reading them.
-Both budgets are spent on the items read longest ago first, items never
-read before them, so an item whose read keeps failing cannot hold back the
-others: each due item and each repair is read within a bounded number of
-passes.
-
-Nothing confirmed is dropped. A due item whose read fails (401, a lasting
-429 or 5xx) or that the pass's read budget (`CONFLUENCE_DELETE_CONFIRM_READS`,
-default 200) does not reach waits: it remains a suspect, the pass
-completes, `PassCompleted.held_delete_count` counts it and a WARN line names
-it, and the next pass that misses it reads it again. What the server
-remembers outlives the stream: a stream opened again for the same
-connection and spaces, after a failure or a disconnect, goes on with the
-same suspects. A second stream of the same scope opened while the first is
-open keeps its own memory, which ends with it. A scope no stream has used
-for `CONFLUENCE_INVENTORY_IDLE_MINUTES` (default 1440, one day) is dropped
-when the next stream opens, and a stream opened for it later starts from
-its first pass. A process restart drops the memory as well: a stream opened after it
-learns from its first pass and sends deletes from its third pass on, and
-deletes made while the process was down are not sent; run a full `Sync`
-to reconcile the ledger and the outputs (stream and Kafka consumers get
-those deletes only from the Forge queue). When the connection's site,
-account or space allowlist changes, the memory starts again from the next
-pass, with a WARN line; content only the old scope covered gets no delete
-here, so run a full `Sync`.
-
-Comments and attachments are listed for the pages and blog posts the pass
-crawls in full and, for the rest, in a window of at most
-`CONFLUENCE_RECONCILE_CONTAINERS` (default 100) per pass, three list calls
-each (the inline comments with every resolution status), continuing in id
-order where the last pass stopped; for a page the pass crawled in full the
-window lists only its inline comments, the only listing that checks inline
-comments. With 100,000 pages, the default window and the default 15-minute
-poll, a page comes round every 1,000 passes, about 10 days, so a comment or
-attachment deleted from an unchanged page is sent as a delete after about
-10 to 20 days; raise the window to shorten that. A tree listing or tree
-item read that answers 404 keeps the pass from checking tree items, logged
-at WARN with the count. A live doc is not deleted by absence: the v2 page
-listing does not document whether it lists live docs. Comment replies are
-not tracked. The v2 document gives no default for the `status` of
-`GET /spaces` either; if it leaves archived spaces out, their content is
-read every other pass and found to exist, which the order of reads keeps
-from delaying any real delete by more than a few passes.
-
-The memory is about 200 to 250 bytes of heap per tracked id (an estimate):
-1,000,000 pages, comments and attachments take about 250 MB. When a scope
-would track more than `CONFLUENCE_RECONCILE_MAX_IDS` (default 2,000,000),
-deletes by absence turn off for it: its memory is dropped, every later
-pass logs an ERROR naming the setting, `PassCompleted.absence_deletes_off`
-is true, and the stream goes on with Forge events and upserts. Raise the
-limit and restart, or set `CONFLUENCE_DELETES_BY_ABSENCE=off` to run
-without them, and run a full `Sync` to reconcile the ledger and outputs. A
-plain `Sync` and the Kafka Connect source (direct and `grpc.target` mode)
-keep nothing between passes, so they find no deletes by absence; their
-incremental passes have the related CQL step gaps of issues #11 and #12.
-
-With the Kafka sink on, every change and snapshot of a pass has to reach
-its topic. The producer retries on its own (`delivery.timeout.ms`); a record
-it gives up on ends the `Sync` with an error whose description starts
-`kafka delivery failed for <n> records of this pass` and names the first
-key and topic: `UNAVAILABLE` when the failure is one Kafka calls retriable
-(the broker could not be reached or timed out; run the `Sync` again),
-`INTERNAL` for a refusal such as a record that is too large. The pass stops
-at the next change after the failure is known, and before its end it waits
-for every outstanding record. No resume cursor is handed out, because the
-next pass would start after the changes that were lost.
-
-A ledger write that fails ends the `Sync` with an error whose description
-starts `sync-table <rpc> failed for <row>`: `UNAVAILABLE` when the ledger
-could not be reached in time (run the `Sync` again), `INTERNAL` for any
-other refusal. No resume cursor is handed out, and a full crawl does not
-reconcile, because reconciling by run id after a dropped upsert would mark
-a page that still exists as deleted.
+refused or unreadable page of the search fails the pass; a comment or
+attachment of a hit that cannot be read is an `EntityError`, and the pass
+goes on.
 
 The whiteboards, databases, folders and Smart Links below a page, and a
 database's fields and entries, are read through the tree and database
 routes. A 404 on the first read of such a route means there is nothing to
 read there (the tenant does not serve the route, or the item is not visible
 to the credentials), and the crawl goes on. Any other refusal (401, 403,
-400, or a failure partway through a list) ends the `Sync` with that status
+400, or a failure partway through a list) ends the pass with that status
 and a description that names the read, for example
 `Confluence 403 reading direct children at /api/v2/pages/200/direct-children`.
 No resume cursor is handed out and nothing is reconciled, because a pass
@@ -339,74 +217,15 @@ status and the `Location` it pointed to: the connection's base URL is
 `http://`, or names a site that has moved. A list route that answers 2xx
 with no `results` array (an empty body, a 204, an error object sent with a
 success status) fails with `INTERNAL` naming the route. Neither is read as
-an empty last page, so a `Sync` cannot end OK and a probe cannot report a
+an empty last page, so a pass cannot end OK and a probe cannot report a
 healthy connection on the strength of one.
 
-Completed `Sync` runs can also write an [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
-v0.2 bundle (directory + zip) and a **sibling** WARC 1.1 file. WARC is a
-per-URI archive (ISO 28500): one `resource` record per live `web_url`, a
-`conversion` record for the OKF markdown, and an HTML collection page whose
-links are those same URIs. The zip is **not** stored inside the WARC.
-
-A `resource` record exists only for bytes read from Confluence. `Sync`
-emits attachment metadata without the binary, and with `include_bodies`
-off it emits pages, blog posts and comments without their bodies. Those
-entities keep their OKF markdown, marked `capture: not_fetched` in its
-frontmatter, and their link on the collection page, and they get no
-`resource` record: nothing is written in place of content that was not
-fetched.
-
-```
-OUTPUT_DIR=/data/okf/confluence-run   # alias: OKF_DIR
-# OUTPUT_STORE=filesystem             # default; set s3 when grpc-output-s3 is loaded
-# OUTPUT_FORMATS=okf                  # also: protobuf,json
-# OUTPUT_PREFIX=run-2026-08-23
-# OUTPUT_S3_BUCKET=knowledge
-# OUTPUT_S3_PREFIX=confluence
-# OUTPUT_S3_REGION=us-east-1
-# optional path-based OKF siblings when writing only the legacy OkfOutput:
-# OKF_ZIP=/data/okf/confluence-run.zip
-# OKF_WARC=/data/okf/confluence-run.warc.gz
-```
-
-The stores and formats come from the grpc-integration output SPI.
-`OutputStores.load().has("s3")` is true only when the S3 jar is on the
-classpath. Filesystem is the default store. S3 object keys follow the
-Confluence hierarchy (`{space}/pages/{id}.md`,
-`pages/{pageId}/comments/{id}.pb`, ...). OKF trees land under `{prefix}/okf/`
-with `bundle.zip` and `bundle.warc.gz` beside them. Protobuf is the same
-binary Kafka Connect already publishes; JSON is a file export, not the
-gRPC wire.
-
-The bundle is written when a `Sync` pass completes, whatever kind of pass it
-was. A full crawl of everything the connection covers replaces that
-connection's part of the bundle with exactly what the crawl emitted. An
-incremental `Sync` (`since_cursor` set), or a `Sync` of requested
-`space_keys`, cannot show that anything it did not emit is gone, so it merges
-its changes into the bundle of the last full crawl and rewrites the tree, zip
-and WARC. The process keeps that bundle in memory only for the output set
-through `OUTPUT_DIR` / `OKF_DIR`. When there is no full crawl to merge into
-(the process restarted, or the output comes from the catalog, which is opened
-for one `Sync` at a time), the pass writes its own changes as an increment
-and leaves the full bundle alone: under `{prefix}/increments/{run-id}/` in an
-output store, or beside the `OKF_DIR` / `OKF_ZIP` / `OKF_WARC` paths with
-`-increments-{run-id}` added to each name. The run id of an incremental pass
-is the cursor it resumed from, with characters a file name cannot carry
-replaced by `_`; when the process-wide output serves several connections the
-connection id comes before it. A pass that emitted nothing writes nothing.
-Per-record formats (`protobuf`, `json`) are written as each change arrives,
-in every kind of pass.
-
-Output can also be set at runtime through MCP (`app_set_output` or
-`connection_set_output`) without restarting the process.
-
-A `Sync` runs without an output only when none is configured. When the
-connection or the process has one and it cannot be used, the `Sync` fails
-before it streams anything: `FAILED_PRECONDITION` when the store is not
-loaded or cannot be opened (the text names the store or the path),
-`UNAVAILABLE` when the catalog could not be reached to read the process
-output (run the `Sync` again), `INTERNAL` when the catalog refused that
-read.
+The Open Knowledge Format bundle (with its sibling WARC 1.1 archive) is
+written by grpc-integration's OKF sink from what the ledger holds. This repo
+gives it the Confluence mapping as CEL rules,
+[`grpc-confluence-output/src/main/okf/confluence.okf.txtpb`](grpc-confluence-output/src/main/okf/confluence.okf.txtpb);
+`ConfluenceOkfRulesTest` keeps what the rules map equal to the golden files
+under `grpc-confluence-output/src/test/resources/okf-golden/`.
 
 ## Connector platform
 
@@ -427,12 +246,12 @@ an http or https URL is `INVALID_ARGUMENT`.
 |---|---|
 | `Describe` | One kind for each variant of `ConfluenceEntity`, with its role, its payload type and the proto files of every type. The platform's catalog registers it (`RegisterConnector` with this process as the endpoint). |
 | `Probe` | Reads the caller and the first spaces. A site that refuses the credentials or cannot be reached is `ok = false`, not a failed call. |
-| `Discover` | Streams spaces as entities; `DiscoverOptions` has every filter of `ListSpaces`. Without options a space is the envelope a pass sends for it; the plain description format or `include_icon` marks it partial. |
-| `Extract` | One pass of the crawler behind `Sync`, sent as the platform's entities, scope markers and pass marker. See below. |
+| `Discover` | Streams spaces as entities; `DiscoverOptions` has every filter of `StreamSpaces`. Without options a space is the envelope a pass sends for it; the plain description format or `include_icon` marks it partial. |
+| `Extract` | One crawler pass, sent as the platform's entities, scope markers and pass marker. See below. |
 | `Fetch` | One entity by id, read the way a pass reads it, then the bytes of an attachment when asked for. See below. |
 | `Write` | Creates, changes and deletes pages, blog posts, comments and attachments, and creates and deletes whiteboards, databases, folders and Smart Links, through the calls `ConfluenceService` makes. See below. |
 | `WatchChanges` | Passes of `Extract` on a timer and, when the connection names the Forge app's event queue, the changes its events stand for, removed from the queue once the caller acknowledges their frames. See below. |
-| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 87 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
+| `InvokeAction` | Runs one of the connector's custom actions: each rpc of `ConfluenceService` that reads and that no call above stands for, and 90 of the rpcs that change Confluence, which send a write receipt for what they wrote. See below. |
 
 A failed call ends with the status the connector's own service would answer,
 with the contract's `google.rpc.ErrorInfo` reason where it names one:
@@ -462,7 +281,7 @@ revision than the full envelope of the same state.
   or every space the credentials see. A space Confluence does not return is
   `NOT_FOUND` before anything is sent.
 - Cursors: a space with a cursor in `since` (its own, or the one with no
-  scope) is read from it like `Sync` with `since`; a space with none is
+  scope) is read from that cursor; a space with none is
   swept in full. The pass marker carries one cursor for each space.
   Cursors are times and do not expire, so `on_expired_cursor` changes
   nothing.
@@ -474,7 +293,7 @@ revision than the full envelope of the same state.
   `space_role_assignment`) and `user`, `group`, `group_member`. These
   declare `ACTION_EXTRACT` in `Describe`; any other kind in `kinds` is
   `INVALID_ARGUMENT`.
-- Entity: the native id is the record's `entity_id` in `Sync`, except that
+- Entity: the native id is the crawled record's id, except that
   a property's id follows what it is a property of
   (`page:<id>/property/<id>`, `blogpost:<id>/property/<id>`,
   `space:<id>/property/<id>`), as a label's does
@@ -495,7 +314,18 @@ revision than the full envelope of the same state.
   kinds when every tree route answered; the database records when every
   database route answered too; the access controls when security was read,
   nothing was refused and the tree is whole. A pass from a cursor lists no
-  content kind in full. The connection-level marker lists `space` unless
+  content kind in full.
+- `EntityError`: a page or blog post the walk cannot read (an answer of
+  Confluence other than 401 and 429, or a response the connector cannot
+  read, on any route of the item), or a comment or attachment of the CQL
+  change step, is sent as an `EntityError` with the item's ref and the
+  mapped status, and the pass goes on. Its space then lists in full only
+  `page`, `blog_post` and `space_property`, since what hangs on the item
+  may be missing. After a full sweep the space's cursor is empty, so the
+  next pass sweeps it in full again; after a pass from a cursor the pass
+  sends no cursor for the space, so the next pass reads from the cursor it
+  had. `PassCompleted.errors` counts the errors sent. A 401 or 429, and a failed listing
+  of the space's pages or blog posts, fail the pass. The connection-level marker lists `space` unless
   the request named spaces.
 - `metadata_only` leaves page, blog post and comment bodies out and marks
   every entity partial. `ExtractOptions.body_format` other than the
@@ -503,7 +333,8 @@ revision than the full envelope of the same state.
 - Not there yet: `comment` is never listed in full (a sweep reads root
   comments; replies come with `cql_change_step`), nor are `user`, `group`
   and `group_member`, so the platform does not delete those by absence. A
-  read that fails fails the pass; no `EntityError` is sent.
+  failed read of a space, a principal or a listing fails the pass; only a
+  page or blog post is an `EntityError`.
 
 ### Fetch
 
@@ -547,12 +378,14 @@ revision than the full envelope of the same state.
 
 ### Write
 
-- Kinds: `page`, `blog_post`, `comment` and `attachment` are created,
-  changed and deleted; `whiteboard`, `database`, `folder` and `smart_link`
-  are created and deleted, and an UPDATE of one is `WRITE_UNSUPPORTED`.
-  These declare `ACTION_WRITE` in `Describe`. Any other kind is
-  `FAILED_PRECONDITION` with `WRITE_UNSUPPORTED`; `ConfluenceService` writes
-  those.
+- Kinds: `page`, `blog_post`, `comment`, `attachment`, `content_property`,
+  `space_property` and `space` are created, changed and deleted;
+  `whiteboard`, `database`, `folder`, `smart_link`, `label`, `group` and
+  `group_member` are created and deleted, and an UPDATE of one is
+  `WRITE_UNSUPPORTED`. These declare `ACTION_WRITE` in `Describe`. Any
+  other kind (users and the access control kinds) is `FAILED_PRECONDITION`
+  with `WRITE_UNSUPPORTED`; the custom actions and `ConfluenceService`
+  write those.
 - Patches: the request messages of `ConfluenceService`, named by
   `KindCapabilities.create_type` and `write_type`.
 
@@ -563,25 +396,45 @@ revision than the full envelope of the same state.
   | `comment` | `CommentCreate` (footer or inline) | `CommentUpdate` |
   | `attachment` | `UploadAttachmentHeader`, with content | `AttachmentUpdate`: `upload` with content for new bytes, `properties` for the title, media type and comment |
   | `whiteboard`, `database`, `folder`, `smart_link` | `Create…Request` of the kind | none |
+  | `label` | `AddLabelsRequest` with one label | none |
+  | `content_property` | `CreateContentPropertyRequest` | `UpdateContentPropertyRequest` |
+  | `space_property` | `CreateSpacePropertyRequest` | `UpdateSpacePropertyRequest` |
+  | `space` | `CreateSpaceRequest` | `UpdateSpaceRequest` |
+  | `group` | `CreateGroupRequest` | none |
+  | `group_member` | `AddGroupMemberRequest` | none |
 
-  In a patch `connection_id` stays empty, and a field that names the target
-  or the parent is empty or the same id. A CREATE names its kind by its
+  In a patch a field that names the target or the parent is empty or the same id. A CREATE names its kind by its
   patch type alone.
 - CREATE: `parent` is the space or the content item the entity goes under:
   a space or a page, whiteboard, database, folder or Smart Link for a page
   and the tree kinds, the space for a blog post, a page or blog post for an
   attachment, a page, blog post, comment (a reply), attachment or custom
-  content item for a comment. `parent_write_id` names an earlier CREATE of
-  the same stream instead.
+  content item for a comment, a page or blog post for a label or a content
+  property, the space for a space property, the group for a group member.
+  A space or a group is created under nothing: `parent` and
+  `parent_write_id` stay unset. `parent_write_id` names an earlier CREATE
+  of the same stream instead of `parent`.
+- Native ids: a label is `<owner>/label/<id>`, a property
+  `<owner>/property/<id>`, with the owner as `page:<id>`, `blogpost:<id>`
+  or `space:<id>`; a group member is `group:<group id>/member/<account id>`.
 - UPDATE: the entity is read first. A title, status or body the patch
   leaves unset keeps its stored value, and the version number is the next
-  one. A patch that asks for what is stored makes no call and is
-  acknowledged with `unchanged`.
+  one; the same for the key and value of a property. A space is changed
+  by its key, which the patch leaves empty or names the same. A patch that
+  asks for what is stored makes no call and is acknowledged with
+  `unchanged`; a space's description, once set in the patch, is always
+  sent.
 - DELETE: `DELETE_MODE_RECYCLE` (and no mode) moves a page, blog post or
   attachment to the trash, and `DELETE_MODE_PERMANENT` moves it there and
   purges it; a draft takes `PERMANENT` only. A comment takes `PERMANENT`
   only. A whiteboard, database, folder or Smart Link takes `RECYCLE` only.
-  A mode the kind does not have is `WRITE_UNSUPPORTED`.
+  A label, property, space, group or group member takes `PERMANENT` only:
+  a label is removed by its name, a space is deleted in a background task
+  of Confluence that the write waits for (up to
+  `CONFLUENCE_ACTION_TASK_WAIT_SECONDS`; past it `DEADLINE_EXCEEDED`, a
+  task that ended with errors `ABORTED`). The receipt names the deleted
+  entity alone: what the space held and the members of a deleted group
+  get none. A mode the kind does not have is `WRITE_UNSUPPORTED`.
 - `expected_revision_id` other than the entity's revision is
   `FAILED_PRECONDITION` with `WRITE_CONFLICT`, before any call that writes.
   Confluence's own version conflict (409) is `WRITE_CONFLICT` too.
@@ -666,17 +519,18 @@ revision than the full envelope of the same state.
   `INVALID_ARGUMENT`.
 - Not there yet: a pass from cursors sends no delete, so a delete Forge
   sent no event for reaches the platform with the next full pass
-  (`full_pass_interval`), where `ConfluenceChangeService` finds it by
-  absence between passes; the failed reads of an event are counted for one
+  (`full_pass_interval`), where the platform finds it by absence after
+  the full pass; the failed reads of an event are counted for one
   stream, and a new stream starts the count again; at most 100 events wait
   for their ack at a time, and the queue is not read further until an ack
-  arrives; no `EntityError` is sent, so a pass that fails ends the stream.
+  arrives; a pass sends an `EntityError` for a page or blog post it cannot
+  read, as Extract does, and any other failure ends the stream.
 
 ### InvokeAction
 
 - Actions: `Describe` declares one custom action for each rpc of
-  `ConfluenceService` that reads Confluence, 107 of them, and for 72 of the
-  96 rpcs that change it (`mutating` is true for those; the list is below).
+  `ConfluenceService` that reads Confluence, 106 of them, and for 90 of the
+  97 rpcs that change it (`mutating` is true for those; the list is below).
   The id is the rpc's name in snake case (`GetPage` is `get_page`), and
   `request_type` and `response_type` are the rpc's own messages. A rpc that
   reads becomes an action with no further code when it is added to
@@ -688,12 +542,10 @@ revision than the full envelope of the same state.
   (`download_attachment` sends the chunks). The action runs the handler of
   the rpc for the site of the call's connection, so page sizes, limits and
   retries are those of that connection.
-- No action: `Sync` (`Extract`), `ProbeConnection` (`Probe`),
-  `UploadAttachment` and `Mutate` (`Write`).
+- No action: `UploadAttachment` and `Mutate` (`Write`).
 - Refused with `INVALID_ARGUMENT`: a `request` of another type than the
   action declares or one that cannot be read, a `target` (the request
-  names what it reads or writes), and a `connection_id` inside the packed request
-  (the call's connection names the site). An id that is not declared is
+  names what it reads or writes). An id that is not declared is
   `UNIMPLEMENTED` with `ACTION_UNSUPPORTED`. A call Confluence refuses ends
   with the status the rpc ends with, except that a 401 is `UNAUTHENTICATED`
   with `UPSTREAM_UNAUTHENTICATED` where the rpc answers
@@ -716,7 +568,7 @@ revision than the full envelope of the same state.
   served yet; then a receipt with a warning and no revision). The receipt
   of a delete has no revision. A rpc that fails sends no frame. No `change`
   frame is sent.
-- With a receipt, 59 actions: the creates of a page, a blog post, a footer
+- With a receipt, 61 actions: the creates of a page, a blog post, a footer
   and an inline comment, a database, a folder, a whiteboard, a Smart Link
   and a space; `copy_page` and `publish_blueprint_draft` (the page made);
   `update_page`, `update_page_title`, `move_page`, `redact_page`,
@@ -804,7 +656,22 @@ revision than the full envelope of the same state.
   `FAILED_PRECONDITION` and Confluence is not written; a space key
   Confluence does not know is `NOT_FOUND`. The `access_chain` of what
   hangs under the item changes with it and has no receipt.
-- With a result and no receipt, 28 actions that write nothing an entity of
+- Bulk transitions: `bulk_assign_space_roles` and
+  `bulk_remove_space_access` start a task of Confluence that rewrites the
+  access control of the spaces the request selects. Before the rpc the
+  action lists the spaces of the connection (those of its allowlist, or
+  every space Confluence shows it), keeps the ones the selection names
+  (all, all but personal, personal, the named ones, all but the named
+  ones) and reads the access control entities of each. It waits for the
+  task (read after 0.5 s, 1 s and then every 2 s, for at most
+  `CONFLUENCE_ACTION_TASK_WAIT_SECONDS`), reads those spaces again and
+  sends the result and then the receipts, as the access control actions
+  do. A selection of every space costs two reads of the access control
+  of every space of the connection. A space the request selects that the
+  connection does not cover has no receipt. A task that failed ends the
+  action with `ABORTED`, one that has not ended in time with
+  `DEADLINE_EXCEEDED`, both with no frame.
+- With a result and no receipt, 29 actions that write nothing an entity of
   the connector carries: `add_watcher`, `remove_watcher`, the creates,
   updates and deletes of a content template and of a user property,
   `set_audit_retention_period`, `create_audit_record`,
@@ -817,65 +684,26 @@ revision than the full envelope of the same state.
   reads custom content), and `create_space_role`, `update_space_role` and
   `delete_space_role` (no pass sends a role; the last two answer the id of
   a task that writes after the rpc answered, and the permissions of the
-  spaces that use the role change with no receipt).
+  spaces that use the role change with no receipt), and
+  `generate_space_permission_transition_combinations` (it answers the id
+  of a task that refreshes the combinations
+  `list_space_permission_transition_combinations` lists; the action does
+  not wait for it).
 - `idempotency_key` of an action that changes Confluence: a second call of
   the same connection with the same key and the same request runs nothing
   and answers the frames of the first, its receipt with `replayed` set;
   another action or request under the key is `INVALID_ARGUMENT`. A call
   that failed keeps no key. The keys are held in memory, 10,000 of them,
   and are lost at a restart. An action that reads does not read the key.
-- Not there yet: 9 rpcs that change Confluence are not declared, so they
+- Not there yet: 7 rpcs that change Confluence are not declared, so they
   run through `ConfluenceService` alone: the four writes of classification
-  levels. `bulk_assign_space_roles` and `bulk_remove_space_access` start a
-  task that rewrites the access of every space of the site, so no read of
-  one owner names what was written.
+  levels.
   `invite_by_email` can add users to the site, and `enable_admin_key` and
   `disable_admin_key` change what the account of the connection may read:
   whether a connection may do either is the owner's call.
   `kinds` of every action is empty, so no action is offered on an entity.
   `description` names the rpc only: the comments of the proto file are not
   in the descriptors the process holds.
-
-## Multiple connections
-
-The grpc-integration sync-table process hosts `ConnectionService` on the
-same port as `SyncTableService` (`:9097`). That gRPC service is the catalog: create,
-get, list, update, delete, record-probe, plus process settings. Confluence,
-MCP, and a future UI call the generated stub. They never open the SQLite file.
-
-```
-SYNC_TABLE_JDBC_URL=jdbc:sqlite:/data/sync-table.db
-# or SYNC_TABLE_DB=/data/sync-table.db
-```
-
-`connection_id` on Confluence `ListSpaces` / `Sync` / `ProbeConnection`
-selects the catalog row. Ledger `asset_id` is
-`{source}:{connection_id}:{kind}:{native_id}`. Env credentials still work
-as connection `default`.
-
-## Kafka Connect
-
-`./gradlew :grpc-confluence-connect:connectPluginZip` builds
-`grpc-confluence-connect/build/distributions/grpc-confluence-connect-0.1.0-SNAPSHOT-plugin.zip`.
-Drop it on a Connect worker `plugin.path`.
-
-The source emits raw `ConfluenceChange` protobuf bytes. Prefer
-`grpc.target` so the worker talks to the already-running proxy (one
-credential surface). Direct mode uses the in-process crawler and the same
-credential keys as the proxy.
-
-```json
-{
-  "name": "confluence-source",
-  "config": {
-    "connector.class": "ai.pipestream.connect.ConfluenceSourceConnector",
-    "topic": "confluence.changes",
-    "grpc.target": "localhost:9095",
-    "grpc.plaintext": "true",
-    "include.bodies": "false"
-  }
-}
-```
 
 ## MCP (Streamable HTTP)
 
@@ -888,17 +716,15 @@ the server's classpath the endpoint adds:
 confluence_list_spaces / confluence_get_page / confluence_list_attachments
 confluence_search      # ConfluenceService.SearchContent (CQL)
 confluence_search_users # ConfluenceService.SearchUsers (CQL)
-confluence_sync
-connection_test        # ConfluenceService.ProbeConnection
 ```
 
-next to the core `app_*`, `connection_*`, and `sync_table_*` tools. To run
+next to the core `app_status`, `catalog_*`, `entity_*` and `ledger_*` tools. To run
 that server with the Confluence tools from this repo:
 
 ```
 MCP_PORT=8090
 CONFLUENCE_GRPC_TARGET=localhost:9095
-SYNC_TABLE_TARGET=localhost:9097
+INTEGRATION_GRPC_TARGET=localhost:9098
 ./gradlew :grpc-confluence-mcp:run
 ```
 
@@ -947,8 +773,8 @@ credentials are in the environment:
 ./gradlew :grpc-confluence-service:liveSmokeTest
 ```
 
-It runs `ListSpaces` (limit 1), then the space homepage
-`GetPage` and `ListAttachments`. It never runs a full `Sync` and never
+It runs `StreamSpaces` (limit 1), then the space homepage
+`GetPage` and `ListAttachments`. It never runs a crawl pass and never
 downloads attachment bytes. It also registers the connector in the
 connector platform's catalog, creates a catalog connection with the live
 credentials and runs `Probe` and `Discover` of `ConnectorService` with the
@@ -1012,4 +838,4 @@ docker build -t grpc-confluence -f Dockerfile .
 docker build --build-context integration=../grpc-integration -t grpc-confluence -f Dockerfile .
 ```
 
-The sync-table and MCP images build from grpc-integration.
+The core and MCP images build from grpc-integration.

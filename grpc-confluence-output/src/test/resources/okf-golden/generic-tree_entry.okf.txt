@@ -1,0 +1,23 @@
+path: entities/tree_entry/x_tree_entry.md
+target_uri: urn:okf:0.2:confluence:tree_entry:x/tree_entry
+media_type: text/plain
+kind: tree_entry
+capture: CAPTURED
+resource_body: x/tree_entry
+---
+---
+type: Tree Entry
+title: x/tree_entry
+description: tree_entry
+resource: "urn:okf:0.2:confluence:tree_entry:x/tree_entry"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:tree_entry:x/tree_entry"
+    title: x/tree_entry
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/tree_entry
+entity_kind: tree_entry
+---
+
+Captured Confluence `tree_entry` `x/tree_entry`.

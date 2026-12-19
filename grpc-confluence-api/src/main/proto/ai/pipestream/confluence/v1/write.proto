@@ -319,8 +319,6 @@ message MutateError {
 
 // The first frame of an upload: where the file goes and what it is.
 message UploadAttachmentHeader {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the content the file is attached to.
   string content_id = 2;
   // Name of the file.
@@ -374,8 +372,6 @@ message UploadAttachmentResponse {
 
 // Request of UpdatePage.
 message UpdatePageRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the page.
   string id = 2;
   // Status of the page: current or draft.
@@ -404,8 +400,6 @@ message UpdatePageResponse {
 
 // Request of DeletePage.
 message DeletePageRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the page.
   string id = 2;
   // Permanently deletes a trashed page.
@@ -419,8 +413,6 @@ message DeletePageResponse {}
 
 // Request of UpdatePageTitle.
 message UpdatePageTitleRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the page.
   string id = 2;
   // Status of the page: current or draft.
@@ -453,8 +445,6 @@ message CopyPageDestination {
 
 // Request of CopyPage.
 message CopyPageRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the page to copy.
   string id = 2;
   // Where the copy goes.
@@ -493,8 +483,6 @@ message CopyPageTitleOptions {
 
 // Request of CopyPageHierarchy.
 message CopyPageHierarchyRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the page at the top of the hierarchy to copy.
   string id = 2;
   // ID of the page the copy becomes a child of.
@@ -524,8 +512,6 @@ message CopyPageHierarchyResponse {
 
 // Request of ArchivePages.
 message ArchivePagesRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // IDs of the pages to archive.
   repeated string page_ids = 2;
 }
@@ -538,8 +524,6 @@ message ArchivePagesResponse {
 
 // Request of CreateBlogPost.
 message CreateBlogPostRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the space.
   string space_id = 2;
   // Status of the blog post: current or draft.
@@ -562,8 +546,6 @@ message CreateBlogPostResponse {
 
 // Request of UpdateBlogPost.
 message UpdateBlogPostRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the blog post.
   string id = 2;
   // Status of the blog post: current or draft.
@@ -590,8 +572,6 @@ message UpdateBlogPostResponse {
 
 // Request of DeleteBlogPost.
 message DeleteBlogPostRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the blog post.
   string id = 2;
   // Permanently deletes a trashed blog post.
@@ -605,8 +585,6 @@ message DeleteBlogPostResponse {}
 
 // Request of CreateFooterComment.
 message CreateFooterCommentRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the blog post to comment on.
   string blog_post_id = 2;
   // ID of the page to comment on.
@@ -629,8 +607,6 @@ message CreateFooterCommentResponse {
 
 // Request of UpdateFooterComment.
 message UpdateFooterCommentRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the comment.
   string id = 2;
   // Body of the comment.
@@ -649,8 +625,6 @@ message UpdateFooterCommentResponse {
 
 // Request of DeleteFooterComment.
 message DeleteFooterCommentRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the comment.
   string id = 2;
 }
@@ -660,8 +634,6 @@ message DeleteFooterCommentResponse {}
 
 // Request of CreateInlineComment.
 message CreateInlineCommentRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the blog post to comment on.
   string blog_post_id = 2;
   // ID of the page to comment on.
@@ -682,8 +654,6 @@ message CreateInlineCommentResponse {
 
 // Request of UpdateInlineComment.
 message UpdateInlineCommentRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the comment.
   string id = 2;
   // Body of the comment.
@@ -704,8 +674,6 @@ message UpdateInlineCommentResponse {
 
 // Request of DeleteInlineComment.
 message DeleteInlineCommentRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the comment.
   string id = 2;
 }
@@ -715,8 +683,6 @@ message DeleteInlineCommentResponse {}
 
 // Request of CreateCustomContent.
 message CreateCustomContentRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Type of the custom content.
   string type = 2;
   // Status of the custom content: current or draft.
@@ -743,8 +709,6 @@ message CreateCustomContentResponse {
 
 // Request of UpdateCustomContent.
 message UpdateCustomContentRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the custom content.
   string id = 2;
   // Type of the custom content.
@@ -777,8 +741,6 @@ message UpdateCustomContentResponse {
 
 // Request of DeleteCustomContent.
 message DeleteCustomContentRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the custom content.
   string id = 2;
   // Permanently deletes a trashed custom content.
@@ -790,8 +752,6 @@ message DeleteCustomContentResponse {}
 
 // Request of CreateDatabase.
 message CreateDatabaseRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the space.
   string space_id = 2;
   // Title of the database.
@@ -810,8 +770,6 @@ message CreateDatabaseResponse {
 
 // Request of DeleteDatabase.
 message DeleteDatabaseRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the database.
   string id = 2;
 }
@@ -821,8 +779,6 @@ message DeleteDatabaseResponse {}
 
 // Request of CreateFolder.
 message CreateFolderRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the space.
   string space_id = 2;
   // Title of the folder.
@@ -839,8 +795,6 @@ message CreateFolderResponse {
 
 // Request of DeleteFolder.
 message DeleteFolderRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the folder.
   string id = 2;
 }
@@ -850,8 +804,6 @@ message DeleteFolderResponse {}
 
 // Request of CreateWhiteboard.
 message CreateWhiteboardRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the space.
   string space_id = 2;
   // Title of the whiteboard.
@@ -874,8 +826,6 @@ message CreateWhiteboardResponse {
 
 // Request of DeleteWhiteboard.
 message DeleteWhiteboardRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the whiteboard.
   string id = 2;
 }
@@ -885,8 +835,6 @@ message DeleteWhiteboardResponse {}
 
 // Request of CreateSmartLink.
 message CreateSmartLinkRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the space.
   string space_id = 2;
   // Title of the Smart Link.
@@ -905,8 +853,6 @@ message CreateSmartLinkResponse {
 
 // Request of DeleteSmartLink.
 message DeleteSmartLinkRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the Smart Link.
   string id = 2;
 }
@@ -916,8 +862,6 @@ message DeleteSmartLinkResponse {}
 
 // Request of DeleteAttachment.
 message DeleteAttachmentRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the attachment.
   string id = 2;
   // Permanently deletes a trashed attachment.
@@ -929,8 +873,6 @@ message DeleteAttachmentResponse {}
 
 // Request of CreateSpace.
 message CreateSpaceRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Name of the space.
   string name = 2;
   // Key of the space; required unless alias is set.
@@ -957,8 +899,6 @@ message CreateSpaceResponse {
 
 // Request of DeleteSpace.
 message DeleteSpaceRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Key of the space.
   string key = 2;
 }
@@ -971,8 +911,6 @@ message DeleteSpaceResponse {
 
 // Request of UpdateTask.
 message UpdateTaskRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the task.
   string id = 2;
   // New status of the task.
@@ -1011,8 +949,6 @@ message UpdateTaskResponse {
 
 // Request of CreateContentProperty.
 message CreateContentPropertyRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // The content: a page, blog post, attachment, custom content, footer or
   // inline comment, whiteboard, database, folder or Smart Link.
   ContentRef content = 2;
@@ -1032,8 +968,6 @@ message CreateContentPropertyResponse {
 
 // Request of UpdateContentProperty.
 message UpdateContentPropertyRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // The content: a page, blog post, attachment, custom content, footer or
   // inline comment, whiteboard, database, folder or Smart Link.
   ContentRef content = 2;
@@ -1059,8 +993,6 @@ message UpdateContentPropertyResponse {
 
 // Request of DeleteContentProperty.
 message DeleteContentPropertyRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // The content: a page, blog post, attachment, custom content, footer or
   // inline comment, whiteboard, database, folder or Smart Link.
   ContentRef content = 2;
@@ -1073,8 +1005,6 @@ message DeleteContentPropertyResponse {}
 
 // Request of CreateSpaceProperty.
 message CreateSpacePropertyRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the space.
   string space_id = 2;
   // The property key.
@@ -1093,8 +1023,6 @@ message CreateSpacePropertyResponse {
 
 // Request of UpdateSpaceProperty.
 message UpdateSpacePropertyRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the space.
   string space_id = 2;
   // ID of the property.
@@ -1119,8 +1047,6 @@ message UpdateSpacePropertyResponse {
 
 // Request of DeleteSpaceProperty.
 message DeleteSpacePropertyRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the space.
   string space_id = 2;
   // ID of the property.
@@ -1132,8 +1058,6 @@ message DeleteSpacePropertyResponse {}
 
 // Request of SetAppProperty.
 message SetAppPropertyRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // The property key.
   string key = 2;
   // The property value.
@@ -1148,8 +1072,6 @@ message SetAppPropertyResponse {
 
 // Request of DeleteAppProperty.
 message DeleteAppPropertyRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // The property key.
   string key = 2;
 }
@@ -1159,8 +1081,6 @@ message DeleteAppPropertyResponse {}
 
 // Request of RemoveLabel.
 message RemoveLabelRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the content.
   string content_id = 2;
   // Name of the label.
@@ -1172,8 +1092,6 @@ message RemoveLabelResponse {}
 
 // Request of AddContentPermissions.
 message AddContentPermissionsRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // The content: a page, blog post, database, whiteboard or folder.
   ContentRef content = 2;
   // The permissions, grouped by operation.
@@ -1190,8 +1108,6 @@ message AddContentPermissionsResponse {
 
 // Request of SetContentPermissions.
 message SetContentPermissionsRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // The content: a page, blog post, database, whiteboard or folder.
   ContentRef content = 2;
   // The permissions, grouped by operation.
@@ -1208,8 +1124,6 @@ message SetContentPermissionsResponse {
 
 // Request of DeleteContentPermissions.
 message DeleteContentPermissionsRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // The content: a page, blog post, database, whiteboard or folder.
   ContentRef content = 2;
   // Only permissions for this operation; needs principal.
@@ -1225,8 +1139,6 @@ message DeleteContentPermissionsResponse {}
 
 // Request of SetRestrictionState.
 message SetRestrictionStateRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // The content: a page, blog post, database, whiteboard or folder.
   ContentRef content = 2;
   // The new restriction state.
@@ -1243,8 +1155,6 @@ message SetRestrictionStateResponse {
 
 // Request of SetContentClassificationLevel.
 message SetContentClassificationLevelRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // The content: a page, blog post, database or whiteboard.
   ContentRef content = 2;
   // ID of the classification level.
@@ -1259,8 +1169,6 @@ message SetContentClassificationLevelResponse {}
 
 // Request of ResetContentClassificationLevel.
 message ResetContentClassificationLevelRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // The content: a page, blog post, database or whiteboard.
   ContentRef content = 2;
   // Status of the content to reset: current or, for pages and blog posts,
@@ -1273,8 +1181,6 @@ message ResetContentClassificationLevelResponse {}
 
 // Request of UpdateSpaceDefaultClassificationLevel.
 message UpdateSpaceDefaultClassificationLevelRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the space.
   string space_id = 2;
   // ID of the classification level.
@@ -1286,8 +1192,6 @@ message UpdateSpaceDefaultClassificationLevelResponse {}
 
 // Request of DeleteSpaceDefaultClassificationLevel.
 message DeleteSpaceDefaultClassificationLevelRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the space.
   string space_id = 2;
 }
@@ -1297,8 +1201,6 @@ message DeleteSpaceDefaultClassificationLevelResponse {}
 
 // Request of CreateSpaceRole.
 message CreateSpaceRoleRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Name of the role.
   string name = 2;
   // Description of the role.
@@ -1315,8 +1217,6 @@ message CreateSpaceRoleResponse {
 
 // Request of UpdateSpaceRole.
 message UpdateSpaceRoleRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the role.
   string id = 2;
   // Name of the role.
@@ -1341,8 +1241,6 @@ message UpdateSpaceRoleResponse {
 
 // Request of DeleteSpaceRole.
 message DeleteSpaceRoleRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the role.
   string id = 2;
 }
@@ -1355,8 +1253,6 @@ message DeleteSpaceRoleResponse {
 
 // Request of SetSpaceRoleAssignments.
 message SetSpaceRoleAssignmentsRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the space.
   string space_id = 2;
   // The assignments; an entry without a role removes the principal's role.
@@ -1369,10 +1265,18 @@ message SetSpaceRoleAssignmentsResponse {
   repeated SpaceRoleAssignment assignments = 1;
 }
 
+// Request of GenerateSpacePermissionTransitionCombinations.
+message GenerateSpacePermissionTransitionCombinationsRequest {
+}
+
+// Response of GenerateSpacePermissionTransitionCombinations.
+message GenerateSpacePermissionTransitionCombinationsResponse {
+  // The started task.
+  BulkTransitionTask task = 1;
+}
+
 // Request of BulkAssignSpaceRoles.
 message BulkAssignSpaceRolesRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // The role assignments, per permission combination.
   repeated BulkTransitionRoleAssignment assignments = 2;
   // The spaces the change applies to.
@@ -1387,8 +1291,6 @@ message BulkAssignSpaceRolesResponse {
 
 // Request of BulkRemoveSpaceAccess.
 message BulkRemoveSpaceAccessRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // IDs of the permission combinations to remove.
   repeated string permission_combination_ids = 2;
   // The spaces the change applies to.
@@ -1403,8 +1305,6 @@ message BulkRemoveSpaceAccessResponse {
 
 // Request of InviteByEmail.
 message InviteByEmailRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // The email addresses to invite.
   repeated string emails = 2;
 }
@@ -1414,8 +1314,6 @@ message InviteByEmailResponse {}
 
 // Request of RedactPage.
 message RedactPageRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the page.
   string id = 2;
   // When the content was last updated.
@@ -1438,8 +1336,6 @@ message RedactPageResponse {
 
 // Request of RedactBlogPost.
 message RedactBlogPostRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the blog post.
   string id = 2;
   // When the content was last updated.
@@ -1462,8 +1358,6 @@ message RedactBlogPostResponse {
 
 // Request of EnableAdminKey.
 message EnableAdminKeyRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Minutes until the admin key expires.
   optional int32 duration_in_minutes = 2;
 }
@@ -1476,8 +1370,6 @@ message EnableAdminKeyResponse {
 
 // Request of DisableAdminKey.
 message DisableAdminKeyRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
 }
 
 // Response of DisableAdminKey.
@@ -1485,8 +1377,6 @@ message DisableAdminKeyResponse {}
 
 // Request of CreateGroup.
 message CreateGroupRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Name of the group.
   string name = 2;
 }
@@ -1500,8 +1390,6 @@ message CreateGroupResponse {
 
 // Request of DeleteGroup.
 message DeleteGroupRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the group.
   string group_id = 2;
 }
@@ -1511,8 +1399,6 @@ message DeleteGroupResponse {}
 
 // Request of AddGroupMember.
 message AddGroupMemberRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the group.
   string group_id = 2;
   // Atlassian account ID of the user to add.
@@ -1524,8 +1410,6 @@ message AddGroupMemberResponse {}
 
 // Request of RemoveGroupMember.
 message RemoveGroupMemberRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the group.
   string group_id = 2;
   // Atlassian account ID of the user to remove.
@@ -1545,8 +1429,6 @@ message ContentStateInput {
 
 // Request of SetContentState.
 message SetContentStateRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the page or blog post.
   string content_id = 2;
   // The version the state is placed on (`status`): CURRENT or DRAFT.
@@ -1570,8 +1452,6 @@ message SetContentStateResponse {
 
 // Request of RemoveContentState.
 message RemoveContentStateRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the page or blog post.
   string content_id = 2;
   // The version the state is taken from (`status`): CURRENT or DRAFT.
@@ -1600,8 +1480,6 @@ enum MovePagePosition {
 
 // Request of MovePage.
 message MovePageRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the page to move.
   string page_id = 2;
   // Where the page goes relative to the target. Required. BEFORE or AFTER
@@ -1620,8 +1498,6 @@ message MovePageResponse {
 
 // Request of DeletePageTree.
 message DeletePageTreeRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the current page at the root of the tree.
   string page_id = 2;
 }
@@ -1634,8 +1510,6 @@ message DeletePageTreeResponse {
 
 // Request of RestoreContentVersion.
 message RestoreContentVersionRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the content.
   string content_id = 2;
   // The version number to restore.
@@ -1657,8 +1531,6 @@ message RestoreContentVersionResponse {
 
 // Request of DeleteContentVersion.
 message DeleteContentVersionRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the content.
   string content_id = 2;
   // The historical version number to delete, from 1.
@@ -1670,8 +1542,6 @@ message DeleteContentVersionResponse {}
 
 // Request of UpdateAttachmentProperties.
 message UpdateAttachmentPropertiesRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the content the attachment is attached to.
   string content_id = 2;
   // ID of the attachment.
@@ -1701,8 +1571,6 @@ message UpdateAttachmentPropertiesResponse {
 // Request of UpdateSpace. A field left unset is not sent, so it stays as
 // it is.
 message UpdateSpaceRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Key of the space.
   string space_key = 2;
   // New name; at most 200 characters.
@@ -1727,8 +1595,6 @@ message UpdateSpaceResponse {
 // Request of UpdateSpaceSettings. A field left unset is not sent, so it
 // stays as it is.
 message UpdateSpaceSettingsRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Key of the space.
   string space_key = 2;
   // Whether a theme app may show another page than the homepage at the
@@ -1746,8 +1612,6 @@ message UpdateSpaceSettingsResponse {
 
 // Request of AddSpacePermission.
 message AddSpacePermissionRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Key of the space.
   string space_key = 2;
   // Who is granted: a USER (account ID, or `anonymous`) or a GROUP (group
@@ -1788,8 +1652,6 @@ message SpaceCustomContentPermission {
 
 // Request of SetSpaceCustomContentPermissions.
 message SetSpaceCustomContentPermissionsRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Key of the space.
   string space_key = 2;
   // Whose access is set: a USER (account ID, or `anonymous`) or a GROUP
@@ -1804,8 +1666,6 @@ message SetSpaceCustomContentPermissionsResponse {}
 
 // Request of RemoveSpacePermission.
 message RemoveSpacePermissionRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Key of the space.
   string space_key = 2;
   // ID of the permission, as AddSpacePermission and
@@ -1823,8 +1683,6 @@ message RemoveSpacePermissionResponse {}
 
 // Request of AddWatcher.
 message AddWatcherRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // What to watch.
   WatchTarget target = 2;
   // Account ID of the user who starts watching; empty = the caller. Naming
@@ -1837,8 +1695,6 @@ message AddWatcherResponse {}
 
 // Request of RemoveWatcher.
 message RemoveWatcherRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // What is watched.
   WatchTarget target = 2;
   // Account ID of the user who stops watching; empty = the caller. Naming
@@ -1851,8 +1707,6 @@ message RemoveWatcherResponse {}
 
 // Request of DeleteContentTemplate.
 message DeleteContentTemplateRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the template.
   string template_id = 2;
 }
@@ -1862,8 +1716,6 @@ message DeleteContentTemplateResponse {}
 
 // Request of CreateRelation.
 message CreateRelationRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Name of the relation; `favourite` is the one Confluence itself uses.
   string relation_name = 2;
   // The source of the relation.
@@ -1880,8 +1732,6 @@ message CreateRelationResponse {
 
 // Request of DeleteRelation.
 message DeleteRelationRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Name of the relation.
   string relation_name = 2;
   // The source of the relation.
@@ -1895,8 +1745,6 @@ message DeleteRelationResponse {}
 
 // Request of CreateUserProperty.
 message CreateUserPropertyRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Account ID of the user.
   string user_id = 2;
   // Key of the property.
@@ -1910,8 +1758,6 @@ message CreateUserPropertyResponse {}
 
 // Request of UpdateUserProperty.
 message UpdateUserPropertyRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Account ID of the user.
   string user_id = 2;
   // Key of the property.
@@ -1925,8 +1771,6 @@ message UpdateUserPropertyResponse {}
 
 // Request of DeleteUserProperty.
 message DeleteUserPropertyRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Account ID of the user.
   string user_id = 2;
   // Key of the property.
@@ -1938,8 +1782,6 @@ message DeleteUserPropertyResponse {}
 
 // Request of PublishBlueprintDraft.
 message PublishBlueprintDraftRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the draft page a blueprint created.
   string draft_id = 2;
   // Title of the published page.
@@ -1966,8 +1808,6 @@ message PublishBlueprintDraftResponse {
 
 // Request of SetAuditRetentionPeriod.
 message SetAuditRetentionPeriodRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // How long records are kept; Confluence takes at most one year. `units` is
   // required and `number` must not be negative.
   AuditRetentionPeriod period = 2;
@@ -1981,8 +1821,6 @@ message SetAuditRetentionPeriodResponse {
 
 // Request of CreateAuditRecord.
 message CreateAuditRecordRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Display name of the user who did the action; empty = no author.
   string author_display_name = 2;
   // Address the action came from. Required.
@@ -2013,8 +1851,6 @@ message CreateAuditRecordResponse {
 
 // Request of SelectLookAndFeel.
 message SelectLookAndFeelRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Key of the space. Required.
   string space_key = 2;
   // The settings the space uses from now on. Required.
@@ -2031,8 +1867,6 @@ message SelectLookAndFeelResponse {
 
 // Request of UpdateCustomLookAndFeel.
 message UpdateCustomLookAndFeelRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Whose custom settings are written. Required.
   oneof scope {
     // Key of a space.
@@ -2053,8 +1887,6 @@ message UpdateCustomLookAndFeelResponse {
 
 // Request of ResetCustomLookAndFeel.
 message ResetCustomLookAndFeelRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Whose custom settings are reset. Required.
   oneof scope {
     // Key of a space.
@@ -2069,8 +1901,6 @@ message ResetCustomLookAndFeelResponse {}
 
 // Request of SetSpaceTheme.
 message SetSpaceThemeRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Key of the space.
   string space_key = 2;
   // Key of the theme. Required.
@@ -2085,8 +1915,6 @@ message SetSpaceThemeResponse {
 
 // Request of ResetSpaceTheme.
 message ResetSpaceThemeRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Key of the space.
   string space_key = 2;
 }

@@ -51,7 +51,6 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -94,8 +93,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class ConfluenceLiveWriteIT {
 
     /** Where the connections of the run send their REST calls; empty = the site. */
-    private static final String API_BASE_URL =
-            Objects.requireNonNullElse(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL), "");
+    static final String API_BASE_URL =
+            java.util.Objects.requireNonNullElse(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL), "");
 
     private static final String DEFAULT_BASE_URL = "https://pipestreamai.atlassian.net/wiki";
     private static final String DEFAULT_SPACE_KEY = "CLAUDEGRPC";
@@ -106,17 +105,10 @@ class ConfluenceLiveWriteIT {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
-    private static String credential(String canonical, String alias) {
-        String value = env(canonical);
-        return value != null ? value : env(alias);
-    }
-
     @Test
     void everyWriteRpcAgainstTheLiveWorkspace() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
                 "no live Confluence credentials in the environment; skipping");
         assumeTrue("1".equals(env("CONFLUENCE_LIVE_WRITE")),
@@ -152,15 +144,15 @@ class ConfluenceLiveWriteIT {
                         : Long.parseLong(env("CONFLUENCE_LIVE_WRITE_OVERSIZE_BYTES")));
 
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).apiBaseUrl(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL))
-                .email(email).apiToken(token).pageSize(25).build();
+                .baseUrl(baseUrl).apiBaseUrl(API_BASE_URL).email(email).apiToken(token).pageSize(25).build();
         ConfluenceClient client = new ConfluenceClient(config.apiBaseUrl(), config.email(),
                 config.apiToken(), Duration.ofMillis(100), tape);
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build())
                 .build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
         WriteScenarios scenarios = new WriteScenarios(channel, backend);
@@ -209,10 +201,8 @@ class ConfluenceLiveWriteIT {
      */
     @Test
     void theKindsOnlyAWriteRunMakesThroughTheConnectorPlatform() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
                 "no live Confluence credentials in the environment; skipping");
         assumeTrue("1".equals(env("CONFLUENCE_LIVE_WRITE")),
@@ -231,9 +221,10 @@ class ConfluenceLiveWriteIT {
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, new ConfluenceClient(config.apiBaseUrl(),
-                        config.email(), config.apiToken(), Duration.ofMillis(100)),
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, new ConfluenceClient(config.apiBaseUrl(),
+                        config.email(), config.apiToken(), Duration.ofMillis(100)))
+                        .build())
                 .build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
         ConfluenceServiceGrpc.ConfluenceServiceBlockingStub calls = ConfluenceServiceGrpc.newBlockingStub(channel);
@@ -358,13 +349,13 @@ class ConfluenceLiveWriteIT {
      * Makes, changes and deletes one entity of each written kind through
      * the connector platform's Write stream alone, as {@link LiveWriteProof}
      * lists, and prints one row for each step, with outcome codes only.
+     * With {@code CONFLUENCE_LIVE_WRITE_ADMIN=1} it also makes, renames and
+     * deletes a space and makes and deletes a group with the caller as member.
      */
     @Test
     void writesThroughTheConnectorPlatform() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
                 "no live Confluence credentials in the environment; skipping");
         assumeTrue("1".equals(env("CONFLUENCE_LIVE_WRITE")),
@@ -395,7 +386,8 @@ class ConfluenceLiveWriteIT {
                 }
             }
             assertThat(space).as("the space of the connection, from Discover").isNotNull();
-            LiveWriteProof proof = new LiveWriteProof(platform, connectionId, space, run);
+            LiveWriteProof proof = new LiveWriteProof(platform, connectionId, space, run,
+                    "1".equals(env("CONFLUENCE_LIVE_WRITE_ADMIN")));
             outcomes = proof.run();
             writes = proof.writes();
         }
@@ -428,10 +420,8 @@ class ConfluenceLiveWriteIT {
      */
     @Test
     void changesThroughTheCustomActionsOfTheConnectorPlatform() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
                 "no live Confluence credentials in the environment; skipping");
         assumeTrue("1".equals(env("CONFLUENCE_LIVE_WRITE")),
@@ -470,8 +460,9 @@ class ConfluenceLiveWriteIT {
                 String name = InProcessServerBuilder.generateName();
                 Server server = InProcessServerBuilder.forName(name)
                         .executor(Executors.newVirtualThreadPerTaskExecutor())
-                        .addService(new ConfluenceGrpcService(config, new ConfluenceClient(config),
-                                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                        .addService(ConfluenceGrpcService.builder()
+                                .defaultConnection(config, new ConfluenceClient(config))
+                                .build())
                         .build().start();
                 ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
                 try {

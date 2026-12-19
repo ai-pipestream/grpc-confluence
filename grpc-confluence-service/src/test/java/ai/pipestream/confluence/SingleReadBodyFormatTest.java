@@ -54,10 +54,10 @@ class SingleReadBodyFormatTest {
         String name = InProcessServerBuilder.generateName();
         server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config,
-                        new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
-                                Duration.ZERO),
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
+                                Duration.ZERO))
+                        .build())
                 .build()
                 .start();
         channel = InProcessChannelBuilder.forName(name).directExecutor().build();

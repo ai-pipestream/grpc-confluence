@@ -42,17 +42,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Executors;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Cheap read-only probes against the real Confluence workspace. Gated on
- * credentials ({@code CONFLUENCE_EMAIL} + {@code CONFLUENCE_API_TOKEN}, or
- * the {@code CONFLUENCE_USER} / {@code CONFLUENCE_TOKEN} aliases) and
+ * credentials ({@code CONFLUENCE_EMAIL} + {@code CONFLUENCE_API_TOKEN}) and
  * excluded from the default {@code test} task; run with
  * {@code ./gradlew :grpc-confluence-service:liveSmokeTest}. Never prints
- * the token. Never runs a full {@code Sync} crawl.
+ * the token. Never runs a crawl pass.
  */
 class ConfluenceLiveSmokeIT {
 
@@ -63,20 +63,10 @@ class ConfluenceLiveSmokeIT {
     private static final String DEFAULT_BASE_URL = "https://pipestreamai.atlassian.net/wiki";
     private static final ConfluenceValidator VALIDATOR = ConfluenceValidator.create();
 
-    private static String credential(String canonical, String alias) {
-        String value = System.getenv(canonical);
-        if (value == null || value.isBlank()) {
-            value = System.getenv(alias);
-        }
-        return value == null || value.isBlank() ? null : value;
-    }
-
     @Test
-    void listSpacesThenHomepageAndAttachments() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+    void streamSpacesThenHomepageAndAttachments() throws Exception {
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
                 "no live Confluence credentials in the environment; skipping");
         String baseUrl = System.getenv(ConfluenceConnectorConfig.ENV_BASE_URL);
@@ -91,8 +81,9 @@ class ConfluenceLiveSmokeIT {
                 .apiToken(token)
                 .pageSize(10)
                 .build();
-        ConfluenceGrpcService service = new ConfluenceGrpcService(config,
-                new ConfluenceClient(config), ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES);
+        ConfluenceGrpcService service = ConfluenceGrpcService.builder()
+                .defaultConnection(config, new ConfluenceClient(config))
+                .build();
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
@@ -156,10 +147,8 @@ class ConfluenceLiveSmokeIT {
      */
     @Test
     void theCatalogRegistersTheConnectorThenProbesAndDiscoversTheSite() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
                 "no live Confluence credentials in the environment; skipping");
         String configured = System.getenv(ConfluenceConnectorConfig.ENV_BASE_URL);
@@ -283,6 +272,6 @@ class ConfluenceLiveSmokeIT {
         if (node.isArray()) {
             return "[" + node.size() + "x " + (node.isEmpty() ? "?" : shape(node.get(0), depth + 1)) + "]";
         }
-        return node.getNodeType().name().toLowerCase(java.util.Locale.ROOT);
+        return node.getNodeType().name().toLowerCase(Locale.ROOT);
     }
 }

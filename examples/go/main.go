@@ -1,7 +1,5 @@
-// Reads a Confluence site through the gRPC proxy: probes the connection,
-// lists spaces, streams one space's pages, fetches a page body in storage
-// format, and runs a bounded Sync, printing the resume cursor a consumer
-// would persist for the next incremental pass.
+// Reads a Confluence site through the gRPC proxy: lists spaces, streams one
+// space's pages and fetches a page body in storage format.
 //
 // Run ./generate.sh once, then:
 //
@@ -37,26 +35,28 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
-	probe, err := client.ProbeConnection(ctx, &pb.ProbeConnectionRequest{Limit: 3})
+	spaceStream, err := client.StreamSpaces(ctx, &pb.StreamSpacesRequest{})
 	if err != nil {
-		log.Fatalf("probe rpc: %v", err)
+		log.Fatalf("stream spaces: %v", err)
 	}
-	if !probe.GetOk() {
-		log.Fatalf("probe failed: %s", probe.GetErrorMessage())
+	var spaces []*pb.Space
+	for {
+		resp, err := spaceStream.Recv()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			log.Fatalf("stream spaces: %v", err)
+		}
+		spaces = append(spaces, resp.GetSpace())
 	}
-	fmt.Printf("connected; sample spaces: %v\n", probe.GetSpaceKeys())
-
-	spaces, err := client.ListSpaces(ctx, &pb.ListSpacesRequest{})
-	if err != nil {
-		log.Fatalf("list spaces: %v", err)
-	}
-	for _, space := range spaces.GetSpaces() {
+	for _, space := range spaces {
 		fmt.Printf("space %q id=%s name=%q\n", space.GetKey(), space.GetId(), space.GetName())
 	}
-	if len(spaces.GetSpaces()) == 0 {
+	if len(spaces) == 0 {
 		return
 	}
-	space := spaces.GetSpaces()[0]
+	space := spaces[0]
 
 	// Stream every page of the first space; keep the first page id.
 	pages, err := client.ListPages(ctx, &pb.ListPagesRequest{SpaceId: space.GetId()})
@@ -90,28 +90,4 @@ func main() {
 		body := got.GetPage().GetBody().GetStorage().GetValue()
 		fmt.Printf("page %q storage body: %d chars\n", got.GetPage().GetTitle(), len(body))
 	}
-
-	// One bounded sync pass. Persist the resume cursor and pass it back as
-	// since_cursor to receive only what changed since this run.
-	sync, err := client.Sync(ctx, &pb.SyncRequest{SpaceKeys: []string{space.GetKey()}})
-	if err != nil {
-		log.Fatalf("sync: %v", err)
-	}
-	changes, cursor := 0, ""
-	for {
-		event, err := sync.Recv()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			log.Fatalf("sync stream: %v", err)
-		}
-		switch event.GetEvent().(type) {
-		case *pb.SyncResponse_Change:
-			changes++
-		case *pb.SyncResponse_ResumeCursor:
-			cursor = event.GetResumeCursor()
-		}
-	}
-	fmt.Printf("sync: %d changes, resume_cursor=%q\n", changes, cursor)
 }

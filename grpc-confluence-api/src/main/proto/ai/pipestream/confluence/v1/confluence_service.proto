@@ -15,13 +15,13 @@ import "ai/pipestream/confluence/v1/content.proto";
 import "ai/pipestream/confluence/v1/content_body.proto";
 import "ai/pipestream/confluence/v1/content_state.proto";
 import "ai/pipestream/confluence/v1/database.proto";
-import "ai/pipestream/confluence/v1/events.proto";
 import "ai/pipestream/confluence/v1/operation.proto";
 import "ai/pipestream/confluence/v1/label.proto";
 import "ai/pipestream/confluence/v1/page.proto";
 import "ai/pipestream/confluence/v1/permission.proto";
 import "ai/pipestream/confluence/v1/property.proto";
 import "ai/pipestream/confluence/v1/relation.proto";
+import "ai/pipestream/confluence/v1/rpc_role.proto";
 import "ai/pipestream/confluence/v1/search.proto";
 import "ai/pipestream/confluence/v1/settings.proto";
 import "ai/pipestream/confluence/v1/space.proto";
@@ -41,8 +41,8 @@ option java_package = "ai.pipestream.confluence.v1";
 // Every rpc delegates to the crawler core (REST client, mapper, crawl
 // orchestration) and answers in the domain model, so a gRPC client can read
 // and write the workspace and stream changes without knowing the REST API
-// exists. REST pagination stays hidden: list rpcs stream, and Sync emits
-// change envelopes plus a resume cursor for the next pass.
+// exists. REST pagination stays hidden: list rpcs stream. Crawls and change
+// streams go through ConnectorService (connector.proto).
 //
 // Scope: the read and write surface of Confluence Cloud REST API v2 (the v2
 // route is named on each rpc), plus attachment upload and label writes,
@@ -50,7 +50,7 @@ option java_package = "ai.pipestream.confluence.v1";
 // number in `expected_version`; a stale one is answered with ABORTED.
 //
 // Streaming responses carry one entity per message in a per-rpc wrapper
-// (ListPagesResponse, SyncResponse, ...) rather than the bare domain message:
+// (ListPagesResponse, ...) rather than the bare domain message:
 // buf STANDARD's RPC_RESPONSE_STANDARD_NAME / RPC_REQUEST_RESPONSE_UNIQUE
 // require it, and the wrapper leaves room for stream-level fields later
 // without a wire break.
@@ -59,6 +59,11 @@ option java_package = "ai.pipestream.confluence.v1";
 // children, ...) take a ContentRef {type, id} that maps to the v2
 // `{content-type}/{id}` path segment; the server answers INVALID_ARGUMENT
 // when the API has no such route for that content kind.
+//
+// Every rpc reads and writes the site of the process connection (the
+// environment the server starts with). A saved connection is reached only
+// through ConnectorService.InvokeAction, which runs these rpcs with the
+// connection the platform resolves.
 //
 // Bulk bytes: there is no fixed payload cap anywhere in this contract.
 // DownloadAttachment streams chunks; a caller that wants a ceiling sets an
@@ -73,66 +78,76 @@ service ConfluenceService {
   // -------------------------------------------------------------- spaces --
 
   // Every space the credentials can see, or only the requested keys/ids,
-  // optionally filtered by type, status and labels.
-  // v2: GET /spaces.
-  // Deprecated: use StreamSpaces. Kept unary for wire compatibility.
-  rpc ListSpaces(ListSpacesRequest) returns (ListSpacesResponse) {
-    option deprecated = true;
-  }
-
-  // Every space the credentials can see, or only the requested keys/ids,
   // optionally filtered by type, status and labels, as a stream; the stream
-  // hides the REST cursor pagination. Supersedes the unary ListSpaces.
+  // hides the REST cursor pagination.
   // v2: GET /spaces.
-  rpc StreamSpaces(StreamSpacesRequest) returns (stream StreamSpacesResponse);
+  rpc StreamSpaces(StreamSpacesRequest) returns (stream StreamSpacesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // One space by id (or by key, resolved through GET /spaces?keys=), with the
   // requested expansions (icon, operations, space properties, permissions,
   // role assignments, labels).
   // v2: GET /spaces/{id}.
-  rpc GetSpace(GetSpaceRequest) returns (GetSpaceResponse);
+  rpc GetSpace(GetSpaceRequest) returns (GetSpaceResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // ------------------------------------------------ pages and blog posts --
 
   // One page by id, with its body in the requested format, optionally a
   // historical version or the draft, and the requested expansions.
   // v2: GET /pages/{id}.
-  rpc GetPage(GetPageRequest) returns (GetPageResponse);
+  rpc GetPage(GetPageRequest) returns (GetPageResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // One blog post by id, with its body in the requested format, optionally a
   // historical version or the draft, and the requested expansions.
   // v2: GET /blogposts/{id}.
-  rpc GetBlogPost(GetBlogPostRequest) returns (GetBlogPostResponse);
+  rpc GetBlogPost(GetBlogPostRequest) returns (GetBlogPostResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Pages of a space, of the workspace, or carrying a label, as a stream; the
   // stream hides the REST cursor pagination.
   // v2: GET /pages, GET /spaces/{id}/pages, GET /labels/{id}/pages.
-  rpc ListPages(ListPagesRequest) returns (stream ListPagesResponse);
+  rpc ListPages(ListPagesRequest) returns (stream ListPagesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Blog posts of a space, of the workspace, or carrying a label, as a
   // stream; the stream hides the REST cursor pagination.
   // v2: GET /blogposts, GET /spaces/{id}/blogposts, GET /labels/{id}/blogposts.
-  rpc ListBlogPosts(ListBlogPostsRequest) returns (stream ListBlogPostsResponse);
+  rpc ListBlogPosts(ListBlogPostsRequest) returns (stream ListBlogPostsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // --------------------------------------------------------- attachments --
 
   // One attachment's metadata, plus its bytes inlined when requested. For
   // large binaries prefer DownloadAttachment, which streams.
   // v2: GET /attachments/{id} (+ the download link it names).
-  rpc GetAttachment(GetAttachmentRequest) returns (GetAttachmentResponse);
+  rpc GetAttachment(GetAttachmentRequest) returns (GetAttachmentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Attachments of a page, blog post, custom content, or label, or every
   // attachment of the workspace, as a stream of metadata.
   // v2: GET /attachments, GET /pages/{id}/attachments,
   // GET /blogposts/{id}/attachments, GET /custom-content/{id}/attachments,
   // GET /labels/{id}/attachments.
-  rpc ListAttachments(ListAttachmentsRequest) returns (stream ListAttachmentsResponse);
+  rpc ListAttachments(ListAttachmentsRequest) returns (stream ListAttachmentsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The binary of one attachment as a stream: the metadata first, then the
   // bytes in chunks. No fixed size cap; the caller may set one per request.
   // v2: GET /attachments/{id} then the download link (media CDN redirect
   // followed server-side).
-  rpc DownloadAttachment(DownloadAttachmentRequest) returns (stream DownloadAttachmentResponse);
+  rpc DownloadAttachment(DownloadAttachmentRequest) returns (stream DownloadAttachmentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The rendered thumbnail of one attachment as a stream: a descriptor
   // first (media type and, when the media host declares it, the size), then
@@ -140,7 +155,9 @@ service ConfluenceService {
   // DownloadAttachment: no fixed size cap, the caller may set one.
   // v2: GET /attachments/{id}/thumbnail/download (302 to the media CDN,
   // followed server-side).
-  rpc DownloadAttachmentThumbnail(DownloadAttachmentThumbnailRequest) returns (stream DownloadAttachmentThumbnailResponse);
+  rpc DownloadAttachmentThumbnail(DownloadAttachmentThumbnailRequest) returns (stream DownloadAttachmentThumbnailResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // ------------------------------------------------------------ comments --
 
@@ -151,12 +168,16 @@ service ConfluenceService {
   // GET /{pages|blogposts}/{id}/inline-comments,
   // GET /{footer|inline}-comments/{id}/children, GET /footer-comments,
   // GET /inline-comments.
-  rpc ListComments(ListCommentsRequest) returns (stream ListCommentsResponse);
+  rpc ListComments(ListCommentsRequest) returns (stream ListCommentsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // One footer or inline comment by id, with its body in the requested
   // format and the requested expansions.
   // v2: GET /footer-comments/{id}, GET /inline-comments/{id}.
-  rpc GetComment(GetCommentRequest) returns (GetCommentResponse);
+  rpc GetComment(GetCommentRequest) returns (GetCommentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // ------------------------------------------------------ custom content --
 
@@ -164,67 +185,93 @@ service ConfluenceService {
   // or blog post, as a stream.
   // v2: GET /custom-content, GET /spaces/{id}/custom-content,
   // GET /pages/{id}/custom-content, GET /blogposts/{id}/custom-content.
-  rpc ListCustomContent(ListCustomContentRequest) returns (stream ListCustomContentResponse);
+  rpc ListCustomContent(ListCustomContentRequest) returns (stream ListCustomContentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // One piece of custom content by id.
   // v2: GET /custom-content/{id}.
-  rpc GetCustomContent(GetCustomContentRequest) returns (GetCustomContentResponse);
+  rpc GetCustomContent(GetCustomContentRequest) returns (GetCustomContentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // ----------------------------------- whiteboards, databases, folders, --
   // ----------------------------------- smart links and the content tree --
 
   // One whiteboard by id. v2: GET /whiteboards/{id}.
-  rpc GetWhiteboard(GetWhiteboardRequest) returns (GetWhiteboardResponse);
+  rpc GetWhiteboard(GetWhiteboardRequest) returns (GetWhiteboardResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // One database (the container) by id. v2: GET /databases/{id}.
-  rpc GetDatabase(GetDatabaseRequest) returns (GetDatabaseResponse);
+  rpc GetDatabase(GetDatabaseRequest) returns (GetDatabaseResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // One folder by id. v2: GET /folders/{id}.
-  rpc GetFolder(GetFolderRequest) returns (GetFolderResponse);
+  rpc GetFolder(GetFolderRequest) returns (GetFolderResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // One Smart Link in the content tree by id. v2: GET /embeds/{id}.
-  rpc GetSmartLink(GetSmartLinkRequest) returns (GetSmartLinkResponse);
+  rpc GetSmartLink(GetSmartLinkRequest) returns (GetSmartLinkResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The direct children of a page, whiteboard, database, folder, Smart Link
   // or custom content in the content tree, as a stream.
   // v2: GET /{content-type}/{id}/direct-children,
   // GET /custom-content/{id}/children.
-  rpc ListChildren(ListChildrenRequest) returns (stream ListChildrenResponse);
+  rpc ListChildren(ListChildrenRequest) returns (stream ListChildrenResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The descendants of a page, whiteboard, database, folder or Smart Link,
   // top-down to the requested depth, as a stream.
   // v2: GET /{content-type}/{id}/descendants.
-  rpc ListDescendants(ListDescendantsRequest) returns (stream ListDescendantsResponse);
+  rpc ListDescendants(ListDescendantsRequest) returns (stream ListDescendantsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The ancestors of a page, whiteboard, database, folder or Smart Link,
   // top-down (highest first), as a stream; the server follows the API's
   // walk-up pagination.
   // v2: GET /{content-type}/{id}/ancestors.
-  rpc ListAncestors(ListAncestorsRequest) returns (stream ListAncestorsResponse);
+  rpc ListAncestors(ListAncestorsRequest) returns (stream ListAncestorsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // ------------------------------------------------------ database data --
 
   // The field (column) definitions of a database, in column order, as a
   // stream. Upstream marks this experimental.
   // v2: GET /databases/{id}/fields.
-  rpc ListDatabaseFields(ListDatabaseFieldsRequest) returns (stream ListDatabaseFieldsResponse);
+  rpc ListDatabaseFields(ListDatabaseFieldsRequest) returns (stream ListDatabaseFieldsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The entries (rows) of a database, optionally filtered and sorted, as a
   // stream. Upstream marks this experimental and its pagination best-effort
   // while the database is changing.
   // v2: GET /databases/{id}/entries.
-  rpc ListDatabaseEntries(ListDatabaseEntriesRequest) returns (stream ListDatabaseEntriesResponse);
+  rpc ListDatabaseEntries(ListDatabaseEntriesRequest) returns (stream ListDatabaseEntriesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // One entry (row) of a database. Upstream marks this experimental.
   // v2: GET /databases/{id}/entries/{entryId}.
-  rpc GetDatabaseEntry(GetDatabaseEntryRequest) returns (GetDatabaseEntryResponse);
+  rpc GetDatabaseEntry(GetDatabaseEntryRequest) returns (GetDatabaseEntryResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The views defined on a database (id, name and layout type only; the
   // API does not expose view configuration), as a stream. Upstream marks
   // this experimental. Entry reads are not view-scoped upstream, so a view
   // is descriptive metadata, not a filter for ListDatabaseEntries.
   // v2: GET /databases/{id}/views.
-  rpc ListDatabaseViews(ListDatabaseViewsRequest) returns (stream ListDatabaseViewsResponse);
+  rpc ListDatabaseViews(ListDatabaseViewsRequest) returns (stream ListDatabaseViewsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // -------------------------------------------------------------- labels --
 
@@ -232,30 +279,40 @@ service ConfluenceService {
   // piece of content, as a stream.
   // v2: GET /labels, GET /spaces/{id}/labels, GET /spaces/{id}/content/labels,
   // GET /{content-type}/{id}/labels.
-  rpc ListLabels(ListLabelsRequest) returns (stream ListLabelsResponse);
+  rpc ListLabels(ListLabelsRequest) returns (stream ListLabelsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // ------------------------------------------------------------ versions --
 
   // The version history of a page, blog post, attachment, comment or custom
   // content, each entry carrying its snapshot of the entity, as a stream.
   // v2: GET /{content-type}/{id}/versions.
-  rpc ListVersions(ListVersionsRequest) returns (stream ListVersionsResponse);
+  rpc ListVersions(ListVersionsRequest) returns (stream ListVersionsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The change-set detail of one version of a page, blog post, attachment,
   // comment or custom content (collaborators, previous and next version
   // numbers, whether the content type changed).
   // v2: GET /{content-type}/{id}/versions/{version-number}.
-  rpc GetVersion(GetVersionRequest) returns (GetVersionResponse);
+  rpc GetVersion(GetVersionRequest) returns (GetVersionResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // --------------------------------------------------------------- likes --
 
   // The accounts that liked a page, blog post or comment, as a stream.
   // v2: GET /{pages|blogposts|footer-comments|inline-comments}/{id}/likes/users.
-  rpc ListLikes(ListLikesRequest) returns (stream ListLikesResponse);
+  rpc ListLikes(ListLikesRequest) returns (stream ListLikesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The number of likes of a page, blog post or comment.
   // v2: GET /{pages|blogposts|footer-comments|inline-comments}/{id}/likes/count.
-  rpc GetLikeCount(GetLikeCountRequest) returns (GetLikeCountResponse);
+  rpc GetLikeCount(GetLikeCountRequest) returns (GetLikeCountResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // ---------------------------------------------------------- operations --
 
@@ -263,17 +320,23 @@ service ConfluenceService {
   // space. Unlike the include.operations preview on the Get rpcs (capped
   // upstream at 50 entries) this is the full, unpaginated list.
   // v2: GET /{content-type}/{id}/operations, GET /spaces/{id}/operations.
-  rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse);
+  rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // --------------------------------------------------------------- tasks --
 
   // Inline tasks of the workspace, filtered by status, container, people and
   // date ranges, as a stream.
   // v2: GET /tasks.
-  rpc ListTasks(ListTasksRequest) returns (stream ListTasksResponse);
+  rpc ListTasks(ListTasksRequest) returns (stream ListTasksResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // One inline task by id. v2: GET /tasks/{id}.
-  rpc GetTask(GetTaskRequest) returns (GetTaskResponse);
+  rpc GetTask(GetTaskRequest) returns (GetTaskResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // --------------------------------------------------------------- users --
 
@@ -285,14 +348,18 @@ service ConfluenceService {
   // URL cannot continue a POST). Should the API ever send one, the rpc
   // fails with INTERNAL rather than return a silently partial result.
   // v2: POST /users-bulk (a read; the body is just the id list).
-  rpc BatchGetUsers(BatchGetUsersRequest) returns (BatchGetUsersResponse);
+  rpc BatchGetUsers(BatchGetUsersRequest) returns (BatchGetUsersResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Which of the given email addresses have no access to the site, and
   // which are not valid addresses. The server chunks the request to the
   // API's per-call maximum (100 emails).
   // v2: POST /user/access/check-access-by-email (a read; the body is just
   // the email list).
-  rpc CheckAccessByEmail(CheckAccessByEmailRequest) returns (CheckAccessByEmailResponse);
+  rpc CheckAccessByEmail(CheckAccessByEmailRequest) returns (CheckAccessByEmailResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // -------------------------------------------------------------- search --
 
@@ -302,36 +369,48 @@ service ConfluenceService {
   // never offsets). REST v2 has no CQL search. A query Confluence cannot
   // parse fails with INVALID_ARGUMENT carrying Confluence's message.
   // v1: GET /rest/api/search.
-  rpc SearchContent(SearchContentRequest) returns (stream SearchContentResponse);
+  rpc SearchContent(SearchContentRequest) returns (stream SearchContentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Users matching a CQL user query (`user`, `user.fullname`,
   // `user.accountid`, `type = user`), as a stream that follows Confluence's
   // `next` links. Each page's results are followed by a SearchPage.
   // v1: GET /rest/api/search/user.
-  rpc SearchUsers(SearchUsersRequest) returns (stream SearchUsersResponse);
+  rpc SearchUsers(SearchUsersRequest) returns (stream SearchUsersResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // ------------------------------------------------------ classification --
 
   // The classification levels defined for the site.
   // v2: GET /classification-levels.
-  rpc ListClassificationLevels(ListClassificationLevelsRequest) returns (ListClassificationLevelsResponse);
+  rpc ListClassificationLevels(ListClassificationLevelsRequest) returns (ListClassificationLevelsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The classification level applied to a page, blog post, database or
   // whiteboard, or a space's default classification level.
   // v2: GET /{content-type}/{id}/classification-level,
   // GET /spaces/{id}/classification-level/default.
-  rpc GetClassificationLevel(GetClassificationLevelRequest) returns (GetClassificationLevelResponse);
+  rpc GetClassificationLevel(GetClassificationLevelRequest) returns (GetClassificationLevelResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The data-policy view of spaces (whether content is blocked for the
   // calling app), as a stream. Both data-policy rpcs are served upstream to
   // app (Connect/Forge) credentials only; with API-token auth they fail
   // with PERMISSION_DENIED. Kept so the contract tracks the upstream API.
   // v2: GET /data-policies/spaces.
-  rpc ListDataPolicySpaces(ListDataPolicySpacesRequest) returns (stream ListDataPolicySpacesResponse);
+  rpc ListDataPolicySpaces(ListDataPolicySpacesRequest) returns (stream ListDataPolicySpacesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Workspace-level data-policy metadata.
   // v2: GET /data-policies/metadata.
-  rpc GetDataPolicyMetadata(GetDataPolicyMetadataRequest) returns (GetDataPolicyMetadataResponse);
+  rpc GetDataPolicyMetadata(GetDataPolicyMetadataRequest) returns (GetDataPolicyMetadataResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // ---------------------------------------------------------- properties --
 
@@ -340,633 +419,872 @@ service ConfluenceService {
   // property by key via the request's `key` filter).
   // v2: GET /{content-type}/{id}/properties (comments of either kind:
   // GET /comments/{id}/properties).
-  rpc ListContentProperties(ListContentPropertiesRequest) returns (stream ListContentPropertiesResponse);
+  rpc ListContentProperties(ListContentPropertiesRequest) returns (stream ListContentPropertiesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Space properties of a space, as a stream (one property by key via the
   // request's `key` filter).
   // v2: GET /spaces/{id}/properties.
-  rpc ListSpaceProperties(ListSpacePropertiesRequest) returns (stream ListSpacePropertiesResponse);
+  rpc ListSpaceProperties(ListSpacePropertiesRequest) returns (stream ListSpacePropertiesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // One content property by its id (not its key; filter
   // ListContentProperties by `key` for that).
   // v2: GET /{content-type}/{id}/properties/{property-id} (comments of
   // either kind: GET /comments/{id}/properties/{property-id}).
-  rpc GetContentProperty(GetContentPropertyRequest) returns (GetContentPropertyResponse);
+  rpc GetContentProperty(GetContentPropertyRequest) returns (GetContentPropertyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // One space property by its id.
   // v2: GET /spaces/{id}/properties/{property-id}.
-  rpc GetSpaceProperty(GetSpacePropertyRequest) returns (GetSpacePropertyResponse);
+  rpc GetSpaceProperty(GetSpacePropertyRequest) returns (GetSpacePropertyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The Forge app properties of the calling app, as a stream. Upstream
   // serves the app-properties routes to Forge app (asApp) credentials
   // only; with API-token auth they fail (PERMISSION_DENIED or NOT_FOUND).
   // Kept so the contract tracks the upstream API.
   // v2: GET /app/properties.
-  rpc ListAppProperties(ListAppPropertiesRequest) returns (stream ListAppPropertiesResponse);
+  rpc ListAppProperties(ListAppPropertiesRequest) returns (stream ListAppPropertiesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // One Forge app property by key. Forge app credentials only, like
   // ListAppProperties.
   // v2: GET /app/properties/{propertyKey}.
-  rpc GetAppProperty(GetAppPropertyRequest) returns (GetAppPropertyResponse);
+  rpc GetAppProperty(GetAppPropertyRequest) returns (GetAppPropertyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // ----------------------------------------- permissions (read side only) --
 
   // One group.
   // v1: GET /rest/api/group/by-id?id={groupId}.
-  rpc GetGroup(GetGroupRequest) returns (GetGroupResponse);
+  rpc GetGroup(GetGroupRequest) returns (GetGroupResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Every group of the site, ordered by name, as a stream.
   // v1: GET /rest/api/group.
-  rpc ListGroups(ListGroupsRequest) returns (stream ListGroupsResponse);
+  rpc ListGroups(ListGroupsRequest) returns (stream ListGroupsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The members of a group, as a stream.
   // v1: GET /rest/api/group/{groupId}/membersByGroupId.
-  rpc ListGroupMembers(ListGroupMembersRequest) returns (stream ListGroupMembersResponse);
+  rpc ListGroupMembers(ListGroupMembersRequest) returns (stream ListGroupMembersResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The groups a user belongs to, as a stream.
   // v1: GET /rest/api/user/memberof?accountId={accountId}.
-  rpc ListUserGroups(ListUserGroupsRequest) returns (stream ListUserGroupsResponse);
+  rpc ListUserGroups(ListUserGroupsRequest) returns (stream ListUserGroupsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The space permissions, space role assignments, and the restriction
   // state and permission entries of a content item and each of its
   // ancestors.
   // v2: GET /{content-type}/{id}, /ancestors, /restriction-state,
   // /permissions; GET /spaces/{id}/permissions, /role-assignments.
-  rpc GetContentAccess(GetContentAccessRequest) returns (GetContentAccessResponse);
+  rpc GetContentAccess(GetContentAccessRequest) returns (GetContentAccessResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Whether a user or group may view or edit a content item, as Confluence
   // decides it from the space permissions and every restriction.
   // v1: POST /rest/api/content/{id}/permission/check.
-  rpc CheckContentPermission(CheckContentPermissionRequest) returns (CheckContentPermissionResponse);
+  rpc CheckContentPermission(CheckContentPermissionRequest) returns (CheckContentPermissionResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
 
   // The direct restriction state of a page, blog post, database, whiteboard
   // or folder.
   // v2: GET /{content-type}/{id}/restriction-state.
-  rpc GetRestrictionState(GetRestrictionStateRequest) returns (GetRestrictionStateResponse);
+  rpc GetRestrictionState(GetRestrictionStateRequest) returns (GetRestrictionStateResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The direct user/group permission entries of a page, blog post, database,
   // whiteboard or folder, as a stream.
   // v2: GET /{content-type}/{id}/permissions.
-  rpc ListContentPermissions(ListContentPermissionsRequest) returns (stream ListContentPermissionsResponse);
+  rpc ListContentPermissions(ListContentPermissionsRequest) returns (stream ListContentPermissionsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The space permission assignments of one space, as a stream.
   // v2: GET /spaces/{id}/permissions.
-  rpc ListSpacePermissionAssignments(ListSpacePermissionAssignmentsRequest) returns (stream ListSpacePermissionAssignmentsResponse);
+  rpc ListSpacePermissionAssignments(ListSpacePermissionAssignmentsRequest) returns (stream ListSpacePermissionAssignmentsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The space roles available on the tenant (or for one space / principal),
   // as a stream. Role-based-access tenants only.
   // v2: GET /space-roles.
-  rpc ListSpaceRoles(ListSpaceRolesRequest) returns (stream ListSpaceRolesResponse);
+  rpc ListSpaceRoles(ListSpaceRolesRequest) returns (stream ListSpaceRolesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // One space role by id. Role-based-access tenants only.
   // v2: GET /space-roles/{id}.
-  rpc GetSpaceRole(GetSpaceRoleRequest) returns (GetSpaceRoleResponse);
+  rpc GetSpaceRole(GetSpaceRoleRequest) returns (GetSpaceRoleResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The tenant's catalogue of space permission definitions (id, display
   // name, description, prerequisites), as a stream.
   // v2: GET /space-permissions.
-  rpc ListSpacePermissions(ListSpacePermissionsRequest) returns (stream ListSpacePermissionsResponse);
+  rpc ListSpacePermissions(ListSpacePermissionsRequest) returns (stream ListSpacePermissionsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The unassigned space permission combinations found by the last
   // transition audit, as a stream (admin tooling for the move to space
   // roles; Confluence administrators only).
   // v2: GET /space-permissions/transition/combinations.
-  rpc ListSpacePermissionTransitionCombinations(ListSpacePermissionTransitionCombinationsRequest) returns (stream ListSpacePermissionTransitionCombinationsResponse);
+  rpc ListSpacePermissionTransitionCombinations(ListSpacePermissionTransitionCombinationsRequest) returns (stream ListSpacePermissionTransitionCombinationsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The status of one submitted space permission transition task.
   // v2: GET /space-permissions/transition/tasks/{taskId}.
-  rpc GetSpacePermissionTransitionTask(GetSpacePermissionTransitionTaskRequest) returns (GetSpacePermissionTransitionTaskResponse);
+  rpc GetSpacePermissionTransitionTask(GetSpacePermissionTransitionTaskRequest) returns (GetSpacePermissionTransitionTaskResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The role assignments of one space, as a stream. Role-based-access
   // tenants only.
   // v2: GET /spaces/{id}/role-assignments.
-  rpc ListSpaceRoleAssignments(ListSpaceRoleAssignmentsRequest) returns (stream ListSpaceRoleAssignmentsResponse);
+  rpc ListSpaceRoleAssignments(ListSpaceRoleAssignmentsRequest) returns (stream ListSpaceRoleAssignmentsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Whether the tenant uses classic space permissions, roles, or is in
   // transition. v2: GET /space-role-mode.
-  rpc GetSpaceRoleMode(GetSpaceRoleModeRequest) returns (GetSpaceRoleModeResponse);
+  rpc GetSpaceRoleMode(GetSpaceRoleModeRequest) returns (GetSpaceRoleModeResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The state of a long-running task, such as the one a space delete or a
   // space role delete answers.
   // v1: GET /wiki/rest/api/longtask/{id}.
-  rpc GetLongRunningTask(GetLongRunningTaskRequest) returns (GetLongRunningTaskResponse);
+  rpc GetLongRunningTask(GetLongRunningTaskRequest) returns (GetLongRunningTaskResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // ------------------------------------------------------ content states --
 
   // The content state of a page or blog post, on its current version, its
   // draft or its archived version.
   // v1: GET /rest/api/content/{id}/state.
-  rpc GetContentState(GetContentStateRequest) returns (GetContentStateResponse);
+  rpc GetContentState(GetContentStateRequest) returns (GetContentStateResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The states a page or blog post can be given: every state its space
   // suggests and the caller's three most recently used own states.
   // v1: GET /rest/api/content/{id}/state/available.
-  rpc GetAvailableContentStates(GetAvailableContentStatesRequest) returns (GetAvailableContentStatesResponse);
+  rpc GetAvailableContentStates(GetAvailableContentStatesRequest) returns (GetAvailableContentStatesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The content states the caller made, as a stream.
   // v1: GET /rest/api/content-states.
-  rpc ListCustomContentStates(ListCustomContentStatesRequest) returns (stream ListCustomContentStatesResponse);
+  rpc ListCustomContentStates(ListCustomContentStatesRequest) returns (stream ListCustomContentStatesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The content states a space suggests, as a stream.
   // v1: GET /rest/api/space/{spaceKey}/state.
-  rpc ListSpaceContentStates(ListSpaceContentStatesRequest) returns (stream ListSpaceContentStatesResponse);
+  rpc ListSpaceContentStates(ListSpaceContentStatesRequest) returns (stream ListSpaceContentStatesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Which content states a space allows. Space admins only.
   // v1: GET /rest/api/space/{spaceKey}/state/settings.
-  rpc GetContentStateSettings(GetContentStateSettingsRequest) returns (GetContentStateSettingsResponse);
+  rpc GetContentStateSettings(GetContentStateSettingsRequest) returns (GetContentStateSettingsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The content of a space that has one content state, as a stream that
   // pages by offset until Confluence answers no next page.
   // v1: GET /rest/api/space/{spaceKey}/state/content.
-  rpc ListContentWithState(ListContentWithStateRequest) returns (stream ListContentWithStateResponse);
+  rpc ListContentWithState(ListContentWithStateRequest) returns (stream ListContentWithStateResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // ------------------------------------------------------ space settings --
 
   // The settings of a space.
   // v1: GET /rest/api/space/{spaceKey}/settings.
-  rpc GetSpaceSettings(GetSpaceSettingsRequest) returns (GetSpaceSettingsResponse);
+  rpc GetSpaceSettings(GetSpaceSettingsRequest) returns (GetSpaceSettingsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // -------------------------------------------- group picker, tasks, users --
 
   // Groups whose name matches a partial query, as a stream that pages by
   // offset. A total, when asked for, is sent once after the first page.
   // v1: GET /rest/api/group/picker.
-  rpc SearchGroups(SearchGroupsRequest) returns (stream SearchGroupsResponse);
+  rpc SearchGroups(SearchGroupsRequest) returns (stream SearchGroupsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // The long-running tasks of the site that are active, as a stream.
   // v1: GET /rest/api/longtask.
-  rpc ListLongRunningTasks(ListLongRunningTasksRequest) returns (stream ListLongRunningTasksResponse);
+  rpc ListLongRunningTasks(ListLongRunningTasksRequest) returns (stream ListLongRunningTasksResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // How the site shows anonymous users.
   // v1: GET /rest/api/user/anonymous.
-  rpc GetAnonymousUser(GetAnonymousUserRequest) returns (GetAnonymousUserResponse);
+  rpc GetAnonymousUser(GetAnonymousUserRequest) returns (GetAnonymousUserResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Whether a user watches a piece of content, a label or a space.
   // v1: GET /rest/api/user/watch/content/{contentId}, /label/{labelName},
   // /space/{spaceKey}.
-  rpc GetWatchStatus(GetWatchStatusRequest) returns (GetWatchStatusResponse);
+  rpc GetWatchStatus(GetWatchStatusRequest) returns (GetWatchStatusResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Lists the watches on a page or blog post.
   // v1: GET /rest/api/content/{id}/notification/child-created.
-  rpc ListContentWatches(ListContentWatchesRequest) returns (stream ListContentWatchesResponse);
+  rpc ListContentWatches(ListContentWatchesRequest) returns (stream ListContentWatchesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Lists the watches on a space, named by its key or by a piece of content
   // in it.
   // v1: GET /rest/api/space/{spaceKey}/watch,
   // GET /rest/api/content/{id}/notification/created.
-  rpc ListSpaceWatches(ListSpaceWatchesRequest) returns (stream ListSpaceWatchesResponse);
+  rpc ListSpaceWatches(ListSpaceWatchesRequest) returns (stream ListSpaceWatchesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Lists the content templates of a space, or the global ones.
   // v1: GET /rest/api/template/page.
-  rpc ListContentTemplates(ListContentTemplatesRequest) returns (stream ListContentTemplatesResponse);
+  rpc ListContentTemplates(ListContentTemplatesRequest) returns (stream ListContentTemplatesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Lists the blueprint templates of a space, or the global ones.
   // v1: GET /rest/api/template/blueprint.
-  rpc ListBlueprintTemplates(ListBlueprintTemplatesRequest) returns (stream ListBlueprintTemplatesResponse);
+  rpc ListBlueprintTemplates(ListBlueprintTemplatesRequest) returns (stream ListBlueprintTemplatesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Reads one content template. Confluence answers 403 (PERMISSION_DENIED)
   // for an ID that names no template.
   // v1: GET /rest/api/template/{contentTemplateId}.
-  rpc GetContentTemplate(GetContentTemplateRequest) returns (GetContentTemplateResponse);
+  rpc GetContentTemplate(GetContentTemplateRequest) returns (GetContentTemplateResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Lists the relations of one name that start at a source. UNIMPLEMENTED
   // for a relation Confluence does not list (`favourite` on Cloud).
   // v1: GET /rest/api/relation/{relationName}/from/{sourceType}/{sourceKey}/to/{targetType}.
-  rpc ListRelationTargets(ListRelationTargetsRequest) returns (stream ListRelationTargetsResponse);
+  rpc ListRelationTargets(ListRelationTargetsRequest) returns (stream ListRelationTargetsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Lists the relations of one name that end at a target. UNIMPLEMENTED
   // for a relation Confluence does not list.
   // v1: GET /rest/api/relation/{relationName}/to/{targetType}/{targetKey}/from/{sourceType}.
-  rpc ListRelationSources(ListRelationSourcesRequest) returns (stream ListRelationSourcesResponse);
+  rpc ListRelationSources(ListRelationSourcesRequest) returns (stream ListRelationSourcesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Reads one relation; NOT_FOUND when the two are not related.
   // v1: GET /rest/api/relation/{relationName}/from/{sourceType}/{sourceKey}/to/{targetType}/{targetKey}.
-  rpc GetRelation(GetRelationRequest) returns (GetRelationResponse);
+  rpc GetRelation(GetRelationRequest) returns (GetRelationResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Lists the keys of the properties stored against a user.
   // v1: GET /rest/api/user/{userId}/property.
-  rpc ListUserPropertyKeys(ListUserPropertyKeysRequest) returns (stream ListUserPropertyKeysResponse);
+  rpc ListUserPropertyKeys(ListUserPropertyKeysRequest) returns (stream ListUserPropertyKeysResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Reads one property stored against a user.
   // v1: GET /rest/api/user/{userId}/property/{key}.
-  rpc GetUserProperty(GetUserPropertyRequest) returns (GetUserPropertyResponse);
+  rpc GetUserProperty(GetUserPropertyRequest) returns (GetUserPropertyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // ------- audit, settings, body conversion, analytics (REST API v1) --
 
   // Streams the records of the audit log.
   // v1: GET /rest/api/audit.
-  rpc ListAuditRecords(ListAuditRecordsRequest) returns (stream ListAuditRecordsResponse);
+  rpc ListAuditRecords(ListAuditRecordsRequest) returns (stream ListAuditRecordsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Streams the audit records of the time before now that the request
   // names.
   // v1: GET /rest/api/audit/since.
-  rpc ListRecentAuditRecords(ListRecentAuditRecordsRequest) returns (stream ListRecentAuditRecordsResponse);
+  rpc ListRecentAuditRecords(ListRecentAuditRecordsRequest) returns (stream ListRecentAuditRecordsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Streams an export file of audit records in chunks.
   // v1: GET /rest/api/audit/export.
-  rpc ExportAuditRecords(ExportAuditRecordsRequest) returns (stream ExportAuditRecordsResponse);
+  rpc ExportAuditRecords(ExportAuditRecordsRequest) returns (stream ExportAuditRecordsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Reads how long audit records are kept.
   // v1: GET /rest/api/audit/retention.
-  rpc GetAuditRetentionPeriod(GetAuditRetentionPeriodRequest) returns (GetAuditRetentionPeriodResponse);
+  rpc GetAuditRetentionPeriod(GetAuditRetentionPeriodRequest) returns (GetAuditRetentionPeriodResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Streams the themes of the site.
   // v1: GET /rest/api/settings/theme.
-  rpc ListThemes(ListThemesRequest) returns (stream ListThemesResponse);
+  rpc ListThemes(ListThemesRequest) returns (stream ListThemesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Reads the theme the site uses. Confluence answers 404 (NOT_FOUND) when
   // the site uses its default look.
   // v1: GET /rest/api/settings/theme/selected.
-  rpc GetGlobalTheme(GetGlobalThemeRequest) returns (GetGlobalThemeResponse);
+  rpc GetGlobalTheme(GetGlobalThemeRequest) returns (GetGlobalThemeResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Reads one theme.
   // v1: GET /rest/api/settings/theme/{themeKey}.
-  rpc GetTheme(GetThemeRequest) returns (GetThemeResponse);
+  rpc GetTheme(GetThemeRequest) returns (GetThemeResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Reads the theme a space uses. Confluence answers 404 (NOT_FOUND) when
   // the space has none.
   // v1: GET /rest/api/space/{spaceKey}/theme.
-  rpc GetSpaceTheme(GetSpaceThemeRequest) returns (GetSpaceThemeResponse);
+  rpc GetSpaceTheme(GetSpaceThemeRequest) returns (GetSpaceThemeResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Reads the look and feel settings of the site or of a space.
   // v1: GET /rest/api/settings/lookandfeel.
-  rpc GetLookAndFeelSettings(GetLookAndFeelSettingsRequest) returns (GetLookAndFeelSettingsResponse);
+  rpc GetLookAndFeelSettings(GetLookAndFeelSettingsRequest) returns (GetLookAndFeelSettingsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Reads information about the site.
   // v1: GET /rest/api/settings/systemInfo.
-  rpc GetSystemInfo(GetSystemInfoRequest) returns (GetSystemInfoResponse);
+  rpc GetSystemInfo(GetSystemInfoRequest) returns (GetSystemInfoResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Starts the conversion of one content body and answers the ID of the
   // task; GetBodyConversion reads the result for five minutes after the
   // task is done.
   // v1: POST /rest/api/contentbody/convert/async/{to}.
-  rpc StartBodyConversion(StartBodyConversionRequest) returns (StartBodyConversionResponse);
+  rpc StartBodyConversion(StartBodyConversionRequest) returns (StartBodyConversionResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Reads a conversion task and, once it is done, the converted body.
   // v1: GET /rest/api/contentbody/convert/async/{id}.
-  rpc GetBodyConversion(GetBodyConversionRequest) returns (GetBodyConversionResponse);
+  rpc GetBodyConversion(GetBodyConversionRequest) returns (GetBodyConversionResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Starts the conversion of up to 10 content bodies and answers the task
   // IDs in the order of the inputs.
   // v1: POST /rest/api/contentbody/convert/async/bulk/tasks.
-  rpc StartBodyConversions(StartBodyConversionsRequest) returns (StartBodyConversionsResponse);
+  rpc StartBodyConversions(StartBodyConversionsRequest) returns (StartBodyConversionsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Reads up to 50 conversion tasks.
   // v1: GET /rest/api/contentbody/convert/async/bulk/tasks.
-  rpc BatchGetBodyConversions(BatchGetBodyConversionsRequest) returns (BatchGetBodyConversionsResponse);
+  rpc BatchGetBodyConversions(BatchGetBodyConversionsRequest) returns (BatchGetBodyConversionsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Reads one macro of a version of a piece of content, with its body in
   // storage format.
   // v1: GET /rest/api/content/{id}/history/{version}/macro/id/{macroId}.
-  rpc GetMacroBody(GetMacroBodyRequest) returns (GetMacroBodyResponse);
+  rpc GetMacroBody(GetMacroBodyRequest) returns (GetMacroBodyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Converts the body of one macro and answers it.
   // v1: GET /rest/api/content/{id}/history/{version}/macro/id/{macroId}/convert/{to}.
-  rpc ConvertMacroBody(ConvertMacroBodyRequest) returns (ConvertMacroBodyResponse);
+  rpc ConvertMacroBody(ConvertMacroBodyRequest) returns (ConvertMacroBodyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Starts the conversion of the body of one macro and answers the ID of
   // the task; GetBodyConversion reads the result.
   // v1: GET /rest/api/content/{id}/history/{version}/macro/id/{macroId}/convert/async/{to}.
-  rpc StartMacroBodyConversion(StartMacroBodyConversionRequest) returns (StartMacroBodyConversionResponse);
+  rpc StartMacroBodyConversion(StartMacroBodyConversionRequest) returns (StartMacroBodyConversionResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Reads how many times a piece of content was viewed.
   // v1: GET /rest/api/analytics/content/{contentId}/views.
-  rpc GetContentViews(GetContentViewsRequest) returns (GetContentViewsResponse);
+  rpc GetContentViews(GetContentViewsRequest) returns (GetContentViewsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // Reads how many distinct users viewed a piece of content.
   // v1: GET /rest/api/analytics/content/{contentId}/viewers.
-  rpc GetContentViewers(GetContentViewersRequest) returns (GetContentViewersResponse);
+  rpc GetContentViewers(GetContentViewersRequest) returns (GetContentViewersResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // ----------------------------------------------------------- admin key --
 
   // The calling user's active admin key, if any (NOT_FOUND when none is
   // enabled). Reading it never enables, extends or disables one.
   // v2: GET /admin-key.
-  rpc GetAdminKey(GetAdminKeyRequest) returns (GetAdminKeyResponse);
+  rpc GetAdminKey(GetAdminKeyRequest) returns (GetAdminKeyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // -------------------------------------------------------------- content --
 
   // The content kind of each given content id (for ids stored without their
   // type, e.g. from a webhook or a v1 migration).
   // v2: POST /content/convert-ids-to-types (a read; the body is the id list).
-  rpc ResolveContentTypes(ResolveContentTypesRequest) returns (ResolveContentTypesResponse);
-
-  // ------------------------------------------------------- sync and probe --
-
-  // One bounded sync pass as a stream of ConfluenceChanges, closing with the
-  // resume cursor for the next pass. Deliberately bounded (the resume-token
-  // idiom): a continuously-tailing Watch rpc is a possible additive later,
-  // not part of this surface.
-  //
-  // Security-trimming data fails closed: every access-control owner
-  // (space, page, blog post, whiteboard, database, folder) and its
-  // per-run restriction_state record carry
-  // ConfluenceEntity.security_completeness; consumers should deny access
-  // unless it is COMPLETE. The stream is flow-controlled: the server pages
-  // the REST API only as fast as the client reads, and stops paging when
-  // the client cancels.
-  //
-  // The tree below a page (whiteboards, databases with their fields and
-  // entries, folders, Smart Links) has no such marker, so it fails the
-  // pass instead: only a 404 on the first read of a tree or database route
-  // counts as nothing to read. A 401, 403 or 400 there, or a failure
-  // partway through a list, ends the stream with that status
-  // (PERMISSION_DENIED, INVALID_ARGUMENT, ...) and no resume cursor.
-  rpc Sync(SyncRequest) returns (stream SyncResponse);
-
-  // Hit ListSpaces with a catalog connection (or inline credentials) and
-  // report whether the token works. A future UI uses this as "Test
-  // connection". Does not start a crawl.
-  rpc ProbeConnection(ProbeConnectionRequest) returns (ProbeConnectionResponse);
+  rpc ResolveContentTypes(ResolveContentTypesRequest) returns (ResolveContentTypesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_READ};
+  }
 
   // ---------------------------------------------------- content writes --
 
   // Creates a page.
   // v2: POST /pages.
-  rpc CreatePage(CreatePageRequest) returns (CreatePageResponse);
+  rpc CreatePage(CreatePageRequest) returns (CreatePageResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Updates a page.
   // v2: PUT /pages/{id}.
-  rpc UpdatePage(UpdatePageRequest) returns (UpdatePageResponse);
+  rpc UpdatePage(UpdatePageRequest) returns (UpdatePageResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Deletes a page: moves it to the trash, purges it, or discards its draft.
   // v2: DELETE /pages/{id}.
-  rpc DeletePage(DeletePageRequest) returns (DeletePageResponse);
+  rpc DeletePage(DeletePageRequest) returns (DeletePageResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE, deletes_tree_item: true};
+  }
 
   // Updates the title of a page.
   // v2: PUT /pages/{id}/title.
-  rpc UpdatePageTitle(UpdatePageTitleRequest) returns (UpdatePageTitleResponse);
+  rpc UpdatePageTitle(UpdatePageTitleRequest) returns (UpdatePageTitleResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Copies one page, without its descendants, to a space, under a parent, or
   // over an existing page.
   // v1: POST /rest/api/content/{id}/copy.
-  rpc CopyPage(CopyPageRequest) returns (CopyPageResponse);
+  rpc CopyPage(CopyPageRequest) returns (CopyPageResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Copies a page and its descendants under another page, as a background
   // task. Follow it with GetLongRunningTask.
   // v1: POST /rest/api/content/{id}/pagehierarchy/copy.
-  rpc CopyPageHierarchy(CopyPageHierarchyRequest) returns (CopyPageHierarchyResponse);
+  rpc CopyPageHierarchy(CopyPageHierarchyRequest) returns (CopyPageHierarchyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_TASK};
+  }
 
   // Archives pages, as a background task. Follow it with GetLongRunningTask.
   // v1: POST /rest/api/content/archive.
-  rpc ArchivePages(ArchivePagesRequest) returns (ArchivePagesResponse);
+  rpc ArchivePages(ArchivePagesRequest) returns (ArchivePagesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_TASK};
+  }
 
   // Creates a blog post.
   // v2: POST /blogposts.
-  rpc CreateBlogPost(CreateBlogPostRequest) returns (CreateBlogPostResponse);
+  rpc CreateBlogPost(CreateBlogPostRequest) returns (CreateBlogPostResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Updates a blog post.
   // v2: PUT /blogposts/{id}.
-  rpc UpdateBlogPost(UpdateBlogPostRequest) returns (UpdateBlogPostResponse);
+  rpc UpdateBlogPost(UpdateBlogPostRequest) returns (UpdateBlogPostResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Deletes a blog post: moves it to the trash, purges it, or discards its
   // draft.
   // v2: DELETE /blogposts/{id}.
-  rpc DeleteBlogPost(DeleteBlogPostRequest) returns (DeleteBlogPostResponse);
+  rpc DeleteBlogPost(DeleteBlogPostRequest) returns (DeleteBlogPostResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Creates a footer comment or a reply to one.
   // v2: POST /footer-comments.
-  rpc CreateFooterComment(CreateFooterCommentRequest) returns (CreateFooterCommentResponse);
+  rpc CreateFooterComment(CreateFooterCommentRequest) returns (CreateFooterCommentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Updates a footer comment.
   // v2: PUT /footer-comments/{comment-id}.
-  rpc UpdateFooterComment(UpdateFooterCommentRequest) returns (UpdateFooterCommentResponse);
+  rpc UpdateFooterComment(UpdateFooterCommentRequest) returns (UpdateFooterCommentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Deletes a footer comment.
   // v2: DELETE /footer-comments/{comment-id}.
-  rpc DeleteFooterComment(DeleteFooterCommentRequest) returns (DeleteFooterCommentResponse);
+  rpc DeleteFooterComment(DeleteFooterCommentRequest) returns (DeleteFooterCommentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Creates an inline comment or a reply to one.
   // v2: POST /inline-comments.
-  rpc CreateInlineComment(CreateInlineCommentRequest) returns (CreateInlineCommentResponse);
+  rpc CreateInlineComment(CreateInlineCommentRequest) returns (CreateInlineCommentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Updates an inline comment, or resolves or reopens it.
   // v2: PUT /inline-comments/{comment-id}.
-  rpc UpdateInlineComment(UpdateInlineCommentRequest) returns (UpdateInlineCommentResponse);
+  rpc UpdateInlineComment(UpdateInlineCommentRequest) returns (UpdateInlineCommentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Deletes an inline comment.
   // v2: DELETE /inline-comments/{comment-id}.
-  rpc DeleteInlineComment(DeleteInlineCommentRequest) returns (DeleteInlineCommentResponse);
+  rpc DeleteInlineComment(DeleteInlineCommentRequest) returns (DeleteInlineCommentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Creates a piece of custom content.
   // v2: POST /custom-content.
-  rpc CreateCustomContent(CreateCustomContentRequest) returns (CreateCustomContentResponse);
+  rpc CreateCustomContent(CreateCustomContentRequest) returns (CreateCustomContentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Updates a piece of custom content.
   // v2: PUT /custom-content/{id}.
-  rpc UpdateCustomContent(UpdateCustomContentRequest) returns (UpdateCustomContentResponse);
+  rpc UpdateCustomContent(UpdateCustomContentRequest) returns (UpdateCustomContentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Deletes a piece of custom content: moves it to the trash or purges it.
   // v2: DELETE /custom-content/{id}.
-  rpc DeleteCustomContent(DeleteCustomContentRequest) returns (DeleteCustomContentResponse);
+  rpc DeleteCustomContent(DeleteCustomContentRequest) returns (DeleteCustomContentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Creates a database.
   // v2: POST /databases.
-  rpc CreateDatabase(CreateDatabaseRequest) returns (CreateDatabaseResponse);
+  rpc CreateDatabase(CreateDatabaseRequest) returns (CreateDatabaseResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Deletes a database.
   // v2: DELETE /databases/{id}.
-  rpc DeleteDatabase(DeleteDatabaseRequest) returns (DeleteDatabaseResponse);
+  rpc DeleteDatabase(DeleteDatabaseRequest) returns (DeleteDatabaseResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE, deletes_tree_item: true};
+  }
 
   // Creates a folder.
   // v2: POST /folders.
-  rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse);
+  rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Deletes a folder.
   // v2: DELETE /folders/{id}.
-  rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse);
+  rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE, deletes_tree_item: true};
+  }
 
   // Creates a whiteboard.
   // v2: POST /whiteboards.
-  rpc CreateWhiteboard(CreateWhiteboardRequest) returns (CreateWhiteboardResponse);
+  rpc CreateWhiteboard(CreateWhiteboardRequest) returns (CreateWhiteboardResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Deletes a whiteboard.
   // v2: DELETE /whiteboards/{id}.
-  rpc DeleteWhiteboard(DeleteWhiteboardRequest) returns (DeleteWhiteboardResponse);
+  rpc DeleteWhiteboard(DeleteWhiteboardRequest) returns (DeleteWhiteboardResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE, deletes_tree_item: true};
+  }
 
   // Creates a Smart Link in the content tree.
   // v2: POST /embeds.
-  rpc CreateSmartLink(CreateSmartLinkRequest) returns (CreateSmartLinkResponse);
+  rpc CreateSmartLink(CreateSmartLinkRequest) returns (CreateSmartLinkResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Deletes a Smart Link from the content tree.
   // v2: DELETE /embeds/{id}.
-  rpc DeleteSmartLink(DeleteSmartLinkRequest) returns (DeleteSmartLinkResponse);
+  rpc DeleteSmartLink(DeleteSmartLinkRequest) returns (DeleteSmartLinkResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE, deletes_tree_item: true};
+  }
 
   // Deletes an attachment: moves it to the trash or purges it.
   // v2: DELETE /attachments/{id}.
-  rpc DeleteAttachment(DeleteAttachmentRequest) returns (DeleteAttachmentResponse);
+  rpc DeleteAttachment(DeleteAttachmentRequest) returns (DeleteAttachmentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Creates a space.
   // v2: POST /spaces.
-  rpc CreateSpace(CreateSpaceRequest) returns (CreateSpaceResponse);
+  rpc CreateSpace(CreateSpaceRequest) returns (CreateSpaceResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Deletes a space with everything in it.
   // v1: DELETE /wiki/rest/api/space/{spaceKey}.
-  rpc DeleteSpace(DeleteSpaceRequest) returns (DeleteSpaceResponse);
+  rpc DeleteSpace(DeleteSpaceRequest) returns (DeleteSpaceResponse) {
+    option (rpc_role) = {kind: RPC_KIND_TASK};
+  }
 
   // Updates a task.
   // v2: PUT /tasks/{id}.
-  rpc UpdateTask(UpdateTaskRequest) returns (UpdateTaskResponse);
+  rpc UpdateTask(UpdateTaskRequest) returns (UpdateTaskResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Uploads an attachment to a piece of content as a stream of chunks,
   // acknowledging progress and ending with the stored attachment. With
   // attachment_id the bytes become a new version of that attachment.
   // v1: POST or PUT /wiki/rest/api/content/{id}/child/attachment;
   // POST /wiki/rest/api/content/{id}/child/attachment/{attachmentId}/data.
-  rpc UploadAttachment(stream UploadAttachmentRequest) returns (stream UploadAttachmentResponse);
+  rpc UploadAttachment(stream UploadAttachmentRequest) returns (stream UploadAttachmentResponse) {
+    option (rpc_role) = {kind: RPC_KIND_GENERIC, generic_action: "Write"};
+  }
 
   // --------------------------------------------------- property writes --
 
   // Creates a property on a piece of content.
   // v2: POST /{content-type}/{id}/properties.
-  rpc CreateContentProperty(CreateContentPropertyRequest) returns (CreateContentPropertyResponse);
+  rpc CreateContentProperty(CreateContentPropertyRequest) returns (CreateContentPropertyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Updates a property of a piece of content.
   // v2: PUT /{content-type}/{id}/properties/{property-id}.
-  rpc UpdateContentProperty(UpdateContentPropertyRequest) returns (UpdateContentPropertyResponse);
+  rpc UpdateContentProperty(UpdateContentPropertyRequest) returns (UpdateContentPropertyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Deletes a property of a piece of content.
   // v2: DELETE /{content-type}/{id}/properties/{property-id}.
-  rpc DeleteContentProperty(DeleteContentPropertyRequest) returns (DeleteContentPropertyResponse);
+  rpc DeleteContentProperty(DeleteContentPropertyRequest) returns (DeleteContentPropertyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Creates a property on a space.
   // v2: POST /spaces/{space-id}/properties.
-  rpc CreateSpaceProperty(CreateSpacePropertyRequest) returns (CreateSpacePropertyResponse);
+  rpc CreateSpaceProperty(CreateSpacePropertyRequest) returns (CreateSpacePropertyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Updates a property of a space.
   // v2: PUT /spaces/{space-id}/properties/{property-id}.
-  rpc UpdateSpaceProperty(UpdateSpacePropertyRequest) returns (UpdateSpacePropertyResponse);
+  rpc UpdateSpaceProperty(UpdateSpacePropertyRequest) returns (UpdateSpacePropertyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Deletes a property of a space.
   // v2: DELETE /spaces/{space-id}/properties/{property-id}.
-  rpc DeleteSpaceProperty(DeleteSpacePropertyRequest) returns (DeleteSpacePropertyResponse);
+  rpc DeleteSpaceProperty(DeleteSpacePropertyRequest) returns (DeleteSpacePropertyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Creates or replaces a Forge app property.
   // v2: PUT /app/properties/{propertyKey}.
-  rpc SetAppProperty(SetAppPropertyRequest) returns (SetAppPropertyResponse);
+  rpc SetAppProperty(SetAppPropertyRequest) returns (SetAppPropertyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Deletes a Forge app property.
   // v2: DELETE /app/properties/{propertyKey}.
-  rpc DeleteAppProperty(DeleteAppPropertyRequest) returns (DeleteAppPropertyResponse);
+  rpc DeleteAppProperty(DeleteAppPropertyRequest) returns (DeleteAppPropertyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // ------------------------------------------------------ label writes --
 
   // Adds labels to a piece of content.
   // v1: POST /wiki/rest/api/content/{id}/label.
-  rpc AddLabels(AddLabelsRequest) returns (AddLabelsResponse);
+  rpc AddLabels(AddLabelsRequest) returns (AddLabelsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Removes a label from a piece of content.
   // v1: DELETE /wiki/rest/api/content/{id}/label.
-  rpc RemoveLabel(RemoveLabelRequest) returns (RemoveLabelResponse);
+  rpc RemoveLabel(RemoveLabelRequest) returns (RemoveLabelResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // ------------------------------------------------- permission writes --
 
   // Adds direct permissions to a piece of content.
   // v2: POST /{content-type}/{id}/permissions.
-  rpc AddContentPermissions(AddContentPermissionsRequest) returns (AddContentPermissionsResponse);
+  rpc AddContentPermissions(AddContentPermissionsRequest) returns (AddContentPermissionsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_ACCESS};
+  }
 
   // Replaces the direct permissions of a piece of content.
   // v2: PUT /{content-type}/{id}/permissions.
-  rpc SetContentPermissions(SetContentPermissionsRequest) returns (SetContentPermissionsResponse);
+  rpc SetContentPermissions(SetContentPermissionsRequest) returns (SetContentPermissionsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_ACCESS};
+  }
 
   // Deletes direct permissions of a piece of content: all of them, or those
   // of one principal for one operation.
   // v2: DELETE /{content-type}/{id}/permissions.
-  rpc DeleteContentPermissions(DeleteContentPermissionsRequest) returns (DeleteContentPermissionsResponse);
+  rpc DeleteContentPermissions(DeleteContentPermissionsRequest) returns (DeleteContentPermissionsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_ACCESS};
+  }
 
   // Sets the direct restriction state of a piece of content.
   // v2: PUT /{content-type}/{id}/restriction-state.
-  rpc SetRestrictionState(SetRestrictionStateRequest) returns (SetRestrictionStateResponse);
+  rpc SetRestrictionState(SetRestrictionStateRequest) returns (SetRestrictionStateResponse) {
+    option (rpc_role) = {kind: RPC_KIND_ACCESS};
+  }
 
   // --------------------------------------------- classification writes --
 
   // Sets the classification level of a piece of content.
   // v2: PUT /{content-type}/{id}/classification-level.
-  rpc SetContentClassificationLevel(SetContentClassificationLevelRequest) returns (SetContentClassificationLevelResponse);
+  rpc SetContentClassificationLevel(SetContentClassificationLevelRequest) returns (SetContentClassificationLevelResponse) {
+    option (rpc_role) = {kind: RPC_KIND_UNDECLARED_CHANGE};
+  }
 
   // Resets the classification level of a piece of content to the space
   // default.
   // v2: POST /{content-type}/{id}/classification-level/reset.
-  rpc ResetContentClassificationLevel(ResetContentClassificationLevelRequest) returns (ResetContentClassificationLevelResponse);
+  rpc ResetContentClassificationLevel(ResetContentClassificationLevelRequest) returns (ResetContentClassificationLevelResponse) {
+    option (rpc_role) = {kind: RPC_KIND_UNDECLARED_CHANGE};
+  }
 
   // Sets the default classification level of a space.
   // v2: PUT /spaces/{id}/classification-level/default.
-  rpc UpdateSpaceDefaultClassificationLevel(UpdateSpaceDefaultClassificationLevelRequest) returns (UpdateSpaceDefaultClassificationLevelResponse);
+  rpc UpdateSpaceDefaultClassificationLevel(UpdateSpaceDefaultClassificationLevelRequest) returns (UpdateSpaceDefaultClassificationLevelResponse) {
+    option (rpc_role) = {kind: RPC_KIND_UNDECLARED_CHANGE};
+  }
 
   // Removes the default classification level of a space.
   // v2: DELETE /spaces/{id}/classification-level/default.
-  rpc DeleteSpaceDefaultClassificationLevel(DeleteSpaceDefaultClassificationLevelRequest) returns (DeleteSpaceDefaultClassificationLevelResponse);
+  rpc DeleteSpaceDefaultClassificationLevel(DeleteSpaceDefaultClassificationLevelRequest) returns (DeleteSpaceDefaultClassificationLevelResponse) {
+    option (rpc_role) = {kind: RPC_KIND_UNDECLARED_CHANGE};
+  }
 
   // -------------------------------------- space role and access writes --
 
   // Creates a space role.
   // v2: POST /space-roles.
-  rpc CreateSpaceRole(CreateSpaceRoleRequest) returns (CreateSpaceRoleResponse);
+  rpc CreateSpaceRole(CreateSpaceRoleRequest) returns (CreateSpaceRoleResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Updates a space role.
   // v2: PUT /space-roles/{id}.
-  rpc UpdateSpaceRole(UpdateSpaceRoleRequest) returns (UpdateSpaceRoleResponse);
+  rpc UpdateSpaceRole(UpdateSpaceRoleRequest) returns (UpdateSpaceRoleResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Deletes a space role.
   // v2: DELETE /space-roles/{id}.
-  rpc DeleteSpaceRole(DeleteSpaceRoleRequest) returns (DeleteSpaceRoleResponse);
+  rpc DeleteSpaceRole(DeleteSpaceRoleRequest) returns (DeleteSpaceRoleResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Assigns or removes roles of principals in a space.
   // v2: POST /spaces/{id}/role-assignments.
-  rpc SetSpaceRoleAssignments(SetSpaceRoleAssignmentsRequest) returns (SetSpaceRoleAssignmentsResponse);
+  rpc SetSpaceRoleAssignments(SetSpaceRoleAssignmentsRequest) returns (SetSpaceRoleAssignmentsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_ACCESS};
+  }
+
+  // Starts a task that refreshes the space permission combinations of the
+  // site, which ListSpacePermissionTransitionCombinations lists.
+  // v2: POST /space-permissions/transition/combinations.
+  rpc GenerateSpacePermissionTransitionCombinations(GenerateSpacePermissionTransitionCombinationsRequest) returns (GenerateSpacePermissionTransitionCombinationsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Starts a task that assigns roles to principals holding given permission
   // combinations.
   // v2: POST /space-permissions/transition/role-assignments.
-  rpc BulkAssignSpaceRoles(BulkAssignSpaceRolesRequest) returns (BulkAssignSpaceRolesResponse);
+  rpc BulkAssignSpaceRoles(BulkAssignSpaceRolesRequest) returns (BulkAssignSpaceRolesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_TRANSITION};
+  }
 
   // Starts a task that removes access from principals holding given
   // permission combinations.
   // v2: POST /space-permissions/transition/access-removals.
-  rpc BulkRemoveSpaceAccess(BulkRemoveSpaceAccessRequest) returns (BulkRemoveSpaceAccessResponse);
+  rpc BulkRemoveSpaceAccess(BulkRemoveSpaceAccessRequest) returns (BulkRemoveSpaceAccessResponse) {
+    option (rpc_role) = {kind: RPC_KIND_TRANSITION};
+  }
 
   // Invites email addresses to the site.
   // v2: POST /user/access/invite-by-email.
-  rpc InviteByEmail(InviteByEmailRequest) returns (InviteByEmailResponse);
+  rpc InviteByEmail(InviteByEmailRequest) returns (InviteByEmailResponse) {
+    option (rpc_role) = {kind: RPC_KIND_UNDECLARED_CHANGE};
+  }
 
   // ------------------------------------------------------ group writes --
 
   // Creates a group. Site admins only.
   // v1: POST /rest/api/group.
-  rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse);
+  rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Deletes a group. Site admins only.
   // v1: DELETE /rest/api/group/by-id?id={groupId}.
-  rpc DeleteGroup(DeleteGroupRequest) returns (DeleteGroupResponse);
+  rpc DeleteGroup(DeleteGroupRequest) returns (DeleteGroupResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Adds a user to a group. Site admins only.
   // v1: POST /rest/api/group/userByGroupId?groupId={groupId}.
-  rpc AddGroupMember(AddGroupMemberRequest) returns (AddGroupMemberResponse);
+  rpc AddGroupMember(AddGroupMemberRequest) returns (AddGroupMemberResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Removes a user from a group. Site admins only.
   // v1: DELETE /rest/api/group/userByGroupId?groupId={groupId}&accountId={accountId}.
-  rpc RemoveGroupMember(RemoveGroupMemberRequest) returns (RemoveGroupMemberResponse);
+  rpc RemoveGroupMember(RemoveGroupMemberRequest) returns (RemoveGroupMemberResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // -------------------------------------------------- redaction writes --
 
   // Redacts text ranges of a page.
   // v2: POST /pages/{id}/redact.
-  rpc RedactPage(RedactPageRequest) returns (RedactPageResponse);
+  rpc RedactPage(RedactPageRequest) returns (RedactPageResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Redacts text ranges of a blog post.
   // v2: POST /blogposts/{id}/redact.
-  rpc RedactBlogPost(RedactBlogPostRequest) returns (RedactBlogPostResponse);
+  rpc RedactBlogPost(RedactBlogPostRequest) returns (RedactBlogPostResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // -------------------------------------------------- admin key writes --
 
   // Enables an admin key for the calling user.
   // v2: POST /admin-key.
-  rpc EnableAdminKey(EnableAdminKeyRequest) returns (EnableAdminKeyResponse);
+  rpc EnableAdminKey(EnableAdminKeyRequest) returns (EnableAdminKeyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_UNDECLARED_CHANGE};
+  }
 
   // Disables the calling user's admin key.
   // v2: DELETE /admin-key.
-  rpc DisableAdminKey(DisableAdminKeyRequest) returns (DisableAdminKeyResponse);
+  rpc DisableAdminKey(DisableAdminKeyRequest) returns (DisableAdminKeyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_UNDECLARED_CHANGE};
+  }
 
   // ------------------------------------------------ content state writes --
 
@@ -974,166 +1292,232 @@ service ConfluenceService {
   // one by name and color (made when the caller has none like it). On the
   // current version this publishes a new version with the same body.
   // v1: PUT /rest/api/content/{id}/state.
-  rpc SetContentState(SetContentStateRequest) returns (SetContentStateResponse);
+  rpc SetContentState(SetContentStateRequest) returns (SetContentStateResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Takes the content state off a page or blog post. On the current
   // version this publishes a new version with the same body. ABORTED while
   // Confluence still writes an earlier state change of the content.
   // v1: DELETE /rest/api/content/{id}/state.
-  rpc RemoveContentState(RemoveContentStateRequest) returns (RemoveContentStateResponse);
+  rpc RemoveContentState(RemoveContentStateRequest) returns (RemoveContentStateResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // ------------------------------------------- page tree and version writes --
 
   // Moves a page before or after a target page, or makes it the target's
   // last child.
   // v1: PUT /rest/api/content/{pageId}/move/{position}/{targetId}.
-  rpc MovePage(MovePageRequest) returns (MovePageResponse);
+  rpc MovePage(MovePageRequest) returns (MovePageResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Moves a page and all its descendants to the trash, as a background
   // task; GetLongRunningTask reads its state.
   // v1: DELETE /rest/api/content/{id}/pageTree.
-  rpc DeletePageTree(DeletePageTreeRequest) returns (DeletePageTreeResponse);
+  rpc DeletePageTree(DeletePageTreeRequest) returns (DeletePageTreeResponse) {
+    option (rpc_role) = {kind: RPC_KIND_TASK};
+  }
 
   // Makes a historical version of a piece of content its latest version.
   // v1: POST /rest/api/content/{id}/version.
-  rpc RestoreContentVersion(RestoreContentVersionRequest) returns (RestoreContentVersionResponse);
+  rpc RestoreContentVersion(RestoreContentVersionRequest) returns (RestoreContentVersionResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Deletes a historical version of a piece of content; its changes roll
   // up into the next version. The current version cannot be deleted.
   // v1: DELETE /rest/api/content/{id}/version/{versionNumber}.
-  rpc DeleteContentVersion(DeleteContentVersionRequest) returns (DeleteContentVersionResponse);
+  rpc DeleteContentVersion(DeleteContentVersionRequest) returns (DeleteContentVersionResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Changes the file name, media type, comment or container of an
   // attachment, without its bytes. UploadAttachment with attachment_id
   // replaces the bytes.
   // v1: PUT /rest/api/content/{id}/child/attachment/{attachmentId}.
-  rpc UpdateAttachmentProperties(UpdateAttachmentPropertiesRequest) returns (UpdateAttachmentPropertiesResponse);
+  rpc UpdateAttachmentProperties(UpdateAttachmentPropertiesRequest) returns (UpdateAttachmentPropertiesResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // ---------------------------------------------------------- space writes --
 
   // Changes the name, description, homepage, type or status of a space.
   // Space admins only.
   // v1: PUT /rest/api/space/{spaceKey}.
-  rpc UpdateSpace(UpdateSpaceRequest) returns (UpdateSpaceResponse);
+  rpc UpdateSpace(UpdateSpaceRequest) returns (UpdateSpaceResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Changes the settings of a space. Space admins only.
   // v1: PUT /rest/api/space/{spaceKey}/settings.
-  rpc UpdateSpaceSettings(UpdateSpaceSettingsRequest) returns (UpdateSpaceSettingsResponse);
+  rpc UpdateSpaceSettings(UpdateSpaceSettingsRequest) returns (UpdateSpaceSettingsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Adds labels to a space; its other labels stay.
   // v1: POST /rest/api/space/{spaceKey}/label.
-  rpc AddSpaceLabels(AddSpaceLabelsRequest) returns (AddSpaceLabelsResponse);
+  rpc AddSpaceLabels(AddSpaceLabelsRequest) returns (AddSpaceLabelsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Removes a label from a space.
   // v1: DELETE /rest/api/space/{spaceKey}/label.
-  rpc RemoveSpaceLabel(RemoveSpaceLabelRequest) returns (RemoveSpaceLabelResponse);
+  rpc RemoveSpaceLabel(RemoveSpaceLabelRequest) returns (RemoveSpaceLabelResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Grants a user or group one classic space permission. Space admins
   // only; Confluence refuses the call from an app.
   // v1: POST /rest/api/space/{spaceKey}/permission.
-  rpc AddSpacePermission(AddSpacePermissionRequest) returns (AddSpacePermissionResponse);
+  rpc AddSpacePermission(AddSpacePermissionRequest) returns (AddSpacePermissionResponse) {
+    option (rpc_role) = {kind: RPC_KIND_ACCESS};
+  }
 
   // Grants or withdraws a user's or group's permissions on the custom
   // content types of an app. Confluence accepts the call from that app
   // only.
   // v1: POST /rest/api/space/{spaceKey}/permission/custom-content.
-  rpc SetSpaceCustomContentPermissions(SetSpaceCustomContentPermissionsRequest) returns (SetSpaceCustomContentPermissionsResponse);
+  rpc SetSpaceCustomContentPermissions(SetSpaceCustomContentPermissionsRequest) returns (SetSpaceCustomContentPermissionsResponse) {
+    option (rpc_role) = {kind: RPC_KIND_ACCESS};
+  }
 
   // Removes one classic space permission. Removing a principal's read
   // permission removes all its permissions on the space. Space admins
   // only; Confluence refuses the call from an app.
   // v1: DELETE /rest/api/space/{spaceKey}/permission/{id}.
-  rpc RemoveSpacePermission(RemoveSpacePermissionRequest) returns (RemoveSpacePermissionResponse);
+  rpc RemoveSpacePermission(RemoveSpacePermissionRequest) returns (RemoveSpacePermissionResponse) {
+    option (rpc_role) = {kind: RPC_KIND_ACCESS};
+  }
 
   // ------- watches, templates, relations, user properties, drafts (v1) --
 
   // Makes a user watch a piece of content, a label or a space.
   // v1: POST /rest/api/user/watch/content/{contentId}, /label/{labelName},
   // /space/{spaceKey}.
-  rpc AddWatcher(AddWatcherRequest) returns (AddWatcherResponse);
+  rpc AddWatcher(AddWatcherRequest) returns (AddWatcherResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Stops a user watching a piece of content, a label or a space.
   // v1: DELETE /rest/api/user/watch/content/{contentId}, /label/{labelName},
   // /space/{spaceKey}.
-  rpc RemoveWatcher(RemoveWatcherRequest) returns (RemoveWatcherResponse);
+  rpc RemoveWatcher(RemoveWatcherRequest) returns (RemoveWatcherResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Creates a content template in a space, or a global one.
   // v1: POST /rest/api/template.
-  rpc CreateContentTemplate(CreateContentTemplateRequest) returns (CreateContentTemplateResponse);
+  rpc CreateContentTemplate(CreateContentTemplateRequest) returns (CreateContentTemplateResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Replaces a content template. Confluence does not update blueprint
   // templates through this route.
   // v1: PUT /rest/api/template.
-  rpc UpdateContentTemplate(UpdateContentTemplateRequest) returns (UpdateContentTemplateResponse);
+  rpc UpdateContentTemplate(UpdateContentTemplateRequest) returns (UpdateContentTemplateResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Deletes a content template. For an edited blueprint template the edits
   // are removed and the blueprint's own template is back; a blueprint
   // template that was never edited cannot be deleted. Confluence answers
   // 403 (PERMISSION_DENIED) for an ID that names no template.
   // v1: DELETE /rest/api/template/{contentTemplateId}.
-  rpc DeleteContentTemplate(DeleteContentTemplateRequest) returns (DeleteContentTemplateResponse);
+  rpc DeleteContentTemplate(DeleteContentTemplateRequest) returns (DeleteContentTemplateResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Relates a source to a target under a relation name.
   // v1: PUT /rest/api/relation/{relationName}/from/{sourceType}/{sourceKey}/to/{targetType}/{targetKey}.
-  rpc CreateRelation(CreateRelationRequest) returns (CreateRelationResponse);
+  rpc CreateRelation(CreateRelationRequest) returns (CreateRelationResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Removes a relation; a relation that does not exist is no error.
   // v1: DELETE /rest/api/relation/{relationName}/from/{sourceType}/{sourceKey}/to/{targetType}/{targetKey}.
-  rpc DeleteRelation(DeleteRelationRequest) returns (DeleteRelationResponse);
+  rpc DeleteRelation(DeleteRelationRequest) returns (DeleteRelationResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Stores a new property against a user.
   // v1: POST /rest/api/user/{userId}/property/{key}.
-  rpc CreateUserProperty(CreateUserPropertyRequest) returns (CreateUserPropertyResponse);
+  rpc CreateUserProperty(CreateUserPropertyRequest) returns (CreateUserPropertyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Replaces the value of a property stored against a user.
   // v1: PUT /rest/api/user/{userId}/property/{key}.
-  rpc UpdateUserProperty(UpdateUserPropertyRequest) returns (UpdateUserPropertyResponse);
+  rpc UpdateUserProperty(UpdateUserPropertyRequest) returns (UpdateUserPropertyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Deletes a property stored against a user.
   // v1: DELETE /rest/api/user/{userId}/property/{key}.
-  rpc DeleteUserProperty(DeleteUserPropertyRequest) returns (DeleteUserPropertyResponse);
+  rpc DeleteUserProperty(DeleteUserPropertyRequest) returns (DeleteUserPropertyResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Publishes the draft page a blueprint created.
   // v1: PUT (shared draft) or POST (legacy draft)
   // /rest/api/content/blueprint/instance/{draftId}.
-  rpc PublishBlueprintDraft(PublishBlueprintDraftRequest) returns (PublishBlueprintDraftResponse);
+  rpc PublishBlueprintDraft(PublishBlueprintDraftRequest) returns (PublishBlueprintDraftResponse) {
+    option (rpc_role) = {kind: RPC_KIND_WRITE};
+  }
 
   // Sets how long audit records are kept, for the whole site.
   // v1: PUT /rest/api/audit/retention.
-  rpc SetAuditRetentionPeriod(SetAuditRetentionPeriodRequest) returns (SetAuditRetentionPeriodResponse);
+  rpc SetAuditRetentionPeriod(SetAuditRetentionPeriodRequest) returns (SetAuditRetentionPeriodResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Adds a record to the audit log. A record cannot be removed.
   // v1: POST /rest/api/audit.
-  rpc CreateAuditRecord(CreateAuditRecordRequest) returns (CreateAuditRecordResponse);
+  rpc CreateAuditRecord(CreateAuditRecordRequest) returns (CreateAuditRecordResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Chooses which look and feel settings a space uses. Confluence takes
   // CUSTOM and THEME only for a space that has a theme.
   // v1: PUT /rest/api/settings/lookandfeel.
-  rpc SelectLookAndFeel(SelectLookAndFeelRequest) returns (SelectLookAndFeelResponse);
+  rpc SelectLookAndFeel(SelectLookAndFeelRequest) returns (SelectLookAndFeelResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Writes the custom look and feel settings of a space or of the site,
   // creating them when there are none.
   // v1: POST /rest/api/settings/lookandfeel/custom.
-  rpc UpdateCustomLookAndFeel(UpdateCustomLookAndFeelRequest) returns (UpdateCustomLookAndFeelResponse);
+  rpc UpdateCustomLookAndFeel(UpdateCustomLookAndFeelRequest) returns (UpdateCustomLookAndFeelResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Removes the custom look and feel settings of a space or of the site.
   // v1: DELETE /rest/api/settings/lookandfeel/custom.
-  rpc ResetCustomLookAndFeel(ResetCustomLookAndFeelRequest) returns (ResetCustomLookAndFeelResponse);
+  rpc ResetCustomLookAndFeel(ResetCustomLookAndFeelRequest) returns (ResetCustomLookAndFeelResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Sets the theme of a space.
   // v1: PUT /rest/api/space/{spaceKey}/theme.
-  rpc SetSpaceTheme(SetSpaceThemeRequest) returns (SetSpaceThemeResponse);
+  rpc SetSpaceTheme(SetSpaceThemeRequest) returns (SetSpaceThemeResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // Puts a space back on the site's theme.
   // v1: DELETE /rest/api/space/{spaceKey}/theme.
-  rpc ResetSpaceTheme(ResetSpaceThemeRequest) returns (ResetSpaceThemeResponse);
+  rpc ResetSpaceTheme(ResetSpaceThemeRequest) returns (ResetSpaceThemeResponse) {
+    option (rpc_role) = {kind: RPC_KIND_NO_ENTITY};
+  }
 
   // ------------------------------------------------------- bulk writes --
 
   // Runs a stream of write operations concurrently, answering each with its
   // response or an error. Send an operation that depends on another after
   // that one is answered.
-  rpc Mutate(stream MutateRequest) returns (stream MutateResponse);
+  rpc Mutate(stream MutateRequest) returns (stream MutateResponse) {
+    option (rpc_role) = {kind: RPC_KIND_GENERIC, generic_action: "Write"};
+  }
 }
 
 // ============================================================================
@@ -1257,52 +1641,12 @@ enum LabelPrefix {
 // SPACES
 // ============================================================================
 
-// Request to list spaces.
-message ListSpacesRequest {
-  // Space keys to include; empty = every space the credentials can see.
-  repeated string keys = 1;
-  // Maximum number of spaces to return; 0 = no cap (walks all REST pages).
-  int32 limit = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
-  // Space ids to include; combined with `keys` as the API combines them.
-  repeated string ids = 4;
-  // Only spaces of this type; UNSPECIFIED = any type.
-  SpaceType type = 5;
-  // Only spaces in this status; UNSPECIFIED = the API default (current).
-  SpaceStatus status = 6;
-  // Only spaces carrying all of these labels.
-  repeated string labels = 7;
-  // Only spaces favorited by this account id.
-  string favorited_by = 8;
-  // Only spaces NOT favorited by this account id.
-  string not_favorited_by = 9;
-  // Sort order; unset = the API default (id ascending).
-  SortOrder sort = 10;
-  // The description representation to fetch; UNSPECIFIED = none.
-  SpaceDescriptionFormat description_format = 11;
-  // Include each space's icon.
-  bool include_icon = 12;
-  // Extensible key-value metadata (extension-metadata map - see convention).
-  map<string, string> metadata = 99;
-}
-
-// The spaces the request matched.
-message ListSpacesResponse {
-  // The matched spaces.
-  repeated Space spaces = 1;
-  // Extensible key-value metadata (extension-metadata map - see convention).
-  map<string, string> metadata = 99;
-}
-
-// Request to stream spaces (same filters as ListSpacesRequest).
+// Request to stream spaces.
 message StreamSpacesRequest {
   // Space keys to include; empty = every space the credentials can see.
   repeated string keys = 1;
   // Maximum number of spaces to return; 0 = no cap.
   int32 limit = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Space ids to include; combined with `keys` as the API combines them.
   repeated string ids = 4;
   // Only spaces of this type; UNSPECIFIED = any type.
@@ -1338,8 +1682,6 @@ message GetSpaceRequest {
   string id = 1;
   // Key of the space, when the id is not known.
   string key = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // The description representation to fetch; UNSPECIFIED = none.
   SpaceDescriptionFormat description_format = 4;
   // The expansions to include.
@@ -1367,8 +1709,6 @@ message GetPageRequest {
   // The body representation to fetch. UNSPECIFIED = BODY_FORMAT_STORAGE_XHTML
   // (unlike the list rpcs, where UNSPECIFIED means metadata-only).
   BodyFormat body_format = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // A previously published version number to retrieve instead of the current
   // version.
   optional int32 version = 4;
@@ -1398,8 +1738,6 @@ message GetBlogPostRequest {
   // The body representation to fetch. UNSPECIFIED = BODY_FORMAT_STORAGE_XHTML
   // (unlike the list rpcs, where UNSPECIFIED means metadata-only).
   BodyFormat body_format = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // A previously published version number to retrieve instead of the current
   // version.
   optional int32 version = 4;
@@ -1431,8 +1769,6 @@ message ListPagesRequest {
   // listing: no body-format is requested from the API and bodies stay unset,
   // which keeps the stream cheap.
   BodyFormat body_format = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Only these page ids.
   repeated string ids = 4;
   // Only pages in these statuses; empty = the API default (current and
@@ -1471,8 +1807,6 @@ message ListBlogPostsRequest {
   // The body representation to fetch per blog post. UNSPECIFIED =
   // metadata-only listing: no body-format is requested and bodies stay unset.
   BodyFormat body_format = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Only these blog post ids.
   repeated string ids = 4;
   // Only blog posts in these statuses; empty = the API default (current).
@@ -1513,8 +1847,6 @@ message GetAttachmentRequest {
   // inbound messages as large as the attachments they request. Bulk bytes are
   // better served by DownloadAttachment, which streams.
   bool include_content = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Optional ceiling for an inlined binary; 0 = no cap. When set and the
   // attachment is larger (by its file_size, by the length the download
   // declares, or by the bytes read), the rpc fails with FAILED_PRECONDITION
@@ -1546,8 +1878,6 @@ message ListAttachmentsRequest {
   string page_id = 1;
   // Blog post id to list when page_id is empty.
   string blog_post_id = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Custom content id to list when page_id and blog_post_id are empty.
   string custom_content_id = 4;
   // Label id to list (GET /labels/{id}/attachments) when no content
@@ -1591,8 +1921,6 @@ message DownloadAttachmentRequest {
   // chunk is sent; when the bytes outgrow it mid-stream the rpc fails with
   // FAILED_PRECONDITION.
   int64 max_bytes = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -1633,8 +1961,6 @@ message DownloadAttachmentThumbnailRequest {
   // rpc fails with FAILED_PRECONDITION before any message is sent; when
   // the bytes outgrow it mid-stream the rpc fails with FAILED_PRECONDITION.
   int64 max_bytes = 6;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 7;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -1692,8 +2018,6 @@ message ListCommentsRequest {
   repeated InlineCommentResolutionStatus resolution_statuses = 6;
   // Sort order; unset = the API default.
   SortOrder sort = 7;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 8;
   // The attachment version whose footer comments to list. Only
   // GET /attachments/{id}/footer-comments accepts it (int64 per the spec);
   // with any other scope it is INVALID_ARGUMENT. Unset = the current
@@ -1723,8 +2047,6 @@ message GetCommentRequest {
   optional int32 version = 4;
   // The expansions to include (properties, operations, likes, versions).
   ContentIncludes include = 5;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 6;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -1761,8 +2083,6 @@ message ListCustomContentRequest {
   // Sort order; unset = the API default. GET /spaces/{id}/custom-content
   // takes no sort, so a sort with `space_id` is INVALID_ARGUMENT.
   SortOrder sort = 6;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 7;
   // Space whose custom content to list (GET /spaces/{id}/custom-content).
   // Mutually exclusive with `container`; setting both is INVALID_ARGUMENT,
   // and `ids` / `space_ids` / `sort` are not accepted by this route.
@@ -1788,8 +2108,6 @@ message GetCustomContentRequest {
   optional int32 version = 3;
   // The expansions to include (labels, properties, operations, versions).
   ContentIncludes include = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -1812,8 +2130,6 @@ message GetWhiteboardRequest {
   string id = 1;
   // The expansions to include (properties, operations, direct children).
   ContentIncludes include = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -1832,8 +2148,6 @@ message GetDatabaseRequest {
   string id = 1;
   // The expansions to include (properties, operations, direct children).
   ContentIncludes include = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -1852,8 +2166,6 @@ message GetFolderRequest {
   string id = 1;
   // The expansions to include (properties, operations, direct children).
   ContentIncludes include = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -1872,8 +2184,6 @@ message GetSmartLinkRequest {
   string id = 1;
   // The expansions to include (properties, operations, direct children).
   ContentIncludes include = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -1893,8 +2203,6 @@ message ListChildrenRequest {
   ContentRef parent = 1;
   // Sort order; unset = the API default (child position).
   SortOrder sort = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -1912,8 +2220,6 @@ message ListDescendantsRequest {
   // Maximum depth below the root; 0 = the API default (2). The API caps the
   // depth; the server passes the request value through.
   int32 depth = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -1928,8 +2234,6 @@ message ListDescendantsResponse {
 message ListAncestorsRequest {
   // The content: a page, whiteboard, database, folder or Smart Link.
   ContentRef content = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -1989,8 +2293,6 @@ message DatabaseEntrySort {
 message ListDatabaseFieldsRequest {
   // Content ID of the database.
   string database_id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2009,8 +2311,6 @@ message ListDatabaseEntriesRequest {
   repeated DatabaseEntryFilter filters = 2;
   // Sort order; unset = the API default.
   DatabaseEntrySort sort = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2027,8 +2327,6 @@ message GetDatabaseEntryRequest {
   string database_id = 1;
   // ID of the entry.
   string entry_id = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2045,8 +2343,6 @@ message GetDatabaseEntryResponse {
 message ListDatabaseViewsRequest {
   // Content ID of the database.
   string database_id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2087,8 +2383,6 @@ message ListLabelsRequest {
   repeated LabelPrefix prefixes = 5;
   // Sort order; unset = the API default.
   SortOrder sort = 6;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 7;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2113,8 +2407,6 @@ message ListVersionsRequest {
   BodyFormat body_format = 2;
   // Sort order; unset = the API default. Only MODIFIED_DATE is sortable.
   SortOrder sort = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2164,8 +2456,6 @@ message ListTasksRequest {
   google.protobuf.Timestamp completed_at_from = 15;
   // Only tasks completed at or before this instant.
   google.protobuf.Timestamp completed_at_to = 16;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 17;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2182,8 +2472,6 @@ message GetTaskRequest {
   string id = 1;
   // The body representation to fetch. UNSPECIFIED = BODY_FORMAT_STORAGE_XHTML.
   BodyFormat body_format = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2205,8 +2493,6 @@ message BatchGetUsersRequest {
   // The account ids to look up. Any number; the server chunks to the API's
   // per-call maximum.
   repeated string account_ids = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2225,8 +2511,6 @@ message BatchGetUsersResponse {
 
 // Request to list the site's classification levels.
 message ListClassificationLevelsRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2252,8 +2536,6 @@ message GetClassificationLevelRequest {
   // For pages: the page status to read the level from (current, draft or
   // archived); UNSPECIFIED = current.
   ContentStatus status = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2274,8 +2556,6 @@ message ListDataPolicySpacesRequest {
   repeated string keys = 2;
   // Sort order; unset = the API default (id ascending).
   SortOrder sort = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2288,8 +2568,6 @@ message ListDataPolicySpacesResponse {
 
 // Request to read workspace data-policy metadata.
 message GetDataPolicyMetadataRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2315,8 +2593,6 @@ message ListContentPropertiesRequest {
   string key = 2;
   // Sort order; unset = the API default. Only KEY is sortable.
   SortOrder sort = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2333,8 +2609,6 @@ message ListSpacePropertiesRequest {
   string space_id = 1;
   // Only the property with this key.
   string key = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2358,8 +2632,6 @@ message CheckContentPermissionRequest {
   ContentPermissionPrincipal subject = 2;
   // The operation to check: READ or UPDATE.
   ContentPermissionOperation operation = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2388,8 +2660,6 @@ message CheckContentPermissionResponse {
 message GetRestrictionStateRequest {
   // The content: a page, blog post, database, whiteboard or folder.
   ContentRef content = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2412,8 +2682,6 @@ message ListContentPermissionsRequest {
   ContentPermissionPrincipalType principal_type = 3;
   // Only entries for this principal id (requires principal_type).
   string principal_id = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2428,8 +2696,6 @@ message ListContentPermissionsResponse {
 message ListSpacePermissionAssignmentsRequest {
   // ID of the space.
   string space_id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2448,8 +2714,6 @@ message ListSpaceRolesRequest {
   RoleType role_type = 2;
   // Only roles held by this principal (type and id both required when set).
   Principal principal = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2470,8 +2734,6 @@ message ListSpaceRoleAssignmentsRequest {
   RoleType role_type = 3;
   // Only assignments to this principal (type and id both required when set).
   Principal principal = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2486,8 +2748,6 @@ message ListSpaceRoleAssignmentsResponse {
 message GetLongRunningTaskRequest {
   // ID of the task.
   string task_id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2555,8 +2815,6 @@ message LongRunningTaskDetails {
 
 // Request to read the tenant's space role mode.
 message GetSpaceRoleModeRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2578,8 +2836,6 @@ message ResolveContentTypesRequest {
   // The content ids to resolve. Any number; the server chunks to the API's
   // per-call maximum.
   repeated string ids = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2604,110 +2860,6 @@ message ResolveContentTypesResponse {
 }
 
 // ============================================================================
-// SYNC AND PROBE
-// ============================================================================
-
-// Request to run one bounded sync pass.
-message SyncRequest {
-  // Space keys to sync; empty = the server's configured allowlist, or every
-  // space the credentials can see when none is configured. Every key of
-  // the allowlist in force (this field, or the configured one) must come
-  // back from Confluence: when one does not (it is misspelled, keys match
-  // exactly including case, the space is gone, or the credentials cannot
-  // see it) the pass fails with NOT_FOUND naming the keys, before anything
-  // is crawled.
-  repeated string space_keys = 1;
-  // The resume cursor a previous Sync ended with (an RFC3339 timestamp).
-  // Empty = full crawl; set = incremental pass emitting only content modified
-  // after the cursor. Restriction and permission changes do not bump a
-  // content version, so an incremental pass still re-reads the security
-  // data of every in-scope owner. Its cost on top of the changed content:
-  // per space, the space permission and role assignment lists, and one
-  // metadata-only (no body) list walk each of pages and blog posts; per
-  // unchanged page or blog post, GET restriction-state plus the
-  // permissions pages (emitted as permission entries and the owner's
-  // restriction_state marker); per unchanged page, a direct-children walk,
-  // and per whiteboard, database, folder or Smart Link below it one GET
-  // plus its two security reads. Such a node is re-emitted, and a
-  // database's fields and entries re-read, only when its version is newer
-  // than the cursor. Bodies, comments, attachments, labels and properties of
-  // unchanged content are not re-read.
-  string since_cursor = 2;
-  // When false, page, blog post, and comment bodies are stripped from the
-  // streamed changes (metadata-only sync; the crawl still runs the same
-  // sweep).
-  bool include_bodies = 3;
-  // Catalog connection to crawl. Empty = the process-default (env) connection.
-  string connection_id = 4;
-  // When true and since_cursor is set, the incremental pass also runs a CQL
-  // search (v1 GET /rest/api/search) for the comments and attachments
-  // Confluence last modified at or after the cursor, and emits each one
-  // whose page or blog post the pass did not crawl in full, re-read through
-  // REST v2 (a 404 there is emitted as a delete; CQL answers current content
-  // only, so other deletions are not found this way). Comments and attachments
-  // do not change the version of the content they are on, so without this
-  // step an incremental pass does not see them. Each such change carries
-  // ConfluenceChange.modified_at. Labels are not found this way: a label
-  // change moves no version and no `lastmodified`; the change feed gets
-  // them from the Forge label events. Cost: one GET /rest/api/user/current
-  // (the time zone CQL dates are read in), the search pages, and one read
-  // per hit. WatchChanges passes always run it. Ignored on a full crawl.
-  bool cql_change_step = 5;
-  // Extensible key-value metadata (extension-metadata map - see convention).
-  map<string, string> metadata = 99;
-}
-
-// Request to probe whether a catalog (or inline) connection can list spaces.
-message ProbeConnectionRequest {
-  // Catalog connection to probe. Empty = use inline fields or the process
-  // default.
-  string connection_id = 1;
-  // Inline base URL for a probe that has not been saved yet.
-  string base_url = 2;
-  // Inline email for an unsaved probe.
-  string email = 3;
-  // Inline API token for an unsaved probe. Never logged or echoed.
-  string token = 4;
-  // Max spaces to return as evidence the token works; 0 = 5.
-  int32 limit = 5;
-}
-
-// Result of a connection probe (ListSpaces succeeded or failed).
-message ProbeConnectionResponse {
-  // True when ListSpaces succeeded.
-  bool ok = 1;
-  // Catalog id that was probed; empty for a purely inline probe.
-  string connection_id = 2;
-  // Space keys the token can see (capped by the request limit).
-  repeated string space_keys = 3;
-  // Failure detail when ok is false. Never contains the token.
-  string error_message = 4;
-}
-
-// One streamed sync event. The stream is exactly one bounded pass: zero or
-// more change events, one snapshot per completed space sweep on a full crawl,
-// then one terminal resume_cursor. Clients persist the resume cursor and hand
-// it back as SyncRequest.since_cursor for the next incremental pass.
-message SyncResponse {
-  // The streamed event: exactly one of a change, a snapshot, or the terminal
-  // resume cursor.
-  oneof event {
-    // One entity upsert from the pass.
-    ConfluenceChange change = 1;
-    // Full-crawl marker for one completed space sweep, carrying its per-space
-    // cursor and entity counts.
-    ConfluenceSnapshot snapshot = 2;
-    // Terminal message of every Sync stream: the cursor to pass back as
-    // since_cursor next time. It is the time this pass began, less a few
-    // minutes of overlap, and never a modification time the pass saw, so an
-    // edit made while the pass ran is not behind it. The next pass emits
-    // again what changed inside the overlap. Empty when a full crawl swept
-    // no space.
-    string resume_cursor = 3;
-  }
-}
-
-// ============================================================================
 // FULL READ SURFACE: version details, likes, operations, properties by id,
 // app properties, space permission catalogue and transitions, admin key,
 // email access check
@@ -2721,8 +2873,6 @@ message GetVersionRequest {
   // The version number (int64 per the spec's path parameter); must be
   // positive.
   int64 number = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2739,8 +2889,6 @@ message GetVersionResponse {
 message ListLikesRequest {
   // The content: a page, blog post, footer comment or inline comment.
   ContentRef content = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2755,8 +2903,6 @@ message ListLikesResponse {
 message GetLikeCountRequest {
   // The content: a page, blog post, footer comment or inline comment.
   ContentRef content = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2779,8 +2925,6 @@ message ListOperationsRequest {
     // A space (GET /spaces/{id}/operations).
     string space_id = 2;
   }
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2801,8 +2945,6 @@ message GetContentPropertyRequest {
   ContentRef content = 1;
   // ID of the property.
   string property_id = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2821,8 +2963,6 @@ message GetSpacePropertyRequest {
   string space_id = 1;
   // ID of the property.
   string property_id = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2837,8 +2977,6 @@ message GetSpacePropertyResponse {
 
 // Request to stream the calling Forge app's properties.
 message ListAppPropertiesRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2853,8 +2991,6 @@ message ListAppPropertiesResponse {
 message GetAppPropertyRequest {
   // The property key.
   string key = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2871,8 +3007,6 @@ message GetAppPropertyResponse {
 message GetSpaceRoleRequest {
   // ID of the space role.
   string id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2887,8 +3021,6 @@ message GetSpaceRoleResponse {
 
 // Request to stream the tenant's space permission definitions.
 message ListSpacePermissionsRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2901,8 +3033,6 @@ message ListSpacePermissionsResponse {
 
 // Request to stream the unassigned space permission combinations.
 message ListSpacePermissionTransitionCombinationsRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2922,8 +3052,6 @@ message ListSpacePermissionTransitionCombinationsResponse {
 message GetSpacePermissionTransitionTaskRequest {
   // ID of the task.
   string task_id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2938,8 +3066,6 @@ message GetSpacePermissionTransitionTaskResponse {
 
 // Request to read the calling user's admin key.
 message GetAdminKeyRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2957,8 +3083,6 @@ message CheckAccessByEmailRequest {
   // The email addresses to check. Any number; the server chunks to the
   // API's per-call maximum (100). Blanks and duplicates are dropped.
   repeated string emails = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -2999,8 +3123,6 @@ message SearchContentRequest {
   bool include_archived_spaces = 8;
   // Only content from archived spaces (`excludeCurrentSpaces`).
   bool exclude_current_spaces = 9;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 10;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3032,8 +3154,6 @@ message SearchUsersRequest {
   // Which kinds of user to return (`sitePermissionTypeFilter`);
   // UNSPECIFIED = the API default.
   SitePermissionTypeFilter site_permission_type_filter = 5;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 6;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3063,8 +3183,6 @@ message LabelInput {
 
 // Request of CreatePage.
 message CreatePageRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the space.
   string space_id = 2;
   // Status of the page: current or draft.
@@ -3093,8 +3211,6 @@ message CreatePageResponse {
 
 // Request of AddLabels.
 message AddLabelsRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the content.
   string content_id = 2;
   // The labels to add.
@@ -3109,8 +3225,6 @@ message AddLabelsResponse {
 
 // Request of AddSpaceLabels.
 message AddSpaceLabelsRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Key of the space.
   string space_key = 2;
   // The labels to add.
@@ -3125,8 +3239,6 @@ message AddSpaceLabelsResponse {
 
 // Request of RemoveSpaceLabel.
 message RemoveSpaceLabelRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Key of the space.
   string space_key = 2;
   // Name of the label.
@@ -3144,8 +3256,6 @@ message GetContentStateRequest {
   string content_id = 1;
   // The version to read the state from (`status`); UNSPECIFIED = current.
   ContentStateTarget target = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3162,8 +3272,6 @@ message GetContentStateResponse {
 message GetAvailableContentStatesRequest {
   // ID of the page or blog post.
   string content_id = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3180,8 +3288,6 @@ message GetAvailableContentStatesResponse {
 
 // Request for the content states the caller made.
 message ListCustomContentStatesRequest {
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3196,8 +3302,6 @@ message ListCustomContentStatesResponse {
 message ListSpaceContentStatesRequest {
   // Key of the space.
   string space_key = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3212,8 +3316,6 @@ message ListSpaceContentStatesResponse {
 message GetContentStateSettingsRequest {
   // Key of the space.
   string space_key = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3240,8 +3342,6 @@ message ListContentWithStateRequest {
   int32 page_size = 4;
   // The most results to stream in total; 0 = every result.
   int32 max_results = 5;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 6;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3256,8 +3356,6 @@ message ListContentWithStateResponse {
 message GetSpaceSettingsRequest {
   // Key of the space.
   string space_key = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3282,8 +3380,6 @@ message SearchGroupsRequest {
   // Ask for the number of matching groups (`shouldReturnTotalSize`), which
   // Confluence documents as expensive.
   bool return_total_size = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3308,8 +3404,6 @@ message ListLongRunningTasksRequest {
   int32 page_size = 2;
   // The most tasks to stream in total; 0 = every task.
   int32 max_results = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3324,8 +3418,6 @@ message ListLongRunningTasksResponse {
 message GetAnonymousUserRequest {
   // Also read what an anonymous user may do (`expand=operations`).
   bool include_operations = 1;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3345,8 +3437,6 @@ message GetWatchStatusRequest {
   // Account ID of the user; empty = the caller. Naming another user needs
   // the Confluence administrator permission.
   string account_id = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3367,8 +3457,6 @@ message ListContentWatchesRequest {
   int32 page_size = 2;
   // The most watches to stream in total; 0 = every one.
   int32 max_results = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3392,8 +3480,6 @@ message ListSpaceWatchesRequest {
   int32 page_size = 3;
   // The most watches to stream in total; 0 = every one.
   int32 max_results = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3414,8 +3500,6 @@ message ListContentTemplatesRequest {
   int32 page_size = 3;
   // The most templates to stream in total; 0 = every one.
   int32 max_results = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3436,8 +3520,6 @@ message ListBlueprintTemplatesRequest {
   int32 page_size = 3;
   // The most templates to stream in total; 0 = every one.
   int32 max_results = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3454,8 +3536,6 @@ message GetContentTemplateRequest {
   string template_id = 1;
   // Read the template's body in storage format (`expand=body`).
   bool include_body = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3470,8 +3550,6 @@ message GetContentTemplateResponse {
 
 // Request of CreateContentTemplate.
 message CreateContentTemplateRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Name of the template.
   string name = 2;
   // Body of the template; storage format only.
@@ -3492,8 +3570,6 @@ message CreateContentTemplateResponse {
 
 // Request of UpdateContentTemplate.
 message UpdateContentTemplateRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // ID of the template.
   string template_id = 2;
   // Name of the template.
@@ -3533,8 +3609,6 @@ message ListRelationTargetsRequest {
   int32 page_size = 7;
   // The most relations to stream in total; 0 = every one.
   int32 max_results = 8;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 9;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3564,8 +3638,6 @@ message ListRelationSourcesRequest {
   int32 page_size = 7;
   // The most relations to stream in total; 0 = every one.
   int32 max_results = 8;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 9;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3586,8 +3658,6 @@ message GetRelationRequest {
   RelationEntity target = 3;
   // What to expand on the relation.
   repeated RelationExpansion expand = 4;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 5;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3608,8 +3678,6 @@ message ListUserPropertyKeysRequest {
   int32 page_size = 2;
   // The most keys to stream in total; 0 = every one.
   int32 max_results = 3;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3626,8 +3694,6 @@ message GetUserPropertyRequest {
   string user_id = 1;
   // Key of the property.
   string key = 2;
-  // Catalog connection to use. Empty = the process-default (env) connection.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3656,8 +3722,6 @@ message ListAuditRecordsRequest {
   int32 page_size = 4;
   // The most records to stream in total; 0 = every one.
   int32 max_results = 5;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 6;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3680,8 +3744,6 @@ message ListRecentAuditRecordsRequest {
   int32 page_size = 4;
   // The most records to stream in total; 0 = every one.
   int32 max_results = 5;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 6;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3705,8 +3767,6 @@ message ExportAuditRecordsRequest {
   // Most bytes per `data` message; 0 = the server's default. The server
   // lowers a value above its configured maximum to that maximum.
   int32 chunk_bytes = 5;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 6;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3725,8 +3785,6 @@ message ExportAuditRecordsResponse {
 
 // Request for how long audit records are kept.
 message GetAuditRetentionPeriodRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3745,8 +3803,6 @@ message ListThemesRequest {
   int32 page_size = 1;
   // The most themes to stream in total; 0 = every one.
   int32 max_results = 2;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3759,8 +3815,6 @@ message ListThemesResponse {
 
 // Request for the theme the site uses.
 message GetGlobalThemeRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3777,8 +3831,6 @@ message GetGlobalThemeResponse {
 message GetThemeRequest {
   // Key of the theme.
   string theme_key = 1;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3795,8 +3847,6 @@ message GetThemeResponse {
 message GetSpaceThemeRequest {
   // Key of the space.
   string space_key = 1;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3813,8 +3863,6 @@ message GetSpaceThemeResponse {
 message GetLookAndFeelSettingsRequest {
   // Key of a space; empty = the settings of the site.
   string space_key = 1;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3829,8 +3877,6 @@ message GetLookAndFeelSettingsResponse {
 
 // Request for information about the site.
 message GetSystemInfoRequest {
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 1;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3847,8 +3893,6 @@ message GetSystemInfoResponse {
 message StartBodyConversionRequest {
   // The body and how to convert it.
   BodyConversionInput input = 1;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3865,8 +3909,6 @@ message StartBodyConversionResponse {
 message GetBodyConversionRequest {
   // ID of the task, as a start rpc answered it.
   string async_id = 1;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3883,8 +3925,6 @@ message GetBodyConversionResponse {
 message StartBodyConversionsRequest {
   // The bodies and how to convert each: 1 to 10.
   repeated BodyConversionInput inputs = 1;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3901,8 +3941,6 @@ message StartBodyConversionsResponse {
 message BatchGetBodyConversionsRequest {
   // IDs of the tasks: 1 to 50, counted without blanks and repeats.
   repeated string async_ids = 1;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 2;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3924,8 +3962,6 @@ message GetMacroBodyRequest {
   int32 version = 2;
   // ID of the macro. For a Forge macro, the local ID of its ADF node.
   string macro_id = 3;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 4;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3954,8 +3990,6 @@ message ConvertMacroBodyRequest {
   string space_key_context = 6;
   // Which version of embedded content is rendered.
   EmbeddedContentRender embedded_content_render = 7;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 8;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -3987,8 +4021,6 @@ message StartMacroBodyConversionRequest {
   EmbeddedContentRender embedded_content_render = 7;
   // Reuse the result of an identical earlier request of the same user.
   bool allow_cache = 8;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 9;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4007,8 +4039,6 @@ message GetContentViewsRequest {
   string content_id = 1;
   // Count only views from this time on; unset = every view.
   google.protobuf.Timestamp from_date = 2;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4029,8 +4059,6 @@ message GetContentViewersRequest {
   string content_id = 1;
   // Count only viewers from this time on; unset = every viewer.
   google.protobuf.Timestamp from_date = 2;
-  // Catalog connection to use; empty for the process default.
-  string connection_id = 3;
   // Extensible key-value metadata (extension-metadata map - see convention).
   map<string, string> metadata = 99;
 }
@@ -4243,6 +4271,8 @@ message MutateRequest {
     SetSpaceThemeRequest set_space_theme = 104;
     // A ResetSpaceTheme operation.
     ResetSpaceThemeRequest reset_space_theme = 105;
+    // A GenerateSpacePermissionTransitionCombinations operation.
+    GenerateSpacePermissionTransitionCombinationsRequest generate_space_permission_transition_combinations = 106;
   }
 }
 
@@ -4446,5 +4476,7 @@ message MutateResponse {
     SetSpaceThemeResponse set_space_theme = 104;
     // The ResetSpaceTheme operation succeeded.
     ResetSpaceThemeResponse reset_space_theme = 105;
+    // The GenerateSpacePermissionTransitionCombinations operation succeeded.
+    GenerateSpacePermissionTransitionCombinationsResponse generate_space_permission_transition_combinations = 106;
   }
 }

@@ -7,7 +7,7 @@
     "path" : "/wiki/api/v2/pages/7798963/permissions",
     "query" : [ {
       "name" : "limit",
-      "value" : "25"
+      "value" : "100"
     } ],
     "headers" : {
       "accept" : "application/json"

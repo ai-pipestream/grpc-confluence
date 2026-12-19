@@ -36,35 +36,51 @@ import ai.pipestream.integration.v1.WatchChangesResponse;
 import ai.pipestream.integration.v1.WriteReceipt;
 import ai.pipestream.integration.v1.WriteRequest;
 import ai.pipestream.integration.v1.WriteResponse;
+import ai.pipestream.server.FlowControlInterceptor;
+import ai.pipestream.server.WatchStream;
+import ai.pipestream.server.WriteDedupe;
+import ai.pipestream.server.WriteRefused;
+import ai.pipestream.server.WriteStream;
 import com.google.protobuf.Any;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
+import io.grpc.BindableService;
+import io.grpc.Context;
+import io.grpc.MethodDescriptor;
+import io.grpc.ServerInterceptors;
+import io.grpc.ServerServiceDefinition;
 import io.grpc.Status;
+import io.grpc.protobuf.StatusProto;
 import io.grpc.stub.ServerCallStreamObserver;
 import io.grpc.stub.StreamObserver;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.http.HttpClient;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.JsonNodeFactory;
-import tools.jackson.databind.node.ObjectNode;
+
+import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 
 /**
  * The connector platform's {@code ConnectorService} for Confluence Cloud.
@@ -73,7 +89,7 @@ import tools.jackson.databind.node.ObjectNode;
  * {@link ConfluenceActions}.
  */
 public final class ConfluenceConnectorGrpcService
-        implements ConnectorServiceGrpc.AsyncService, io.grpc.BindableService, AutoCloseable {
+        implements ConnectorServiceGrpc.AsyncService, BindableService, AutoCloseable {
 
     private static final System.Logger LOG = System.getLogger(ConfluenceConnectorGrpcService.class.getName());
     private static final int DEFAULT_EVIDENCE = 5;
@@ -89,10 +105,11 @@ public final class ConfluenceConnectorGrpcService
     private final WriteDedupe<List<InvokeActionResponse>> actionDedupe = new WriteDedupe<>(
             WriteDedupe.DEFAULT_CAPACITY, ConfluenceConnectorGrpcService::replayed);
     private final RereadRetry retry;
+    private volatile ConfluenceWatch.QueueListener queueListener = ConfluenceWatch.QueueListener.NONE;
 
     /** One site as a connection reads it, kept while its address and credentials stay the same. */
     private record Site(byte[] fingerprint, ConfluenceConnectorConfig config, ConfluenceClient client,
-            ConfluenceMapper mapper, ForgeEventQueue queue, io.grpc.ServerServiceDefinition vendor) {
+            ConfluenceMapper mapper, ForgeEventQueue queue, ServerServiceDefinition vendor) {
     }
 
     /**
@@ -119,10 +136,22 @@ public final class ConfluenceConnectorGrpcService
     }
 
     ConfluenceConnectorGrpcService(ConfluenceLimits limits, InstantSource clock, RereadRetry retry) {
+        this(limits, clock, retry, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build());
+    }
+
+    /**
+     * Creates the service over an HTTP client of the caller's.
+     *
+     * @param limits the request budget of each connection
+     * @param clock the time source
+     * @param retry when a failed read of a queued event is tried again, and how often
+     * @param http the client of every REST and queue request; {@link #close} shuts it down
+     */
+    ConfluenceConnectorGrpcService(ConfluenceLimits limits, InstantSource clock, RereadRetry retry, HttpClient http) {
         this.limits = limits;
         this.clock = clock;
-        this.retry = java.util.Objects.requireNonNull(retry, "retry");
-        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
+        this.retry = Objects.requireNonNull(retry, "retry");
+        this.http = Objects.requireNonNull(http, "http");
         String version = ConfluenceConnectorGrpcService.class.getPackage().getImplementationVersion();
         this.descriptor = ConfluenceKinds.descriptor(version == null ? "" : version);
     }
@@ -134,9 +163,18 @@ public final class ConfluenceConnectorGrpcService
      * @return the bound service
      */
     @Override
-    public io.grpc.ServerServiceDefinition bindService() {
-        return io.grpc.ServerInterceptors.intercept(ConnectorServiceGrpc.bindService(this),
+    public ServerServiceDefinition bindService() {
+        return ServerInterceptors.intercept(ConnectorServiceGrpc.bindService(this),
                 new FlowControlInterceptor());
+    }
+
+    /**
+     * Tells {@code listener} of each read and acknowledgement of the event queue by the watches opened after.
+     *
+     * @param listener the listener
+     */
+    void onQueue(ConfluenceWatch.QueueListener listener) {
+        this.queueListener = Objects.requireNonNull(listener, "listener");
     }
 
     /** Ends the requests in flight and releases the HTTP client. */
@@ -248,7 +286,7 @@ public final class ConfluenceConnectorGrpcService
         return ConfluenceEntities.toEntity(connection.getConnectionId(), ConfluenceEntity.newBuilder()
                 .setEntityId(space.getId())
                 .setSpace(space)
-                .setIngestedAt(Timestamp.newBuilder().setSeconds(now.getEpochSecond()).setNanos(now.getNano()))
+                .setIngestedAt(ProtoTime.timestamp(now))
                 .build(), ChangeSink.Origin.NONE, false, partial);
     }
 
@@ -282,9 +320,9 @@ public final class ConfluenceConnectorGrpcService
             observer.onNext(frame(FetchFrame.newBuilder().setEntity(entity)));
             FetchCompleted.Builder completed = FetchCompleted.newBuilder();
             if (content) {
-                MessageDigest digest = sha256();
+                MessageDigest digest = Sha256.digest();
                 long sent = 0;
-                ConfluenceClient.StreamedBinary binary = site.client.openAttachmentStream(
+                StreamedBinary binary = site.client.openAttachmentStream(
                         site.mapper.siteRelative(entity.getContent().getReference()));
                 try (InputStream in = binary.body()) {
                     if (max > 0 && binary.contentLength() > max) {
@@ -315,18 +353,19 @@ public final class ConfluenceConnectorGrpcService
 
     @Override
     public StreamObserver<WriteRequest> write(StreamObserver<WriteResponse> observer) {
-        return new ConfluenceWriteStream(observer, connection -> {
+        return new WriteStream(observer, connection -> {
             Site site = site(connection);
-            return new ConfluenceWrite(connection.getConnectionId(), site.config, site.client, site.mapper, clock);
-        }, dedupe, ConfluenceGrpcService.MUTATE_CONCURRENCY);
+            return new ConfluenceWrite(connection.getConnectionId(), site.config, site.client, site.mapper, clock,
+                    TaskPoller.of(limits));
+        }, ConfluenceWrite::status, dedupe, WriteHandlers.MUTATE_CONCURRENCY);
     }
 
     @Override
     public void invokeAction(InvokeActionRequest request, StreamObserver<InvokeActionResponse> observer) {
         try {
-            io.grpc.MethodDescriptor<?, ?> method = ConfluenceActions.method(request.getCustomActionId());
+            MethodDescriptor<?, ?> method = ConfluenceActions.method(request.getCustomActionId());
             if (method == null) {
-                throw io.grpc.protobuf.StatusProto.toStatusRuntimeException(ConnectorErrors.status(Status.Code.UNIMPLEMENTED,
+                throw StatusProto.toStatusRuntimeException(ConnectorErrors.status(Status.Code.UNIMPLEMENTED,
                         ConnectorErrors.ACTION_UNSUPPORTED, request.getCustomActionId().isEmpty()
                                 ? "custom_action_id is required"
                                 : "the connector declares no custom action " + request.getCustomActionId()));
@@ -344,7 +383,7 @@ public final class ConfluenceConnectorGrpcService
             String key = request.getIdempotencyKey();
             List<InvokeActionResponse> frames = key.isEmpty() ? change(site, connectionId, method, asked, key)
                     : actionDedupe.run(connectionId, key, request.getCustomActionId() + " "
-                            + HexFormat.of().formatHex(sha256().digest(asked.toByteArray())),
+                            + HexFormat.of().formatHex(Sha256.digest().digest(asked.toByteArray())),
                             () -> change(site, connectionId, method, asked, key));
             frames.forEach(observer::onNext);
             observer.onCompleted();
@@ -352,8 +391,8 @@ public final class ConfluenceConnectorGrpcService
             if (t instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
-            observer.onError(t instanceof ConfluenceWrite.Refused refused
-                    ? io.grpc.protobuf.StatusProto.toStatusRuntimeException(refused.status())
+            observer.onError(t instanceof WriteRefused refused
+                    ? StatusProto.toStatusRuntimeException(refused.status())
                     : ConnectorErrors.of(t));
         }
     }
@@ -361,13 +400,58 @@ public final class ConfluenceConnectorGrpcService
     /**
      * Runs an action that changes Confluence: its result, then the receipt
      * of each entity it wrote. An action of {@link ConfluenceActions#TASKS}
-     * answers once the task its rpc started has ended; one of
-     * {@link ConfluenceActions#PARENTS} also names what was under the item
-     * it deleted.
+     * or {@link ConfluenceActions#TRANSITIONS} answers once the task its
+     * rpc started has ended; one of {@link ConfluenceActions#PARENTS} also
+     * names what was under the item it deleted.
      */
-    private List<InvokeActionResponse> change(Site site, String connectionId, io.grpc.MethodDescriptor<?, ?> method,
+    private List<InvokeActionResponse> change(Site site, String connectionId, MethodDescriptor<?, ?> method,
             Message asked, String key) throws InterruptedException {
-        ConfluenceActions.Lookup lookup = new ConfluenceActions.Lookup() {
+        ConfluenceActions.Lookup lookup = lookup(site, connectionId);
+        String rpc = method.getBareMethodName();
+        ConfluenceActions.Owner owner = ConfluenceActions.accessOwner(method, asked, lookup);
+        List<ConfluenceActions.Owner> owners = owner != null ? List.of(owner)
+                : ConfluenceActions.transitionOwners(method, asked, lookup);
+        Map<EntityRef, Entity> before = access(site, connectionId, owners);
+        boolean task = ConfluenceActions.TASKS.contains(rpc);
+        ConfluenceTreeAction tree = task || ConfluenceActions.PARENTS.contains(rpc)
+                ? new ConfluenceTreeAction(site.client, site.config.pageSize(), TaskPoller.of(limits)) : null;
+        ConfluenceTreeAction.Before below = null;
+        if (tree != null) {
+            try {
+                below = tree.before(asked, lookup);
+            } catch (IOException e) {
+                throw ConnectorErrors.of(e);
+            }
+        }
+        ConfluenceActions.Outcome outcome = ConfluenceActions.change(site.vendor, method, asked,
+                ConfluenceActions.named(method, asked, lookup));
+        List<ConfluenceActions.Written> wrote = treeWrites(tree, task, rpc, asked, outcome, below);
+        if (ConfluenceActions.TRANSITIONS.contains(rpc)) {
+            try {
+                new ConfluenceTransition(site.client, site.mapper, TaskPoller.of(limits))
+                        .await(rpc, asked, outcome.result().getResult());
+            } catch (IOException e) {
+                throw ConnectorErrors.of(e);
+            }
+        }
+        List<InvokeActionResponse> frames = new ArrayList<>();
+        frames.add(outcome.result());
+        if (!owners.isEmpty()) {
+            frames.addAll(accessReceipts(site, connectionId, owners, before, rpc, key));
+        }
+        ConfluenceWrite write = new ConfluenceWrite(connectionId, site.config, site.client, site.mapper, clock,
+                TaskPoller.of(limits));
+        for (ConfluenceActions.Written written : wrote) {
+            frames.add(InvokeActionResponse.newBuilder().setReceipt(write.receiptOf(written.kind(), written.id(),
+                    written.deleted(), key, rpc + " " + (written.deleted() ? "deleted "
+                            : "wrote ") + written.kind() + " " + written.id())).build());
+        }
+        return List.copyOf(frames);
+    }
+
+    /** Answers what an action asks of Confluence about the connection's content and principals. */
+    private ConfluenceActions.Lookup lookup(Site site, String connectionId) {
+        return new ConfluenceActions.Lookup() {
             @Override
             public String contentKind(String contentId) throws InterruptedException {
                 return ConfluenceConnectorGrpcService.contentKind(site, contentId);
@@ -393,66 +477,72 @@ public final class ConfluenceConnectorGrpcService
                     throw ConnectorErrors.of(e);
                 }
             }
+
+            @Override
+            public List<ConfluenceActions.InScope> spaces() throws InterruptedException {
+                try {
+                    return SpaceListing.list(site.config, site.client, site.mapper).stream()
+                            .map(space -> new ConfluenceActions.InScope(space.getId(), space.getKey(),
+                                    space.getType() == SpaceType.SPACE_TYPE_PERSONAL))
+                            .toList();
+                } catch (IOException e) {
+                    throw ConnectorErrors.of(e);
+                }
+            }
         };
-        String rpc = method.getBareMethodName();
-        ConfluenceActions.Owner owner = ConfluenceActions.accessOwner(method, asked, lookup);
-        Map<EntityRef, Entity> before = owner == null ? Map.of() : access(site, connectionId, owner);
-        boolean task = ConfluenceActions.TASKS.contains(rpc);
-        ConfluenceTreeAction tree = task || ConfluenceActions.PARENTS.contains(rpc)
-                ? new ConfluenceTreeAction(site.client, site.config.pageSize(), limits.actionTaskWait()) : null;
-        ConfluenceTreeAction.Before below = null;
-        if (tree != null) {
-            try {
-                below = tree.before(asked, lookup);
-            } catch (IOException e) {
-                throw ConnectorErrors.of(e);
-            }
-        }
-        ConfluenceActions.Outcome outcome = ConfluenceActions.change(site.vendor, method, asked,
-                ConfluenceActions.named(method, asked, lookup));
+    }
+
+    /**
+     * What an action wrote: what its rpc names, or for an rpc that starts a task, what the task
+     * did once it ended; with what was under an item it deleted.
+     */
+    private static List<ConfluenceActions.Written> treeWrites(ConfluenceTreeAction tree, boolean task, String rpc,
+            Message asked, ConfluenceActions.Outcome outcome, ConfluenceTreeAction.Before below)
+            throws InterruptedException {
         List<ConfluenceActions.Written> wrote = outcome.written();
-        if (tree != null) {
-            try {
-                if (task) {
-                    wrote = tree.after(rpc, asked, outcome.result().getResult(), below);
-                } else {
-                    wrote = new ArrayList<>(wrote);
-                    wrote.addAll(tree.moved(rpc, below));
-                }
-            } catch (IOException e) {
-                throw ConnectorErrors.of(e);
+        if (tree == null) {
+            return wrote;
+        }
+        try {
+            if (task) {
+                return tree.after(rpc, asked, outcome.result().getResult(), below);
             }
+            wrote = new ArrayList<>(wrote);
+            wrote.addAll(tree.moved(rpc, below));
+            return wrote;
+        } catch (IOException e) {
+            throw ConnectorErrors.of(e);
         }
+    }
+
+    /**
+     * The receipts of the access control entities an action changed: each one deleted, made or at a
+     * new revision since {@code before}.
+     */
+    private List<InvokeActionResponse> accessReceipts(Site site, String connectionId,
+            List<ConfluenceActions.Owner> owners, Map<EntityRef, Entity> before, String rpc, String key)
+            throws InterruptedException {
         List<InvokeActionResponse> frames = new ArrayList<>();
-        frames.add(outcome.result());
-        if (owner != null) {
-            Map<EntityRef, Entity> after = access(site, connectionId, owner);
-            LOG.log(System.Logger.Level.INFO, "{0}: {1} access control entities before, {2} after, {3}",
-                    ConfluenceActions.id(rpc), before.size(), after.size(),
-                    sameAccess(before, after) ? "none changed" : "some changed");
-            java.time.Instant now = clock.instant();
-            Timestamp at = Timestamp.newBuilder().setSeconds(now.getEpochSecond()).setNanos(now.getNano()).build();
-            before.keySet().stream().filter(ref -> !after.containsKey(ref))
-                    .forEach(ref -> frames.add(InvokeActionResponse.newBuilder().setReceipt(WriteReceipt.newBuilder()
-                            .setIdempotencyKey(key).setEntity(ref).setWrittenAt(at)
-                            .setReceipt(rpc + " deleted " + ref.getKind() + " " + ref.getNativeId())).build()));
-            after.forEach((ref, entity) -> {
-                Entity was = before.get(ref);
-                if (was == null || !was.getRevisionId().equals(entity.getRevisionId())) {
-                    frames.add(InvokeActionResponse.newBuilder().setReceipt(WriteReceipt.newBuilder()
-                            .setIdempotencyKey(key).setEntity(ref).setWrittenAt(at)
-                            .setRevisionId(entity.getRevisionId())
-                            .setReceipt(rpc + " wrote " + ref.getKind() + " " + ref.getNativeId())).build());
-                }
-            });
-        }
-        ConfluenceWrite write = new ConfluenceWrite(connectionId, site.config, site.client, site.mapper, clock);
-        for (ConfluenceActions.Written written : wrote) {
-            frames.add(InvokeActionResponse.newBuilder().setReceipt(write.receiptOf(written.kind(), written.id(),
-                    written.deleted(), key, rpc + " " + (written.deleted() ? "deleted "
-                            : "wrote ") + written.kind() + " " + written.id())).build());
-        }
-        return List.copyOf(frames);
+        Map<EntityRef, Entity> after = access(site, connectionId, owners);
+        LOG.log(System.Logger.Level.INFO, "{0}: {1} access control entities of {2} owner(s) before,"
+                + " {3} after, {4}", ConfluenceActions.id(rpc), before.size(), owners.size(), after.size(),
+                sameAccess(before, after) ? "none changed" : "some changed");
+        Instant now = clock.instant();
+        Timestamp at = Timestamp.newBuilder().setSeconds(now.getEpochSecond()).setNanos(now.getNano()).build();
+        before.keySet().stream().filter(ref -> !after.containsKey(ref))
+                .forEach(ref -> frames.add(InvokeActionResponse.newBuilder().setReceipt(WriteReceipt.newBuilder()
+                        .setIdempotencyKey(key).setEntity(ref).setWrittenAt(at)
+                        .setReceipt(rpc + " deleted " + ref.getKind() + " " + ref.getNativeId())).build()));
+        after.forEach((ref, entity) -> {
+            Entity was = before.get(ref);
+            if (was == null || !was.getRevisionId().equals(entity.getRevisionId())) {
+                frames.add(InvokeActionResponse.newBuilder().setReceipt(WriteReceipt.newBuilder()
+                        .setIdempotencyKey(key).setEntity(ref).setWrittenAt(at)
+                        .setRevisionId(entity.getRevisionId())
+                        .setReceipt(rpc + " wrote " + ref.getKind() + " " + ref.getNativeId())).build());
+            }
+        });
+        return frames;
     }
 
     /** Whether two reads of an owner's access control hold the same entities at the same revisions. */
@@ -461,14 +551,19 @@ public final class ConfluenceConnectorGrpcService
                 entry -> entry.getValue().getRevisionId().equals(other.get(entry.getKey()).getRevisionId()));
     }
 
-    /** The access control entities of an item or space, as a pass with security sends them. */
-    private Map<EntityRef, Entity> access(Site site, String connectionId, ConfluenceActions.Owner owner)
+    /** The access control entities of items or spaces, as a pass with security sends them. */
+    private Map<EntityRef, Entity> access(Site site, String connectionId, List<ConfluenceActions.Owner> owners)
             throws InterruptedException {
+        Map<EntityRef, Entity> read = new LinkedHashMap<>();
         try {
-            return new ConfluenceFetch(site.config, site.client, clock).access(connectionId, owner.kind(), owner.id());
+            ConfluenceFetch fetch = new ConfluenceFetch(site.config, site.client, clock);
+            for (ConfluenceActions.Owner owner : owners) {
+                read.putAll(fetch.access(connectionId, owner.kind(), owner.id()));
+            }
         } catch (IOException e) {
             throw ConnectorErrors.of(e);
         }
+        return read;
     }
 
     /** The id of the space of a key. */
@@ -503,19 +598,9 @@ public final class ConfluenceConnectorGrpcService
             throw Status.NOT_FOUND.withDescription("Confluence knows no content item " + contentId)
                     .asRuntimeException();
         }
-        return switch (ConfluenceMapper.contentType(wire)) {
-            case CONTENT_TYPE_PAGE -> "page";
-            case CONTENT_TYPE_BLOG_POST -> "blog_post";
-            case CONTENT_TYPE_ATTACHMENT -> "attachment";
-            case CONTENT_TYPE_FOOTER_COMMENT, CONTENT_TYPE_INLINE_COMMENT -> "comment";
-            case CONTENT_TYPE_WHITEBOARD -> "whiteboard";
-            case CONTENT_TYPE_DATABASE -> "database";
-            case CONTENT_TYPE_FOLDER -> "folder";
-            case CONTENT_TYPE_SMART_LINK -> "smart_link";
-            default -> throw Status.FAILED_PRECONDITION.withDescription("content item " + contentId + " is a "
-                    + wire + ", which this connector does not read by id, so the action could send no receipt"
-                    + " for it").asRuntimeException();
-        };
+        return ContentKind.ofWire(wire).map(ContentKind::kind).orElseThrow(() -> Status.FAILED_PRECONDITION
+                .withDescription("content item " + contentId + " is a " + wire + ", which this connector does not"
+                        + " read by id, so the action could send no receipt for it").asRuntimeException());
     }
 
     /** The id of the label of a name on a page or blog post; empty when the item has none. */
@@ -541,10 +626,11 @@ public final class ConfluenceConnectorGrpcService
 
     @Override
     public StreamObserver<WatchChangesRequest> watchChanges(StreamObserver<WatchChangesResponse> observer) {
-        return new ConfluenceWatch(observer, connection -> {
-            Site site = site(connection);
-            return new ConfluenceWatch.Site(site.config, site.client, site.queue);
-        }, clock, retry, limits.crawlWorkers());
+        return new WatchStream(observer, open -> {
+            Site site = site(open.getConnection());
+            return new ConfluenceWatch(open, new ConfluenceWatch.Site(site.config, site.client, site.queue), clock,
+                    retry, limits.crawlWorkers(), queueListener);
+        }, ConnectorErrors::of, ConfluenceWatch.DEFAULT_POLL_INTERVAL, clock);
     }
 
     private static FetchResponse frame(FetchFrame.Builder frame) {
@@ -556,7 +642,7 @@ public final class ConfluenceConnectorGrpcService
             throw invalid("options name a space type or status this connector does not know");
         }
         List<String> keys = options.getSpaceKeysList().isEmpty() ? site.config.spaces() : options.getSpaceKeysList();
-        return ConfluenceGrpcService.spacesQuery(site.config.pageSize(), keys, options.getSpaceIdsList(),
+        return SpaceHandlers.spacesQuery(site.config.pageSize(), keys, options.getSpaceIdsList(),
                 options.getType(), options.getStatus(), options.getLabelsList(), options.getFavoritedBy(),
                 options.getNotFavoritedBy(), options.getSort(),
                 options.getDescriptionFormat() == SpaceDescriptionFormat.SPACE_DESCRIPTION_FORMAT_UNSPECIFIED
@@ -568,12 +654,12 @@ public final class ConfluenceConnectorGrpcService
             throws IOException, InterruptedException {
         String url = "/api/v2/spaces";
         Map<String, String> params = query;
-        ConfluenceClient.CursorGuard guard = new ConfluenceClient.CursorGuard(url);
+        CursorGuard guard = new CursorGuard(url);
         while (url != null && !done.getAsBoolean()) {
-            if (io.grpc.Context.current().isCancelled()) {
+            if (Context.current().isCancelled()) {
                 throw Status.CANCELLED.withDescription("the caller cancelled").asRuntimeException();
             }
-            ConfluenceClient.ResultPage page = site.client.getPage(url, params);
+            ResultPage page = site.client.getPage(url, params);
             page.body().path("results").forEach(onNode);
             url = guard.check(page.nextUrl());
             params = Map.of();
@@ -647,7 +733,7 @@ public final class ConfluenceConnectorGrpcService
         if (!appUrl.isEmpty() && !isQueueUrl(appUrl)) {
             throw invalid("connection.settings forge_app_url must be an https URL");
         }
-        ConfluenceClient.ForgeApp app = appUrl.isEmpty() ? null : new ConfluenceClient.ForgeApp(appUrl, appSecret);
+        ForgeApp app = appUrl.isEmpty() ? null : new ForgeApp(appUrl, appSecret);
         byte[] fingerprint = fingerprint(built, queueUrl, queueUrl.isEmpty() ? "" : queueSecret, appUrl,
                 appUrl.isEmpty() ? "" : appSecret);
         if (connection.getConnectionId().isEmpty()) {
@@ -660,16 +746,17 @@ public final class ConfluenceConnectorGrpcService
     }
 
     private Site newSite(byte[] fingerprint, ConfluenceConnectorConfig config, String queueUrl, String queueSecret,
-            ConfluenceClient.ForgeApp app) {
+            ForgeApp app) {
         ConfluenceClient client = new ConfluenceClient(config.apiBaseUrl(), config.email(), config.apiToken(), limits,
                 http);
         // The connection names the site's app; the one of the process environment may be another site's.
         client.forgeAppOnly(app);
         return new Site(fingerprint, config, client, new ConfluenceMapper(config.baseUrl()),
                 queueUrl.isEmpty() ? null : new ForgeEventQueue(queueUrl, queueSecret, http),
-                new ConfluenceGrpcService(config, client, ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES, null,
-                        null, null, ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES,
-                        ConfluenceGrpcService.DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES, limits).bindService());
+                ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .limits(limits)
+                        .build().bindService());
     }
 
     /** Whether a URL is one a Forge web trigger is called at: https, or http to this host. */
@@ -699,22 +786,14 @@ public final class ConfluenceConnectorGrpcService
 
     private static byte[] fingerprint(ConfluenceConnectorConfig config, String queueUrl, String queueSecret,
             String appUrl, String appSecret) {
-        MessageDigest digest = sha256();
+        MessageDigest digest = Sha256.digest();
         for (String part : List.of(config.baseUrl(), config.apiBaseUrl(), config.email(), config.apiToken(),
                 queueUrl, queueSecret, appUrl, appSecret)) {
             byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
-            digest.update(java.nio.ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
+            digest.update(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
             digest.update(bytes);
         }
         return digest.digest();
-    }
-
-    private static MessageDigest sha256() {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     private static <T extends Message> T unpack(Any any, Class<T> type, String field) {
@@ -727,9 +806,5 @@ public final class ConfluenceConnectorGrpcService
         } catch (InvalidProtocolBufferException e) {
             throw invalid(field + " does not parse as " + type.getSimpleName());
         }
-    }
-
-    private static io.grpc.StatusRuntimeException invalid(String message) {
-        return Status.INVALID_ARGUMENT.withDescription(message).asRuntimeException();
     }
 }

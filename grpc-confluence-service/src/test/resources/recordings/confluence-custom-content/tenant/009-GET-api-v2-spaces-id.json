@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/spaces/42893395",
+    "path" : "/wiki/api/v2/spaces/55083170",
     "query" : [ {
       "name" : "include-labels",
       "value" : "true"
@@ -23,37 +23,37 @@
       "json" : {
         "spaceOwnerId" : "account-1",
         "authorId" : "account-1",
-        "homepageId" : "42893501",
-        "createdAt" : "2026-12-07T18:22:13.110Z",
+        "homepageId" : "55083281",
+        "createdAt" : "2026-12-13T22:20:23.291Z",
         "icon" : null,
         "labels" : {
           "results" : [ {
             "prefix" : "global",
-            "name" : "live-space-7cfec426",
-            "id" : "44171317"
+            "name" : "live-space-066e1400",
+            "id" : "55148807"
           }, {
             "prefix" : "global",
-            "name" : "live-space-7cfec426-b",
-            "id" : "44171319"
+            "name" : "live-space-066e1400-b",
+            "id" : "55148809"
           } ],
           "meta" : {
             "hasMore" : false
           },
           "_links" : {
-            "self" : "/api/v2/spaces/42893395/labels"
+            "self" : "/api/v2/spaces/55083170/labels"
           }
         },
-        "name" : "pipestream-live-write-20261207T182003Z-7cfec426 renamed",
-        "key" : "LW7CFEC426",
-        "id" : "42893395",
-        "type" : "global",
         "description" : { },
         "status" : "current",
+        "name" : "pipestream-live-write-20261213T221851Z-066e1400 renamed",
+        "key" : "LW066E1400",
+        "id" : "55083170",
+        "type" : "global",
         "_links" : {
-          "webui" : "/spaces/LW7CFEC426",
+          "webui" : "/spaces/LW066E1400",
           "base" : "https://site-1.example.invalid/wiki"
         },
-        "currentActiveAlias" : "LW7CFEC426"
+        "currentActiveAlias" : "LW066E1400"
       }
     }
   }

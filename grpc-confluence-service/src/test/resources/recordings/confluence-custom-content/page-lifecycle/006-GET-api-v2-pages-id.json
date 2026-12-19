@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/43974715",
+    "path" : "/wiki/api/v2/pages/55410947",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -21,36 +21,36 @@
     },
     "body" : {
       "json" : {
-        "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "43417688",
+        "parentType" : "page",
+        "parentId" : "55247038",
         "ownerId" : "account-1",
-        "createdAt" : "2026-12-07T18:20:08.485Z",
+        "createdAt" : "2026-12-13T22:18:53.527Z",
         "lastOwnerId" : null,
-        "position" : 964,
         "version" : {
           "number" : 2,
           "message" : "live write update",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T18:20:09.383Z",
+          "createdAt" : "2026-12-13T22:18:54.237Z",
           "ncsStepVersion" : "3"
         },
-        "id" : "43974715",
+        "position" : 1198,
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Updated body pipestream-live-write-20261207T182003Z-7cfec426 inlinetarget</p>"
+            "value" : "<p>Updated body pipestream-live-write-20261213T221851Z-066e1400 inlinetarget</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T182003Z-7cfec426 storage",
+        "title" : "pipestream-live-write-20261213T221851Z-066e1400 storage",
+        "id" : "55410947",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/43974715",
-          "webui" : "/spaces/CLAUDEGRPC/pages/43974715/pipestream-live-write-20261207T182003Z-7cfec426+storage",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/43974715",
-          "tinyui" : "/x/OwCfAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/55410947",
+          "webui" : "/spaces/CLAUDEGRPC/pages/55410947/pipestream-live-write-20261213T221851Z-066e1400+storage",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/55410947",
+          "tinyui" : "/x/A4FNAw",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

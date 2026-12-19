@@ -5,7 +5,6 @@ import ai.pipestream.confluence.v1.BlogPost;
 import ai.pipestream.confluence.v1.Body;
 import ai.pipestream.confluence.v1.BodyType;
 import ai.pipestream.confluence.v1.Comment;
-import ai.pipestream.confluence.v1.ConfluenceChange;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.Page;
 import ai.pipestream.okf.CatalogEntry;
@@ -21,15 +20,16 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import ai.pipestream.okf.warc.WarcArchive;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The archive holds a record for a live URL only when bytes read from
- * Confluence stand behind it. A Sync emits attachment metadata without the
- * binary, and with {@code include_bodies} off it emits pages, blog posts
- * and comments without their bodies: those entities keep their OKF markdown
- * and their link, and get no resource record and no stand-in text.
+ * Confluence stand behind it. A crawl reads attachment metadata without the
+ * binary, and pages, blog posts and comments can come without their bodies:
+ * those entities keep their OKF markdown and their link, and get no resource
+ * record and no stand-in text.
  */
 class NotFetchedContentTest {
 
@@ -143,17 +143,15 @@ class NotFetchedContentTest {
     }
 
     private static CatalogEntry entry(ConfluenceEntity.Builder entity) {
-        return ConfluenceCatalog.from(ConfluenceChange.newBuilder()
-                .setChangeId("c")
-                .setEntity(entity.setIngestedAt(Timestamp.newBuilder().setSeconds(1_700_000_000)))
-                .build()).orElseThrow();
+        return ConfluenceOkfTestRules.entry(entity.setIngestedAt(Timestamp.newBuilder().setSeconds(1_700_000_000))
+                .build());
     }
 
     private static List<WarcParse.Record> warc(CatalogEntry... entries) {
         KnowledgeBundle bundle = KnowledgeBundle.assemble(
                 "Engineering space",
-                "OKF v0.2 capture of a ConfluenceService.Sync run.",
-                ConfluenceCatalog.ACTOR,
+                "OKF v0.2 capture of a Confluence connection.",
+                ConfluenceOkfTestRules.rules().mapping().getActor(),
                 Instant.parse("2026-08-23T12:00:00Z"),
                 "grpc-confluence/okf-producer",
                 List.of(entries));
@@ -175,7 +173,7 @@ class NotFetchedContentTest {
     }
 
     private static String collection(List<WarcParse.Record> records) {
-        return new String(resource(records, ai.pipestream.okf.warc.WarcArchive.COLLECTION_URI)
+        return new String(resource(records, WarcArchive.COLLECTION_URI)
                 .block(), StandardCharsets.UTF_8);
     }
 }

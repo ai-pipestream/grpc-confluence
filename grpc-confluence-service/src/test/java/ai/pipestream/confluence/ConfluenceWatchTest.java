@@ -39,6 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import ai.pipestream.integration.v1.ExtractRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -145,7 +146,7 @@ class ConfluenceWatchTest {
         PassRecorder.Pass recorded = recorder.record(connectionId, WatchCall.asExtract(pass));
         assertThat(recorded.written()).isPositive();
         assertThat(recorder.record(connectionId, platform.connector().extract(
-                ai.pipestream.integration.v1.ExtractRequest.newBuilder()
+                ExtractRequest.newBuilder()
                         .setConnection(platform.context(connectionId)).build())).written())
                 .as("an Extract pass after the watch's pass writes no row").isZero();
     }
@@ -448,6 +449,36 @@ class ConfluenceWatchTest {
         assertThat(unresolved.getUnresolved().getCode()).isNotEqualTo(Status.Code.OK.value());
         call.ack(frames.getLast().getSequence());
         awaitAcknowledged("evt:1", "evt:2");
+    }
+
+    @Test
+    void theQueueReusesTheSpaceLookupFromThePass() throws Exception {
+        queue.add("evt:1", pageEvent("updated", "201"));
+        WatchCall call = open(watch().setPollInterval(HOUR).addScope(ref("space", "100")));
+
+        call.await("the first queued change after the scoped pass",
+                all -> all.stream().anyMatch(frame -> frame.getEvent().getChange().getCursor().equals("evt:1")));
+
+        assertThat(fake.requestsTo(V2 + "spaces")).filteredOn(request -> request.query().contains("ids=100"))
+                .as("the queue reuses the pass's scope resolution instead of querying it again")
+                .hasSize(1);
+    }
+
+    @Test
+    void aNamedSpaceThatDoesNotExistYetLeavesTheEventsOfTheOthersReadable() throws Exception {
+        queue.add("evt:1", pageEvent("updated", "200"));
+        WatchCall call = open(watch().setPollInterval(HOUR).setSkipInitialPass(true)
+                .setOptions(Any.pack(WatchOptions.newBuilder().setEventInterval(SOON)
+                        .addSpaceKeys("ENG").addSpaceKeys("NEW").build())));
+
+        List<WatchChangesResponse> frames = call.await("the page of the existing space",
+                all -> all.stream().anyMatch(frame -> isUpsert(frame, "page", "200")));
+
+        assertThat(frames).noneMatch(frame -> frame.getEvent().hasSourceEvent());
+        assertThat(fake.requestsTo(V2 + "spaces")).filteredOn(request -> request.query().contains("keys="))
+                .as("the named keys filter the events without a lookup").isEmpty();
+        call.ack(settled(call).getLast().getSequence());
+        awaitAcknowledged("evt:1");
     }
 
     @Test

@@ -1,0 +1,23 @@
+path: entities/database_entry/x_database_entry.md
+target_uri: urn:okf:0.2:confluence:database_entry:x/database_entry
+media_type: text/plain
+kind: database_entry
+capture: CAPTURED
+resource_body: x/database_entry
+---
+---
+type: Database Entry
+title: x/database_entry
+description: database_entry
+resource: "urn:okf:0.2:confluence:database_entry:x/database_entry"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:database_entry:x/database_entry"
+    title: x/database_entry
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/database_entry
+entity_kind: database_entry
+---
+
+Captured Confluence `database_entry` `x/database_entry`.

@@ -1,0 +1,20 @@
+path: comments/_.md
+target_uri: urn:okf:0.2:confluence:comment:_
+media_type: text/html
+kind: comment
+capture: NOT_FETCHED
+resource_body: 
+---
+---
+type: Comment
+title: Comment
+description: Comment
+resource: "urn:okf:0.2:confluence:comment:_"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:comment:_"
+    title: "Comment "
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+capture: not_fetched
+---
