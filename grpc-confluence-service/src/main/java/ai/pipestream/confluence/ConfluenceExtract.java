@@ -54,7 +54,7 @@ final class ConfluenceExtract {
     private static final int SPACES_PER_REQUEST = 100;
 
     /** The content kinds a full sweep of a space lists in full. */
-    private static final List<String> SWEPT = List.of("page", "blog_post", "attachment", "label",
+    private static final List<String> SWEPT = List.of("page", "blog_post", "comment", "attachment", "label",
             "content_property", "space_property");
     /** The kinds a full sweep lists in full when a page or blog post could not be read. */
     private static final List<String> SWEPT_ITEMS = List.of("page", "blog_post", "space_property");

@@ -93,6 +93,10 @@ final class LiveWriteProof {
     /** The revision of the last receipt of each entity the run wrote and has not deleted. */
     private final Map<EntityRef, String> revisions = new LinkedHashMap<>();
     private int writes;
+    /** What Fetch read right after the last receipt of each entity. */
+    private final Map<EntityRef, Entity> readAtReceipt = new HashMap<>();
+    /** Whether the last pass named comment among the kinds it listed in full for the run's space. */
+    private boolean commentsListed;
 
     /**
      * Creates the proof.
@@ -228,6 +232,14 @@ final class LiveWriteProof {
                     : fetch(pageRef).getRevisionId().equals(before) ? OK : "CHANGED");
         }
 
+        // Replies, after the changes of the page: its title is in the title of each comment on it.
+        WriteReceipt footerReply = footer == null ? null : step("create a reply to the footer comment",
+                create(footer.getEntity(), CommentCreate.newBuilder().setFooter(CreateFooterCommentRequest.newBuilder()
+                        .setBody(storage("<p>footer reply " + run + "</p>"))).build()));
+        WriteReceipt inlineReply = inline == null ? null : step("create a reply to the inline comment",
+                create(inline.getEntity(), CommentCreate.newBuilder().setInline(CreateInlineCommentRequest.newBuilder()
+                        .setBody(storage("<p>inline reply " + run + "</p>"))).build()));
+
         // UPDATE of the other kinds that Confluence changes.
         if (footer != null) {
             step("change the body of the footer comment", update(footer.getEntity(), CommentUpdate.newBuilder()
@@ -285,6 +297,8 @@ final class LiveWriteProof {
         // The echo rule on the pass path: one pass of the space sends the revision of every receipt.
         outcomes.put("the next Extract pass sends the revision of the last receipt of every entity written",
                 pass());
+        outcomes.put("that pass names comment among the kinds it listed in full for the space", commentsListed
+                ? OK : "NOT_LISTED");
 
         // A space and a group of the run's own: tenant-level, so in an admin run alone.
         if (admin) {
@@ -310,6 +324,12 @@ final class LiveWriteProof {
         if (spaceProperty != null) {
             gone("delete the space's property", spaceProperty.getEntity(), DeleteMode.DELETE_MODE_PERMANENT);
             outcomes.put("the deleted property of the space is no longer read", missing(spaceProperty.getEntity()));
+        }
+        for (WriteReceipt reply : new WriteReceipt[] {footerReply, inlineReply}) {
+            if (reply != null) {
+                gone("delete the reply to the " + (reply == footerReply ? "footer" : "inline") + " comment for good",
+                        reply.getEntity(), DeleteMode.DELETE_MODE_PERMANENT);
+            }
         }
         if (footer != null) {
             outcomes.put("a comment has no trash: DELETE_MODE_RECYCLE is WRITE_UNSUPPORTED",
@@ -465,7 +485,9 @@ final class LiveWriteProof {
                 problems.add("NO_REVISION");
             } else {
                 try {
-                    if (!fetch(receipt.getEntity()).getRevisionId().equals(receipt.getRevisionId())) {
+                    Entity read = fetch(receipt.getEntity());
+                    readAtReceipt.put(receipt.getEntity(), read);
+                    if (!read.getRevisionId().equals(receipt.getRevisionId())) {
                         problems.add("REVISION");
                     }
                 } catch (StatusRuntimeException e) {
@@ -515,15 +537,23 @@ final class LiveWriteProof {
     /** One pass of the space: the revision each written entity is sent with against its last receipt. */
     private String pass() throws InterruptedException {
         Map<EntityRef, String> sent = new HashMap<>();
+        Map<EntityRef, Entity> entities = new HashMap<>();
         List<EntityRef> missing = new ArrayList<>();
         // A listing can lag a write by a few seconds.
         for (int attempt = 1; attempt <= 3; attempt++) {
             sent.clear();
+            commentsListed = false;
             platform.connector().withDeadlineAfter(30, TimeUnit.MINUTES).extract(ExtractRequest.newBuilder()
                     .setConnection(platform.context(connectionId)).build()).forEachRemaining(response -> {
+                        if (response.getEvent().hasScopeCompleted()
+                                && response.getEvent().getScopeCompleted().getScope().equals(space)) {
+                            commentsListed = response.getEvent().getScopeCompleted().getEnumeratedKindsList()
+                                    .contains("comment");
+                        }
                         if (response.getEvent().hasChange()) {
                             Entity entity = response.getEvent().getChange().getEntity();
                             sent.put(entity.getRef(), entity.getRevisionId());
+                            entities.put(entity.getRef(), entity);
                         }
                     });
             missing.clear();
@@ -538,7 +568,56 @@ final class LiveWriteProof {
             TimeUnit.SECONDS.sleep(10);
         }
         return "OTHER_REVISION " + missing.stream()
-                .map(ref -> ref.getKind() + (sent.containsKey(ref) ? "" : ":not-sent")).sorted().toList();
+                .map(ref -> ref.getKind() + (sent.containsKey(ref) ? differs(entities.get(ref)) + " since receipt "
+                        + differs(entities.get(ref), readAtReceipt.get(ref)) : ":not-sent"))
+                .sorted().toList();
+    }
+
+    /** The fields, by name alone, in which {@code passed} differs from what Fetch reads for it now. */
+    private String differs(Entity passed) {
+        try {
+            return differs(passed, fetch(passed.getRef()));
+        } catch (StatusRuntimeException e) {
+            return ":fetch-" + e.getStatus().getCode();
+        }
+    }
+
+    /** The fields, by name alone, in which {@code passed} differs from {@code fetched}. */
+    private static String differs(Entity passed, Entity fetched) {
+        if (fetched == null) {
+            return "unread";
+        }
+        try {
+            List<String> names = new ArrayList<>();
+            differs("", passed.toBuilder().clearObservedAt().clearRevisionId().clearPayload().build(),
+                    fetched.toBuilder().clearObservedAt().clearRevisionId().clearPayload().build(), names);
+            if (passed.getPayload().is(ai.pipestream.confluence.v1.Comment.class)) {
+                differs("payload.", passed.getPayload().unpack(ai.pipestream.confluence.v1.Comment.class),
+                        fetched.getPayload().unpack(ai.pipestream.confluence.v1.Comment.class), names);
+            } else if (!passed.getPayload().equals(fetched.getPayload())) {
+                names.add("payload");
+            }
+            return names.toString();
+        } catch (com.google.protobuf.InvalidProtocolBufferException e) {
+            return ":payload-unreadable";
+        }
+    }
+
+    /** Adds the paths of the fields in which {@code a} and {@code b} differ, one message level deep. */
+    private static void differs(String prefix, Message a, Message b, List<String> names) {
+        for (com.google.protobuf.Descriptors.FieldDescriptor field : a.getDescriptorForType().getFields()) {
+            Object left = a.getField(field);
+            Object right = b.getField(field);
+            if (left.equals(right)) {
+                continue;
+            }
+            if (field.getJavaType() == com.google.protobuf.Descriptors.FieldDescriptor.JavaType.MESSAGE
+                    && !field.isRepeated() && prefix.chars().filter(c -> c == '.').count() < 2) {
+                differs(prefix + field.getName() + ".", (Message) left, (Message) right, names);
+            } else {
+                names.add(prefix + field.getName());
+            }
+        }
     }
 
     /** Whether Fetch streams exactly these bytes for an attachment. */
