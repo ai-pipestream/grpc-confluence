@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import tools.jackson.databind.JsonNode;
+import io.grpc.Context;
 
 /**
  * What an action wrote in the content tree besides the item its request
@@ -39,10 +40,6 @@ import tools.jackson.databind.JsonNode;
 final class ConfluenceTreeAction {
 
     private static final System.Logger LOG = System.getLogger(ConfluenceTreeAction.class.getName());
-
-    /** The waits between the reads of a task; the last one repeats. */
-    private static final List<Duration> POLLS =
-            List.of(Duration.ofMillis(500), Duration.ofSeconds(1), Duration.ofSeconds(2));
 
     /** The waits for a tree that does not list every copy of an ended task yet; none passes the task's time. */
     private static final List<Duration> SETTLE = List.of(Duration.ofSeconds(1), Duration.ofSeconds(2),
@@ -84,19 +81,19 @@ final class ConfluenceTreeAction {
 
     private final ConfluenceClient client;
     private final int pageSize;
-    private final Duration wait;
+    private final TaskPoller poller;
 
     /**
      * Creates the reader of one connection.
      *
      * @param client the connection's REST client
      * @param pageSize how many items one read of a tree asks for
-     * @param wait how long a task may take to end; zero reads the task once
+     * @param poller how a task is read until it ends
      */
-    ConfluenceTreeAction(ConfluenceClient client, int pageSize, Duration wait) {
+    ConfluenceTreeAction(ConfluenceClient client, int pageSize, TaskPoller poller) {
         this.client = client;
         this.pageSize = pageSize;
-        this.wait = wait;
+        this.poller = poller;
     }
 
     /**
@@ -241,7 +238,7 @@ final class ConfluenceTreeAction {
         Map<String, Node> below = new LinkedHashMap<>();
         try {
             descend(root, below);
-        } catch (ConfluenceClient.ConfluenceApiException e) {
+        } catch (ConfluenceApiException e) {
             if (e.status() != 404) {
                 throw e;
             }
@@ -254,12 +251,12 @@ final class ConfluenceTreeAction {
     /** Adds every item under one item, level by level as Confluence lists them. */
     private void descend(Node top, Map<String, Node> into) throws IOException, InterruptedException {
         String path = "/api/v2/" + segment(top.kind()) + "/" + top.id() + "/descendants";
-        ConfluenceClient.CursorGuard guard = new ConfluenceClient.CursorGuard(path);
+        CursorGuard guard = new CursorGuard(path);
         List<Node> deepest = new ArrayList<>();
         String url = path;
         Map<String, String> query = Map.of("limit", String.valueOf(pageSize), "depth", String.valueOf(DEPTH));
         while (url != null) {
-            ConfluenceClient.ResultPage page = client.getPage(url, query);
+            ResultPage page = client.getPage(url, query);
             for (JsonNode item : page.body().path("results")) {
                 String kind = kind(item.path("type").asString(""));
                 String id = item.path("id").asString("");
@@ -280,6 +277,20 @@ final class ConfluenceTreeAction {
         }
     }
 
+    /**
+     * Reads a task of Confluence until it has ended well.
+     *
+     * @param action what started the task, for messages
+     * @param taskId the task's id
+     * @throws IOException when Confluence cannot be read
+     * @throws InterruptedException when the calling thread is interrupted
+     * @throws io.grpc.StatusRuntimeException ABORTED for a task that ended with errors,
+     *         DEADLINE_EXCEEDED for one that has not ended in time
+     */
+    void awaitTask(String action, String taskId) throws IOException, InterruptedException {
+        await(action, taskId, System.nanoTime());
+    }
+
     /** Reads a task until it has ended. */
     private LongRunningTask await(String action, String taskId, long started)
             throws IOException, InterruptedException {
@@ -287,32 +298,18 @@ final class ConfluenceTreeAction {
             throw Status.INTERNAL.withDescription("Confluence named no task for " + action
                     + ", so the action cannot tell when its writes are made").asRuntimeException();
         }
-        for (int poll = 0;; poll++) {
-            LongRunningTask task = ConfluenceMapper.toLongRunningTask(client.get("/rest/api/longtask/" + taskId));
-            if (task.getFinished()) {
-                if (!task.getSuccessful()) {
-                    throw Status.ABORTED.withDescription("task " + taskId + " of " + action
-                            + " ended with errors " + task.getErrorsList() + ": the next pass reads what it"
-                            + " wrote before").asRuntimeException();
-                }
-                return task;
-            }
-            pause(POLLS.get(Math.min(poll, POLLS.size() - 1)), started, "task " + taskId + " of " + action
-                    + " has not ended after " + wait.toSeconds() + " s (" + task.getPercentageComplete()
-                    + "% done): it goes on in Confluence, the action sent no receipt and the next pass reads"
-                    + " what it writes");
+        LongRunningTask task = poller.await(started,
+                () -> ContentMetadataMapper.toLongRunningTask(client.get("/rest/api/longtask/" + taskId)),
+                LongRunningTask::getFinished,
+                read -> "task " + taskId + " of " + action + " has not ended after "
+                        + poller.taskWait().toSeconds() + " s (" + read.getPercentageComplete()
+                        + "% done): it goes on in Confluence, the action sent no receipt and the next pass"
+                        + " reads what it writes");
+        if (!task.getSuccessful()) {
+            throw Status.ABORTED.withDescription("task " + taskId + " of " + action + " ended with errors "
+                    + task.getErrorsList() + ": the next pass reads what it wrote before").asRuntimeException();
         }
-    }
-
-    /** Sleeps, unless the caller went away or the sleep would pass the time a task may take. */
-    private void pause(Duration time, long started, String late) throws InterruptedException {
-        if (io.grpc.Context.current().isCancelled()) {
-            throw Status.CANCELLED.withDescription("the caller cancelled").asRuntimeException();
-        }
-        if (System.nanoTime() - started + time.toNanos() > wait.toNanos()) {
-            throw Status.DEADLINE_EXCEEDED.withDescription(late).asRuntimeException();
-        }
-        Thread.sleep(time);
+        return task;
     }
 
     /**
@@ -349,7 +346,7 @@ final class ConfluenceTreeAction {
             descend(before.roots().getFirst(), now);
             before.below().keySet().forEach(now::remove);
             boolean last = read == SETTLE.size()
-                    || System.nanoTime() - started + SETTLE.get(read).toNanos() > wait.toNanos();
+                    || System.nanoTime() - started + SETTLE.get(read).toNanos() > poller.taskWait().toNanos();
             if (now.size() >= Math.max(expected, 1) || last) {
                 if (now.size() < expected) {
                     LOG.log(System.Logger.Level.WARNING, "{0}: task {1} named {2} pages to copy and the tree"
@@ -361,7 +358,7 @@ final class ConfluenceTreeAction {
                         new ConfluenceActions.Written(node.kind(), node.id(), false)));
                 return List.copyOf(written);
             }
-            if (io.grpc.Context.current().isCancelled()) {
+            if (Context.current().isCancelled()) {
                 throw Status.CANCELLED.withDescription("the caller cancelled").asRuntimeException();
             }
             Thread.sleep(SETTLE.get(read));
@@ -375,7 +372,7 @@ final class ConfluenceTreeAction {
             String status = item.path("status").asString("current");
             return status.equals("current") || status.equals("archived")
                     ? new Node(node.kind(), node.id(), item.path("parentId").asString(""), status) : null;
-        } catch (ConfluenceClient.ConfluenceApiException e) {
+        } catch (ConfluenceApiException e) {
             if (e.status() == 404) {
                 return null;
             }
@@ -401,22 +398,14 @@ final class ConfluenceTreeAction {
 
     /** The platform's kind of a type of the content tree; empty for a type the connector has no kind for. */
     private static String kind(String type) {
-        return switch (type) {
-            case "page", "whiteboard", "database", "folder" -> type;
-            case "embed" -> "smart_link";
-            default -> "";
-        };
+        return ContentKind.ofWire(type).filter(kind -> kind == ContentKind.PAGE || kind.tree())
+                .map(ContentKind::kind).orElse("");
     }
 
     /** The v2 route segment of a kind of the content tree. */
     private static String segment(String kind) {
-        return switch (kind) {
-            case "page" -> "pages";
-            case "whiteboard" -> "whiteboards";
-            case "database" -> "databases";
-            case "folder" -> "folders";
-            case "smart_link" -> "embeds";
-            default -> throw new IllegalArgumentException("not a kind of the content tree: " + kind);
-        };
+        return ContentKind.ofKind(kind).filter(content -> content == ContentKind.PAGE || content.tree())
+                .map(ContentKind::segment)
+                .orElseThrow(() -> new IllegalArgumentException("not a kind of the content tree: " + kind));
     }
 }

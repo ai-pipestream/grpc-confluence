@@ -1,0 +1,23 @@
+path: entities/operation/x_operation.md
+target_uri: urn:okf:0.2:confluence:operation:x/operation
+media_type: text/plain
+kind: operation
+capture: CAPTURED
+resource_body: x/operation
+---
+---
+type: Operation
+title: x/operation
+description: operation
+resource: "urn:okf:0.2:confluence:operation:x/operation"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:operation:x/operation"
+    title: x/operation
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/operation
+entity_kind: operation
+---
+
+Captured Confluence `operation` `x/operation`.

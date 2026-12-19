@@ -114,12 +114,13 @@ class ConfluenceWriteReplayTest {
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
                 config.apiToken(), Duration.ZERO, tape);
         client.forgeApp(appProperties
-                ? new ConfluenceClient.ForgeApp(run.path("forgeAppUrl").asString(), "replay") : null);
+                ? new ForgeApp(run.path("forgeAppUrl").asString(), "replay") : null);
         String name = InProcessServerBuilder.generateName();
         server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build())
                 .build().start();
         channel = InProcessChannelBuilder.forName(name).build();
         return appProperties ? WriteScenarios.appProperties(channel, backend(tape, run))

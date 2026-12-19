@@ -1,15 +1,20 @@
 package ai.pipestream.confluence;
 
-import ai.pipestream.sync.v1.AclCompleteness;
 import ai.pipestream.confluence.v1.*;
+import ai.pipestream.integration.v1.AclCompleteness;
+import com.google.protobuf.Timestamp;
 import io.grpc.Channel;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
-import com.google.protobuf.Timestamp;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -27,7 +32,7 @@ final class AclScenarios {
     static final String CLEANUP = "cleanup";
     /** The rpcs these scenarios prove. */
     static final List<String> RPCS = List.of("GetContentAccess", "GetGroup", "ListGroupMembers",
-            "ListUserGroups", "Sync", "CheckContentPermission", "CreateSpace", "DeleteSpace");
+            "ListUserGroups", "Extract", "CheckContentPermission", "CreateSpace", "DeleteSpace");
     /** How many other users the permission steps grant and check at most. */
     private static final int MAX_CHECKED_USERS = 8;
     private static final long CALL_DEADLINE_SECONDS = 120;
@@ -40,8 +45,11 @@ final class AclScenarios {
      * @param secrets values that must never reach a row
      * @param tape the recording or replay the calls go through
      * @param loginEmail the email the run signs in with, or empty when replaying
+     * @param config the connection's config, for the crawl passes
+     * @param client the connection's client over {@code tape}, for the crawl passes
      */
-    record Backend(String spaceKey, String run, List<String> secrets, ExchangeTape tape, String loginEmail) {
+    record Backend(String spaceKey, String run, List<String> secrets, ExchangeTape tape, String loginEmail,
+            ConfluenceConnectorConfig config, ConfluenceClient client) {
     }
 
     /** One report row. */
@@ -66,7 +74,7 @@ final class AclScenarios {
     private Page parent;
     private Page child;
     private String callerGroup;
-    private final List<ConfluenceEntity> syncRecords = new ArrayList<>();
+    private final List<ConfluenceEntity> extractRecords = new ArrayList<>();
     private final Set<String> otherUsers = new LinkedHashSet<>();
     private final List<String> granted = new ArrayList<>();
     private final List<Check> checks = new ArrayList<>();
@@ -84,7 +92,7 @@ final class AclScenarios {
 
     /** The scenario names, in the order they run; {@link #CLEANUP} is last. */
     static List<String> names() {
-        return List.of("setup", "content-access", "groups", "permission-grants", "sync", "permission-checks",
+        return List.of("setup", "content-access", "groups", "permission-grants", "extract", "permission-checks",
                 "private-space", CLEANUP);
     }
 
@@ -106,9 +114,9 @@ final class AclScenarios {
                         permissionGrants();
                     }
                 }),
-                new Scenario("sync", () -> {
+                new Scenario("extract", () -> {
                     if (child != null) {
-                        sync();
+                        extract();
                     }
                 }),
                 new Scenario("permission-checks", () -> {
@@ -128,13 +136,13 @@ final class AclScenarios {
         return List.copyOf(rows);
     }
 
-    /** The ACL and directory records the Sync step received, by entity id. */
-    List<ConfluenceEntity> syncRecords() {
-        return List.copyOf(syncRecords);
+    /** The ACL and directory records the Extract pass received, by entity id. */
+    List<ConfluenceEntity> extractRecords() {
+        return List.copyOf(extractRecords);
     }
 
-    /** The ACL and directory records the Sync of the private space received. */
-    List<ConfluenceEntity> privateSyncRecords() {
+    /** The ACL and directory records the full pass of the private space received. */
+    List<ConfluenceEntity> privateExtractRecords() {
         return List.copyOf(privateRecords);
     }
 
@@ -240,8 +248,9 @@ final class AclScenarios {
         });
     }
 
-    private void sync() {
-        step("Sync", "Sync (incremental, after granting one of the caller's groups READ on the parent)", () -> {
+    private void extract() {
+        step("Extract", "Extract pass (incremental, after granting one of the caller's groups READ on the parent)",
+                () -> {
             String caller = parent.getAuthorId();
             ContentRef ref = page(parent.getId());
             if (callerGroup != null) {
@@ -254,30 +263,23 @@ final class AclScenarios {
                                         .setPrincipalId(callerGroup))).build());
             }
             Timestamp created = parent.getCreatedAt();
-            String since = java.time.Instant.ofEpochSecond(created.getSeconds() - 120).toString();
-            Map<String, ConfluenceEntity> byId = new java.util.HashMap<>();
+            String since = Instant.ofEpochSecond(created.getSeconds() - 120).toString();
+            Map<String, ConfluenceEntity> byId = new HashMap<>();
             String cursor = null;
             backend.tape().unordered(true);
             try {
-                java.util.Iterator<SyncResponse> stream = stub().sync(SyncRequest.newBuilder()
-                        .addSpaceKeys(backend.spaceKey()).setSinceCursor(since).build());
-                while (stream.hasNext()) {
-                    SyncResponse response = stream.next();
-                    if (response.hasChange()) {
-                        ConfluenceEntity entity = response.getChange().getEntity();
-                        byId.put(entity.getEntityId(), entity);
-                    } else if (response.getEventCase() == SyncResponse.EventCase.RESUME_CURSOR) {
-                        cursor = response.getResumeCursor();
-                    }
-                }
+                CrawlPass.Result pass = CrawlPass.since(backend.config(), backend.client(),
+                        List.of(backend.spaceKey()), since, false);
+                pass.changes().forEach(change -> byId.put(change.getEntity().getEntityId(), change.getEntity()));
+                cursor = pass.resumeCursor();
             } finally {
                 backend.tape().unordered(false);
             }
-            syncRecords.clear();
+            extractRecords.clear();
             byId.values().stream().filter(e -> e.hasSpaceAccess() || e.hasAccessChain() || e.hasUser()
                     || e.hasGroup() || e.hasGroupMember())
-                    .sorted(java.util.Comparator.comparing(ConfluenceEntity::getEntityId))
-                    .forEach(syncRecords::add);
+                    .sorted(Comparator.comparing(ConfluenceEntity::getEntityId))
+                    .forEach(extractRecords::add);
             check(cursor != null, "no resume cursor");
             ConfluenceEntity chain = byId.get("page:" + child.getId() + "/access");
             check(chain != null, "no access chain for the child");
@@ -342,7 +344,7 @@ final class AclScenarios {
                         "the caller's email is not the login email");
                 login = ", the caller's email is the login email";
             }
-            var domains = new java.util.TreeMap<String, Integer>();
+            var domains = new TreeMap<String, Integer>();
             users.stream().map(User::getEmail).filter(e -> e.indexOf('@') > 0)
                     .forEach(e -> domains.merge(domainClass(e), 1, Integer::sum));
             return "chain of " + owners.size() + " owners, parent VIEW_RESTRICTED, " + groups + ", "
@@ -409,7 +411,7 @@ final class AclScenarios {
         String caller = parent.getAuthorId();
         step("CreateSpace", "a private space with a page granted to users who cannot view the space", () -> {
             String key = "ACLP" + Integer.toHexString(backend.run().hashCode() & 0x7fffffff)
-                    .toUpperCase(java.util.Locale.ROOT);
+                    .toUpperCase(Locale.ROOT);
             privateSpace = stub().createSpace(CreateSpaceRequest.newBuilder().setName(backend.run() + " private")
                     .setKey(key).setCreatePrivateSpace(true)
                     .setDescription("Private space of the ACL run " + backend.run()).build()).getSpace();
@@ -460,22 +462,18 @@ final class AclScenarios {
             }
             check(denied > 0, "every granted user can view the private space");
 
-            Map<String, ConfluenceEntity> byId = new java.util.HashMap<>();
+            Map<String, ConfluenceEntity> byId = new HashMap<>();
             backend.tape().unordered(true);
             try {
-                stub().sync(SyncRequest.newBuilder().addSpaceKeys(key).build()).forEachRemaining(response -> {
-                    if (response.hasChange()) {
-                        ConfluenceEntity entity = response.getChange().getEntity();
-                        byId.put(entity.getEntityId(), entity);
-                    }
-                });
+                CrawlPass.full(backend.config(), backend.client(), List.of(key)).changes()
+                        .forEach(change -> byId.put(change.getEntity().getEntityId(), change.getEntity()));
             } finally {
                 backend.tape().unordered(false);
             }
             privateRecords.clear();
             byId.values().stream().filter(e -> e.hasSpaceAccess() || e.hasAccessChain() || e.hasUser()
                     || e.hasGroup() || e.hasGroupMember())
-                    .sorted(java.util.Comparator.comparing(ConfluenceEntity::getEntityId))
+                    .sorted(Comparator.comparing(ConfluenceEntity::getEntityId))
                     .forEach(privateRecords::add);
             check(byId.containsKey("page:" + page.getId() + "/access"), "no access chain for the private page");
             check(byId.containsKey("space:" + privateSpace.getId() + "/access"), "no space grants record");
@@ -501,7 +499,7 @@ final class AclScenarios {
                     privateSpace = null;
                     return "the private space is deleted";
                 }
-                backend.tape().pause(java.time.Duration.ofSeconds(2));
+                backend.tape().pause(Duration.ofSeconds(2));
             }
             leftBehind.add("space " + privateSpace.getKey() + ": the delete did not finish in two minutes");
             throw new AssertionError("the delete did not finish in two minutes");
@@ -523,13 +521,13 @@ final class AclScenarios {
                 .setPrincipalId(account).build();
     }
 
-    private static final java.util.Set<String> CONSUMER_DOMAINS = java.util.Set.of("gmail.com", "googlemail.com",
+    private static final Set<String> CONSUMER_DOMAINS = Set.of("gmail.com", "googlemail.com",
             "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "icloud.com", "me.com", "proton.me",
             "protonmail.com", "example.invalid");
 
     /** A consumer mail domain by name; any other domain only as onmicrosoft.com or custom. */
     private static String domainClass(String email) {
-        String domain = email.substring(email.indexOf('@') + 1).toLowerCase(java.util.Locale.ROOT);
+        String domain = email.substring(email.indexOf('@') + 1).toLowerCase(Locale.ROOT);
         if (CONSUMER_DOMAINS.contains(domain)) return domain;
         return domain.endsWith(".onmicrosoft.com") ? "onmicrosoft.com" : "custom";
     }

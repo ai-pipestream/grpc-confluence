@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/48070657",
+    "path" : "/wiki/api/v2/pages/61767686",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -23,34 +23,34 @@
       "json" : {
         "authorId" : "account-1",
         "parentType" : "page",
-        "parentId" : "47874049",
+        "parentId" : "62324737",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-09T02:00:05.606Z",
-        "position" : 201404227,
+        "createdAt" : "2026-12-17T18:19:09.161Z",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-09T02:00:05.606Z",
+          "createdAt" : "2026-12-17T18:19:09.161Z",
           "ncsStepVersion" : "1"
         },
+        "position" : 310492597,
+        "id" : "61767686",
         "spaceId" : "7798786",
+        "status" : "current",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Moved by pipestream-live-change-20261209T015815Z-5c545e79.</p>"
+            "value" : "<p>Moved by pipestream-live-change-20261217T181722Z-dcf5a4e9.</p>"
           }
         },
-        "status" : "current",
-        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 sibling",
-        "id" : "48070657",
+        "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 sibling",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/48070657",
-          "webui" : "/spaces/CLAUDEGRPC/pages/48070657/pipestream-live-change-20261209T015815Z-5c545e79+sibling",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/48070657",
-          "tinyui" : "/x/AYDdAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/61767686",
+          "webui" : "/spaces/CLAUDEGRPC/pages/61767686/pipestream-live-change-20261217T181722Z-dcf5a4e9+sibling",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/61767686",
+          "tinyui" : "/x/BoCuAw",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

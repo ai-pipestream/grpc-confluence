@@ -1,0 +1,24 @@
+path: labels/L1.md
+target_uri: urn:okf:0.2:confluence:label:L1
+media_type: text/plain
+kind: label
+capture: CAPTURED
+resource_body: release
+---
+---
+type: Label
+title: release
+description: global
+resource: "urn:okf:0.2:confluence:label:L1"
+tags: [release]
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:label:L1"
+    title: release
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: L1
+prefix: global
+---
+
+Label `global:release`.

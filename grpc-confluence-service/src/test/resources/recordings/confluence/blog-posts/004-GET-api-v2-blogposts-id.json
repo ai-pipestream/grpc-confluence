@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/blogposts/43352134",
+    "path" : "/wiki/api/v2/blogposts/55083137",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -22,30 +22,30 @@
     "body" : {
       "json" : {
         "authorId" : "account-1",
-        "spaceId" : "7798786",
-        "createdAt" : "2026-12-07T18:33:07.596Z",
+        "createdAt" : "2026-12-13T22:19:29.282Z",
         "version" : {
           "number" : 2,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T18:33:08.173Z",
+          "createdAt" : "2026-12-13T22:19:30.105Z",
           "ncsStepVersion" : "1"
         },
+        "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>blog edited REDACTME pipestream-live-write-20261207T183232Z-f43190e9</p>"
+            "value" : "<p>blog edited REDACTME pipestream-live-write-20261213T221851Z-066e1400</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-write-20261207T183232Z-f43190e9 blog edited",
-        "id" : "43352134",
+        "title" : "pipestream-live-write-20261213T221851Z-066e1400 blog edited",
+        "id" : "55083137",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/blog/edit-v2/43352134",
-          "webui" : "/spaces/CLAUDEGRPC/blog/2026/12/07/43352134/pipestream-live-write-20261207T183232Z-f43190e9+blog+edited",
-          "edituiv2" : "/spaces/CLAUDEGRPC/blog/edit-v2/43352134",
-          "tinyui" : "/x/RoCVAg",
+          "editui" : "/spaces/CLAUDEGRPC/blog/edit-v2/55083137",
+          "webui" : "/spaces/CLAUDEGRPC/blog/2026/12/13/55083137/pipestream-live-write-20261213T221851Z-066e1400+blog+edited",
+          "edituiv2" : "/spaces/CLAUDEGRPC/blog/edit-v2/55083137",
+          "tinyui" : "/x/gYBIAw",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

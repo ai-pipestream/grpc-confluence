@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.List;
+import com.google.protobuf.Any;
+import java.util.ArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -18,7 +20,7 @@ class ConnectorErrorsTest {
     @Test
     void rejectedCredentialsAreUnauthenticatedWithTheContractsReason() throws Exception {
         StatusRuntimeException failure = ConnectorErrors.of(
-                new ConfluenceClient.ConfluenceApiException(401, "{\"message\":\"no\"}"));
+                new ConfluenceApiException(401, "{\"message\":\"no\"}"));
 
         assertThat(failure.getStatus().getCode()).isEqualTo(Status.Code.UNAUTHENTICATED);
         assertThat(failure.getStatus().getDescription()).contains("401");
@@ -28,7 +30,7 @@ class ConnectorErrorsTest {
     @Test
     void aThrottledRequestIsResourceExhaustedWithTheReasonAndTheWaitConfluenceNamed() throws Exception {
         StatusRuntimeException failure = ConnectorErrors.of(
-                new ConfluenceClient.ConfluenceApiException(429, "{}", 7));
+                new ConfluenceApiException(429, "{}", 7));
 
         assertThat(failure.getStatus().getCode()).isEqualTo(Status.Code.RESOURCE_EXHAUSTED);
         assertThat(reasons(failure)).containsExactly("RATE_LIMITED");
@@ -40,9 +42,9 @@ class ConnectorErrorsTest {
 
     @Test
     void otherFailuresKeepTheStatusOfTheConnectorsOwnServiceAndCarryNoReason() throws Exception {
-        assertThat(ConnectorErrors.of(new ConfluenceClient.ConfluenceApiException(403, "{}"))
+        assertThat(ConnectorErrors.of(new ConfluenceApiException(403, "{}"))
                 .getStatus().getCode()).isEqualTo(Status.Code.PERMISSION_DENIED);
-        assertThat(ConnectorErrors.of(new ConfluenceClient.ConfluenceApiException(404, "{}"))
+        assertThat(ConnectorErrors.of(new ConfluenceApiException(404, "{}"))
                 .getStatus().getCode()).isEqualTo(Status.Code.NOT_FOUND);
         StatusRuntimeException unreachable = ConnectorErrors.of(new IOException("connection refused"));
         assertThat(unreachable.getStatus().getCode()).isEqualTo(Status.Code.UNAVAILABLE);
@@ -66,8 +68,8 @@ class ConnectorErrorsTest {
         if (status == null) {
             return List.of();
         }
-        List<String> reasons = new java.util.ArrayList<>();
-        for (com.google.protobuf.Any detail : status.getDetailsList()) {
+        List<String> reasons = new ArrayList<>();
+        for (Any detail : status.getDetailsList()) {
             if (detail.is(ErrorInfo.class)) {
                 ErrorInfo info = detail.unpack(ErrorInfo.class);
                 assertThat(info.getDomain()).isEqualTo("integration.pipestream.ai");

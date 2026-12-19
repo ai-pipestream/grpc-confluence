@@ -1,0 +1,23 @@
+path: entities/space_access/x_space_access.md
+target_uri: urn:okf:0.2:confluence:space_access:x/space_access
+media_type: text/plain
+kind: space_access
+capture: CAPTURED
+resource_body: x/space_access
+---
+---
+type: Space Access
+title: x/space_access
+description: space_access
+resource: "urn:okf:0.2:confluence:space_access:x/space_access"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:space_access:x/space_access"
+    title: x/space_access
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/space_access
+entity_kind: space_access
+---
+
+Captured Confluence `space_access` `x/space_access`.

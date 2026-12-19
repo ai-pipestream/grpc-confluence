@@ -1,0 +1,18 @@
+path: blogs/300.md
+target_uri: urn:okf:0.2:confluence:blog:300
+media_type: text/html
+kind: blog
+capture: NOT_FETCHED
+resource_body: 
+---
+---
+type: BlogPost
+resource: "urn:okf:0.2:confluence:blog:300"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:blog:300"
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: "300"
+capture: not_fetched
+---

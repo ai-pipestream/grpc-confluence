@@ -1,0 +1,23 @@
+path: entities/user/x_user.md
+target_uri: urn:okf:0.2:confluence:user:x/user
+media_type: text/plain
+kind: user
+capture: CAPTURED
+resource_body: x/user
+---
+---
+type: User
+title: x/user
+description: user
+resource: "urn:okf:0.2:confluence:user:x/user"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:user:x/user"
+    title: x/user
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/user
+entity_kind: user
+---
+
+Captured Confluence `user` `x/user`.

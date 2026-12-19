@@ -64,7 +64,7 @@ on:
         type: boolean
         default: false
       live_non_admin_token:
-        description: Run the smoke, coverage, write and ACL runs as the non-admin account (GH_CONFLUENCE_NON_ADMIN_USER, GH_CONFLUENCE_NON_ADMIN_KEY), through api.atlassian.com when its API token is a scoped one; their recordings are not uploaded
+        description: Run the smoke, coverage, write and ACL runs as the non-admin account (GH_CONFLUENCE_NON_ADMIN_USER, GH_CONFLUENCE_NON_ADMIN_KEY), through api.atlassian.com when its API token is a scoped one; their recordings are not uploaded. Not with live_minimal_account
         type: boolean
         default: false
       require_live_confluence:
@@ -172,12 +172,15 @@ jobs:
           version: v2
           modules:
             - path: grpc-confluence/grpc-confluence-api/src/main/proto
-            - path: grpc-integration/grpc-sync-api/src/main/proto
+            - path: grpc-integration/grpc-integration-api/src/main/proto
+          deps:
+            - buf.build/googleapis/googleapis
           lint:
             use:
               - STANDARD
               - COMMENTS
           YAML
+          cp grpc-integration/buf.lock buf.lock
       # A checksummed release download behaves the same on GitHub and
       # Forgejo; a release lookup through the GitHub API needs a GitHub
       # token, which a Forgejo run does not have.
@@ -258,8 +261,13 @@ jobs:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           SCOPED_EMAIL: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
           SCOPED_TOKEN: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+          MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
         shell: bash
         run: |
+          if [[ "$MINIMAL_ACCOUNT" == "true" ]]; then
+            echo "::error::live_non_admin_token and live_minimal_account each pick an account: set only one"
+            exit 1
+          fi
           if [[ -z "${SCOPED_EMAIL//[[:space:]]/}" || -z "${SCOPED_TOKEN//[[:space:]]/}" ]]; then
             echo "::error::GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY are not set; the non-admin run needs them"
             exit 1
@@ -357,8 +365,13 @@ jobs:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           SCOPED_EMAIL: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
           SCOPED_TOKEN: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+          MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
         shell: bash
         run: |
+          if [[ "$MINIMAL_ACCOUNT" == "true" ]]; then
+            echo "::error::live_non_admin_token and live_minimal_account each pick an account: set only one"
+            exit 1
+          fi
           if [[ -z "${SCOPED_EMAIL//[[:space:]]/}" || -z "${SCOPED_TOKEN//[[:space:]]/}" ]]; then
             echo "::error::GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY are not set; the non-admin run needs them"
             exit 1
@@ -459,6 +472,9 @@ jobs:
       FORGE_EMAIL: ${{ secrets.FORGE_EMAIL || secrets.CONFLUENCE_EMAIL }}
       FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN || secrets.CONFLUENCE_API_TOKEN }}
       FORGE_ENVIRONMENT: ${{ inputs.forge_environment || 'development' }}
+      # The CLI reads this before its config file; `forge settings set usage-analytics false`
+      # was lost from the file on some runs, and every later command then asked on a non-TTY.
+      FORGE_DISABLE_ANALYTICS: "1"
       # Environments of the registered app (from forge install --verbose output).
       FORGE_DEV_ENVIRONMENT_ID: b5506979-43d3-4c0e-9bd5-60f77934bdf3
       FORGE_PRODUCTION_ENVIRONMENT_ID: bf59b2f7-b8d9-4d93-875d-f0aab3a80c23
@@ -505,7 +521,6 @@ jobs:
           npm ci --no-audit --no-fund
           npm test
           npm install -g --no-audit --no-fund @forge/cli@16.1.0
-          forge settings set usage-analytics false
           site=$(python3 -c 'import os,urllib.parse;print(urllib.parse.urlparse(os.environ["CONFLUENCE_BASE_URL"]).hostname)')
           if grep -q 'app/00000000-0000-0000-0000-000000000000' manifest.yml; then
             if ! forge developer-spaces list 2>/dev/null | grep -qi pipestream; then
@@ -769,8 +784,13 @@ jobs:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           SCOPED_EMAIL: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
           SCOPED_TOKEN: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+          MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
         shell: bash
         run: |
+          if [[ "$MINIMAL_ACCOUNT" == "true" ]]; then
+            echo "::error::live_non_admin_token and live_minimal_account each pick an account: set only one"
+            exit 1
+          fi
           if [[ -z "${SCOPED_EMAIL//[[:space:]]/}" || -z "${SCOPED_TOKEN//[[:space:]]/}" ]]; then
             echo "::error::GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY are not set; the non-admin run needs them"
             exit 1
@@ -827,7 +847,7 @@ jobs:
             echo "No live ACL report was written." >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/upload-artifact@v7
-        if: ${{ always() && !inputs.live_minimal_account && !inputs.live_non_admin_token }}
+        if: ${{ always() && !inputs.live_non_admin_token }}
         with:
           name: confluence-acl-recordings
           path: grpc-confluence/grpc-confluence-service/src/test/resources/recordings/confluence-acl/
@@ -952,8 +972,13 @@ jobs:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           SCOPED_EMAIL: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
           SCOPED_TOKEN: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+          MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
         shell: bash
         run: |
+          if [[ "$MINIMAL_ACCOUNT" == "true" ]]; then
+            echo "::error::live_non_admin_token and live_minimal_account each pick an account: set only one"
+            exit 1
+          fi
           if [[ -z "${SCOPED_EMAIL//[[:space:]]/}" || -z "${SCOPED_TOKEN//[[:space:]]/}" ]]; then
             echo "::error::GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY are not set; the non-admin run needs them"
             exit 1
@@ -989,8 +1014,8 @@ jobs:
         working-directory: grpc-confluence
         env:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
-          CONFLUENCE_EMAIL: ${{ inputs.live_non_admin_token && secrets.GH_CONFLUENCE_NON_ADMIN_USER || inputs.live_minimal_account && secrets.CONFLUENCE_MIN_EMAIL || secrets.CONFLUENCE_EMAIL }}
-          CONFLUENCE_API_TOKEN: ${{ inputs.live_non_admin_token && secrets.GH_CONFLUENCE_NON_ADMIN_KEY || inputs.live_minimal_account && secrets.CONFLUENCE_MIN_API_TOKEN || secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_EMAIL: ${{ inputs.live_non_admin_token && secrets.GH_CONFLUENCE_NON_ADMIN_USER || secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ inputs.live_non_admin_token && secrets.GH_CONFLUENCE_NON_ADMIN_KEY || secrets.CONFLUENCE_API_TOKEN }}
           CONFLUENCE_MIN_EMAIL: ${{ secrets.CONFLUENCE_MIN_EMAIL || secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
           CONFLUENCE_MIN_API_TOKEN: ${{ secrets.CONFLUENCE_MIN_API_TOKEN || secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
           MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
@@ -1085,7 +1110,7 @@ jobs:
           reason "login headers, site, admin account (control)" "$ADMIN_EMAIL:$ADMIN_TOKEN" "$site/rest/api/user/current"
           reason "login headers, gateway, non-admin account" "$SCOPED_EMAIL:$SCOPED_TOKEN" "$gateway/wiki/rest/api/user/current"
           reason "login headers, gateway, non-admin email with a wrong token" "$SCOPED_EMAIL:not-the-token" "$gateway/wiki/rest/api/user/current"
-          case "$SCOPED_EMAIL" in *+*@*) echo "the non-admin email has a + tag, length ${#SCOPED_EMAIL}" ;; *@*) echo "the non-admin email has no + tag, length ${#SCOPED_EMAIL}" ;; *) echo "the non-admin email secret is not an email address" ;; esac
+          case "$SCOPED_EMAIL" in *+*@*) echo "the non-admin email has a + tag" ;; *@*) echo "the non-admin email has no + tag" ;; *) echo "the non-admin email secret is not an email address" ;; esac
           [ "$SCOPED_EMAIL" = "$ADMIN_EMAIL" ] && echo "the scoped account email equals the admin account email" || echo "the scoped account email differs from the admin account email"
           [ "$SCOPED_EMAIL" = "$(printf '%s' "$SCOPED_EMAIL" | tr -d '[:space:]')" ] || echo "the scoped account email secret contains whitespace"
           [ "$SCOPED_TOKEN" = "$(printf '%s' "$SCOPED_TOKEN" | tr -d '[:space:]')" ] || echo "the scoped token secret contains whitespace"

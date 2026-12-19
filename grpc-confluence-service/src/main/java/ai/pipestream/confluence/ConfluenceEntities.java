@@ -16,6 +16,7 @@ import com.google.protobuf.Descriptors.EnumValueDescriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.security.MessageDigest;
@@ -115,6 +116,18 @@ final class ConfluenceEntities {
      */
     static String propertyId(String ownerKind, String ownerId, String propertyId) {
         return new Container(ownerKind, ownerId).owner() + "/property/" + propertyId;
+    }
+
+    /**
+     * The platform identity of a content item or principal by its kind and id.
+     *
+     * @param connectionId the catalog connection
+     * @param kind the platform kind
+     * @param id the item's id
+     * @return its entity ref
+     */
+    static EntityRef item(String connectionId, String kind, String id) {
+        return ref(connectionId, kind, id);
     }
 
     /**
@@ -359,7 +372,7 @@ final class ConfluenceEntities {
     private static EntityAccess access(String connectionId, String kind, ConfluenceEntity record,
             Container container, String spaceId) {
         boolean refused = record.getSecurityCompleteness()
-                == ai.pipestream.sync.v1.AclCompleteness.ACL_COMPLETENESS_UNAVAILABLE;
+                == AclCompleteness.ACL_COMPLETENESS_UNAVAILABLE;
         switch (ConfluenceKinds.role(kind)) {
             case KIND_ROLE_ACCESS_CONTROL:
                 return EntityAccess.newBuilder().setCompleteness(completeness(!refused)).build();

@@ -60,7 +60,7 @@ variants are merged: the domain model keeps one message per entity kind.
 | 3 | Content and space property values that are a top-level JSON array went to `toStruct()`, which reads object fields only. The array came out as an **empty** Struct, so its contents were lost. | Interim fix: a `google.protobuf.ListValue json_list_value` arm (field 6). Superseded on 2026-11-09 by the recursive typed `PropertyValue` (open question 1, resolved): arrays are `list_value`, objects `object_value`, and fields 5 and 6 are reserved. |
 | 4 | `RestrictionState.created_by` and `ContentPermission.created_by` preferred `createdByAaid`, which the spec marks as a deprecated alias of `createdBy`. | `createdBy` now wins, and the alias is the fallback. Both spec keys still map to the one field. |
 | 5 | Nothing mapped `POST /content/convert-ids-to-types` into the typed `ResolvedContentType`. `wireEnum` cannot do it, because `blogpost` and `footer-comment` do not match the `ContentType` member names. | New `ConfluenceMapper.toResolvedContentTypes()` and `contentType()`. Built-in values become `ContentType`, anything else goes to `custom_type` verbatim. |
-| 6 | `DatabaseView` had a proto message but no mapper. | New `ConfluenceMapper.toDatabaseView()`. The `ListDatabaseViews` rpc now serves it; see open question 5 and "Route coverage". |
+| 6 | `DatabaseView` had a proto message but no mapper. | New `DatabaseDataMapper.toDatabaseView()`. The `ListDatabaseViews` rpc now serves it; see open question 5 and "Route coverage". |
 | 7 | `ConfluenceValidator` validated the deprecated `Space.properties` but not `Space.space_properties`. | It now visits `space_properties` and rejects `INCLUDE_EXPANSION_UNSPECIFIED` in `truncated_includes`. |
 
 ### Proto fields added per entity
@@ -168,7 +168,7 @@ contract models them anyway, and the mapper fills them through the shared
    `map<string, PropertyValue>`, so key order survives and the schema can
    carry duplicate keys instead of merging them.
 
-   `ConfluenceMapper.toPropertyValue` builds the tree from the Jackson tree
+   `MapperSupport.toPropertyValue` builds the tree from the Jackson tree
    node by node (no `JsonFormat`, no Struct). Lossless choices and limits:
    - Integers beyond int64 use `big_integer_value` (exact digits) rather
      than a rounded double. Before this change a top-level integer beyond
@@ -1593,7 +1593,7 @@ which are app-defined objects by definition (the spec types `value` as
 | 89 | GET | `/pages/{page-id}/versions/{version-number}` | `getPageVersionDetails` | GetVersion (PAGE) - new | covered |
 | 90 | GET | `/custom-content/{custom-content-id}/versions` | `getCustomContentVersions` | ListVersions (CUSTOM_CONTENT) | covered |
 | 91 | GET | `/custom-content/{custom-content-id}/versions/{version-number}` | `getCustomContentVersionDetails` | GetVersion (CUSTOM_CONTENT) - new | covered |
-| 92 | GET | `/spaces` | `getSpaces` | StreamSpaces (deprecated unary ListSpaces) | covered |
+| 92 | GET | `/spaces` | `getSpaces` | StreamSpaces | covered |
 | 93 | GET | `/spaces/{id}` | `getSpaceById` | GetSpace | covered |
 | 94 | GET | `/spaces/{id}/blogposts` | `getBlogPostsInSpace` | ListBlogPosts (space_id) | covered |
 | 95 | GET | `/spaces/{id}/labels` | `getSpaceLabels` | ListLabels (space_id) | covered |
@@ -1653,6 +1653,7 @@ which are app-defined objects by definition (the spec types `value` as
 | 149 | GET | `/attachments/{id}/thumbnail/download` | `getAttachmentThumbnailById` | DownloadAttachmentThumbnail - new | covered |
 | 150 | GET | `/app/properties` | `getForgeAppProperties` | ListAppProperties - new (Forge app credentials only upstream) | covered |
 | 151 | GET | `/app/properties/{propertyKey}` | `getForgeAppProperty` | GetAppProperty - new (Forge app credentials only upstream) | covered |
+| 152 | POST | `/space-permissions/transition/combinations` | `generateSpacePermissionCombinations` | GenerateSpacePermissionTransitionCombinations - new (a write; until 2026-12-12 it was counted as a read and had no rpc) | covered |
 
 ### REST v1 routes read beside the v2 table
 
@@ -1662,7 +1663,7 @@ analysis, section 1a):
 
 | Method | Path | operationId | rpc | Status |
 |---|---|---|---|---|
-| GET | `/rest/api/search` | `searchByCQL` | SearchContent; the CQL step of an incremental Sync | covered |
+| GET | `/rest/api/search` | `searchByCQL` | SearchContent; the CQL step of an incremental pass | covered |
 | GET | `/rest/api/search/user` | `searchUser` | SearchUsers | covered |
 | GET | `/rest/api/content/search` | `searchContentByCQL` | SearchContent answers the same content through `/rest/api/search` | covered via `/rest/api/search` |
 | GET | `/rest/api/user/current` | `getCurrentUser` | the CQL step (the time zone CQL reads dates in) | used internally |

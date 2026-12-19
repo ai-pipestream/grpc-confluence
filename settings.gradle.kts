@@ -8,7 +8,6 @@ include("grpc-confluence-api")
 include("grpc-confluence-service")
 include("grpc-confluence-output")
 include("grpc-confluence-mcp")
-include("grpc-confluence-connect")
 
 // The shared core (ai.pipestream.integration:*) builds from source when a
 // grpc-integration checkout is next to this one (or at -PintegrationDir);
@@ -21,7 +20,22 @@ if (integrationDir.resolve("settings.gradle.kts").isFile) {
 
 dependencyResolutionManagement {
     repositories {
+        // protomolt (group ai.pipestream): a `publishToMavenLocal` from a
+        // protomolt checkout wins, else Maven Central's snapshot repository.
+        mavenLocal {
+            content {
+                includeGroup("ai.pipestream")
+            }
+        }
         mavenCentral()
+        maven {
+            name = "CentralSnapshots"
+            url = uri("https://central.sonatype.com/repository/maven-snapshots/")
+            mavenContent {
+                snapshotsOnly()
+                includeGroup("ai.pipestream")
+            }
+        }
         maven {
             name = "PipestreamRegistry"
             url = uri("https://git.rokkon.com/api/packages/ai-pipestream/maven")

@@ -1,0 +1,21 @@
+path: properties/content/P2.md
+target_uri: urn:okf:0.2:confluence:content-property:P2
+media_type: text/plain
+kind: content-property
+capture: CAPTURED
+resource_body: PROPERTY_KEY_EDITOR P2
+---
+---
+type: ContentProperty
+title: PROPERTY_KEY_EDITOR P2
+resource: "urn:okf:0.2:confluence:content-property:P2"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:content-property:P2"
+    title: PROPERTY_KEY_EDITOR P2
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: P2
+---
+
+Content property `P2`.

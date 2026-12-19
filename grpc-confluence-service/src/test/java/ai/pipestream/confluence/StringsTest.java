@@ -27,6 +27,30 @@ class StringsTest {
     }
 
     @Test
+    void splitAllKeepsEveryEmptyPart() {
+        assertThat(Strings.splitAll("", ':')).containsExactly("");
+        assertThat(Strings.splitAll("a", ':')).containsExactly("a");
+        assertThat(Strings.splitAll("a:b", ':')).containsExactly("a", "b");
+        assertThat(Strings.splitAll("a::b", ':')).containsExactly("a", "", "b");
+        assertThat(Strings.splitAll("a:b:", ':')).containsExactly("a", "b", "");
+        assertThat(Strings.splitAll("a:b::", ':')).containsExactly("a", "b", "", "");
+        assertThat(Strings.splitAll(":a", ':')).containsExactly("", "a");
+        assertThat(Strings.splitAll(":", ':')).containsExactly("", "");
+        assertThat(Strings.splitAll("::", ':')).containsExactly("", "", "");
+    }
+
+    @Test
+    void splitEdgeCasesAsStringSplitAnswersThem() {
+        assertThat(Strings.split("", '&')).containsExactly("");
+        assertThat(Strings.split("a&b&", '&')).containsExactly("a", "b");
+        assertThat(Strings.split("a&b&&", '&')).containsExactly("a", "b");
+        assertThat(Strings.split("&a", '&')).containsExactly("", "a");
+        assertThat(Strings.split("a&&b", '&')).containsExactly("a", "", "b");
+        assertThat(Strings.split("&", '&')).isEmpty();
+        assertThat(Strings.split("&&", '&')).isEmpty();
+    }
+
+    @Test
     void uuidAndEmailShapes() {
         assertThat(Strings.isUuid("123e4567-e89b-12d3-a456-426614174000")).isTrue();
         assertThat(Strings.isUuid("123E4567-E89B-12D3-A456-426614174000")).isTrue();

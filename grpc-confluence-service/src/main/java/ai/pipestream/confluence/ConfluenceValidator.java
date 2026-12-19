@@ -269,9 +269,6 @@ public final class ConfluenceValidator {
         visitTruncatedIncludes(prefix, attachment.getTruncatedIncludesList(), out);
     }
 
-    // Space.properties is deprecated in the contract but still carried on the
-    // wire for existing producers, so it is still validated.
-    @SuppressWarnings("deprecation")
     private static void visitSpace(String prefix, Space space, List<Violation> out) {
         required(prefix, "id", space.getId(), out);
         required(prefix, "key", space.getKey(), out);
@@ -279,7 +276,6 @@ public final class ConfluenceValidator {
             visit(child(prefix, "description"), space.getDescription(), out);
         }
         visitLabels(prefix, space.getLabelsList(), out);
-        visitContentProperties(prefix, space.getPropertiesList(), out);
         for (int i = 0; i < space.getSpacePropertiesCount(); i++) {
             visitSpaceProperty(child(prefix, "space_properties[" + i + "]"), space.getSpaceProperties(i), out);
         }

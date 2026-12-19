@@ -33,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import ai.pipestream.integration.v1.AclCompleteness;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -205,11 +206,11 @@ class ConfluenceFetchTest {
         Entity read = fetch(request("page 200").setIncludeSecurity(true)).entity();
 
         assertThat(refused.getAccess().getCompleteness())
-                .isEqualTo(ai.pipestream.integration.v1.AclCompleteness.ACL_COMPLETENESS_UNAVAILABLE);
+                .isEqualTo(AclCompleteness.ACL_COMPLETENESS_UNAVAILABLE);
         assertThat(refused.getAccess().getControlsList()).extracting(EntityRef::getNativeId)
                 .containsExactly("page:201/access", "space:100/access");
         assertThat(read.getAccess().getCompleteness())
-                .isEqualTo(ai.pipestream.integration.v1.AclCompleteness.ACL_COMPLETENESS_COMPLETE);
+                .isEqualTo(AclCompleteness.ACL_COMPLETENESS_COMPLETE);
     }
 
     @Test

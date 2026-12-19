@@ -1,0 +1,19 @@
+path: spaces/S3.md
+target_uri: urn:okf:0.2:confluence:space:S3
+media_type: text/plain
+kind: space
+capture: CAPTURED
+resource_body: 
+---
+---
+type: Space
+resource: "urn:okf:0.2:confluence:space:S3"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:space:S3"
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: S3
+---
+
+Space ``.

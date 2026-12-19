@@ -2,7 +2,6 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
 import ai.pipestream.confluence.v1.GetPageRequest;
-import ai.pipestream.confluence.v1.ProbeConnectionRequest;
 import ai.pipestream.confluence.v1.StreamSpacesRequest;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
@@ -53,8 +52,9 @@ class ConfluenceAuthErrorMappingTest {
                 config.apiToken(), Duration.ZERO);
         server = InProcessServerBuilder.forName("confluence-auth-mapping-test")
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build())
                 .build().start();
         channel = InProcessChannelBuilder.forName("confluence-auth-mapping-test").build();
         stub = ConfluenceServiceGrpc.newBlockingStub(channel);
@@ -102,31 +102,6 @@ class ConfluenceAuthErrorMappingTest {
                     assertThat(e.getStatus().getDescription())
                             .contains("caller cannot access Confluence");
                 });
-    }
-
-    @Test
-    void probeConnectionReturnsNotOkWithErrorMessageOnMaskedAuthFailure() {
-        String body = capture("v2-spaces-auth-masked-404.json");
-        fake.stub("/wiki/api/v2/spaces", new FakeConfluenceServer.Stub(404, body, Map.of()));
-
-        var response = stub.probeConnection(ProbeConnectionRequest.getDefaultInstance());
-
-        assertThat(response.getOk()).isFalse();
-        assertThat(response.getErrorMessage()).contains("404").contains("NOT_FOUND");
-        assertThat(response.getSpaceKeysList()).isEmpty();
-    }
-
-    @Test
-    void probeConnectionReturnsOkWithSpaceKeysWhenTokenWorks() {
-        fake.stub("/wiki/api/v2/spaces",
-                ConfluenceFixtures.spaceListJson(null,
-                        ConfluenceFixtures.spaceJson("100", "ENG", "Engineering")));
-
-        var response = stub.probeConnection(ProbeConnectionRequest.getDefaultInstance());
-
-        assertThat(response.getOk()).isTrue();
-        assertThat(response.getSpaceKeysList()).containsExactly("ENG");
-        assertThat(response.getErrorMessage()).isEmpty();
     }
 
     private static String capture(String name) {

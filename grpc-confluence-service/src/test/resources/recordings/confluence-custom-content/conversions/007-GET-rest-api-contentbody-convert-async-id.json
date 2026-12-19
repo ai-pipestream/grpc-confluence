@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/contentbody/convert/async/account-1_837013563_1796667729839",
+    "path" : "/wiki/rest/api/contentbody/convert/async/account-1_1642717897_1797200420352",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -18,9 +18,9 @@
     },
     "body" : {
       "json" : {
-        "renderTaskId" : "account-1_837013563_1796667729839",
+        "renderTaskId" : "account-1_1642717897_1797200420352",
         "status" : "COMPLETED",
-        "value" : "<p>macro body of pipestream-live-write-20261207T182003Z-7cfec426</p>",
+        "value" : "<p>macro body of pipestream-live-write-20261213T221851Z-066e1400</p>",
         "representation" : "export_view",
         "embeddedContent" : [ ],
         "_expandable" : {

@@ -22,7 +22,6 @@ import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -37,6 +36,9 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -51,7 +53,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * same site and queue.
  *
  * <p>Gated on the live credentials, {@code CONFLUENCE_LIVE_CHANGES=1} and
- * {@link ForgeEventQueue#ENV_URL} / {@link ForgeEventQueue#ENV_SECRET}. The
+ * {@link #ENV_QUEUE_URL} / {@link #ENV_QUEUE_SECRET}. The
  * space is {@code CONFLUENCE_SPACE_KEY} (default {@code CLAUDEGRPC}).
  * {@link ChangeScenarios#ENV_GROUP_MEMBER}{@code =1} also adds the caller to
  * the run's throwaway group and removes it. Run with
@@ -68,26 +70,23 @@ class ConfluenceLiveChangeIT {
     static final String DEFAULT_RECORDINGS = "src/test/resources/recordings/confluence-changes";
     private static final String DEFAULT_BASE_URL = "https://pipestreamai.atlassian.net/wiki";
     private static final String TAG = "[ConfluenceLiveChangeIT] ";
+    /** Environment variable for the Forge queue web trigger URL of the live site. */
+    static final String ENV_QUEUE_URL = "CONFLUENCE_FORGE_QUEUE_URL";
+    /** Environment variable for the shared secret that web trigger checks. */
+    static final String ENV_QUEUE_SECRET = "CONFLUENCE_FORGE_QUEUE_SECRET";
 
     private static String env(String name) {
         String value = System.getenv(name);
         return value == null || value.isBlank() ? null : value.strip();
     }
 
-    private static String credential(String canonical, String alias) {
-        String value = env(canonical);
-        return value != null ? value : env(alias);
-    }
-
     @Test
     @Order(1)
     void everyChangeStepAgainstTheLiveSite() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
-        String queueUrl = env(ForgeEventQueue.ENV_URL);
-        String queueSecret = env(ForgeEventQueue.ENV_SECRET);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
+        String queueUrl = env(ENV_QUEUE_URL);
+        String queueSecret = env(ENV_QUEUE_SECRET);
         assumeTrue(email != null && token != null, "no live Confluence credentials; skipping");
         assumeTrue("1".equals(env("CONFLUENCE_LIVE_CHANGES")),
                 "CONFLUENCE_LIVE_CHANGES=1 is not set; skipping the live change run");
@@ -147,23 +146,26 @@ class ConfluenceLiveChangeIT {
                 .email(email).apiToken(token).pageSize(25).build();
         ConfluenceClient client = new ConfluenceClient(config.apiBaseUrl(), config.email(),
                 config.apiToken(), Duration.ofMillis(100), tape);
-        ConfluenceGrpcService read = new ConfluenceGrpcService(config, client,
-                ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES);
+        ConfluenceGrpcService read = ConfluenceGrpcService.builder()
+                .defaultConnection(config, client)
+                .build();
         ForgeEventQueue recorded = new ForgeEventQueue(queueUrl, queueSecret, tape);
-        ConfluenceChangeGrpcService service = new ConfluenceChangeGrpcService(read, recorded,
-                Clock.systemUTC());
-        ConfluenceChangeGrpcService second = new ConfluenceChangeGrpcService(read, recorded,
-                Clock.systemUTC());
-        ConfluenceChangeGrpcService passes = new ConfluenceChangeGrpcService(read, null,
-                Clock.systemUTC());
+        ConnectorSettings settings = ConnectorSettings.newBuilder().setBaseUrl(baseUrl).setApiBaseUrl(API_BASE_URL).setEmail(email)
+                .setForgeQueueUrl(queueUrl).build();
+        ConnectorSecrets secrets = ConnectorSecrets.newBuilder().setApiToken(token)
+                .setForgeQueueSecret(queueSecret).build();
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(read).addService(service).build().start();
+                .addService(read).build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
+        ChangeSteps.Collector collector = ChangeSteps.Collector.start(tape, ConfluenceLimits.DEFAULTS, settings,
+                secrets);
+        ChangeSteps.Collector second = ChangeSteps.Collector.start(tape, ConfluenceLimits.DEFAULTS, settings,
+                secrets);
         boolean memberSteps = "1".equals(env(ChangeScenarios.ENV_GROUP_MEMBER));
-        ChangeScenarios scenarios = new ChangeScenarios(channel, service, spaceKey, run, memberSteps,
-                events, recorded, second, passes, tape);
+        ChangeScenarios scenarios = new ChangeScenarios(channel, config, client, collector, spaceKey, run,
+                memberSteps, events, recorded, second, tape);
         Instant started = Instant.now();
         try {
             for (ChangeScenarios.Scenario scenario : scenarios.all()) {
@@ -171,10 +173,17 @@ class ConfluenceLiveChangeIT {
                 scenarios.run(scenario);
                 System.out.println(TAG + scenario.label() + ": " + scenarios.rows().getLast().outcome()
                         + " " + scenarios.rows().getLast().detail());
+                if (scenarios.rows().getLast().outcome().equals("FAIL")) {
+                    // Events a failed step left queued are read again by every later peek and drain.
+                    System.out.println(TAG + "stopped after the first failed step");
+                    break;
+                }
             }
         } finally {
             tape.scenario("cleanup");
             scenarios.cleanUp();
+            collector.close();
+            second.close();
             channel.shutdownNow();
             server.shutdownNow();
             server.awaitTermination(10, TimeUnit.SECONDS);
@@ -213,12 +222,10 @@ class ConfluenceLiveChangeIT {
     @Test
     @Order(2)
     void watchesThroughTheConnectorPlatform() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
-        String queueUrl = env(ForgeEventQueue.ENV_URL);
-        String queueSecret = env(ForgeEventQueue.ENV_SECRET);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
+        String queueUrl = env(ENV_QUEUE_URL);
+        String queueSecret = env(ENV_QUEUE_SECRET);
         assumeTrue(email != null && token != null, "no live Confluence credentials; skipping");
         assumeTrue("1".equals(env("CONFLUENCE_LIVE_CHANGES")),
                 "CONFLUENCE_LIVE_CHANGES=1 is not set; skipping the live change run");
@@ -312,7 +319,7 @@ class ConfluenceLiveChangeIT {
     private static void await(ForgeEventQueue queue, Predicate<ConfluenceEvent> match,
             Duration wait) throws Exception {
         Instant until = Instant.now().plus(wait);
-        java.util.Set<String> seen = new java.util.TreeSet<>();
+        Set<String> seen = new TreeSet<>();
         while (Instant.now().isBefore(until)) {
             for (ForgeEventQueue.Queued queued : queue.take(ForgeEventQueue.DEFAULT_TAKE)) {
                 if (match.test(queued.event())) {
@@ -354,7 +361,7 @@ class ConfluenceLiveChangeIT {
         out.append("\nEvents still queued when the run started (queued after the run before ended): ")
                 .append(left.size()).append("\n\n");
         left.forEach(event -> out.append("- ").append(event.line()).append('\n'));
-        Duration oldest = left.stream().map(Leftover::age).filter(java.util.Objects::nonNull)
+        Duration oldest = left.stream().map(Leftover::age).filter(Objects::nonNull)
                 .max(Duration::compareTo).orElse(null);
         out.append("\nExpiry: Forge drops an event ").append(ChangeScenarios.EVENT_TTL.toDays())
                 .append(" days after it is stored, up to ").append(ChangeScenarios.EXPIRY_LAG.toHours())

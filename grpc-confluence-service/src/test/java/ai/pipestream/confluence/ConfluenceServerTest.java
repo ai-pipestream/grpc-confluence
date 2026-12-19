@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import com.google.protobuf.ByteString;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -101,7 +102,7 @@ class ConfluenceServerTest {
         assertThat(error.get()).isNull();
         assertThat(response.get().hasFileDescriptorResponse()).isTrue();
         List<String> files = new ArrayList<>();
-        for (com.google.protobuf.ByteString bytes
+        for (ByteString bytes
                 : response.get().getFileDescriptorResponse().getFileDescriptorProtoList()) {
             files.add(DescriptorProtos.FileDescriptorProto.parseFrom(bytes).getName());
         }

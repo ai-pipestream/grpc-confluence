@@ -1,5 +1,7 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.AddGroupMemberRequest;
+import ai.pipestream.confluence.v1.AddLabelsRequest;
 import ai.pipestream.confluence.v1.AttachmentUpdate;
 import ai.pipestream.confluence.v1.CommentCreate;
 import ai.pipestream.confluence.v1.CommentUpdate;
@@ -8,16 +10,23 @@ import ai.pipestream.confluence.v1.ConfluenceEvent;
 import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.confluence.v1.CreateBlogPostRequest;
+import ai.pipestream.confluence.v1.CreateContentPropertyRequest;
 import ai.pipestream.confluence.v1.CreateDatabaseRequest;
 import ai.pipestream.confluence.v1.CreateFolderRequest;
+import ai.pipestream.confluence.v1.CreateGroupRequest;
 import ai.pipestream.confluence.v1.CreatePageRequest;
 import ai.pipestream.confluence.v1.CreateSmartLinkRequest;
+import ai.pipestream.confluence.v1.CreateSpacePropertyRequest;
+import ai.pipestream.confluence.v1.CreateSpaceRequest;
 import ai.pipestream.confluence.v1.CreateWhiteboardRequest;
 import ai.pipestream.confluence.v1.DiscoverOptions;
 import ai.pipestream.confluence.v1.ExtractOptions;
 import ai.pipestream.confluence.v1.FetchOptions;
 import ai.pipestream.confluence.v1.UpdateBlogPostRequest;
+import ai.pipestream.confluence.v1.UpdateContentPropertyRequest;
 import ai.pipestream.confluence.v1.UpdatePageRequest;
+import ai.pipestream.confluence.v1.UpdateSpacePropertyRequest;
+import ai.pipestream.confluence.v1.UpdateSpaceRequest;
 import ai.pipestream.confluence.v1.UploadAttachmentHeader;
 import ai.pipestream.confluence.v1.WatchOptions;
 import ai.pipestream.confluence.v1.WatchPassDetail;
@@ -83,18 +92,28 @@ final class ConfluenceKinds {
     }
 
     /** The kinds Write creates, changes or deletes; every one of them can be deleted. */
-    static final Map<String, Written> WRITTEN = Map.of(
-            "page", new Written(CreatePageRequest.getDefaultInstance(), UpdatePageRequest.getDefaultInstance(), false),
-            "blog_post", new Written(CreateBlogPostRequest.getDefaultInstance(),
-                    UpdateBlogPostRequest.getDefaultInstance(),
-                    false),
-            "comment", new Written(CommentCreate.getDefaultInstance(), CommentUpdate.getDefaultInstance(), false),
-            "attachment", new Written(UploadAttachmentHeader.getDefaultInstance(),
-                    AttachmentUpdate.getDefaultInstance(), true),
-            "whiteboard", new Written(CreateWhiteboardRequest.getDefaultInstance(), null, false),
-            "database", new Written(CreateDatabaseRequest.getDefaultInstance(), null, false),
-            "folder", new Written(CreateFolderRequest.getDefaultInstance(), null, false),
-            "smart_link", new Written(CreateSmartLinkRequest.getDefaultInstance(), null, false));
+    static final Map<String, Written> WRITTEN = Map.ofEntries(
+            Map.entry("page", new Written(CreatePageRequest.getDefaultInstance(),
+                    UpdatePageRequest.getDefaultInstance(), false)),
+            Map.entry("blog_post", new Written(CreateBlogPostRequest.getDefaultInstance(),
+                    UpdateBlogPostRequest.getDefaultInstance(), false)),
+            Map.entry("comment", new Written(CommentCreate.getDefaultInstance(),
+                    CommentUpdate.getDefaultInstance(), false)),
+            Map.entry("attachment", new Written(UploadAttachmentHeader.getDefaultInstance(),
+                    AttachmentUpdate.getDefaultInstance(), true)),
+            Map.entry("whiteboard", new Written(CreateWhiteboardRequest.getDefaultInstance(), null, false)),
+            Map.entry("database", new Written(CreateDatabaseRequest.getDefaultInstance(), null, false)),
+            Map.entry("folder", new Written(CreateFolderRequest.getDefaultInstance(), null, false)),
+            Map.entry("smart_link", new Written(CreateSmartLinkRequest.getDefaultInstance(), null, false)),
+            Map.entry("label", new Written(AddLabelsRequest.getDefaultInstance(), null, false)),
+            Map.entry("content_property", new Written(CreateContentPropertyRequest.getDefaultInstance(),
+                    UpdateContentPropertyRequest.getDefaultInstance(), false)),
+            Map.entry("space_property", new Written(CreateSpacePropertyRequest.getDefaultInstance(),
+                    UpdateSpacePropertyRequest.getDefaultInstance(), false)),
+            Map.entry(SPACE, new Written(CreateSpaceRequest.getDefaultInstance(),
+                    UpdateSpaceRequest.getDefaultInstance(), false)),
+            Map.entry("group", new Written(CreateGroupRequest.getDefaultInstance(), null, false)),
+            Map.entry("group_member", new Written(AddGroupMemberRequest.getDefaultInstance(), null, false)));
 
     /** The kinds a pass with security sets {@code Entity.access} on, beside the access controls. */
     private static final Set<String> GUARDED_CONTENT = Set.of(SPACE, "page", "blog_post", "comment", "attachment",
@@ -247,6 +266,7 @@ final class ConfluenceKinds {
         Map<String, FileDescriptor> files = new LinkedHashMap<>();
         collect(ConfluenceEntity.getDescriptor().getFile(), files);
         collect(ConnectorSettings.getDescriptor().getFile(), files);
+        collect(ConfluenceEvent.getDescriptor().getFile(), files);
         ConfluenceActions.types().forEach(type -> collect(type.getFile(), files));
         FileDescriptorSet.Builder set = FileDescriptorSet.newBuilder();
         files.values().forEach(file -> set.addFile(file.toProto()));

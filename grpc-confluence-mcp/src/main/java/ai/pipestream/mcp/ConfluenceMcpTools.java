@@ -5,7 +5,6 @@ import ai.pipestream.confluence.v1.GetAttachmentRequest;
 import ai.pipestream.confluence.v1.GetPageRequest;
 import ai.pipestream.confluence.v1.ListAttachmentsRequest;
 import ai.pipestream.confluence.v1.ListAttachmentsResponse;
-import ai.pipestream.confluence.v1.ProbeConnectionRequest;
 import ai.pipestream.confluence.v1.SearchContentRequest;
 import ai.pipestream.confluence.v1.SearchContentResponse;
 import ai.pipestream.confluence.v1.SearchPage;
@@ -13,8 +12,6 @@ import ai.pipestream.confluence.v1.SearchResult;
 import ai.pipestream.confluence.v1.SearchUsersRequest;
 import ai.pipestream.confluence.v1.SearchUsersResponse;
 import ai.pipestream.confluence.v1.StreamSpacesRequest;
-import ai.pipestream.confluence.v1.SyncRequest;
-import ai.pipestream.confluence.v1.SyncResponse;
 import io.grpc.Context;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -24,6 +21,8 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import io.modelcontextprotocol.server.McpSyncServerExchange;
+import java.util.function.BiFunction;
 
 /** MCP tools over {@code ConfluenceService}. */
 public final class ConfluenceMcpTools {
@@ -32,9 +31,8 @@ public final class ConfluenceMcpTools {
     }
 
     /**
-     * Confluence list/get/search/sync tools plus {@code connection_test}, which
-     * probes a catalog (or inline) connection through
-     * {@code ConfluenceService.ProbeConnection}.
+     * Confluence list/get/search tools over the process connection of the
+     * {@code ConfluenceService} the stub reaches.
      *
      * @param stub {@code ConfluenceService} stub
      * @return tool specs
@@ -42,22 +40,19 @@ public final class ConfluenceMcpTools {
     public static List<McpServerFeatures.SyncToolSpecification> of(
             ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub) {
         return List.of(spaces(stub), page(stub), attachments(stub), search(stub),
-                searchUsers(stub), sync(stub), connectionTest(stub));
+                searchUsers(stub));
     }
 
     private static McpServerFeatures.SyncToolSpecification spaces(
             ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub) {
         return tool("confluence_list_spaces", "List Confluence spaces the credentials can see",
                 McpJson.objectSchema(Map.of(
-                        "limit", McpJson.intProp("Max spaces; 0 = no cap"),
-                        "connectionId", McpJson.stringProp("Catalog connection; empty = default")),
+                        "limit", McpJson.intProp("Max spaces; 0 = no cap")),
                         List.of()),
                 (exchange, request) -> {
                     int limit = McpJson.argInt(request.arguments(), "limit", 0);
                     var stream = stub.streamSpaces(StreamSpacesRequest.newBuilder()
                             .setLimit(limit)
-                            .setConnectionId(McpJson.argString(request.arguments(),
-                                    "connectionId", ""))
                             .build());
                     List<Map<String, String>> spaces = new ArrayList<>();
                     stream.forEachRemaining(message -> spaces.add(Map.of(
@@ -131,8 +126,7 @@ public final class ConfluenceMcpTools {
                 McpJson.objectSchema(Map.of(
                         "cql", McpJson.stringProp("CQL query, e.g. type = page and text ~ \"release\""),
                         "limit", McpJson.intProp("Results per page; 0 = the API default (25)"),
-                        "cursor", McpJson.stringProp("nextCursor of an earlier call; empty = first page"),
-                        "connectionId", McpJson.stringProp("Catalog connection; empty = default")),
+                        "cursor", McpJson.stringProp("nextCursor of an earlier call; empty = first page")),
                         List.of("cql")),
                 (exchange, request) -> {
                     Map<String, Object> args = request.arguments();
@@ -149,7 +143,6 @@ public final class ConfluenceMcpTools {
                                             .setCql(McpJson.argString(args, "cql", ""))
                                             .setPageSize(McpJson.argInt(args, "limit", 0))
                                             .setCursor(McpJson.argString(args, "cursor", ""))
-                                            .setConnectionId(McpJson.argString(args, "connectionId", ""))
                                             .build());
                             while (page[0] == null && stream.hasNext()) {
                                 SearchContentResponse message = stream.next();
@@ -175,8 +168,7 @@ public final class ConfluenceMcpTools {
                 "Search Confluence users with CQL (ConfluenceService.SearchUsers)",
                 McpJson.objectSchema(Map.of(
                         "cql", McpJson.stringProp("CQL user query, e.g. user.fullname ~ \"ada\""),
-                        "limit", McpJson.intProp("Max users; 0 = 25"),
-                        "connectionId", McpJson.stringProp("Catalog connection; empty = default")),
+                        "limit", McpJson.intProp("Max users; 0 = 25")),
                         List.of("cql")),
                 (exchange, request) -> {
                     Map<String, Object> args = request.arguments();
@@ -184,7 +176,6 @@ public final class ConfluenceMcpTools {
                     Iterator<SearchUsersResponse> stream = stub.searchUsers(SearchUsersRequest.newBuilder()
                             .setCql(McpJson.argString(args, "cql", ""))
                             .setMaxResults(limit == 0 ? 25 : limit)
-                            .setConnectionId(McpJson.argString(args, "connectionId", ""))
                             .build());
                     List<Map<String, Object>> users = new ArrayList<>();
                     while (stream.hasNext()) {
@@ -220,86 +211,9 @@ public final class ConfluenceMcpTools {
         return row;
     }
 
-    private static McpServerFeatures.SyncToolSpecification sync(
-            ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub) {
-        return tool("confluence_sync",
-                "Run one streaming Confluence Sync pass (initial crawl or incremental)",
-                McpJson.objectSchema(Map.of(
-                        "sinceCursor", McpJson.stringProp("Empty = full crawl"),
-                        "includeBodies", McpJson.boolProp("Include page bodies"),
-                        "limit", McpJson.intProp("Max change events to return"),
-                        "connectionId", McpJson.stringProp("Catalog connection; empty = default")),
-                        List.of()),
-                (exchange, request) -> {
-                    String since = McpJson.argString(request.arguments(), "sinceCursor", "");
-                    int limit = McpJson.argInt(request.arguments(), "limit", 50);
-                    Iterator<SyncResponse> stream = stub.sync(SyncRequest.newBuilder()
-                            .setSinceCursor(since)
-                            .setIncludeBodies(McpJson.argBool(request.arguments(),
-                                    "includeBodies", false))
-                            .setConnectionId(McpJson.argString(request.arguments(),
-                                    "connectionId", ""))
-                            .build());
-                    List<Map<String, String>> events = new ArrayList<>();
-                    String resume = "";
-                    int changes = 0;
-                    int snapshots = 0;
-                    while (stream.hasNext()) {
-                        SyncResponse event = stream.next();
-                        if (event.hasChange()) {
-                            changes++;
-                            if (events.size() < limit) {
-                                events.add(Map.of(
-                                        "changeId", event.getChange().getChangeId(),
-                                        "kind", event.getChange().getEntity().getEntityCase().name(),
-                                        "entityId", event.getChange().getEntity().getEntityId(),
-                                        "operation", event.getChange().getOperation().name()));
-                            }
-                        } else if (event.hasSnapshot()) {
-                            snapshots++;
-                        } else if (event.getEventCase() == SyncResponse.EventCase.RESUME_CURSOR) {
-                            resume = event.getResumeCursor();
-                        }
-                    }
-                    return text(McpJson.write(Map.of(
-                            "changes", changes,
-                            "snapshots", snapshots,
-                            "resumeCursor", resume,
-                            "sample", events)));
-                });
-    }
-
-    private static McpServerFeatures.SyncToolSpecification connectionTest(
-            ConfluenceServiceGrpc.ConfluenceServiceBlockingStub confluence) {
-        return tool("connection_test",
-                "Probe a Confluence connection via ConfluenceService.ProbeConnection",
-                McpJson.objectSchema(Map.of(
-                        "connectionId", McpJson.stringProp("Catalog id"),
-                        "baseUrl", McpJson.stringProp("Inline URL for an unsaved probe"),
-                        "email", McpJson.stringProp("Inline email"),
-                        "token", McpJson.stringProp("Inline token"),
-                        "limit", McpJson.intProp("Max spaces to return as evidence")),
-                        List.of()),
-                (exchange, request) -> {
-                    Map<String, Object> args = request.arguments();
-                    var response = confluence.probeConnection(ProbeConnectionRequest.newBuilder()
-                            .setConnectionId(McpJson.argString(args, "connectionId", ""))
-                            .setBaseUrl(McpJson.argString(args, "baseUrl", ""))
-                            .setEmail(McpJson.argString(args, "email", ""))
-                            .setToken(McpJson.argString(args, "token", ""))
-                            .setLimit(McpJson.argInt(args, "limit", 5))
-                            .build());
-                    return text(McpJson.write(Map.of(
-                            "ok", response.getOk(),
-                            "connectionId", response.getConnectionId(),
-                            "spaceKeys", response.getSpaceKeysList(),
-                            "errorMessage", response.getErrorMessage())));
-                });
-    }
-
     private static McpServerFeatures.SyncToolSpecification tool(String name, String description,
             Map<String, Object> schema,
-            java.util.function.BiFunction<io.modelcontextprotocol.server.McpSyncServerExchange,
+            BiFunction<McpSyncServerExchange,
                     McpSchema.CallToolRequest, McpSchema.CallToolResult> handler) {
         return McpServerFeatures.SyncToolSpecification.builder()
                 .tool(McpSchema.Tool.builder(name, schema).description(description).build())

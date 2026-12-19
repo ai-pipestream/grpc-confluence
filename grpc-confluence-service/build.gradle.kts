@@ -4,26 +4,17 @@ plugins {
 
 dependencies {
     implementation(project(":grpc-confluence-api"))
-    implementation(libs.integration.sync.api)
     implementation(libs.integration.api)
-    implementation(libs.integration.okf)
-    implementation(project(":grpc-confluence-output"))
-    implementation(libs.integration.output.spi)
-    runtimeOnly(libs.integration.output.filesystem)
-    runtimeOnly(libs.integration.output.s3)
+    implementation(libs.integration.server.support)
     implementation(libs.grpc.netty.shaded)
     implementation(libs.grpc.services)
     implementation(libs.jackson.databind)
-    implementation(libs.kafka.clients)
     runtimeOnly(libs.log4j.core)
 
-    testImplementation(libs.integration.sync.service)
     testImplementation(libs.integration.catalog)
     testImplementation(libs.integration.ledger)
     testImplementation(project(":grpc-confluence-mcp"))
     testImplementation(libs.mcp.core)
-    testImplementation(libs.integration.output.filesystem)
-    testImplementation(libs.integration.output.s3)
     testImplementation(libs.grpc.inprocess)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.assertj)
@@ -46,7 +37,7 @@ tasks.named<Test>("test") {
 }
 
 tasks.register<Test>("liveSmokeTest") {
-    description = "One cheap read against the real Confluence workspace; needs CONFLUENCE_EMAIL + CONFLUENCE_API_TOKEN (or the CONFLUENCE_USER / CONFLUENCE_TOKEN aliases), skips otherwise"
+    description = "One cheap read against the real Confluence workspace; needs CONFLUENCE_EMAIL + CONFLUENCE_API_TOKEN, skips otherwise"
     group = "verification"
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
@@ -56,7 +47,7 @@ tasks.register<Test>("liveSmokeTest") {
 }
 
 tasks.register<Test>("liveCoverageTest") {
-    description = "Calls every ConfluenceService rpc against the real Confluence workspace and writes build/live-coverage.md; needs CONFLUENCE_EMAIL + CONFLUENCE_API_TOKEN (or the CONFLUENCE_USER / CONFLUENCE_TOKEN aliases), optional CONFLUENCE_SPACES, skips otherwise"
+    description = "Calls every ConfluenceService rpc against the real Confluence workspace and writes build/live-coverage.md; needs CONFLUENCE_EMAIL + CONFLUENCE_API_TOKEN, optional CONFLUENCE_SPACES, skips otherwise"
     group = "verification"
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath

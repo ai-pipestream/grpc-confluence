@@ -1,0 +1,23 @@
+path: entities/smart_link/x_smart_link.md
+target_uri: urn:okf:0.2:confluence:smart_link:x/smart_link
+media_type: text/plain
+kind: smart_link
+capture: CAPTURED
+resource_body: x/smart_link
+---
+---
+type: Smart Link
+title: x/smart_link
+description: smart_link
+resource: "urn:okf:0.2:confluence:smart_link:x/smart_link"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:smart_link:x/smart_link"
+    title: x/smart_link
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/smart_link
+entity_kind: smart_link
+---
+
+Captured Confluence `smart_link` `x/smart_link`.

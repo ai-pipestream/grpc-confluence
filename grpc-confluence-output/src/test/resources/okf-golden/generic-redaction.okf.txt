@@ -1,0 +1,23 @@
+path: entities/redaction/x_redaction.md
+target_uri: urn:okf:0.2:confluence:redaction:x/redaction
+media_type: text/plain
+kind: redaction
+capture: CAPTURED
+resource_body: x/redaction
+---
+---
+type: Redaction
+title: x/redaction
+description: redaction
+resource: "urn:okf:0.2:confluence:redaction:x/redaction"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:redaction:x/redaction"
+    title: x/redaction
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/redaction
+entity_kind: redaction
+---
+
+Captured Confluence `redaction` `x/redaction`.
