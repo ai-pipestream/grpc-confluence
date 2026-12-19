@@ -64,7 +64,7 @@ on:
         type: boolean
         default: false
       live_non_admin_token:
-        description: Run the smoke, coverage, write and ACL runs as the non-admin account (GH_CONFLUENCE_NON_ADMIN_USER, GH_CONFLUENCE_NON_ADMIN_KEY), through api.atlassian.com when its API token is a scoped one; their recordings are not uploaded
+        description: Run the smoke, coverage, write and ACL runs as the non-admin account (GH_CONFLUENCE_NON_ADMIN_USER, GH_CONFLUENCE_NON_ADMIN_KEY), through api.atlassian.com when its API token is a scoped one; their recordings are not uploaded. Not with live_minimal_account
         type: boolean
         default: false
       require_live_confluence:
@@ -261,8 +261,13 @@ jobs:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           SCOPED_EMAIL: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
           SCOPED_TOKEN: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+          MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
         shell: bash
         run: |
+          if [[ "$MINIMAL_ACCOUNT" == "true" ]]; then
+            echo "::error::live_non_admin_token and live_minimal_account each pick an account: set only one"
+            exit 1
+          fi
           if [[ -z "${SCOPED_EMAIL//[[:space:]]/}" || -z "${SCOPED_TOKEN//[[:space:]]/}" ]]; then
             echo "::error::GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY are not set; the non-admin run needs them"
             exit 1
@@ -360,8 +365,13 @@ jobs:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           SCOPED_EMAIL: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
           SCOPED_TOKEN: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+          MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
         shell: bash
         run: |
+          if [[ "$MINIMAL_ACCOUNT" == "true" ]]; then
+            echo "::error::live_non_admin_token and live_minimal_account each pick an account: set only one"
+            exit 1
+          fi
           if [[ -z "${SCOPED_EMAIL//[[:space:]]/}" || -z "${SCOPED_TOKEN//[[:space:]]/}" ]]; then
             echo "::error::GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY are not set; the non-admin run needs them"
             exit 1
@@ -774,8 +784,13 @@ jobs:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           SCOPED_EMAIL: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
           SCOPED_TOKEN: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+          MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
         shell: bash
         run: |
+          if [[ "$MINIMAL_ACCOUNT" == "true" ]]; then
+            echo "::error::live_non_admin_token and live_minimal_account each pick an account: set only one"
+            exit 1
+          fi
           if [[ -z "${SCOPED_EMAIL//[[:space:]]/}" || -z "${SCOPED_TOKEN//[[:space:]]/}" ]]; then
             echo "::error::GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY are not set; the non-admin run needs them"
             exit 1
@@ -957,8 +972,13 @@ jobs:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           SCOPED_EMAIL: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
           SCOPED_TOKEN: ${{ secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
+          MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
         shell: bash
         run: |
+          if [[ "$MINIMAL_ACCOUNT" == "true" ]]; then
+            echo "::error::live_non_admin_token and live_minimal_account each pick an account: set only one"
+            exit 1
+          fi
           if [[ -z "${SCOPED_EMAIL//[[:space:]]/}" || -z "${SCOPED_TOKEN//[[:space:]]/}" ]]; then
             echo "::error::GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY are not set; the non-admin run needs them"
             exit 1
