@@ -4,10 +4,10 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/47906817/labels",
+    "path" : "/wiki/api/v2/pages/61800495/labels",
     "query" : [ {
       "name" : "limit",
-      "value" : "25"
+      "value" : "100"
     } ],
     "headers" : {
       "accept" : "application/json"
@@ -23,8 +23,8 @@
       "json" : {
         "results" : [ {
           "prefix" : "global",
-          "name" : "lc-5c545e79",
-          "id" : "47972353"
+          "name" : "lc-dcf5a4e9",
+          "id" : "62357505"
         } ],
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki"

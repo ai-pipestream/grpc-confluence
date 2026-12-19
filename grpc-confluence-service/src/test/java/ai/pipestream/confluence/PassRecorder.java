@@ -7,10 +7,12 @@ import ai.pipestream.integration.v1.ChangeOperation;
 import ai.pipestream.integration.v1.Checkpoint;
 import ai.pipestream.integration.v1.DeleteAssetRequest;
 import ai.pipestream.integration.v1.Entity;
+import ai.pipestream.integration.v1.EntityError;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.ExtractEvent;
 import ai.pipestream.integration.v1.ExtractResponse;
 import ai.pipestream.integration.v1.LedgerWriteServiceGrpc;
+import ai.pipestream.integration.v1.MarkAssetSeenRequest;
 import ai.pipestream.integration.v1.PassCompleted;
 import ai.pipestream.integration.v1.PutCheckpointRequest;
 import ai.pipestream.integration.v1.ReconcileRequest;
@@ -34,8 +36,9 @@ import java.util.UUID;
 /**
  * Stands in for the platform core on one Extract pass: begins the pass in
  * the ledger, records every change as an asset whose revision is the
- * fingerprint of its envelope, deletes what a marker's enumerated kinds no
- * longer hold, and stores the pass's cursors as the checkpoint.
+ * fingerprint of its envelope, marks the row of each entity error as seen,
+ * deletes what a marker's enumerated kinds no longer hold, and stores the
+ * pass's cursors as the checkpoint.
  */
 final class PassRecorder {
 
@@ -51,10 +54,11 @@ final class PassRecorder {
      * @param accessWritten the replays whose access changed
      * @param deleted the rows deleted by a delete change or by a marker's reconcile
      * @param checkpoint the checkpoint stored at the end; null without a pass marker
+     * @param errors the entity errors, in order; each entity's row was marked as seen
      */
     record Pass(String runId, List<Change> changes, List<ScopeCompleted> scopes, PassCompleted completed,
             List<EntityRef> wrote, int replayed, int accessWritten, List<EntityRef> deleted,
-            Checkpoint checkpoint) {
+            Checkpoint checkpoint, List<EntityError> errors) {
 
         /** How many changes wrote a new revision. */
         int written() {
@@ -97,6 +101,7 @@ final class PassRecorder {
         PassCompleted completed = null;
         Checkpoint checkpoint = null;
         List<EntityRef> wrote = new ArrayList<>();
+        List<EntityError> errors = new ArrayList<>();
         int replayed = 0;
         int accessWritten = 0;
         while (events.hasNext()) {
@@ -122,6 +127,11 @@ final class PassRecorder {
                             accessWritten++;
                         }
                     }
+                }
+                case ENTITY_ERROR -> {
+                    errors.add(event.getEntityError());
+                    ledger.markAssetSeen(MarkAssetSeenRequest.newBuilder()
+                            .setRef(event.getEntityError().getRef()).setRunId(runId).build());
                 }
                 case SCOPE_COMPLETED -> {
                     ScopeCompleted scope = event.getScopeCompleted();
@@ -154,7 +164,7 @@ final class PassRecorder {
             }
         }
         return new Pass(runId, List.copyOf(changes), List.copyOf(scopes), completed, List.copyOf(wrote), replayed,
-                accessWritten, List.copyOf(deleted), checkpoint);
+                accessWritten, List.copyOf(deleted), checkpoint, List.copyOf(errors));
     }
 
     /**

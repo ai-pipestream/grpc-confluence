@@ -4,7 +4,7 @@
   "request" : {
     "method" : "PUT",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/space/LWF43190E9",
+    "path" : "/wiki/rest/api/space/LW066E1400",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -13,10 +13,10 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "name" : "pipestream-live-write-20261207T183232Z-f43190e9 renamed",
+        "name" : "pipestream-live-write-20261213T221851Z-066e1400 renamed",
         "description" : {
           "plain" : {
-            "value" : "Renamed by the live write run pipestream-live-write-20261207T183232Z-f43190e9",
+            "value" : "Renamed by the live write run pipestream-live-write-20261213T221851Z-066e1400",
             "representation" : "plain"
           }
         }
@@ -30,14 +30,14 @@
     },
     "body" : {
       "json" : {
-        "id" : 43483230,
-        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/43483230",
-        "key" : "LWF43190E9",
-        "alias" : "LWF43190E9",
-        "name" : "pipestream-live-write-20261207T183232Z-f43190e9 renamed",
+        "id" : 55083170,
+        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/55083170",
+        "key" : "LW066E1400",
+        "alias" : "LW066E1400",
+        "name" : "pipestream-live-write-20261213T221851Z-066e1400 renamed",
         "description" : {
           "plain" : {
-            "value" : "Renamed by the live write run pipestream-live-write-20261207T183232Z-f43190e9",
+            "value" : "Renamed by the live write run pipestream-live-write-20261213T221851Z-066e1400",
             "representation" : "plain",
             "embeddedContent" : [ ]
           },
@@ -46,44 +46,44 @@
           }
         },
         "homepage" : {
-          "id" : "43483465",
+          "id" : "55083281",
           "type" : "page",
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/43483465",
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/55083281",
           "base64EncodedAri" : "opaque-12",
           "status" : "current",
-          "title" : "pipestream-live-write-20261207T183232Z-f43190e9 Home",
+          "title" : "pipestream-live-write-20261213T221851Z-066e1400 Home",
           "macroRenderedOutput" : { },
           "extensions" : {
-            "position" : 788
+            "position" : 671
           },
           "_expandable" : {
-            "container" : "/rest/api/space/LWF43190E9",
+            "container" : "/rest/api/space/LW066E1400",
             "metadata" : "",
-            "restrictions" : "/rest/api/content/43483465/restriction/byOperation",
-            "history" : "/rest/api/content/43483465/history",
+            "restrictions" : "/rest/api/content/55083281/restriction/byOperation",
+            "history" : "/rest/api/content/55083281/history",
             "body" : "",
             "version" : "",
-            "descendants" : "/rest/api/content/43483465/descendant",
-            "space" : "/rest/api/space/LWF43190E9",
+            "descendants" : "/rest/api/content/55083281/descendant",
+            "space" : "/rest/api/space/LW066E1400",
             "childTypes" : "",
             "schedulePublishInfo" : "",
             "operations" : "",
             "schedulePublishDate" : "",
-            "children" : "/rest/api/content/43483465/child",
+            "children" : "/rest/api/content/55083281/child",
             "ancestors" : "",
             "draftVersion" : ""
           },
           "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/api/content/43483465",
-            "tinyui" : "/x/SYGXAg",
-            "editui" : "/spaces/LWF43190E9/pages/edit-v2/43483465",
-            "webui" : "/spaces/LWF43190E9/overview",
-            "edituiv2" : "/spaces/LWF43190E9/pages/edit-v2/43483465"
+            "self" : "https://site-1.example.invalid/wiki/rest/api/content/55083281",
+            "tinyui" : "/x/EYFIAw",
+            "editui" : "/spaces/LW066E1400/pages/edit-v2/55083281",
+            "webui" : "/spaces/LW066E1400/overview",
+            "edituiv2" : "/spaces/LW066E1400/pages/edit-v2/55083281"
           }
         },
         "type" : "global",
         "permissions" : [ {
-          "id" : 43483291,
+          "id" : 55083229,
           "operation" : {
             "operation" : "archive",
             "targetType" : "page"
@@ -91,7 +91,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483276,
+          "id" : 55083258,
           "operation" : {
             "operation" : "archive",
             "targetType" : "page"
@@ -99,7 +99,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483285,
+          "id" : 55083240,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -141,7 +141,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483356,
+          "id" : 55083308,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -181,7 +181,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483375,
+          "id" : 55083347,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -189,14 +189,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -221,7 +221,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483427,
+          "id" : 55083380,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -229,14 +229,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -261,7 +261,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483457,
+          "id" : 55083399,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -301,7 +301,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483293,
+          "id" : 55083232,
           "operation" : {
             "operation" : "archive_space",
             "targetType" : "space"
@@ -309,7 +309,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483265,
+          "id" : 55083255,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -336,46 +336,6 @@
                 },
                 "_links" : {
                   "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
-                }
-              } ],
-              "size" : 1
-            },
-            "_expandable" : {
-              "group" : ""
-            }
-          },
-          "operation" : {
-            "operation" : "archive_space",
-            "targetType" : "space"
-          },
-          "anonymousAccess" : false,
-          "unlicensedAccess" : false
-        }, {
-          "id" : 43483342,
-          "subjects" : {
-            "user" : {
-              "results" : [ {
-                "type" : "known",
-                "accountId" : "account-2",
-                "accountType" : "app",
-                "email" : "",
-                "publicName" : "User 2",
-                "profilePicture" : {
-                  "path" : "/avatars/avatar-2.png",
-                  "width" : 48,
-                  "height" : 48,
-                  "isDefault" : false
-                },
-                "displayName" : "User 2",
-                "isExternalCollaborator" : false,
-                "isGuest" : false,
-                "accountStatus" : "active",
-                "_expandable" : {
-                  "operations" : "",
-                  "personalSpace" : ""
-                },
-                "_links" : {
-                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
                 }
               } ],
               "size" : 1
@@ -391,7 +351,47 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483390,
+          "id" : 55083321,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "archive_space",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 55083343,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -399,14 +399,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -431,7 +431,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483416,
+          "id" : 55083367,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -439,14 +439,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -471,7 +471,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483464,
+          "id" : 55083421,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -511,7 +511,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483289,
+          "id" : 55083233,
           "operation" : {
             "operation" : "create",
             "targetType" : "comment"
@@ -519,7 +519,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483275,
+          "id" : 55083243,
           "operation" : {
             "operation" : "create",
             "targetType" : "comment"
@@ -527,7 +527,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483309,
+          "id" : 55083220,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -569,7 +569,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483354,
+          "id" : 55083325,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -609,7 +609,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483381,
+          "id" : 55083350,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -617,14 +617,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -649,7 +649,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483414,
+          "id" : 55083377,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -657,14 +657,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -689,7 +689,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483456,
+          "id" : 55083403,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -729,7 +729,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483287,
+          "id" : 55083211,
           "operation" : {
             "operation" : "create",
             "targetType" : "attachment"
@@ -737,7 +737,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483267,
+          "id" : 55083197,
           "operation" : {
             "operation" : "create",
             "targetType" : "attachment"
@@ -745,7 +745,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483316,
+          "id" : 55083213,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -787,7 +787,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483345,
+          "id" : 55083303,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -827,7 +827,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483384,
+          "id" : 55083339,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -835,14 +835,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -867,7 +867,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483411,
+          "id" : 55083368,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -875,14 +875,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -907,7 +907,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483448,
+          "id" : 55083423,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -947,7 +947,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483263,
+          "id" : 55083253,
           "operation" : {
             "operation" : "create",
             "targetType" : "blogpost"
@@ -955,7 +955,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483282,
+          "id" : 55083207,
           "operation" : {
             "operation" : "create",
             "targetType" : "blogpost"
@@ -963,7 +963,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483268,
+          "id" : 55083215,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1005,7 +1005,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483350,
+          "id" : 55083302,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1045,7 +1045,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483383,
+          "id" : 55083351,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1053,14 +1053,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -1085,7 +1085,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483419,
+          "id" : 55083386,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1093,14 +1093,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -1125,7 +1125,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483455,
+          "id" : 55083405,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1165,7 +1165,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483269,
+          "id" : 55083224,
           "operation" : {
             "operation" : "delete",
             "targetType" : "comment"
@@ -1173,7 +1173,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483319,
+          "id" : 55083216,
           "operation" : {
             "operation" : "delete",
             "targetType" : "comment"
@@ -1181,7 +1181,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483256,
+          "id" : 55083201,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1223,7 +1223,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483362,
+          "id" : 55083315,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1263,7 +1263,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483399,
+          "id" : 55083357,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1271,14 +1271,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -1303,7 +1303,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483423,
+          "id" : 55083383,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1311,14 +1311,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -1343,7 +1343,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483446,
+          "id" : 55083408,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1383,7 +1383,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483318,
+          "id" : 55083214,
           "operation" : {
             "operation" : "delete_space",
             "targetType" : "space"
@@ -1391,7 +1391,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483257,
+          "id" : 55083198,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1418,46 +1418,6 @@
                 },
                 "_links" : {
                   "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
-                }
-              } ],
-              "size" : 1
-            },
-            "_expandable" : {
-              "group" : ""
-            }
-          },
-          "operation" : {
-            "operation" : "delete_space",
-            "targetType" : "space"
-          },
-          "anonymousAccess" : false,
-          "unlicensedAccess" : false
-        }, {
-          "id" : 43483360,
-          "subjects" : {
-            "user" : {
-              "results" : [ {
-                "type" : "known",
-                "accountId" : "account-2",
-                "accountType" : "app",
-                "email" : "",
-                "publicName" : "User 2",
-                "profilePicture" : {
-                  "path" : "/avatars/avatar-2.png",
-                  "width" : 48,
-                  "height" : 48,
-                  "isDefault" : false
-                },
-                "displayName" : "User 2",
-                "isExternalCollaborator" : false,
-                "isGuest" : false,
-                "accountStatus" : "active",
-                "_expandable" : {
-                  "operations" : "",
-                  "personalSpace" : ""
-                },
-                "_links" : {
-                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
                 }
               } ],
               "size" : 1
@@ -1473,7 +1433,47 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483395,
+          "id" : 55083314,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete_space",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 55083356,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1481,14 +1481,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -1513,7 +1513,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483422,
+          "id" : 55083381,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1521,14 +1521,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -1553,7 +1553,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483445,
+          "id" : 55083407,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1593,7 +1593,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483259,
+          "id" : 55083202,
           "operation" : {
             "operation" : "update",
             "targetType" : "blogpost"
@@ -1601,7 +1601,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483315,
+          "id" : 55083249,
           "operation" : {
             "operation" : "update",
             "targetType" : "blogpost"
@@ -1609,7 +1609,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483264,
+          "id" : 55083260,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1651,7 +1651,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483353,
+          "id" : 55083324,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1691,7 +1691,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483377,
+          "id" : 55083346,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1699,14 +1699,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -1731,7 +1731,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483413,
+          "id" : 55083389,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1739,14 +1739,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -1771,7 +1771,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483460,
+          "id" : 55083402,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1811,7 +1811,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483294,
+          "id" : 55083242,
           "operation" : {
             "operation" : "update",
             "targetType" : "page"
@@ -1819,7 +1819,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483308,
+          "id" : 55083226,
           "operation" : {
             "operation" : "update",
             "targetType" : "page"
@@ -1827,7 +1827,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483317,
+          "id" : 55083217,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1869,7 +1869,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483358,
+          "id" : 55083305,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1909,7 +1909,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483379,
+          "id" : 55083345,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1917,14 +1917,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -1949,7 +1949,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483428,
+          "id" : 55083384,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -1957,14 +1957,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -1989,7 +1989,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483453,
+          "id" : 55083418,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2029,7 +2029,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483261,
+          "id" : 55083196,
           "operation" : {
             "operation" : "create",
             "targetType" : "page"
@@ -2037,7 +2037,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483272,
+          "id" : 55083247,
           "operation" : {
             "operation" : "create",
             "targetType" : "page"
@@ -2045,7 +2045,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483286,
+          "id" : 55083205,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2087,7 +2087,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483368,
+          "id" : 55083306,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2127,7 +2127,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483382,
+          "id" : 55083352,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2135,14 +2135,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -2167,7 +2167,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483432,
+          "id" : 55083376,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2175,14 +2175,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -2207,7 +2207,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483440,
+          "id" : 55083398,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2247,7 +2247,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483306,
+          "id" : 55083257,
           "operation" : {
             "operation" : "export_content",
             "targetType" : "space"
@@ -2255,7 +2255,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483288,
+          "id" : 55083208,
           "operation" : {
             "operation" : "export_content",
             "targetType" : "space"
@@ -2263,7 +2263,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483301,
+          "id" : 55083236,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2305,7 +2305,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483346,
+          "id" : 55083316,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2345,7 +2345,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483396,
+          "id" : 55083358,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2353,14 +2353,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -2385,7 +2385,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483424,
+          "id" : 55083382,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2393,14 +2393,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -2425,7 +2425,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483438,
+          "id" : 55083409,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2465,7 +2465,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483297,
+          "id" : 55083256,
           "operation" : {
             "operation" : "export",
             "targetType" : "space"
@@ -2473,7 +2473,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483284,
+          "id" : 55083206,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2500,46 +2500,6 @@
                 },
                 "_links" : {
                   "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
-                }
-              } ],
-              "size" : 1
-            },
-            "_expandable" : {
-              "group" : ""
-            }
-          },
-          "operation" : {
-            "operation" : "export",
-            "targetType" : "space"
-          },
-          "anonymousAccess" : false,
-          "unlicensedAccess" : false
-        }, {
-          "id" : 43483367,
-          "subjects" : {
-            "user" : {
-              "results" : [ {
-                "type" : "known",
-                "accountId" : "account-2",
-                "accountType" : "app",
-                "email" : "",
-                "publicName" : "User 2",
-                "profilePicture" : {
-                  "path" : "/avatars/avatar-2.png",
-                  "width" : 48,
-                  "height" : 48,
-                  "isDefault" : false
-                },
-                "displayName" : "User 2",
-                "isExternalCollaborator" : false,
-                "isGuest" : false,
-                "accountStatus" : "active",
-                "_expandable" : {
-                  "operations" : "",
-                  "personalSpace" : ""
-                },
-                "_links" : {
-                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
                 }
               } ],
               "size" : 1
@@ -2555,7 +2515,47 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483392,
+          "id" : 55083311,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "export",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 55083334,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2563,14 +2563,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -2595,7 +2595,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483431,
+          "id" : 55083372,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2603,14 +2603,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -2635,7 +2635,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483441,
+          "id" : 55083415,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2675,7 +2675,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483274,
+          "id" : 55083245,
           "operation" : {
             "operation" : "manage_guest_users",
             "targetType" : "space"
@@ -2683,7 +2683,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483298,
+          "id" : 55083235,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2710,46 +2710,6 @@
                 },
                 "_links" : {
                   "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
-                }
-              } ],
-              "size" : 1
-            },
-            "_expandable" : {
-              "group" : ""
-            }
-          },
-          "operation" : {
-            "operation" : "manage_guest_users",
-            "targetType" : "space"
-          },
-          "anonymousAccess" : false,
-          "unlicensedAccess" : false
-        }, {
-          "id" : 43483359,
-          "subjects" : {
-            "user" : {
-              "results" : [ {
-                "type" : "known",
-                "accountId" : "account-2",
-                "accountType" : "app",
-                "email" : "",
-                "publicName" : "User 2",
-                "profilePicture" : {
-                  "path" : "/avatars/avatar-2.png",
-                  "width" : 48,
-                  "height" : 48,
-                  "isDefault" : false
-                },
-                "displayName" : "User 2",
-                "isExternalCollaborator" : false,
-                "isGuest" : false,
-                "accountStatus" : "active",
-                "_expandable" : {
-                  "operations" : "",
-                  "personalSpace" : ""
-                },
-                "_links" : {
-                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
                 }
               } ],
               "size" : 1
@@ -2765,7 +2725,47 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483376,
+          "id" : 55083317,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_guest_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 55083354,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2773,14 +2773,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -2805,7 +2805,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483417,
+          "id" : 55083375,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2813,14 +2813,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -2845,7 +2845,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483443,
+          "id" : 55083397,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2885,7 +2885,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483304,
+          "id" : 55083234,
           "operation" : {
             "operation" : "manage_content",
             "targetType" : "space"
@@ -2893,7 +2893,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483307,
+          "id" : 55083225,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2920,46 +2920,6 @@
                 },
                 "_links" : {
                   "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
-                }
-              } ],
-              "size" : 1
-            },
-            "_expandable" : {
-              "group" : ""
-            }
-          },
-          "operation" : {
-            "operation" : "manage_content",
-            "targetType" : "space"
-          },
-          "anonymousAccess" : false,
-          "unlicensedAccess" : false
-        }, {
-          "id" : 43483348,
-          "subjects" : {
-            "user" : {
-              "results" : [ {
-                "type" : "known",
-                "accountId" : "account-2",
-                "accountType" : "app",
-                "email" : "",
-                "publicName" : "User 2",
-                "profilePicture" : {
-                  "path" : "/avatars/avatar-2.png",
-                  "width" : 48,
-                  "height" : 48,
-                  "isDefault" : false
-                },
-                "displayName" : "User 2",
-                "isExternalCollaborator" : false,
-                "isGuest" : false,
-                "accountStatus" : "active",
-                "_expandable" : {
-                  "operations" : "",
-                  "personalSpace" : ""
-                },
-                "_links" : {
-                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
                 }
               } ],
               "size" : 1
@@ -2975,7 +2935,47 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483388,
+          "id" : 55083301,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_content",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 55083344,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -2983,14 +2983,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -3015,7 +3015,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483408,
+          "id" : 55083385,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3023,14 +3023,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -3055,7 +3055,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483461,
+          "id" : 55083419,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3095,7 +3095,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483290,
+          "id" : 55083230,
           "operation" : {
             "operation" : "manage_look_and_feel",
             "targetType" : "space"
@@ -3103,7 +3103,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483314,
+          "id" : 55083222,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3130,46 +3130,6 @@
                 },
                 "_links" : {
                   "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
-                }
-              } ],
-              "size" : 1
-            },
-            "_expandable" : {
-              "group" : ""
-            }
-          },
-          "operation" : {
-            "operation" : "manage_look_and_feel",
-            "targetType" : "space"
-          },
-          "anonymousAccess" : false,
-          "unlicensedAccess" : false
-        }, {
-          "id" : 43483344,
-          "subjects" : {
-            "user" : {
-              "results" : [ {
-                "type" : "known",
-                "accountId" : "account-2",
-                "accountType" : "app",
-                "email" : "",
-                "publicName" : "User 2",
-                "profilePicture" : {
-                  "path" : "/avatars/avatar-2.png",
-                  "width" : 48,
-                  "height" : 48,
-                  "isDefault" : false
-                },
-                "displayName" : "User 2",
-                "isExternalCollaborator" : false,
-                "isGuest" : false,
-                "accountStatus" : "active",
-                "_expandable" : {
-                  "operations" : "",
-                  "personalSpace" : ""
-                },
-                "_links" : {
-                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
                 }
               } ],
               "size" : 1
@@ -3185,7 +3145,47 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483389,
+          "id" : 55083318,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_look_and_feel",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 55083336,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3193,14 +3193,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -3225,7 +3225,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483410,
+          "id" : 55083365,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3233,14 +3233,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -3265,7 +3265,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483463,
+          "id" : 55083411,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3305,7 +3305,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483270,
+          "id" : 55083259,
           "operation" : {
             "operation" : "manage_public_links",
             "targetType" : "space"
@@ -3313,7 +3313,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483281,
+          "id" : 55083250,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3340,46 +3340,6 @@
                 },
                 "_links" : {
                   "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
-                }
-              } ],
-              "size" : 1
-            },
-            "_expandable" : {
-              "group" : ""
-            }
-          },
-          "operation" : {
-            "operation" : "manage_public_links",
-            "targetType" : "space"
-          },
-          "anonymousAccess" : false,
-          "unlicensedAccess" : false
-        }, {
-          "id" : 43483361,
-          "subjects" : {
-            "user" : {
-              "results" : [ {
-                "type" : "known",
-                "accountId" : "account-2",
-                "accountType" : "app",
-                "email" : "",
-                "publicName" : "User 2",
-                "profilePicture" : {
-                  "path" : "/avatars/avatar-2.png",
-                  "width" : 48,
-                  "height" : 48,
-                  "isDefault" : false
-                },
-                "displayName" : "User 2",
-                "isExternalCollaborator" : false,
-                "isGuest" : false,
-                "accountStatus" : "active",
-                "_expandable" : {
-                  "operations" : "",
-                  "personalSpace" : ""
-                },
-                "_links" : {
-                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
                 }
               } ],
               "size" : 1
@@ -3395,7 +3355,47 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483385,
+          "id" : 55083304,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_public_links",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 55083340,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3403,14 +3403,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -3435,7 +3435,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483406,
+          "id" : 55083369,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3443,14 +3443,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -3475,7 +3475,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483452,
+          "id" : 55083422,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3515,7 +3515,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483262,
+          "id" : 55083251,
           "operation" : {
             "operation" : "manage_templates",
             "targetType" : "space"
@@ -3523,7 +3523,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483283,
+          "id" : 55083244,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3550,46 +3550,6 @@
                 },
                 "_links" : {
                   "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
-                }
-              } ],
-              "size" : 1
-            },
-            "_expandable" : {
-              "group" : ""
-            }
-          },
-          "operation" : {
-            "operation" : "manage_templates",
-            "targetType" : "space"
-          },
-          "anonymousAccess" : false,
-          "unlicensedAccess" : false
-        }, {
-          "id" : 43483365,
-          "subjects" : {
-            "user" : {
-              "results" : [ {
-                "type" : "known",
-                "accountId" : "account-2",
-                "accountType" : "app",
-                "email" : "",
-                "publicName" : "User 2",
-                "profilePicture" : {
-                  "path" : "/avatars/avatar-2.png",
-                  "width" : 48,
-                  "height" : 48,
-                  "isDefault" : false
-                },
-                "displayName" : "User 2",
-                "isExternalCollaborator" : false,
-                "isGuest" : false,
-                "accountStatus" : "active",
-                "_expandable" : {
-                  "operations" : "",
-                  "personalSpace" : ""
-                },
-                "_links" : {
-                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
                 }
               } ],
               "size" : 1
@@ -3605,7 +3565,47 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483391,
+          "id" : 55083312,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_templates",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 55083333,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3613,14 +3613,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -3645,7 +3645,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483429,
+          "id" : 55083373,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3653,14 +3653,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -3685,7 +3685,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483444,
+          "id" : 55083417,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3725,7 +3725,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483311,
+          "id" : 55083248,
           "operation" : {
             "operation" : "manage_nonlicensed_users",
             "targetType" : "space"
@@ -3733,7 +3733,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483266,
+          "id" : 55083252,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3760,46 +3760,6 @@
                 },
                 "_links" : {
                   "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
-                }
-              } ],
-              "size" : 1
-            },
-            "_expandable" : {
-              "group" : ""
-            }
-          },
-          "operation" : {
-            "operation" : "manage_nonlicensed_users",
-            "targetType" : "space"
-          },
-          "anonymousAccess" : false,
-          "unlicensedAccess" : false
-        }, {
-          "id" : 43483357,
-          "subjects" : {
-            "user" : {
-              "results" : [ {
-                "type" : "known",
-                "accountId" : "account-2",
-                "accountType" : "app",
-                "email" : "",
-                "publicName" : "User 2",
-                "profilePicture" : {
-                  "path" : "/avatars/avatar-2.png",
-                  "width" : 48,
-                  "height" : 48,
-                  "isDefault" : false
-                },
-                "displayName" : "User 2",
-                "isExternalCollaborator" : false,
-                "isGuest" : false,
-                "accountStatus" : "active",
-                "_expandable" : {
-                  "operations" : "",
-                  "personalSpace" : ""
-                },
-                "_links" : {
-                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
                 }
               } ],
               "size" : 1
@@ -3815,7 +3775,47 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483374,
+          "id" : 55083319,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "manage_nonlicensed_users",
+            "targetType" : "space"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 55083341,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3823,14 +3823,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -3855,7 +3855,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483415,
+          "id" : 55083378,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3863,14 +3863,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -3895,7 +3895,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483458,
+          "id" : 55083400,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3935,7 +3935,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483300,
+          "id" : 55083227,
           "operation" : {
             "operation" : "delete",
             "targetType" : "attachment"
@@ -3943,7 +3943,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483273,
+          "id" : 55083261,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -3970,46 +3970,6 @@
                 },
                 "_links" : {
                   "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
-                }
-              } ],
-              "size" : 1
-            },
-            "_expandable" : {
-              "group" : ""
-            }
-          },
-          "operation" : {
-            "operation" : "delete",
-            "targetType" : "attachment"
-          },
-          "anonymousAccess" : false,
-          "unlicensedAccess" : false
-        }, {
-          "id" : 43483349,
-          "subjects" : {
-            "user" : {
-              "results" : [ {
-                "type" : "known",
-                "accountId" : "account-2",
-                "accountType" : "app",
-                "email" : "",
-                "publicName" : "User 2",
-                "profilePicture" : {
-                  "path" : "/avatars/avatar-2.png",
-                  "width" : 48,
-                  "height" : 48,
-                  "isDefault" : false
-                },
-                "displayName" : "User 2",
-                "isExternalCollaborator" : false,
-                "isGuest" : false,
-                "accountStatus" : "active",
-                "_expandable" : {
-                  "operations" : "",
-                  "personalSpace" : ""
-                },
-                "_links" : {
-                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
                 }
               } ],
               "size" : 1
@@ -4025,7 +3985,47 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483387,
+          "id" : 55083326,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "attachment"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 55083337,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4033,14 +4033,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -4065,7 +4065,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483418,
+          "id" : 55083391,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4073,14 +4073,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -4105,7 +4105,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483451,
+          "id" : 55083416,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4145,7 +4145,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483296,
+          "id" : 55083239,
           "operation" : {
             "operation" : "delete",
             "targetType" : "blogpost"
@@ -4153,7 +4153,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483271,
+          "id" : 55083210,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4180,46 +4180,6 @@
                 },
                 "_links" : {
                   "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
-                }
-              } ],
-              "size" : 1
-            },
-            "_expandable" : {
-              "group" : ""
-            }
-          },
-          "operation" : {
-            "operation" : "delete",
-            "targetType" : "blogpost"
-          },
-          "anonymousAccess" : false,
-          "unlicensedAccess" : false
-        }, {
-          "id" : 43483363,
-          "subjects" : {
-            "user" : {
-              "results" : [ {
-                "type" : "known",
-                "accountId" : "account-2",
-                "accountType" : "app",
-                "email" : "",
-                "publicName" : "User 2",
-                "profilePicture" : {
-                  "path" : "/avatars/avatar-2.png",
-                  "width" : 48,
-                  "height" : 48,
-                  "isDefault" : false
-                },
-                "displayName" : "User 2",
-                "isExternalCollaborator" : false,
-                "isGuest" : false,
-                "accountStatus" : "active",
-                "_expandable" : {
-                  "operations" : "",
-                  "personalSpace" : ""
-                },
-                "_links" : {
-                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
                 }
               } ],
               "size" : 1
@@ -4235,7 +4195,47 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483398,
+          "id" : 55083310,
+          "subjects" : {
+            "user" : {
+              "results" : [ {
+                "type" : "known",
+                "accountId" : "account-2",
+                "accountType" : "app",
+                "email" : "",
+                "publicName" : "User 2",
+                "profilePicture" : {
+                  "path" : "/avatars/avatar-2.png",
+                  "width" : 48,
+                  "height" : 48,
+                  "isDefault" : false
+                },
+                "displayName" : "User 2",
+                "isExternalCollaborator" : false,
+                "isGuest" : false,
+                "accountStatus" : "active",
+                "_expandable" : {
+                  "operations" : "",
+                  "personalSpace" : ""
+                },
+                "_links" : {
+                  "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-2"
+                }
+              } ],
+              "size" : 1
+            },
+            "_expandable" : {
+              "group" : ""
+            }
+          },
+          "operation" : {
+            "operation" : "delete",
+            "targetType" : "blogpost"
+          },
+          "anonymousAccess" : false,
+          "unlicensedAccess" : false
+        }, {
+          "id" : 55083353,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4243,14 +4243,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -4275,7 +4275,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483407,
+          "id" : 55083370,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4283,14 +4283,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -4315,7 +4315,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483450,
+          "id" : 55083414,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4355,7 +4355,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483280,
+          "id" : 55083218,
           "operation" : {
             "operation" : "delete",
             "targetType" : "comment"
@@ -4363,7 +4363,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483310,
+          "id" : 55083221,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4405,7 +4405,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483355,
+          "id" : 55083323,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4445,7 +4445,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483378,
+          "id" : 55083338,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4453,14 +4453,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -4485,7 +4485,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483412,
+          "id" : 55083390,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4493,14 +4493,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -4525,7 +4525,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483459,
+          "id" : 55083401,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4565,7 +4565,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483279,
+          "id" : 55083219,
           "operation" : {
             "operation" : "delete",
             "targetType" : "space"
@@ -4573,7 +4573,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483295,
+          "id" : 55083228,
           "operation" : {
             "operation" : "delete",
             "targetType" : "space"
@@ -4581,7 +4581,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483321,
+          "id" : 55083209,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4623,7 +4623,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483366,
+          "id" : 55083313,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4663,7 +4663,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483397,
+          "id" : 55083348,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4671,14 +4671,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -4703,7 +4703,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483430,
+          "id" : 55083374,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4711,14 +4711,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -4743,7 +4743,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483449,
+          "id" : 55083413,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4783,7 +4783,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483299,
+          "id" : 55083238,
           "operation" : {
             "operation" : "delete",
             "targetType" : "page"
@@ -4791,7 +4791,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483277,
+          "id" : 55083212,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4833,7 +4833,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483364,
+          "id" : 55083309,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4873,7 +4873,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483394,
+          "id" : 55083355,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4881,14 +4881,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -4913,7 +4913,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483409,
+          "id" : 55083371,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4921,14 +4921,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -4953,7 +4953,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483447,
+          "id" : 55083406,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -4993,7 +4993,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483320,
+          "id" : 55083200,
           "operation" : {
             "operation" : "restrict_content",
             "targetType" : "space"
@@ -5001,7 +5001,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483312,
+          "id" : 55083246,
           "operation" : {
             "operation" : "restrict_content",
             "targetType" : "space"
@@ -5009,7 +5009,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483258,
+          "id" : 55083199,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5051,7 +5051,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483347,
+          "id" : 55083320,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5091,7 +5091,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483386,
+          "id" : 55083342,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5099,14 +5099,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -5131,7 +5131,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483425,
+          "id" : 55083379,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5139,14 +5139,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -5171,7 +5171,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483462,
+          "id" : 55083420,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5211,7 +5211,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483260,
+          "id" : 55083204,
           "operation" : {
             "operation" : "administer",
             "targetType" : "space"
@@ -5219,7 +5219,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483305,
+          "id" : 55083254,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5261,7 +5261,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483351,
+          "id" : 55083322,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5301,7 +5301,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483393,
+          "id" : 55083335,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5309,14 +5309,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -5341,7 +5341,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483420,
+          "id" : 55083387,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5349,14 +5349,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -5381,7 +5381,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483439,
+          "id" : 55083412,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5421,7 +5421,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483292,
+          "id" : 55083231,
           "operation" : {
             "operation" : "manage_users",
             "targetType" : "space"
@@ -5429,7 +5429,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483313,
+          "id" : 55083203,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5471,7 +5471,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483343,
+          "id" : 55083307,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5511,7 +5511,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483400,
+          "id" : 55083359,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5519,14 +5519,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -5551,7 +5551,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483426,
+          "id" : 55083366,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5559,14 +5559,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -5591,7 +5591,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483442,
+          "id" : 55083410,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5631,7 +5631,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483302,
+          "id" : 55083237,
           "operation" : {
             "operation" : "read",
             "targetType" : "space"
@@ -5639,7 +5639,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483278,
+          "id" : 55083241,
           "operation" : {
             "operation" : "read",
             "targetType" : "space"
@@ -5647,7 +5647,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483303,
+          "id" : 55083223,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5689,7 +5689,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483352,
+          "id" : 55083327,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5729,7 +5729,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483380,
+          "id" : 55083349,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5737,14 +5737,14 @@
                 "accountId" : "account-3",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 3",
+                "publicName" : "User 2",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-3.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 3",
+                "displayName" : "User 2",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -5769,7 +5769,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483421,
+          "id" : 55083388,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5777,14 +5777,14 @@
                 "accountId" : "account-4",
                 "accountType" : "app",
                 "email" : "",
-                "publicName" : "User 4",
+                "publicName" : "User 3",
                 "profilePicture" : {
                   "path" : "/avatars/avatar-4.png",
                   "width" : 48,
                   "height" : 48,
                   "isDefault" : false
                 },
-                "displayName" : "User 4",
+                "displayName" : "User 3",
                 "isExternalCollaborator" : false,
                 "isGuest" : false,
                 "accountStatus" : "active",
@@ -5809,7 +5809,7 @@
           "anonymousAccess" : false,
           "unlicensedAccess" : false
         }, {
-          "id" : 43483454,
+          "id" : 55083404,
           "subjects" : {
             "user" : {
               "results" : [ {
@@ -5851,22 +5851,22 @@
         } ],
         "status" : "current",
         "_expandable" : {
-          "settings" : "/rest/api/space/LWF43190E9/settings",
+          "settings" : "/rest/api/space/LW066E1400/settings",
           "metadata" : "",
           "operations" : "",
-          "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LWF43190E9",
+          "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LW066E1400",
           "identifiers" : "",
           "roles" : "",
           "icon" : "",
           "typeSettings" : "",
-          "theme" : "/rest/api/space/LWF43190E9/theme",
+          "theme" : "/rest/api/space/LW066E1400/theme",
           "history" : ""
         },
         "_links" : {
           "context" : "/wiki",
-          "self" : "https://site-1.example.invalid/wiki/rest/api/space/LWF43190E9",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/space/LW066E1400",
           "collection" : "/rest/api/space",
-          "webui" : "/spaces/LWF43190E9",
+          "webui" : "/spaces/LW066E1400",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

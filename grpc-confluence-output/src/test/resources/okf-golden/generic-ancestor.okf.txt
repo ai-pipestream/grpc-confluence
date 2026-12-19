@@ -1,0 +1,23 @@
+path: entities/ancestor/x_ancestor.md
+target_uri: urn:okf:0.2:confluence:ancestor:x/ancestor
+media_type: text/plain
+kind: ancestor
+capture: CAPTURED
+resource_body: x/ancestor
+---
+---
+type: Ancestor
+title: x/ancestor
+description: ancestor
+resource: "urn:okf:0.2:confluence:ancestor:x/ancestor"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:ancestor:x/ancestor"
+    title: x/ancestor
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/ancestor
+entity_kind: ancestor
+---
+
+Captured Confluence `ancestor` `x/ancestor`.

@@ -1,19 +1,33 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.AddGroupMemberRequest;
+import ai.pipestream.confluence.v1.AddLabelsRequest;
 import ai.pipestream.confluence.v1.AttachmentUpdate;
 import ai.pipestream.confluence.v1.CommentCreate;
 import ai.pipestream.confluence.v1.CommentUpdate;
 import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.confluence.v1.ContentBody;
+import ai.pipestream.confluence.v1.ContentRef;
+import ai.pipestream.confluence.v1.ContentType;
+import ai.pipestream.confluence.v1.CreateContentPropertyRequest;
 import ai.pipestream.confluence.v1.CreateFolderRequest;
 import ai.pipestream.confluence.v1.CreateFooterCommentRequest;
+import ai.pipestream.confluence.v1.CreateGroupRequest;
 import ai.pipestream.confluence.v1.CreateInlineCommentRequest;
 import ai.pipestream.confluence.v1.CreatePageRequest;
+import ai.pipestream.confluence.v1.CreateSpacePropertyRequest;
+import ai.pipestream.confluence.v1.CreateSpaceRequest;
+import ai.pipestream.confluence.v1.LabelInput;
+import ai.pipestream.confluence.v1.PropertyKey;
+import ai.pipestream.confluence.v1.PropertyValue;
 import ai.pipestream.confluence.v1.StorageBody;
 import ai.pipestream.confluence.v1.UpdateAttachmentPropertiesRequest;
+import ai.pipestream.confluence.v1.UpdateContentPropertyRequest;
 import ai.pipestream.confluence.v1.UpdateFooterCommentRequest;
 import ai.pipestream.confluence.v1.UpdateInlineCommentRequest;
 import ai.pipestream.confluence.v1.UpdatePageRequest;
+import ai.pipestream.confluence.v1.UpdateSpacePropertyRequest;
+import ai.pipestream.confluence.v1.UpdateSpaceRequest;
 import ai.pipestream.confluence.v1.UploadAttachmentHeader;
 import ai.pipestream.confluence.v1.WikiBody;
 import ai.pipestream.integration.v1.Action;
@@ -61,6 +75,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -141,12 +158,21 @@ class ConfluenceWriteTest {
                 .filter(kind -> kind.getActionsList().stream()
                         .anyMatch(action -> action.getAction() == Action.ACTION_WRITE))
                 .map(EntityKind::getKind).sorted().toList();
-        assertThat(written).containsExactly("attachment", "blog_post", "comment", "database", "folder", "page",
-                "smart_link", "whiteboard");
+        assertThat(written).containsExactly("attachment", "blog_post", "comment", "content_property", "database",
+                "folder", "group", "group_member", "label", "page", "smart_link", "space", "space_property",
+                "whiteboard");
         // A CREATE names its kind by the type of its patch alone.
         assertThat(kinds.values().stream().map(kind -> kind.getCapabilities().getCreateType())
-                .filter(type -> !type.isEmpty())).doesNotHaveDuplicates().hasSize(8);
-        assertThat(kinds.get("label").getCapabilities().getSupportsCreate()).isFalse();
+                .filter(type -> !type.isEmpty())).doesNotHaveDuplicates().hasSize(14);
+        KindCapabilities label = kinds.get("label").getCapabilities();
+        assertThat(label.getCreateType()).isEqualTo("ai.pipestream.confluence.v1.AddLabelsRequest");
+        assertThat(label.getWriteType()).isEmpty();
+        assertThat(kinds.get("space_property").getCapabilities().getWriteType())
+                .isEqualTo("ai.pipestream.confluence.v1.UpdateSpacePropertyRequest");
+        // Access controls and users are not written through Write.
+        for (String kind : List.of("user", "content_permission", "restriction_state", "space_role_assignment")) {
+            assertThat(kinds.get(kind).getCapabilities().getSupportsDelete()).as(kind).isFalse();
+        }
     }
 
     // ======================================================================
@@ -202,14 +228,13 @@ class ConfluenceWriteTest {
     void aCreateThatDoesNotFitItsKindIsRefusedBeforeConfluenceIsChanged() throws Exception {
         CreatePageRequest patch = CreatePageRequest.newBuilder().setTitle("Runbook").build();
         Map<String, WriteResponse> answers = write(
-                create("connection", ref("space", "100"), patch.toBuilder().setConnectionId("other").build()),
                 create("space", ref("space", "100"), patch.toBuilder().setSpaceId("101").build()),
                 create("parent", ref("page", "200"), patch.toBuilder().setSpaceId("100").setParentId("201").build()),
                 create("content-under-space", ref("space", "100"), patch.toBuilder().setParentId("200").build()),
                 create("type", ref("space", "100"), settings().build()),
                 frame(header("no-patch").setOperation(WriteOperation.WRITE_OPERATION_CREATE)
                         .setParent(ref("space", "100"))));
-        for (String id : List.of("connection", "space", "parent", "content-under-space", "type", "no-patch")) {
+        for (String id : List.of("space", "parent", "content-under-space", "type", "no-patch")) {
             assertThat(code(answers.get(id))).as(id).isEqualTo(Status.Code.INVALID_ARGUMENT);
             assertThat(reasons(answers.get(id))).as(id).containsExactly("WRITE_INVALID_PATCH");
         }
@@ -513,7 +538,7 @@ class ConfluenceWriteTest {
                         .setContent(Content.newBuilder().setMediaType("image/png").setSizeBytes(bytes.length)
                                 .setSha256(sha256(bytes)))),
                 chunk("w1", bytes, 0, 100_000), chunk("w1", bytes, 100_000, 300_000),
-                end("w1", sha256(bytes).toUpperCase(java.util.Locale.ROOT))).get("w1"));
+                end("w1", sha256(bytes).toUpperCase(Locale.ROOT))).get("w1"));
 
         FakeConfluenceServer.RecordedRequest upload = fake.lastTo("POST", V1_CONTENT + "200/child/attachment");
         assertThat(upload.header("content-type")).startsWith("multipart/form-data");
@@ -679,6 +704,239 @@ class ConfluenceWriteTest {
     }
 
     // ======================================================================
+    // LABELS, PROPERTIES, SPACES, GROUPS
+    // ======================================================================
+
+    @Test
+    void aLabelIsAddedToAPageReadBackByItsIdAndDeletedByItsName() throws Exception {
+        // Confluence answers every label of the page, the one it already had too.
+        fake.stub("POST", V1_CONTENT + "200/label", FakeConfluenceServer.Stub.json(
+                "{\"results\":[{\"prefix\":\"global\",\"name\":\"design\",\"id\":\"l1\"},"
+                        + "{\"prefix\":\"global\",\"name\":\"reviewed\",\"id\":\"l2\"}],\"size\":2}"));
+        fake.stub(V2 + "pages/200/labels", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.labelJson("l1", "design"), ConfluenceFixtures.labelJson("l2", "reviewed")));
+        fake.stub("DELETE", V1_CONTENT + "200/label", NO_CONTENT);
+
+        WriteReceipt created = ack(write(create("w1", ref("page", "200"), AddLabelsRequest.newBuilder()
+                .addLabels(LabelInput.newBuilder().setName("Reviewed")).build())).get("w1"));
+
+        assertThat(fake.lastTo("POST", V1_CONTENT + "200/label").body()).contains("\"name\":\"Reviewed\"");
+        assertThat(created.getEntity()).isEqualTo(ref("label", "page:200/label/l2"));
+        assertThat(created.getRevisionId()).hasSize(64)
+                .isEqualTo(fetch("label", "page:200/label/l2").getRevisionId());
+
+        WriteReceipt deleted = ack(write(delete("w2", ref("label", "page:200/label/l2"),
+                DeleteMode.DELETE_MODE_PERMANENT)).get("w2"));
+        assertThat(deleted.getEntity()).isEqualTo(ref("label", "page:200/label/l2"));
+        assertThat(deleted.getRevisionId()).isEmpty();
+        assertThat(deletes(V1_CONTENT + "200/label")).singleElement().asString().contains("name=reviewed");
+    }
+
+    @Test
+    void aContentPropertyKeepsWhatThePatchLeavesUnsetAndWritesOnTheVersionItRead() throws Exception {
+        String made = ConfluenceFixtures.propertyJson("p7", "reviewer", "\"sam\"");
+        fake.stub("POST", V2 + "pages/200/properties", FakeConfluenceServer.Stub.json(made));
+        fake.stub("PUT", V2 + "pages/200/properties/p7", FakeConfluenceServer.Stub.json(made));
+        fake.stub("DELETE", V2 + "pages/200/properties/p7", NO_CONTENT);
+        fake.stub(V2 + "pages/200/properties/p7", made);
+        EntityRef property = ref("content_property", "page:200/property/p7");
+
+        WriteReceipt created = ack(write(create("w1", ref("page", "200"), CreateContentPropertyRequest.newBuilder()
+                .setKey(PropertyKey.PROPERTY_KEY_CUSTOM).setCustomKey("reviewer")
+                .setValue(PropertyValue.newBuilder().setStringValue("sam")).build())).get("w1"));
+        assertThat(fake.lastTo("POST", V2 + "pages/200/properties").body())
+                .contains("\"key\":\"reviewer\"", "\"value\":\"sam\"");
+        assertThat(created.getEntity()).isEqualTo(property);
+        assertThat(created.getRevisionId()).isEqualTo(fetch("content_property", property.getNativeId())
+                .getRevisionId());
+
+        // The value alone: the key stays, the version is the one read plus one.
+        ack(write(update("w2", property, UpdateContentPropertyRequest.newBuilder()
+                .setValue(PropertyValue.newBuilder().setStringValue("kim")).build())).get("w2"));
+        assertThat(fake.lastTo("PUT", V2 + "pages/200/properties/p7").body())
+                .contains("\"key\":\"reviewer\"", "\"value\":\"kim\"", "\"number\":3");
+
+        // The value it has already: nothing is sent.
+        fake.clearRequests();
+        assertThat(ack(write(update("w3", property, UpdateContentPropertyRequest.newBuilder()
+                .setValue(PropertyValue.newBuilder().setStringValue("sam")).build())).get("w3")).getUnchanged())
+                .isTrue();
+        assertThat(methods(V2 + "pages/200/properties/p7")).containsOnly("GET");
+
+        // A custom key alone renames the property and keeps its value; a version message alone is sent too.
+        ack(write(update("w5", property, UpdateContentPropertyRequest.newBuilder().setCustomKey("approver")
+                .build())).get("w5"));
+        assertThat(fake.lastTo("PUT", V2 + "pages/200/properties/p7").body())
+                .contains("\"key\":\"approver\"", "\"value\":\"sam\"");
+        assertThat(ack(write(update("w6", property, UpdateContentPropertyRequest.newBuilder()
+                .setVersionMessage("checked").build())).get("w6")).getUnchanged()).isFalse();
+        assertThat(fake.lastTo("PUT", V2 + "pages/200/properties/p7").body())
+                .contains("\"key\":\"reviewer\"", "\"message\":\"checked\"");
+
+        assertThat(ack(write(delete("w4", property, DeleteMode.DELETE_MODE_PERMANENT)).get("w4"))
+                .getRevisionId()).isEmpty();
+        assertThat(deletes(V2 + "pages/200/properties/p7")).hasSize(1);
+    }
+
+    @Test
+    void aSpacePropertyIsWrittenOnTheSpaceItsIdNames() throws Exception {
+        String made = ConfluenceFixtures.spacePropertyJson("sp7", "owner", "\"docs\"");
+        fake.stub("POST", V2 + "spaces/100/properties", FakeConfluenceServer.Stub.json(made));
+        fake.stub("PUT", V2 + "spaces/100/properties/sp7", FakeConfluenceServer.Stub.json(made));
+        fake.stub("DELETE", V2 + "spaces/100/properties/sp7", NO_CONTENT);
+        fake.stub(V2 + "spaces/100/properties/sp7", made);
+        EntityRef property = ref("space_property", "space:100/property/sp7");
+
+        WriteReceipt created = ack(write(create("w1", ref("space", "100"), CreateSpacePropertyRequest.newBuilder()
+                .setKey(PropertyKey.PROPERTY_KEY_CUSTOM).setCustomKey("owner")
+                .setValue(PropertyValue.newBuilder().setStringValue("docs")).build())).get("w1"));
+        assertThat(created.getEntity()).isEqualTo(property);
+        assertThat(created.getRevisionId()).isEqualTo(fetch("space_property", property.getNativeId())
+                .getRevisionId());
+
+        ack(write(update("w2", property, UpdateSpacePropertyRequest.newBuilder()
+                .setValue(PropertyValue.newBuilder().setStringValue("eng")).build())).get("w2"));
+        assertThat(fake.lastTo("PUT", V2 + "spaces/100/properties/sp7").body())
+                .contains("\"key\":\"owner\"", "\"value\":\"eng\"", "\"number\":2");
+
+        assertThat(write(delete("w3", property, DeleteMode.DELETE_MODE_PERMANENT)).get("w3").hasAck()).isTrue();
+        assertThat(deletes(V2 + "spaces/100/properties/sp7")).hasSize(1);
+    }
+
+    @Test
+    void aGroupIsCreatedUnderNothingAndAMemberUnderItsGroup() throws Exception {
+        String group = "{\"type\":\"group\",\"name\":\"writers\",\"id\":\"g9\"}";
+        String members = "/wiki/rest/api/group/g9/membersByGroupId";
+        String member = "{\"accountId\":\"acc-1\",\"accountType\":\"atlassian\",\"displayName\":\"A\"}";
+        fake.stub("POST", "/wiki/rest/api/group", 201, group);
+        fake.stub("/wiki/rest/api/group/by-id", group);
+        fake.stub(members, "{\"results\":[]}");
+        fake.stub("POST", "/wiki/rest/api/group/userByGroupId", 201, "");
+        fake.when("POST", "/wiki/rest/api/group/userByGroupId",
+                () -> fake.stub(members, "{\"results\":[" + member + "]}"));
+        fake.stub("DELETE", "/wiki/rest/api/group/userByGroupId", NO_CONTENT);
+        fake.stub("DELETE", "/wiki/rest/api/group/by-id", NO_CONTENT);
+
+        WriteReceipt created = ack(write(frame(header("w1").setOperation(WriteOperation.WRITE_OPERATION_CREATE)
+                .setPatch(Any.pack(CreateGroupRequest.newBuilder().setName("writers").build())))).get("w1"));
+        assertThat(created.getEntity()).isEqualTo(ref("group", "g9"));
+        assertThat(created.getRevisionId()).isEqualTo(fetch("group", "g9").getRevisionId());
+
+        WriteReceipt added = ack(write(create("w2", ref("group", "g9"),
+                AddGroupMemberRequest.newBuilder().setAccountId("acc-1").build())).get("w2"));
+        assertThat(fake.lastTo("POST", "/wiki/rest/api/group/userByGroupId").body()).contains("acc-1");
+        assertThat(added.getEntity()).isEqualTo(ref("group_member", "group:g9/member/acc-1"));
+        assertThat(added.getRevisionId()).isEqualTo(fetch("group_member", "group:g9/member/acc-1")
+                .getRevisionId());
+
+        assertThat(write(delete("w3", ref("group_member", "group:g9/member/acc-1"),
+                DeleteMode.DELETE_MODE_PERMANENT)).get("w3").hasAck()).isTrue();
+        assertThat(write(delete("w4", ref("group", "g9"), DeleteMode.DELETE_MODE_PERMANENT)).get("w4").hasAck())
+                .isTrue();
+        assertThat(methods("/wiki/rest/api/group/userByGroupId")).containsExactly("POST", "DELETE");
+        assertThat(deletes("/wiki/rest/api/group/by-id")).singleElement().asString().contains("id=g9");
+    }
+
+    @Test
+    void aSpaceIsChangedByItsKeyAndItsDeleteWaitsForTheTaskConfluenceStarts() throws Exception {
+        fake.stub("PUT", "/wiki/rest/api/space/ENG", FakeConfluenceServer.Stub.json(
+                "{\"id\":100,\"key\":\"ENG\",\"name\":\"Engineering 2\",\"type\":\"global\",\"status\":\"current\"}"));
+        fake.when("PUT", "/wiki/rest/api/space/ENG", () -> fake.stub(V2 + "spaces/100",
+                ConfluenceFixtures.spaceJson("100", "ENG", "Engineering 2")));
+        String before = fetch("space", "100").getRevisionId();
+
+        WriteReceipt renamed = ack(write(update("w1", ref("space", "100"),
+                UpdateSpaceRequest.newBuilder().setName("Engineering 2").build())).get("w1"));
+        assertThat(fake.lastTo("PUT", "/wiki/rest/api/space/ENG").body()).contains("\"name\":\"Engineering 2\"");
+        assertThat(renamed.getRevisionId()).isNotEqualTo(before).isEqualTo(fetch("space", "100").getRevisionId());
+
+        // The name it has already: nothing is sent.
+        fake.clearRequests();
+        assertThat(ack(write(update("w2", ref("space", "100"),
+                UpdateSpaceRequest.newBuilder().setName("Engineering 2").build())).get("w2")).getUnchanged()).isTrue();
+        assertThat(methods("/wiki/rest/api/space/ENG")).isEmpty();
+
+        fake.stub("DELETE", "/wiki/rest/api/space/ENG", 202, "{\"id\":\"t4\"}");
+        fake.stub("/wiki/rest/api/longtask/t4", "{\"id\":\"t4\",\"finished\":true,\"successful\":true}");
+        WriteReceipt deleted = ack(write(delete("w3", ref("space", "100"), DeleteMode.DELETE_MODE_PERMANENT))
+                .get("w3"));
+        assertThat(deleted.getEntity()).isEqualTo(ref("space", "100"));
+        assertThat(deleted.getRevisionId()).isEmpty();
+        assertThat(methods("/wiki/rest/api/longtask/t4")).containsExactly("GET");
+
+        // A task that ended with errors: the write failed, and the answer names the task.
+        fake.stub("/wiki/rest/api/longtask/t4", "{\"id\":\"t4\",\"finished\":true,\"successful\":false,"
+                + "\"errors\":[{\"translation\":\"no permission\"}]}");
+        WriteResponse failed = write(delete("w4", ref("space", "100"), DeleteMode.DELETE_MODE_PERMANENT)).get("w4");
+        assertThat(code(failed)).isEqualTo(Status.Code.ABORTED);
+        assertThat(failed.getError().getMessage()).contains("t4", "no permission");
+    }
+
+    @Test
+    void aSpaceIsCreatedUnderNothing() throws Exception {
+        fake.stub("POST", V2 + "spaces", FakeConfluenceServer.Stub.json(
+                ConfluenceFixtures.spaceJson("101", "OPS", "Operations")));
+        fake.stub(V2 + "spaces/101", ConfluenceFixtures.spaceJson("101", "OPS", "Operations"));
+
+        WriteReceipt created = ack(write(frame(header("w1").setOperation(WriteOperation.WRITE_OPERATION_CREATE)
+                .setPatch(Any.pack(CreateSpaceRequest.newBuilder().setName("Operations").setKey("OPS").build()))))
+                .get("w1"));
+
+        assertThat(fake.lastTo("POST", V2 + "spaces").body()).contains("\"name\":\"Operations\"", "\"key\":\"OPS\"");
+        assertThat(created.getEntity()).isEqualTo(ref("space", "101"));
+        assertThat(created.getRevisionId()).isEqualTo(fetch("space", "101").getRevisionId());
+    }
+
+    @Test
+    void aLabelPropertySpaceOrGroupWriteThatDoesNotFitIsRefusedBeforeConfluenceIsChanged() throws Exception {
+        AddLabelsRequest label = AddLabelsRequest.newBuilder()
+                .addLabels(LabelInput.newBuilder().setName("reviewed")).build();
+        Map<String, WriteResponse> patches = write(
+                create("two-labels", ref("page", "200"), label.toBuilder()
+                        .addLabels(LabelInput.newBuilder().setName("draft")).build()),
+                create("other-content", ref("page", "200"), label.toBuilder().setContentId("201").build()),
+                create("no-account", ref("group", "g9"), AddGroupMemberRequest.getDefaultInstance()),
+                create("other-space", ref("space", "100"), CreateSpacePropertyRequest.newBuilder()
+                        .setSpaceId("101").build()),
+                create("property-type", ref("page", "200"), CreateContentPropertyRequest.newBuilder()
+                        .setContent(ContentRef.newBuilder().setType(ContentType.CONTENT_TYPE_BLOG_POST)).build()),
+                frame(header("no-name").setOperation(WriteOperation.WRITE_OPERATION_CREATE)
+                        .setPatch(Any.pack(CreateGroupRequest.getDefaultInstance()))),
+                update("other-key", ref("space", "100"),
+                        UpdateSpaceRequest.newBuilder().setSpaceKey("OPS").setName("x").build()));
+        for (String id : List.of("two-labels", "other-content", "no-account", "other-space", "property-type",
+                "no-name", "other-key")) {
+            assertThat(code(patches.get(id))).as(id).isEqualTo(Status.Code.INVALID_ARGUMENT);
+            assertThat(reasons(patches.get(id))).as(id).containsExactly("WRITE_INVALID_PATCH");
+        }
+
+        Map<String, WriteResponse> refused = write(
+                create("label-on-attachment", ref("attachment", "a1"), label),
+                create("group-in-space", ref("space", "100"), CreateGroupRequest.newBuilder().setName("w").build()),
+                create("space-under-page", ref("page", "200"),
+                        CreateSpaceRequest.newBuilder().setName("Ops").setKey("OPS").build()),
+                delete("bad-id", ref("label", "page:200/l2"), DeleteMode.DELETE_MODE_PERMANENT),
+                delete("owner-kind", ref("label", "attachment:a1/label/l2"), DeleteMode.DELETE_MODE_PERMANENT),
+                delete("platform-kind", ref("label", "blog_post:300/label/l2"), DeleteMode.DELETE_MODE_PERMANENT),
+                delete("slash", ref("content_property", "page:200/property/p7/x"),
+                        DeleteMode.DELETE_MODE_PERMANENT),
+                delete("group-slash", ref("group", "g9/x"), DeleteMode.DELETE_MODE_PERMANENT));
+        for (String id : List.of("label-on-attachment", "group-in-space", "space-under-page", "bad-id",
+                "owner-kind", "platform-kind", "slash", "group-slash")) {
+            assertThat(code(refused.get(id))).as(id).isEqualTo(Status.Code.INVALID_ARGUMENT);
+        }
+
+        fake.stub("/wiki/rest/api/group/by-id", "{\"type\":\"group\",\"name\":\"writers\",\"id\":\"g9\"}");
+        Map<String, WriteResponse> unsupported = write(
+                delete("space-recycle", ref("space", "100"), DeleteMode.DELETE_MODE_RECYCLE),
+                delete("group-default", ref("group", "g9"), DeleteMode.DELETE_MODE_UNSPECIFIED));
+        for (String id : List.of("space-recycle", "group-default")) {
+            assertThat(reasons(unsupported.get(id))).as(id).containsExactly("WRITE_UNSUPPORTED");
+        }
+        assertThat(fake.requests()).extracting(FakeConfluenceServer.RecordedRequest::method).containsOnly("GET");
+    }
+
+    // ======================================================================
     // DRY RUN, DEPENDENCIES, IDEMPOTENCY
     // ======================================================================
 
@@ -818,15 +1076,15 @@ class ConfluenceWriteTest {
     @Test
     void aStreamHoldsAsManyOpenUploadsAsItRunsWritesAtATime() throws Exception {
         Any patch = Any.pack(UploadAttachmentHeader.newBuilder().setFileName("a.bin").build());
-        List<WriteRequest> frames = new java.util.ArrayList<>();
-        for (int upload = 0; upload < ConfluenceGrpcService.MUTATE_CONCURRENCY; upload++) {
+        List<WriteRequest> frames = new ArrayList<>();
+        for (int upload = 0; upload < WriteHandlers.MUTATE_CONCURRENCY; upload++) {
             frames.add(frame(header("upload-" + upload).setOperation(WriteOperation.WRITE_OPERATION_CREATE)
                     .setParent(ref("page", "200")).setPatch(patch).setDryRun(true)
                     .setContent(Content.getDefaultInstance())));
         }
         frames.add(update("one-more", ref("page", "200"), UpdatePageRequest.newBuilder().setTitle("Design Doc")
                 .build()));
-        for (int upload = 0; upload < ConfluenceGrpcService.MUTATE_CONCURRENCY; upload++) {
+        for (int upload = 0; upload < WriteHandlers.MUTATE_CONCURRENCY; upload++) {
             frames.add(end("upload-" + upload, ""));
         }
         frames.add(update("after", ref("page", "200"), UpdatePageRequest.newBuilder().setTitle("Design Doc")
@@ -837,7 +1095,7 @@ class ConfluenceWriteTest {
         assertThat(code(answers.get("one-more"))).isEqualTo(Status.Code.RESOURCE_EXHAUSTED);
         assertThat(answers.get("upload-0").hasAck()).isTrue();
         assertThat(ack(answers.get("after")).getUnchanged()).isTrue();
-        assertThat(answers).hasSize(ConfluenceGrpcService.MUTATE_CONCURRENCY + 2);
+        assertThat(answers).hasSize(WriteHandlers.MUTATE_CONCURRENCY + 2);
     }
 
     // ======================================================================
@@ -916,7 +1174,7 @@ class ConfluenceWriteTest {
     private static List<String> reasons(WriteResponse response) throws Exception {
         assertThat(response).as("the write was answered").isNotNull();
         assertThat(response.hasError()).as(response.toString()).isTrue();
-        List<String> reasons = new java.util.ArrayList<>();
+        List<String> reasons = new ArrayList<>();
         for (Any detail : response.getError().getDetailsList()) {
             if (detail.is(ErrorInfo.class)) {
                 ErrorInfo info = detail.unpack(ErrorInfo.class);
@@ -1002,7 +1260,7 @@ class ConfluenceWriteTest {
     private static String sha256(byte[] bytes) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (java.security.NoSuchAlgorithmException e) {
+        } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
     }

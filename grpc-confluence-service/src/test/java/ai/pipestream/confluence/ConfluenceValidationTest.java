@@ -22,6 +22,8 @@ import ai.pipestream.confluence.v1.Version;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
 import org.junit.jupiter.api.Test;
+import ai.pipestream.confluence.v1.Attachment;
+import ai.pipestream.confluence.v1.BlogPost;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -174,16 +176,16 @@ class ConfluenceValidationTest {
 
     @Test
     void attachmentAndBlogIdentity() {
-        assertViolation(ai.pipestream.confluence.v1.Attachment.getDefaultInstance(), "id", "required");
-        assertViolation(ai.pipestream.confluence.v1.Attachment.newBuilder()
+        assertViolation(Attachment.getDefaultInstance(), "id", "required");
+        assertViolation(Attachment.newBuilder()
                         .setId("a1")
                         .setFileSize(-1)
                         .build(),
                 "file_size", "int64.gte");
-        assertValid(ai.pipestream.confluence.v1.Attachment.newBuilder().setId("a1").build());
-        assertViolation(ai.pipestream.confluence.v1.BlogPost.getDefaultInstance(), "id", "required");
-        assertViolation(ai.pipestream.confluence.v1.BlogPost.getDefaultInstance(), "space_id", "required");
-        assertValid(ai.pipestream.confluence.v1.BlogPost.newBuilder()
+        assertValid(Attachment.newBuilder().setId("a1").build());
+        assertViolation(BlogPost.getDefaultInstance(), "id", "required");
+        assertViolation(BlogPost.getDefaultInstance(), "space_id", "required");
+        assertValid(BlogPost.newBuilder()
                 .setId("300")
                 .setSpaceId("100")
                 .build());

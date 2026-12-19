@@ -38,6 +38,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.LinkedHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -55,7 +56,7 @@ class ConfluenceWriteRpcTest {
     /** The v2 POST routes that only read. */
     private static final Set<String> READ_POSTS = Set.of(
             "POST /content/convert-ids-to-types", "POST /user/access/check-access-by-email",
-            "POST /users-bulk", "POST /space-permissions/transition/combinations");
+            "POST /users-bulk");
     private static final String MODIFIED = "2024-03-01T00:00:00Z";
 
     private FakeConfluenceServer fake;
@@ -73,8 +74,9 @@ class ConfluenceWriteRpcTest {
                 config.apiToken(), Duration.ZERO);
         server = InProcessServerBuilder.forName("confluence-write-test")
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build())
                 .build().start();
         channel = InProcessChannelBuilder.forName("confluence-write-test").build();
         stub = ConfluenceServiceGrpc.newBlockingStub(channel);
@@ -105,7 +107,7 @@ class ConfluenceWriteRpcTest {
         Set<String> covered = new TreeSet<>();
         ConfluenceWriteRoutes.V2.values().forEach(covered::addAll);
 
-        assertThat(writes).hasSize(100);
+        assertThat(writes).hasSize(101);
         assertThat(covered).isEqualTo(writes);
     }
 
@@ -248,8 +250,8 @@ class ConfluenceWriteRpcTest {
                             .anySatisfy(detail -> assertThat(detail.is(RetryInfo.class)).isTrue());
                 });
 
-        StatusRuntimeException mapped = ConfluenceGrpcService.Failure.of(
-                new ConfluenceClient.ConfluenceApiException(429, "slow down", 7)).toException();
+        StatusRuntimeException mapped = ConfluenceHandlers.Failure.of(
+                new ConfluenceApiException(429, "slow down", 7)).toException();
         assertThat(StatusProto.fromThrowable(mapped).getDetails(0).unpack(RetryInfo.class)
                 .getRetryDelay().getSeconds()).isEqualTo(7);
     }
@@ -417,7 +419,7 @@ class ConfluenceWriteRpcTest {
     void copyPageNamesEveryDestinationKind() throws Exception {
         fake.stub("POST", "/wiki/rest/api/content/501/copy", 200,
                 "{\"id\":\"777\",\"status\":\"current\",\"title\":\"T\",\"space\":{\"id\":100}}");
-        Map<CopyPageDestination, String> wire = new java.util.LinkedHashMap<>();
+        Map<CopyPageDestination, String> wire = new LinkedHashMap<>();
         wire.put(CopyPageDestination.newBuilder().setSpaceKey("ENG").build(),
                 "{\"type\":\"space\",\"value\":\"ENG\"}");
         wire.put(CopyPageDestination.newBuilder().setParentContentId("9").build(),
@@ -681,8 +683,8 @@ class ConfluenceWriteRpcTest {
                         .setKey(PropertyKey.PROPERTY_KEY_CUSTOM).setCustomKey("exact")
                         .setValue(PropertyValue.newBuilder()
                                 .setDecimalValue("1.00000000000000000001")).build()))
-                .isInstanceOfSatisfying(io.grpc.StatusRuntimeException.class, e ->
-                        assertThat(e.getStatus().getCode()).isEqualTo(io.grpc.Status.Code.INVALID_ARGUMENT));
+                .isInstanceOfSatisfying(StatusRuntimeException.class, e ->
+                        assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.INVALID_ARGUMENT));
         assertThat(fake.requestsTo("/wiki/api/v2/pages/501/properties")).isEmpty();
     }
 
@@ -895,6 +897,8 @@ class ConfluenceWriteRpcTest {
         fake.stub("POST", "/wiki/api/v2/spaces/100/role-assignments", 200, """
                 {"results":[{"principal":{"principalType":"USER","principalId":"acc-1"},
                   "roleId":"r1"}],"_links":{}}""");
+        fake.stub("POST", "/wiki/api/v2/space-permissions/transition/combinations", 202,
+                "{\"taskId\":\"t8\",\"status\":\"IN_PROGRESS\",\"statusUrl\":\"/tasks/t8\"}");
         fake.stub("POST", "/wiki/api/v2/space-permissions/transition/role-assignments", 202,
                 "{\"taskId\":\"t9\",\"status\":\"IN_PROGRESS\",\"statusUrl\":\"/tasks/t9\"}");
         fake.stub("POST", "/wiki/api/v2/space-permissions/transition/access-removals", 202,
@@ -910,6 +914,14 @@ class ConfluenceWriteRpcTest {
                 .isEqualTo(JSON.readTree("""
                         [{"principal":{"principalType":"USER","principalId":"acc-1"},"roleId":"r1"},
                          {"principal":{"principalType":"USER","principalId":"acc-2"}}]"""));
+
+        GenerateSpacePermissionTransitionCombinationsResponse generated = stub
+                .generateSpacePermissionTransitionCombinations(
+                        GenerateSpacePermissionTransitionCombinationsRequest.getDefaultInstance());
+        assertThat(generated.getTask().getTaskId()).isEqualTo("t8");
+        assertThat(generated.getTask().getStatus())
+                .isEqualTo(BulkTransitionTaskStatus.BULK_TRANSITION_TASK_STATUS_IN_PROGRESS);
+        assertThat(fake.lastTo("POST", "/wiki/api/v2/space-permissions/transition/combinations").body()).isEmpty();
 
         BulkTransitionSpaceSelection selection = BulkTransitionSpaceSelection.newBuilder()
                 .setSpaceType(BulkTransitionSpaceType.BULK_TRANSITION_SPACE_TYPE_ALL_EXCEPT_SPECIFIC)

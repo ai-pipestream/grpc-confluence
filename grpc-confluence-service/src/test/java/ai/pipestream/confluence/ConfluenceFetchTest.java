@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
@@ -32,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import ai.pipestream.integration.v1.AclCompleteness;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -204,11 +206,11 @@ class ConfluenceFetchTest {
         Entity read = fetch(request("page 200").setIncludeSecurity(true)).entity();
 
         assertThat(refused.getAccess().getCompleteness())
-                .isEqualTo(ai.pipestream.integration.v1.AclCompleteness.ACL_COMPLETENESS_UNAVAILABLE);
+                .isEqualTo(AclCompleteness.ACL_COMPLETENESS_UNAVAILABLE);
         assertThat(refused.getAccess().getControlsList()).extracting(EntityRef::getNativeId)
                 .containsExactly("page:201/access", "space:100/access");
         assertThat(read.getAccess().getCompleteness())
-                .isEqualTo(ai.pipestream.integration.v1.AclCompleteness.ACL_COMPLETENESS_COMPLETE);
+                .isEqualTo(AclCompleteness.ACL_COMPLETENESS_COMPLETE);
     }
 
     @Test
@@ -308,6 +310,30 @@ class ConfluenceFetchTest {
         assertThat(fetched.completed().getContentBytes()).isEqualTo(bytes.length);
         assertThat(fetched.completed().getSha256())
                 .isEqualTo(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
+    }
+
+    @Test
+    void aConnectionWithAnApiBaseUrlReadsTheBytesThereAndKeepsTheReferenceOnTheSite() {
+        String gateway = "/ex/confluence/11111111-2222-3333-4444-555555555555";
+        String site = "https://example.invalid/wiki";
+        fake.stub(gateway + V2 + "attachments/a1", ConfluenceFixtures.attachmentJson("a1", "200"));
+        fake.stub(gateway + V2 + "pages/200",
+                ConfluenceFixtures.pageJson("200", "100", "Design Doc", EngSite.T2.toString()));
+        fake.stub(gateway + DOWNLOAD, FakeConfluenceServer.Binary.of("png-bytes".getBytes(StandardCharsets.UTF_8)));
+        String scoped = platform.connect(settings().setBaseUrl(site)
+                .setApiBaseUrl(fake.baseUrl().replace("/wiki", gateway + "/wiki")).build(), "token-123")
+                .getConnectionId();
+        fake.clearRequests();
+
+        Fetched fetched = fetch(FetchRequest.newBuilder().setConnection(platform.context(scoped))
+                .setRef(ref("attachment", "a1").toBuilder().setConnectionId(scoped)).setIncludeContent(true));
+
+        assertThat(fetched.entity().getContent().getReference())
+                .isEqualTo(site + "/download/attachments/a1/diagram.png");
+        assertThat(new String(fetched.content(), StandardCharsets.UTF_8)).isEqualTo("png-bytes");
+        assertThat(fake.requests()).isNotEmpty().allSatisfy(request ->
+                assertThat(request.path()).startsWith(gateway + "/wiki/"));
+        assertThat(fake.requestsTo(gateway + DOWNLOAD)).hasSize(1);
     }
 
     @Test

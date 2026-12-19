@@ -1,24 +1,15 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ConfluenceEntity;
-import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
-import ai.pipestream.confluence.v1.SyncRequest;
-import ai.pipestream.confluence.v1.SyncResponse;
-import io.grpc.ManagedChannel;
-import io.grpc.Server;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
-import io.grpc.inprocess.InProcessChannelBuilder;
-import io.grpc.inprocess.InProcessServerBuilder;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
@@ -36,8 +27,6 @@ class TreeReadFailureTest {
 
     private FakeConfluenceServer fake;
     private InMemoryChangeSink sink;
-    private Server server;
-    private ManagedChannel channel;
 
     @BeforeEach
     void startFake() throws Exception {
@@ -67,12 +56,6 @@ class TreeReadFailureTest {
 
     @AfterEach
     void stop() {
-        if (channel != null) {
-            channel.shutdownNow();
-        }
-        if (server != null) {
-            server.shutdownNow();
-        }
         fake.close();
     }
 
@@ -88,7 +71,7 @@ class TreeReadFailureTest {
     void aForbiddenChildListFailsTheCrawl() {
         fake.stub("/wiki/api/v2/pages/200/direct-children", refusal(403));
 
-        ConfluenceClient.ConfluenceApiException failure = crawlFailure();
+        ConfluenceApiException failure = crawlFailure();
 
         assertThat(failure).as("a crawl whose direct-children read answered 403").isNotNull();
         assertThat(failure.status()).isEqualTo(403);
@@ -100,7 +83,7 @@ class TreeReadFailureTest {
     void aRevokedTokenOnAChildReadFailsTheCrawl() {
         fake.stub("/wiki/api/v2/whiteboards/w1", refusal(401));
 
-        ConfluenceClient.ConfluenceApiException failure = crawlFailure();
+        ConfluenceApiException failure = crawlFailure();
 
         assertThat(failure).as("a crawl whose whiteboard read answered 401").isNotNull();
         assertThat(failure.status()).isEqualTo(401);
@@ -111,7 +94,7 @@ class TreeReadFailureTest {
     void aRefusedDatabaseEntryListFailsTheCrawl() {
         fake.stub("/wiki/api/v2/databases/d1/entries", refusal(400));
 
-        ConfluenceClient.ConfluenceApiException failure = crawlFailure();
+        ConfluenceApiException failure = crawlFailure();
 
         assertThat(failure).as("a crawl whose database entries read answered 400").isNotNull();
         assertThat(failure.status()).isEqualTo(400);
@@ -123,7 +106,7 @@ class TreeReadFailureTest {
     void aRefusedDatabaseFieldListFailsTheCrawl() {
         fake.stub("/wiki/api/v2/databases/d1/fields", refusal(403));
 
-        ConfluenceClient.ConfluenceApiException failure = crawlFailure();
+        ConfluenceApiException failure = crawlFailure();
 
         assertThat(failure).as("a crawl whose database fields read answered 403").isNotNull();
         assertThat(failure.status()).isEqualTo(403);
@@ -136,7 +119,7 @@ class TreeReadFailureTest {
                 "/wiki/api/v2/pages/200/direct-children", child("w1", "whiteboard")));
         fake.stub("/wiki/api/v2/pages/200/direct-children?cursor=p2", refusal(404));
 
-        ConfluenceClient.ConfluenceApiException failure = crawlFailure();
+        ConfluenceApiException failure = crawlFailure();
 
         assertThat(failure).as("a crawl whose direct-children walk broke on page two").isNotNull();
         assertThat(failure.status()).isEqualTo(404);
@@ -145,21 +128,19 @@ class TreeReadFailureTest {
     }
 
     @Test
-    void syncAnswersTheRefusalInsteadOfAResumeCursor() throws Exception {
+    void aPassAnswersTheRefusalInsteadOfAResumeCursor() {
         fake.stub("/wiki/api/v2/pages/200/direct-children", refusal(403));
-        ConfluenceServiceGrpc.ConfluenceServiceBlockingStub stub = startService();
-        List<SyncResponse> responses = new ArrayList<>();
+        ConfluenceConnectorConfig config = config();
+        ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
+                Duration.ZERO);
 
         StatusRuntimeException failure = catchThrowableOfType(StatusRuntimeException.class,
-                () -> stub.sync(SyncRequest.getDefaultInstance()).forEachRemaining(responses::add));
+                () -> CrawlPass.full(config, client, List.of()));
 
-        assertThat(failure).as("Sync over a subtree that could not be read").isNotNull();
+        assertThat(failure).as("a pass over a subtree that could not be read").isNotNull();
         assertThat(failure.getStatus().getCode()).isEqualTo(Status.Code.PERMISSION_DENIED);
         assertThat(failure.getStatus().getDescription())
                 .contains("/api/v2/pages/200/direct-children");
-        assertThat(responses).noneMatch(r -> r.getEventCase() == SyncResponse.EventCase.RESUME_CURSOR);
-        assertThat(sink.completedRuns()).as("no reconcile over a pass that missed a subtree")
-                .isEmpty();
     }
 
     @Test
@@ -192,8 +173,8 @@ class TreeReadFailureTest {
                 .doesNotContain("database:d1/field/fld1", "database:d1/entry/row1");
     }
 
-    private ConfluenceClient.ConfluenceApiException crawlFailure() {
-        return catchThrowableOfType(ConfluenceClient.ConfluenceApiException.class,
+    private ConfluenceApiException crawlFailure() {
+        return catchThrowableOfType(ConfluenceApiException.class,
                 () -> crawler().crawl());
     }
 
@@ -229,22 +210,5 @@ class TreeReadFailureTest {
                 new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
                         Duration.ZERO),
                 sink);
-    }
-
-    private ConfluenceServiceGrpc.ConfluenceServiceBlockingStub startService() throws Exception {
-        ConfluenceConnectorConfig config = config();
-        String name = InProcessServerBuilder.generateName();
-        server = InProcessServerBuilder.forName(name)
-                // The service blocks on outbound flow control, as in production:
-                // a direct executor would run it on the client thread and stall.
-                .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config,
-                        new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
-                                Duration.ZERO),
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES, sink))
-                .build()
-                .start();
-        channel = InProcessChannelBuilder.forName(name).directExecutor().build();
-        return ConfluenceServiceGrpc.newBlockingStub(channel);
     }
 }

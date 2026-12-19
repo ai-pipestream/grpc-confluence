@@ -25,29 +25,18 @@
     "body" : {
       "json" : {
         "events" : [ {
-          "key" : "evt:001796782903174:5d997a82-ec2b-4392-8911-d4199dee661f",
+          "key" : "evt:001797533133598:6c0cbd2d-8f3c-4fff-b467-6838a3d4ab7d",
           "event" : {
-            "context" : {
-              "cloudId" : "00000000-0000-0000-0000-000000000001",
-              "moduleKey" : "confluence-events",
-              "userAccess" : {
-                "enabled" : false
-              }
-            },
-            "eventCreatedDate" : "2026-12-09T02:21:42.246Z",
+            "eventCreatedDate" : "2026-12-17T18:45:31.653Z",
             "eventType" : "avi:confluence:deleted:group",
             "group" : {
-              "id" : "aa2efac0-2e63-480f-b344-c077e41127a4",
-              "name" : "pipestream-live-change-20261209T015815Z-5c545e79-group",
-              "resourceAri" : "ari:cloud:identity::group/aa2efac0-2e63-480f-b344-c077e41127a4",
+              "id" : "aaaf602d-3011-4573-bebb-dbe84c763291",
+              "name" : "pipestream-live-change-20261217T181722Z-dcf5a4e9-group",
               "type" : "group"
-            },
-            "permissions" : {
-              "scopes" : [ "delete:custom-content:confluence", "read:app-data:confluence", "read:confluence-content.all", "read:confluence-content.summary", "read:confluence-groups", "read:confluence-space.summary", "read:confluence-user", "read:custom-content:confluence", "storage:app", "write:app-data:confluence", "write:confluence-content", "write:confluence-space", "write:custom-content:confluence" ]
             },
             "selfGenerated" : false
           },
-          "expireTime" : "2026-12-16T02:21:43.000Z"
+          "expireTime" : "2026-12-24T18:45:33.000Z"
         } ]
       }
     }

@@ -1,0 +1,20 @@
+path: properties/content/_.md
+target_uri: urn:okf:0.2:confluence:content-property:_
+media_type: text/plain
+kind: content-property
+capture: CAPTURED
+resource_body: PROPERTY_KEY_UNSPECIFIED 
+---
+---
+type: ContentProperty
+title: PROPERTY_KEY_UNSPECIFIED
+resource: "urn:okf:0.2:confluence:content-property:_"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:content-property:_"
+    title: "PROPERTY_KEY_UNSPECIFIED "
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+---
+
+Content property ``.

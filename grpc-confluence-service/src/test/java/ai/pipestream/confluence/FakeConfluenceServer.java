@@ -17,6 +17,14 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import com.sun.net.httpserver.HttpExchange;
+import java.io.InputStream;
+import java.net.URLDecoder;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.concurrent.Executors;
+import java.util.function.Function;
 
 /**
  * An in-process fake of the Confluence Cloud REST API over
@@ -49,12 +57,12 @@ final class FakeConfluenceServer implements AutoCloseable {
 
         /** The first value of a request header, by lower-case name; empty when absent. */
         String header(String name) {
-            return headers.getOrDefault(name.toLowerCase(java.util.Locale.ROOT), "");
+            return headers.getOrDefault(name.toLowerCase(Locale.ROOT), "");
         }
 
         /** The query decoded into name/value pairs, in request order. */
         Map<String, String> params() {
-            Map<String, String> params = new java.util.LinkedHashMap<>();
+            Map<String, String> params = new LinkedHashMap<>();
             if (query.isEmpty()) {
                 return params;
             }
@@ -62,8 +70,8 @@ final class FakeConfluenceServer implements AutoCloseable {
                 int eq = pair.indexOf('=');
                 String name = eq < 0 ? pair : pair.substring(0, eq);
                 String value = eq < 0 ? "" : pair.substring(eq + 1);
-                params.put(java.net.URLDecoder.decode(name, StandardCharsets.UTF_8),
-                        java.net.URLDecoder.decode(value, StandardCharsets.UTF_8));
+                params.put(URLDecoder.decode(name, StandardCharsets.UTF_8),
+                        URLDecoder.decode(value, StandardCharsets.UTF_8));
             }
             return params;
         }
@@ -124,7 +132,7 @@ final class FakeConfluenceServer implements AutoCloseable {
             return finished.await(timeout.toNanos(), TimeUnit.NANOSECONDS);
         }
 
-        private void writeTo(com.sun.net.httpserver.HttpExchange exchange) throws IOException {
+        private void writeTo(HttpExchange exchange) throws IOException {
             try {
                 exchange.getResponseHeaders().add("content-type", "application/octet-stream");
                 exchange.sendResponseHeaders(200, declaredLength < 0 ? 0 : declaredLength);
@@ -157,7 +165,7 @@ final class FakeConfluenceServer implements AutoCloseable {
     private final Map<String, Runnable> effects = new ConcurrentHashMap<>();
     private final Map<String, Queue<Stub>> onceStubs = new ConcurrentHashMap<>();
     private final List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
-    private volatile java.util.function.Function<RecordedRequest, Stub> interceptor = request -> null;
+    private volatile Function<RecordedRequest, Stub> interceptor = request -> null;
 
     private FakeConfluenceServer(HttpServer server) {
         this.server = server;
@@ -175,7 +183,7 @@ final class FakeConfluenceServer implements AutoCloseable {
     private static FakeConfluenceServer start(boolean concurrent) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         if (concurrent) {
-            server.setExecutor(java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor());
+            server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         }
         FakeConfluenceServer fake = new FakeConfluenceServer(server);
         server.createContext("/", exchange -> {
@@ -199,7 +207,7 @@ final class FakeConfluenceServer implements AutoCloseable {
      * may wait, and what it returns is the answer; {@code null} leaves the
      * answer to the stubs.
      */
-    void intercept(java.util.function.Function<RecordedRequest, Stub> interceptor) {
+    void intercept(Function<RecordedRequest, Stub> interceptor) {
         this.interceptor = interceptor;
     }
 
@@ -273,16 +281,16 @@ final class FakeConfluenceServer implements AutoCloseable {
         return requests.stream().filter(r -> r.path().equals(path)).toList();
     }
 
-    private void handle(com.sun.net.httpserver.HttpExchange exchange) throws IOException {
+    private void handle(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
         String query = exchange.getRequestURI().getRawQuery();
         String requestBody;
-        try (java.io.InputStream in = exchange.getRequestBody()) {
+        try (InputStream in = exchange.getRequestBody()) {
             requestBody = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
-        Map<String, String> headers = new java.util.HashMap<>();
+        Map<String, String> headers = new HashMap<>();
         exchange.getRequestHeaders().forEach((name, values) ->
-                headers.put(name.toLowerCase(java.util.Locale.ROOT), values.getFirst()));
+                headers.put(name.toLowerCase(Locale.ROOT), values.getFirst()));
         RecordedRequest recorded = new RecordedRequest(exchange.getRequestMethod(), path,
                 query == null ? "" : query,
                 exchange.getRequestHeaders().getFirst("authorization"), requestBody, headers);

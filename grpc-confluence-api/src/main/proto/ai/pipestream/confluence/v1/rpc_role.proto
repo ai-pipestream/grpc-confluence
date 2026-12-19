@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package ai.pipestream.confluence.v1;
+
+import "google/protobuf/descriptor.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "RpcRoleProto";
+option java_package = "ai.pipestream.confluence.v1";
+
+// ============================================================================
+// RPC ROLE - what each rpc of ConfluenceService is to the connector platform.
+// Every rpc carries one, and ConfluenceActions reads it from the service
+// descriptor to declare and run the connector's custom actions.
+// ============================================================================
+
+// The kind of an rpc of ConfluenceService.
+enum RpcKind {
+  // Not set; no rpc carries it.
+  RPC_KIND_UNSPECIFIED = 0;
+  // Reads Confluence. A custom action.
+  RPC_KIND_READ = 1;
+  // Served by a generic action of the platform (`RpcRole.generic_action`).
+  // Never a custom action.
+  RPC_KIND_GENERIC = 2;
+  // Changes Confluence and names the entities it wrote in the connector's
+  // write table. A custom action that sends a receipt for each.
+  RPC_KIND_WRITE = 3;
+  // Changes Confluence and writes nothing an entity envelope carries. A
+  // custom action that sends no receipt.
+  RPC_KIND_NO_ENTITY = 4;
+  // Rewrites the access control of the item or space its request names.
+  // A custom action whose receipts are the difference between a read of
+  // that access control before the rpc and one after it.
+  RPC_KIND_ACCESS = 5;
+  // Starts a background task of Confluence and answers the task's id. A
+  // custom action that waits for the task and finds what it wrote in the
+  // content tree.
+  RPC_KIND_TASK = 6;
+  // Rewrites the access control of the spaces its request selects, in a
+  // background task of Confluence. A custom action that waits for the task
+  // and sends the receipts of what changed in those spaces.
+  RPC_KIND_TRANSITION = 7;
+  // Changes Confluence and is no custom action.
+  RPC_KIND_UNDECLARED_CHANGE = 8;
+}
+
+// What an rpc is to the connector platform.
+message RpcRole {
+  // The kind of rpc.
+  RpcKind kind = 1;
+  // The generic action of the platform that serves an rpc of kind
+  // RPC_KIND_GENERIC: `Extract`, `Probe` or `Write`.
+  string generic_action = 2;
+  // On an rpc of kind RPC_KIND_WRITE: the rpc deletes one item of the
+  // content tree, and Confluence moves what was right under it, so its
+  // action also sends the receipts of those items.
+  bool deletes_tree_item = 3;
+}
+
+extend google.protobuf.MethodOptions {
+  // What the rpc is to the connector platform.
+  RpcRole rpc_role = 50710;
+}

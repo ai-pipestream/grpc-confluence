@@ -19,7 +19,7 @@ enum ChangeSource {
   CHANGE_SOURCE_UNSPECIFIED = 0;
   // Full or resumable crawl of the Confluence content.
   CHANGE_SOURCE_CRAWL = 1;
-  // Incremental sync driven by a CQL lastmodified query.
+  // Incremental pass driven by a CQL lastmodified query.
   CHANGE_SOURCE_CQL_INCREMENTAL = 2;
   // Near-real-time update from a Confluence webhook.
   CHANGE_SOURCE_WEBHOOK = 3;
@@ -36,7 +36,7 @@ enum ChangeOperation {
   CHANGE_OPERATION_DELETE = 2;
 }
 
-// A full-sync marker: one per crawl of a space (or workspace), recording what
+// A full-pass marker: one per crawl of a space (or workspace), recording what
 // the sweep covered so a later run can resume or reconcile.
 message ConfluenceSnapshot {
   // Unique id of this snapshot run.

@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -59,6 +60,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * secret never reach the report, stdout or the recording.</p>
  */
 class ConfluenceLiveAppPropertyIT {
+
+    /** Where the connections of the run send their REST calls; empty = the site. */
+    private static final String API_BASE_URL =
+            Objects.requireNonNullElse(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL), "");
 
     private static final String DEFAULT_BASE_URL = "https://pipestreamai.atlassian.net/wiki";
     private static final String TAG = "[ConfluenceLiveAppPropertyIT] ";
@@ -84,23 +89,16 @@ class ConfluenceLiveAppPropertyIT {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
-    private static String credential(String canonical, String alias) {
-        String value = env(canonical);
-        return value != null ? value : env(alias);
-    }
-
     @Test
     void everyAppPropertyRpcThroughTheForgeApp() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
                 "no live Confluence credentials in the environment; skipping");
-        String triggerUrl = env(ConfluenceClient.ForgeApp.ENV_URL);
-        String secret = env(ConfluenceClient.ForgeApp.ENV_SECRET);
-        assumeTrue(triggerUrl != null && secret != null, ConfluenceClient.ForgeApp.ENV_URL + " and "
-                + ConfluenceClient.ForgeApp.ENV_SECRET + " are not set; skipping the app property run");
+        String triggerUrl = env(ForgeApp.ENV_URL);
+        String secret = env(ForgeApp.ENV_SECRET);
+        assumeTrue(triggerUrl != null && secret != null, ForgeApp.ENV_URL + " and "
+                + ForgeApp.ENV_SECRET + " are not set; skipping the app property run");
         String baseUrl = env(ConfluenceConnectorConfig.ENV_BASE_URL);
         if (baseUrl == null) {
             baseUrl = DEFAULT_BASE_URL;
@@ -129,15 +127,17 @@ class ConfluenceLiveAppPropertyIT {
                 tape, 0);
 
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
-        ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
+                .baseUrl(baseUrl).apiBaseUrl(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL))
+                .email(email).apiToken(token).pageSize(25).build();
+        ConfluenceClient client = new ConfluenceClient(config.apiBaseUrl(), config.email(),
                 config.apiToken(), Duration.ofMillis(100), tape);
-        client.forgeApp(new ConfluenceClient.ForgeApp(triggerUrl, secret));
+        client.forgeApp(new ForgeApp(triggerUrl, secret));
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build())
                 .build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
         WriteScenarios scenarios = WriteScenarios.appProperties(channel, backend);
@@ -182,16 +182,14 @@ class ConfluenceLiveAppPropertyIT {
      */
     @Test
     void theAppPropertyActionsThroughTheForgeAppOfTheConnection() throws Exception {
-        String email = credential(ConfluenceConnectorConfig.ENV_EMAIL,
-                ConfluenceConnectorConfig.ENV_EMAIL_ALIAS);
-        String token = credential(ConfluenceConnectorConfig.ENV_API_TOKEN,
-                ConfluenceConnectorConfig.ENV_API_TOKEN_ALIAS);
+        String email = LiveCredentials.email();
+        String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
                 "no live Confluence credentials in the environment; skipping");
-        String triggerUrl = env(ConfluenceClient.ForgeApp.ENV_URL);
-        String secret = env(ConfluenceClient.ForgeApp.ENV_SECRET);
-        assumeTrue(triggerUrl != null && secret != null, ConfluenceClient.ForgeApp.ENV_URL + " and "
-                + ConfluenceClient.ForgeApp.ENV_SECRET + " are not set; skipping the app property run");
+        String triggerUrl = env(ForgeApp.ENV_URL);
+        String secret = env(ForgeApp.ENV_SECRET);
+        assumeTrue(triggerUrl != null && secret != null, ForgeApp.ENV_URL + " and "
+                + ForgeApp.ENV_SECRET + " are not set; skipping the app property run");
         String baseUrl = env(ConfluenceConnectorConfig.ENV_BASE_URL);
         if (baseUrl == null) {
             baseUrl = DEFAULT_BASE_URL;
@@ -199,14 +197,15 @@ class ConfluenceLiveAppPropertyIT {
         String key = "pipestream-action-" + UUID.randomUUID().toString().substring(0, 8);
 
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
+                .baseUrl(baseUrl).apiBaseUrl(API_BASE_URL).email(email).apiToken(token).pageSize(25).build();
         ConfluenceClient client = new ConfluenceClient(config);
-        client.forgeApp(new ConfluenceClient.ForgeApp(triggerUrl, secret));
+        client.forgeApp(new ForgeApp(triggerUrl, secret));
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build())
                 .build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
         ActionShadow shadow = new ActionShadow();
@@ -215,7 +214,8 @@ class ConfluenceLiveAppPropertyIT {
         Map<String, String> rows = new LinkedHashMap<>();
         try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
                 PlatformStack platform = PlatformStack.start(service)) {
-            ConnectorSettings settings = ConnectorSettings.newBuilder().setBaseUrl(baseUrl).setEmail(email)
+            ConnectorSettings settings = ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setApiBaseUrl(API_BASE_URL).setEmail(email)
                     .setPageSize(25).build();
             String withApp = platform.connect(settings.toBuilder().setForgeAppUrl(triggerUrl).build(),
                     ConnectorSecrets.newBuilder().setApiToken(token).setForgeAppSecret(secret).build())

@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.io.Serial;
 
 /**
  * Converts between the typed {@link AdfDocument} and Atlassian Document
@@ -48,7 +49,7 @@ final class AdfCodec {
 
     /** The document cannot be converted. */
     static final class AdfException extends IllegalArgumentException {
-        @java.io.Serial
+        @Serial
         private static final long serialVersionUID = 1L;
 
         AdfException(String message) {
@@ -289,7 +290,7 @@ final class AdfCodec {
                 break;
             case MESSAGE:
                 if (isPropertyValue(field)) {
-                    return ConfluenceMapper.toPropertyValue(value);
+                    return MapperSupport.toPropertyValue(value);
                 }
                 return attrsFromJson(field.getMessageType(), owner.newBuilderForField(field), value);
             default:

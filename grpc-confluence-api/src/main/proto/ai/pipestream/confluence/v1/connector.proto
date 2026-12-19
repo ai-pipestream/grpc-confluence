@@ -2,7 +2,6 @@ syntax = "proto3";
 
 package ai.pipestream.confluence.v1;
 
-import "ai/pipestream/confluence/v1/change_feed.proto";
 import "ai/pipestream/confluence/v1/common.proto";
 import "ai/pipestream/confluence/v1/confluence_service.proto";
 import "ai/pipestream/confluence/v1/space.proto";
@@ -22,8 +21,8 @@ option java_package = "ai.pipestream.confluence.v1";
 // The patch of a Write is the request of the rpc that makes the same change
 // on ConfluenceService (CreatePageRequest, UpdatePageRequest and so on), or
 // one of the messages below for a kind with more than one such rpc. In a
-// patch `connection_id` stays empty, and a field that names the target of
-// the write or its parent is left empty or holds the same id.
+// patch a field that names the target of the write or its parent is left
+// empty or holds the same id.
 // ============================================================================
 
 // Settings of one Confluence site (ConnectorDescriptor.settings_type).
@@ -52,6 +51,12 @@ message ConnectorSettings {
   // are FAILED_PRECONDITION. With it, ConnectorSecrets.forge_app_secret is
   // required.
   string forge_app_url = 8;
+  // Base URL the REST calls are sent to, including "/wiki", when it is not
+  // base_url: a scoped API token is served only at the API gateway
+  // ("https://api.atlassian.com/ex/confluence/{cloudId}/wiki"). Empty =
+  // base_url. The links an entity carries (web_url, download_url) stay on
+  // base_url.
+  string api_base_url = 9;
 }
 
 // Secrets of one Confluence site (ConnectorDescriptor.secrets_type).
@@ -66,7 +71,7 @@ message ConnectorSecrets {
   string forge_app_secret = 3;
 }
 
-// Options of ACTION_DISCOVER for kind "space": the filters of ListSpaces.
+// Options of ACTION_DISCOVER for kind "space": the filters of StreamSpaces.
 message DiscoverOptions {
   // Space keys to return; empty = the connection's space_keys.
   repeated string space_keys = 1;
@@ -102,8 +107,17 @@ message ExtractOptions {
   // body_format. Another format than the connection's marks those entities
   // partial.
   BodyFormat body_format = 2;
-  // On a pass from a cursor, also search with CQL for the comments and
-  // attachments changed since the cursor (Sync's cql_change_step).
+  // On a pass from a cursor, also run a CQL search (v1 GET
+  // /rest/api/search) for the comments and attachments Confluence last
+  // modified at or after the cursor, and emit each one whose page or blog
+  // post the pass did not crawl in full, re-read through REST v2 (a 404
+  // there is emitted as a delete). Comments and attachments do not change
+  // the version of the content they are on, so without this step a pass
+  // from a cursor does not see them. Label changes are not found this way;
+  // a watch gets them from the Forge label events. Cost: one GET
+  // /rest/api/user/current (the time zone CQL dates are read in), the
+  // search pages, and one read per hit. Watch passes always run it.
+  // Ignored on a full pass.
   bool cql_change_step = 3;
 }
 
@@ -129,6 +143,18 @@ message WatchOptions {
   // Wait between reads of the event queue; unset = 15 seconds. Ignored on
   // a connection with no queue.
   google.protobuf.Duration event_interval = 3;
+}
+
+// What started a pass of a watch.
+enum PassTrigger {
+  // Zero value; not set.
+  PASS_TRIGGER_UNSPECIFIED = 0;
+  // The first pass of the stream.
+  PASS_TRIGGER_START = 1;
+  // The poll interval elapsed.
+  PASS_TRIGGER_TIMER = 2;
+  // The full pass interval of a connector platform watch elapsed.
+  PASS_TRIGGER_FULL_INTERVAL = 3;
 }
 
 // Detail of one pass of a watch (PassCompleted.detail of WatchChanges).

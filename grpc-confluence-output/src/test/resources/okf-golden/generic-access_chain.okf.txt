@@ -1,0 +1,23 @@
+path: entities/access_chain/x_access_chain.md
+target_uri: urn:okf:0.2:confluence:access_chain:x/access_chain
+media_type: text/plain
+kind: access_chain
+capture: CAPTURED
+resource_body: x/access_chain
+---
+---
+type: Access Chain
+title: x/access_chain
+description: access_chain
+resource: "urn:okf:0.2:confluence:access_chain:x/access_chain"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:access_chain:x/access_chain"
+    title: x/access_chain
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/access_chain
+entity_kind: access_chain
+---
+
+Captured Confluence `access_chain` `x/access_chain`.

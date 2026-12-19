@@ -23,6 +23,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.stream.Stream;
+import com.sun.net.httpserver.HttpServer;
+import java.io.InputStream;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.util.concurrent.ConcurrentHashMap;
+import org.assertj.core.groups.Tuple;
+import tools.jackson.databind.node.ArrayNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -55,7 +62,7 @@ class ExchangeTapeTest {
 
     private RecordingTape recording() throws IOException {
         RecordingScrubber scrubber = new RecordingScrubber();
-        scrubber.site(java.net.URI.create(fake.baseUrl()).getAuthority());
+        scrubber.site(URI.create(fake.baseUrl()).getAuthority());
         scrubber.email(EMAIL);
         scrubber.secret(TOKEN);
         return new RecordingTape(HttpClient.newHttpClient(), recordings, scrubber);
@@ -75,13 +82,13 @@ class ExchangeTapeTest {
         String author = page.path("authorId").asString();
         seen.add(client.get("/api/v2/users/" + author, Map.of("b", "2", "a", author)).toString());
         assertThatThrownBy(() -> client.get("/api/v2/pages/404"))
-                .isInstanceOf(ConfluenceClient.ConfluenceApiException.class);
+                .isInstanceOf(ConfluenceApiException.class);
         seen.add(client.get("/api/v2/throttled").toString());
         tape.scenario("attachments");
         seen.add(client.uploadMultipart("POST", "/rest/api/content/100/child/attachment",
                 Map.of("comment", "a comment"), "a.bin", "application/octet-stream",
                 new ByteArrayInputStream(FILE)).toString());
-        try (java.io.InputStream in = client.openAttachmentStream("/download/a.bin").body()) {
+        try (InputStream in = client.openAttachmentStream("/download/a.bin").body()) {
             seen.add(new String(in.readAllBytes(), StandardCharsets.UTF_8));
         }
         tape.unordered(true);
@@ -210,7 +217,7 @@ class ExchangeTapeTest {
         assertThat(replay.violations()).isEmpty();
         assertThat(replayed).extracting(WriteScenarios.Row::rpc, WriteScenarios.Row::label,
                 WriteScenarios.Row::outcome).isEqualTo(live.stream().map(row ->
-                org.assertj.core.groups.Tuple.tuple(row.rpc(), row.label(), row.outcome())).toList());
+                Tuple.tuple(row.rpc(), row.label(), row.outcome())).toList());
         assertThat(live).extracting(WriteScenarios.Row::rpc)
                 .containsAll(ConfluenceWriteRoutes.writeSuite());
     }
@@ -225,8 +232,9 @@ class ExchangeTapeTest {
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build())
                 .build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
         try {
@@ -252,14 +260,14 @@ class ExchangeTapeTest {
     @Test
     void theAppPropertyScenariosReplayFromTheirRecording() throws Exception {
         String secret = "s3cretS3cretS3cretS3cretS3cretS3cret";
-        Map<String, JsonNode> stored = new java.util.concurrent.ConcurrentHashMap<>();
-        com.sun.net.httpserver.HttpServer trigger = com.sun.net.httpserver.HttpServer.create(
-                new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        Map<String, JsonNode> stored = new ConcurrentHashMap<>();
+        HttpServer trigger = HttpServer.create(
+                new InetSocketAddress("127.0.0.1", 0), 0);
         trigger.createContext("/x1/", exchange -> {
             JsonNode call = RecordedExchange.JSON.readTree(exchange.getRequestBody().readAllBytes());
             ObjectNode answer = RecordedExchange.JSON.createObjectNode();
             boolean known = secret.equals(exchange.getRequestHeaders()
-                    .getFirst(ConfluenceClient.ForgeApp.SECRET_HEADER));
+                    .getFirst(ForgeApp.SECRET_HEADER));
             if (known) {
                 appProperties(stored, call, answer);
             }
@@ -275,7 +283,7 @@ class ExchangeTapeTest {
         List<WriteScenarios.Row> live;
         try {
             RecordingScrubber scrubber = new RecordingScrubber();
-            scrubber.site(java.net.URI.create(fake.baseUrl()).getAuthority());
+            scrubber.site(URI.create(fake.baseUrl()).getAuthority());
             scrubber.secret(secret);
             scrubber.forgeTrigger(triggerUrl);
             RecordingTape recording = new RecordingTape(HttpClient.newHttpClient(), recordings, scrubber);
@@ -302,7 +310,7 @@ class ExchangeTapeTest {
         assertThat(replay.violations()).isEmpty();
         assertThat(replayed).extracting(WriteScenarios.Row::rpc, WriteScenarios.Row::label,
                 WriteScenarios.Row::outcome).isEqualTo(live.stream().map(row ->
-                org.assertj.core.groups.Tuple.tuple(row.rpc(), row.label(), row.outcome())).toList());
+                Tuple.tuple(row.rpc(), row.label(), row.outcome())).toList());
     }
 
     /** Answers one forwarded app property call the way Confluence does. */
@@ -320,7 +328,7 @@ class ExchangeTapeTest {
             default -> {
                 if (key == null) {
                     answer.put("status", 200);
-                    tools.jackson.databind.node.ArrayNode results =
+                    ArrayNode results =
                             answer.putObject("body").putArray("results");
                     stored.forEach((name, value) -> results.addObject().put("key", name).set("value", value));
                 } else if (stored.containsKey(key)) {
@@ -339,12 +347,13 @@ class ExchangeTapeTest {
                 .email("replay@example.invalid").apiToken("replay").pageSize(25).build();
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
                 config.apiToken(), Duration.ZERO, tape);
-        client.forgeApp(new ConfluenceClient.ForgeApp(triggerUrl, secret));
+        client.forgeApp(new ForgeApp(triggerUrl, secret));
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, client,
-                        ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
+                .addService(ConfluenceGrpcService.builder()
+                        .defaultConnection(config, client)
+                        .build())
                 .build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
         try {

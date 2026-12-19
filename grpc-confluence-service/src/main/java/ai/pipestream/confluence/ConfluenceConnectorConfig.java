@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Everything the Confluence crawler needs from the outside world, in one value
@@ -15,11 +16,9 @@ import java.util.Objects;
  *        suffix ({@code CONFLUENCE_BASE_URL}, e.g.
  *        {@code https://example.atlassian.net/wiki}); required
  * @param email the Atlassian account email for basic auth
- *        ({@code CONFLUENCE_EMAIL}, or the {@code CONFLUENCE_USER} alias;
- *        the canonical name wins when both are set); required
+ *        ({@code CONFLUENCE_EMAIL}); required
  * @param apiToken the Atlassian API token for basic auth
- *        ({@code CONFLUENCE_API_TOKEN}, or the {@code CONFLUENCE_TOKEN} alias;
- *        the canonical name wins when both are set); required, redacted
+ *        ({@code CONFLUENCE_API_TOKEN}); required, redacted
  *        everywhere
  * @param spaces space keys to crawl ({@code CONFLUENCE_SPACES},
  *        comma-separated); empty = every space the credentials can see
@@ -31,6 +30,10 @@ import java.util.Objects;
  * @param maxAttachmentBytes the site's attachment size limit in bytes
  *        ({@code CONFLUENCE_MAX_ATTACHMENT_BYTES}); 0 = not known, uploads are
  *        not checked before they are sent
+ * @param apiBaseUrl the base URL REST calls are sent to, including
+ *        {@code /wiki} ({@code CONFLUENCE_API_BASE_URL}); blank =
+ *        {@code baseUrl}. A scoped API token is served only at
+ *        {@code https://api.atlassian.com/ex/confluence/{cloudId}/wiki}
  */
 public record ConfluenceConnectorConfig(
         String baseUrl,
@@ -39,18 +42,17 @@ public record ConfluenceConnectorConfig(
         List<String> spaces,
         int pageSize,
         String bodyFormat,
-        long maxAttachmentBytes) {
+        long maxAttachmentBytes,
+        String apiBaseUrl) {
 
     /** Environment variable for the Confluence Cloud base URL (with /wiki). */
     public static final String ENV_BASE_URL = "CONFLUENCE_BASE_URL";
+    /** Environment variable for the base URL REST calls are sent to (with /wiki). */
+    public static final String ENV_API_BASE_URL = "CONFLUENCE_API_BASE_URL";
     /** Environment variable for the basic-auth account email. */
     public static final String ENV_EMAIL = "CONFLUENCE_EMAIL";
-    /** Alias for {@link #ENV_EMAIL}; used only when the canonical name is unset. */
-    public static final String ENV_EMAIL_ALIAS = "CONFLUENCE_USER";
     /** Environment variable for the basic-auth API token. */
     public static final String ENV_API_TOKEN = "CONFLUENCE_API_TOKEN";
-    /** Alias for {@link #ENV_API_TOKEN}; used only when the canonical name is unset. */
-    public static final String ENV_API_TOKEN_ALIAS = "CONFLUENCE_TOKEN";
     /** Environment variable for the space-key allowlist (comma-separated). */
     public static final String ENV_SPACES = "CONFLUENCE_SPACES";
     /** Environment variable for the list-endpoint page size. */
@@ -74,6 +76,8 @@ public record ConfluenceConnectorConfig(
                     + " (e.g. https://example.atlassian.net/wiki)");
         }
         baseUrl = Strings.stripTrailingSlashes(baseUrl.trim());
+        apiBaseUrl = apiBaseUrl == null || apiBaseUrl.isBlank()
+                ? baseUrl : Strings.stripTrailingSlashes(apiBaseUrl.trim());
         if (email == null || email.isBlank()) {
             throw new IllegalArgumentException(ENV_EMAIL + " is required");
         }
@@ -124,29 +128,24 @@ public record ConfluenceConnectorConfig(
 
     /**
      * Same as {@link #fromEnvironment(Map)} when credentials are present,
-     * otherwise empty so the process can start against
-     * {@code ConnectionService} only.
+     * otherwise empty: the process then serves {@code ConnectorService} only.
      *
      * @param env environment
      * @return config, or empty when base URL / email / token are missing
      */
-    static java.util.Optional<ConfluenceConnectorConfig> tryFromEnvironment(Map<String, String> env) {
+    static Optional<ConfluenceConnectorConfig> tryFromEnvironment(Map<String, String> env) {
         String baseUrl = env.get(ENV_BASE_URL);
-        String email = firstNonBlank(env.get(ENV_EMAIL), env.get(ENV_EMAIL_ALIAS));
-        String token = firstNonBlank(env.get(ENV_API_TOKEN), env.get(ENV_API_TOKEN_ALIAS));
+        String email = env.get(ENV_EMAIL);
+        String token = env.get(ENV_API_TOKEN);
         if (baseUrl == null || baseUrl.isBlank() || email == null || email.isBlank()
                 || token == null || token.isBlank()) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
-        return java.util.Optional.of(fromEnvironment(env));
+        return Optional.of(fromEnvironment(env));
     }
 
     /**
-     * Build the config from an explicit environment map; production calls
-     * {@link #fromEnvironment()}, tests call this. {@code CONFLUENCE_USER}
-     * and {@code CONFLUENCE_TOKEN} act as aliases for the canonical
-     * credential variables; the canonical names take precedence when both
-     * forms are set.
+     * Builds the config from an environment map.
      *
      * @param env the environment to read
      * @return the resolved config
@@ -154,12 +153,13 @@ public record ConfluenceConnectorConfig(
     static ConfluenceConnectorConfig fromEnvironment(Map<String, String> env) {
         return builder()
                 .baseUrl(env.get(ENV_BASE_URL))
-                .email(firstNonBlank(env.get(ENV_EMAIL), env.get(ENV_EMAIL_ALIAS)))
-                .apiToken(firstNonBlank(env.get(ENV_API_TOKEN), env.get(ENV_API_TOKEN_ALIAS)))
+                .email(env.get(ENV_EMAIL))
+                .apiToken(env.get(ENV_API_TOKEN))
                 .spaces(parseSpaces(env.get(ENV_SPACES)))
                 .pageSize(parsePageSize(env.get(ENV_PAGE_SIZE)))
                 .bodyFormat(env.get(ENV_BODY_FORMAT))
                 .maxAttachmentBytes(parseBytes(env.get(ENV_MAX_ATTACHMENT_BYTES)))
+                .apiBaseUrl(env.get(ENV_API_BASE_URL))
                 .build();
     }
 
@@ -180,10 +180,6 @@ public record ConfluenceConnectorConfig(
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .toList();
-    }
-
-    private static String firstNonBlank(String canonical, String alias) {
-        return canonical == null || canonical.isBlank() ? alias : canonical;
     }
 
     private static long parseBytes(String value) {
@@ -218,6 +214,7 @@ public record ConfluenceConnectorConfig(
     @Override
     public String toString() {
         return "ConfluenceConnectorConfig{baseUrl=" + baseUrl
+                + ", apiBaseUrl=" + apiBaseUrl
                 + ", email=" + email
                 + ", apiToken=***"
                 + ", spaces=" + spaces
@@ -235,6 +232,7 @@ public record ConfluenceConnectorConfig(
         private int pageSize = DEFAULT_PAGE_SIZE;
         private String bodyFormat = DEFAULT_BODY_FORMAT;
         private long maxAttachmentBytes;
+        private String apiBaseUrl;
 
         private Builder() {
         }
@@ -328,13 +326,24 @@ public record ConfluenceConnectorConfig(
         }
 
         /**
+         * Sets {@code apiBaseUrl}.
+         *
+         * @param apiBaseUrl the base URL REST calls are sent to; blank = {@code baseUrl}
+         * @return this builder
+         */
+        public Builder apiBaseUrl(String apiBaseUrl) {
+            this.apiBaseUrl = apiBaseUrl;
+            return this;
+        }
+
+        /**
          * Builds a config; the record compact constructor validates and normalizes.
          *
          * @return the config
          */
         public ConfluenceConnectorConfig build() {
             return new ConfluenceConnectorConfig(baseUrl, email, apiToken, spaces, pageSize,
-                    bodyFormat, maxAttachmentBytes);
+                    bodyFormat, maxAttachmentBytes, apiBaseUrl);
         }
     }
 }

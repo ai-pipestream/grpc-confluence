@@ -69,6 +69,9 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import ai.pipestream.integration.v1.ListConnectorsRequest;
+import com.google.protobuf.InvalidProtocolBufferException;
+import io.grpc.BindableService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -126,10 +129,10 @@ class ConfluenceConnectorServiceTest {
         fake.close();
     }
 
-    private void serve(String name, io.grpc.BindableService... services) throws Exception {
+    private void serve(String name, BindableService... services) throws Exception {
         InProcessServerBuilder builder = InProcessServerBuilder.forName(prefix + name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor());
-        for (io.grpc.BindableService one : services) {
+        for (BindableService one : services) {
             builder.addService(one);
         }
         servers.add(builder.build().start());
@@ -171,17 +174,19 @@ class ConfluenceConnectorServiceTest {
                 .containsExactly("ACTION_DISCOVER ai.pipestream.confluence.v1.DiscoverOptions",
                         "ACTION_EXTRACT ai.pipestream.confluence.v1.ExtractOptions",
                         "ACTION_WATCH ai.pipestream.confluence.v1.WatchOptions",
-                        "ACTION_FETCH ai.pipestream.confluence.v1.FetchOptions");
+                        "ACTION_FETCH ai.pipestream.confluence.v1.FetchOptions",
+                        "ACTION_WRITE ");
         assertThat(descriptor.getKindsList().stream().filter(EntityKind::getTopLevel)).containsExactly(space);
         assertThat(descriptor.getKindsList().stream().filter(EntityKind::getBinary))
                 .extracting(EntityKind::getKind).containsExactly("attachment");
         assertThat(kinds.get("page").getScoped()).isTrue();
         assertThat(kinds.get("page").getActionsList()).extracting(action -> action.getAction())
                 .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_WATCH, Action.ACTION_FETCH, Action.ACTION_WRITE);
-        // A label and a property are read by id through the item or space their native id names.
+        // A label and a property are read and written by id through the item or space their native id names.
         for (String onAnOwner : List.of("label", "content_property", "space_property")) {
             assertThat(kinds.get(onAnOwner).getActionsList()).as(onAnOwner).extracting(action -> action.getAction())
-                    .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_WATCH, Action.ACTION_FETCH);
+                    .containsExactly(Action.ACTION_EXTRACT, Action.ACTION_WATCH, Action.ACTION_FETCH,
+                            Action.ACTION_WRITE);
         }
         // An access control entity is read by id through the item or space its native id starts with.
         for (String access : List.of("content_permission", "restriction_state", "access_chain", "space_access",
@@ -246,14 +251,15 @@ class ConfluenceConnectorServiceTest {
         assertThat(first.getConnector())
                 .isEqualTo(connector.describe(DescribeRequest.getDefaultInstance()).getConnector());
         assertThat(first.getSchemaFingerprint()).isNotEmpty();
+        // The catalog keeps the bytes; the rpc_role options read back as unknown fields there.
         assertThat(catalogStub.getSchema(GetSchemaRequest.newBuilder()
-                .setSchemaFingerprint(first.getSchemaFingerprint()).build()).getTypes())
-                .isEqualTo(first.getConnector().getTypes());
+                .setSchemaFingerprint(first.getSchemaFingerprint()).build()).getTypes().toByteString())
+                .isEqualTo(first.getConnector().getTypes().toByteString());
 
         ConnectorRegistration again = catalogStub.registerConnector(RegisterConnectorRequest.newBuilder()
                 .setEndpoint(ENDPOINT).setReplace(true).build()).getRegistration();
         assertThat(again.getSchemaFingerprint()).isEqualTo(first.getSchemaFingerprint());
-        assertThat(catalogStub.listConnectors(ai.pipestream.integration.v1.ListConnectorsRequest
+        assertThat(catalogStub.listConnectors(ListConnectorsRequest
                 .getDefaultInstance()).getConnectorsList()).extracting(c -> c.getConnector().getConnectorId())
                 .containsExactly("confluence");
     }
@@ -562,7 +568,10 @@ class ConfluenceConnectorServiceTest {
                 context(settings().setPageSize(-1).build(), "token-123"),
                 context(settings().setMaxAttachmentBytes(-1).build(), "token-123"),
                 context(settings().setBodyFormat(BodyFormat.BODY_FORMAT_RENDERED_XHTML).build(), "token-123"),
-                context(settings().setBaseUrl("not a url").build(), "token-123"));
+                context(settings().setBaseUrl("not a url").build(), "token-123"),
+                context(settings().setApiBaseUrl("not a url").build(), "token-123"),
+                context(settings().setApiBaseUrl("ftp://api.example.invalid/wiki").build(), "token-123"),
+                context(settings().setApiBaseUrl("/ex/confluence/cloud/wiki").build(), "token-123"));
 
         for (ConnectionContext context : refused) {
             assertThat(code(() -> connector.probe(ProbeRequest.newBuilder().setConnection(context).build())))
@@ -574,6 +583,55 @@ class ConfluenceConnectorServiceTest {
                 .setConnection(context(settings().build(), "token-123")).setLimit(-1).build())))
                 .isEqualTo(Status.Code.INVALID_ARGUMENT);
         assertThat(fake.requests()).isEmpty();
+    }
+
+    @Test
+    void aConnectionWithAnApiBaseUrlSendsItsCallsThereAndKeepsItsLinksOnTheSite() {
+        String gateway = "/ex/confluence/11111111-2222-3333-4444-555555555555";
+        String site = "https://example.invalid/wiki";
+        fake.stub(gateway + CURRENT_USER, """
+                {"type": "known", "accountId": "acc-bot", "accountType": "atlassian", "displayName": "Bot"}
+                """);
+        fake.stub(gateway + SPACES, ConfluenceFixtures.spaceListJson(null,
+                ConfluenceFixtures.spaceJson("100", "ENG", "Engineering")));
+        Connection connection = connect(settings().setBaseUrl(site)
+                .setApiBaseUrl(fake.baseUrl().replace("/wiki", gateway + "/wiki/")).build(), "token-123");
+        ConnectionContext context = catalog.context(connection.getConnectionId());
+
+        ProbeResponse probe = connector.probe(ProbeRequest.newBuilder().setConnection(context).build());
+        List<Entity> entities = discover(DiscoverRequest.newBuilder().setConnection(context).build());
+
+        assertThat(probe.getErrorMessage()).isEmpty();
+        assertThat(probe.getOk()).isTrue();
+        assertThat(probe.getIdentity()).isEqualTo("acc-bot");
+        assertThat(entities).extracting(Entity::getSourceUri).containsExactly(site + "/spaces/ENG");
+        assertThat(fake.requests()).isNotEmpty().allSatisfy(request ->
+                assertThat(request.path()).startsWith(gateway + "/wiki/"));
+        assertThat(fake.lastTo(gateway + CURRENT_USER).authorization())
+                .isEqualTo(basic("bot@pipestream.ai", "token-123"));
+    }
+
+    @Test
+    void aChangedApiBaseUrlIsTheOneTheNextCallOfTheConnectionSends() {
+        String first = "/ex/confluence/first";
+        String second = "/ex/confluence/second";
+        for (String gateway : List.of(first, second)) {
+            fake.stub(gateway + CURRENT_USER, """
+                    {"type": "known", "accountId": "acc-bot", "accountType": "atlassian", "displayName": "Bot"}
+                    """);
+            fake.stub(gateway + SPACES, ConfluenceFixtures.spaceListJson(null));
+        }
+
+        for (String gateway : List.of(first, second)) {
+            ConnectionContext context = ConnectionContext.newBuilder(context(settings()
+                    .setApiBaseUrl(fake.baseUrl().replace("/wiki", gateway + "/wiki")).build(), "token-123"))
+                    .setConnectionId("one-connection").build();
+            assertThat(connector.probe(ProbeRequest.newBuilder().setConnection(context).build()).getOk())
+                    .as(gateway).isTrue();
+        }
+
+        assertThat(fake.requestsTo(first + CURRENT_USER)).hasSize(1);
+        assertThat(fake.requestsTo(second + CURRENT_USER)).hasSize(1);
     }
 
     @Test
@@ -643,7 +701,7 @@ class ConfluenceConnectorServiceTest {
     private static Space unpack(Entity entity) {
         try {
             return entity.getPayload().unpack(Space.class);
-        } catch (com.google.protobuf.InvalidProtocolBufferException e) {
+        } catch (InvalidProtocolBufferException e) {
             throw new AssertionError(e);
         }
     }

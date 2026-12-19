@@ -1,0 +1,23 @@
+path: entities/task/x_task.md
+target_uri: urn:okf:0.2:confluence:task:x/task
+media_type: text/plain
+kind: task
+capture: CAPTURED
+resource_body: x/task
+---
+---
+type: Task
+title: x/task
+description: task
+resource: "urn:okf:0.2:confluence:task:x/task"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:task:x/task"
+    title: x/task
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/task
+entity_kind: task
+---
+
+Captured Confluence `task` `x/task`.

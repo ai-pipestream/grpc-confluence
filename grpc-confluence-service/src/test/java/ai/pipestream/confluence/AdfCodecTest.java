@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import com.google.protobuf.Descriptors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -191,7 +192,7 @@ class AdfCodecTest {
         assertThat(wireNames(AdfMarkType.getDescriptor())).isEqualTo(schemaMarks);
     }
 
-    private static Set<String> wireNames(com.google.protobuf.Descriptors.EnumDescriptor type) {
+    private static Set<String> wireNames(Descriptors.EnumDescriptor type) {
         Set<String> names = new TreeSet<>();
         String prefix = type.getValues().get(0).getName().replace("UNSPECIFIED", "");
         type.getValues().stream().skip(1).forEach(value -> {

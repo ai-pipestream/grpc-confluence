@@ -1,14 +1,15 @@
 package ai.pipestream.confluence;
 
-import ai.pipestream.confluence.v1.ContentType;
 import ai.pipestream.confluence.v1.ChangeSource;
 import ai.pipestream.confluence.v1.CommentKind;
-import ai.pipestream.confluence.v1.ContentRestrictionState;
-import ai.pipestream.confluence.v1.DatabaseFieldType;
 import ai.pipestream.confluence.v1.ConfluenceChange;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
-import ai.pipestream.sync.v1.AclCompleteness;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
+import ai.pipestream.confluence.v1.ContentRestrictionState;
+import ai.pipestream.confluence.v1.ContentType;
+import ai.pipestream.confluence.v1.DatabaseFieldType;
+import ai.pipestream.integration.v1.AclCompleteness;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Timeout;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -243,7 +245,7 @@ class ConfluenceCrawlerTest {
 
         crawler(config()).crawl();
 
-        Map<String, ConfluenceEntity> byId = new java.util.HashMap<>();
+        Map<String, ConfluenceEntity> byId = new HashMap<>();
         for (ConfluenceChange change : sink.changes()) {
             assertThat(byId.put(change.getEntity().getEntityId(), change.getEntity()))
                     .as("entity_id %s is unique", change.getEntity().getEntityId()).isNull();
@@ -371,7 +373,7 @@ class ConfluenceCrawlerTest {
 
         crawler(config()).crawl();
 
-        Map<String, ConfluenceEntity> byId = new java.util.HashMap<>();
+        Map<String, ConfluenceEntity> byId = new HashMap<>();
         sink.changes().forEach(change -> byId.put(change.getEntity().getEntityId(),
                 change.getEntity()));
         assertThat(byId.get("g9").getGroup().getName()).isEqualTo("new-team");
@@ -431,8 +433,8 @@ class ConfluenceCrawlerTest {
         fake.stub("/wiki/api/v2/spaces/100/permissions",
                 new FakeConfluenceServer.Stub(500, "{\"message\":\"boom\"}", Map.of()));
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> crawler(config()).crawl())
-                .isInstanceOf(ConfluenceClient.ConfluenceApiException.class);
+        Assertions.assertThatThrownBy(() -> crawler(config()).crawl())
+                .isInstanceOf(ConfluenceApiException.class);
     }
 
     @Test
@@ -537,7 +539,7 @@ class ConfluenceCrawlerTest {
 
         crawler(config()).crawlIncremental(T2.toString());
 
-        Map<String, ConfluenceEntity> byId = new java.util.HashMap<>();
+        Map<String, ConfluenceEntity> byId = new HashMap<>();
         sink.changes().forEach(c -> byId.put(c.getEntity().getEntityId(), c.getEntity()));
         // The partial permission list is kept but cannot pass for complete.
         assertThat(byId).containsKey("page:202/permission/read/user/abc");
@@ -557,8 +559,8 @@ class ConfluenceCrawlerTest {
                 ConfluenceFixtures.spaceJson("100", "ENG", "Engineering")));
         fake.stub("/wiki/api/v2/spaces?cursor=again", ConfluenceFixtures.spaceListJson("again"));
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> crawler(config()).crawl())
-                .isInstanceOf(ConfluenceClient.RepeatedCursorException.class);
+        Assertions.assertThatThrownBy(() -> crawler(config()).crawl())
+                .isInstanceOf(RepeatedCursorException.class);
     }
 
     @Test

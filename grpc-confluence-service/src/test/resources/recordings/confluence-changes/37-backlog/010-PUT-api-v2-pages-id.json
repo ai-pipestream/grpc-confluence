@@ -4,7 +4,7 @@
   "request" : {
     "method" : "PUT",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/47841305",
+    "path" : "/wiki/api/v2/pages/61800540",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -13,9 +13,9 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "id" : "47841305",
+        "id" : "61800540",
         "status" : "current",
-        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 backlog",
+        "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 backlog",
         "body" : {
           "representation" : "storage",
           "value" : "<p>backlog 9</p>"
@@ -27,44 +27,18 @@
     }
   },
   "response" : {
-    "status" : 200,
+    "status" : 409,
     "headers" : {
       "content-type" : "application/json"
     },
     "body" : {
       "json" : {
-        "authorId" : "account-1",
-        "parentType" : "page",
-        "spaceId" : "7798786",
-        "parentId" : "7798963",
-        "ownerId" : "account-1",
-        "lastOwnerId" : null,
-        "createdAt" : "2026-12-09T02:09:38.471Z",
-        "version" : {
-          "number" : 10,
-          "message" : null,
-          "minorEdit" : false,
-          "authorId" : "account-1",
-          "createdAt" : "2026-12-09T02:09:41.624Z",
-          "ncsStepVersion" : "1"
-        },
-        "position" : 516385352,
-        "body" : {
-          "storage" : {
-            "representation" : "storage",
-            "value" : "<p>backlog 9</p>"
-          }
-        },
-        "status" : "current",
-        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 backlog",
-        "id" : "47841305",
-        "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/47841305",
-          "webui" : "/spaces/CLAUDEGRPC/pages/47841305/pipestream-live-change-20261209T015815Z-5c545e79+backlog",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/47841305",
-          "tinyui" : "/x/GQDaAg",
-          "base" : "https://site-1.example.invalid/wiki"
-        }
+        "errors" : [ {
+          "status" : 409,
+          "code" : "CONFLICT",
+          "title" : "Batch update returned unexpected row count from update [0]; actual row count: 0; expected: 1; statement executed: update CONTENT set HIBERNATEVERSION=?, TITLE=?, LOWERTITLE=?, VERSION=?, CREATOR=?, AGENT_CREATOR_AAID=?, CREATIONDATE=?, LASTMODIFIER=?, AGENT_LASTMODIFIER_AAID=?, LASTMODDATE=?, VERSIONCOMMENT=?, PREVVER=?, CONTENT_STATUS=?, NAVIGATIONTYPE=?, PAGEID=?, DRAFTTYPE=?, SPACEID=?, CHILD_POSITION=?, PARENTID=?, MESSAGEID=? where CONTENTID=? and HIBERNATEVERSION=?; nested exception is org.hibernate.StaleStateException: Batch update returned unexpected row count from update [0]; actual row count: 0; expected: 1; statement executed: update CONTENT set HIBERNATEVERSION=?, TITLE=?, LOWERTITLE=?, VERSION=?, CREATOR=?, AGENT_CREATOR_AAID=?, CREATIONDATE=?, LASTMODIFIER=?, AGENT_LASTMODIFIER_AAID=?, LASTMODDATE=?, VERSIONCOMMENT=?, PREVVER=?, CONTENT_STATUS=?, NAVIGATIONTYPE=?, PAGEID=?, DRAFTTYPE=?, SPACEID=?, CHILD_POSITION=?, PARENTID=?, MESSAGEID=? where CONTENTID=? and HIBERNATEVERSION=?",
+          "detail" : null
+        } ]
       }
     }
   }

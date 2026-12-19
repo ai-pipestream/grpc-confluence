@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/template/42991946",
+    "path" : "/wiki/rest/api/template/55148811",
     "query" : [ {
       "name" : "expand",
       "value" : "body"
@@ -21,19 +21,19 @@
     },
     "body" : {
       "json" : {
-        "templateId" : "42991946",
-        "name" : "pipestream-live-write-20261207T182003Z-7cfec426 template",
+        "templateId" : "55148811",
+        "name" : "pipestream-live-write-20261213T221851Z-066e1400 template",
         "description" : "Created by the live write run",
         "space" : {
-          "id" : 42893395,
-          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/42893395",
-          "key" : "LW7CFEC426",
-          "alias" : "LW7CFEC426",
-          "name" : "pipestream-live-write-20261207T182003Z-7cfec426 renamed",
+          "id" : 55083170,
+          "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/55083170",
+          "key" : "LW066E1400",
+          "alias" : "LW066E1400",
+          "name" : "pipestream-live-write-20261213T221851Z-066e1400 renamed",
           "type" : "global",
           "status" : "current",
           "_expandable" : {
-            "settings" : "/rest/api/space/LW7CFEC426/settings",
+            "settings" : "/rest/api/space/LW066E1400/settings",
             "metadata" : "",
             "identifiers" : "",
             "roles" : "",
@@ -42,14 +42,14 @@
             "description" : "",
             "history" : "",
             "operations" : "",
-            "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LW7CFEC426",
+            "lookAndFeel" : "/rest/api/settings/lookandfeel?spaceKey=LW066E1400",
             "permissions" : "",
-            "theme" : "/rest/api/space/LW7CFEC426/theme",
-            "homepage" : "/rest/api/content/42893501"
+            "theme" : "/rest/api/space/LW066E1400/theme",
+            "homepage" : "/rest/api/content/55083281"
           },
           "_links" : {
-            "webui" : "/spaces/LW7CFEC426",
-            "self" : "https://site-1.example.invalid/wiki/rest/api/space/LW7CFEC426"
+            "webui" : "/spaces/LW066E1400",
+            "self" : "https://site-1.example.invalid/wiki/rest/api/space/LW066E1400"
           }
         },
         "labels" : [ {
@@ -62,13 +62,13 @@
         "editorVersion" : "v2",
         "body" : {
           "storage" : {
-            "value" : "<p>template of pipestream-live-write-20261207T182003Z-7cfec426</p>",
+            "value" : "<p>template of pipestream-live-write-20261213T221851Z-066e1400</p>",
             "representation" : "storage",
             "embeddedContent" : [ ]
           }
         },
         "_links" : {
-          "self" : "https://site-1.example.invalid/wiki/rest/api/template/42991946",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/template/55148811",
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki"
         }

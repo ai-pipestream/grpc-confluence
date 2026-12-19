@@ -5,7 +5,6 @@ import ai.pipestream.confluence.v1.BlogPost;
 import ai.pipestream.confluence.v1.Body;
 import ai.pipestream.confluence.v1.BodyType;
 import ai.pipestream.confluence.v1.Comment;
-import ai.pipestream.confluence.v1.ConfluenceChange;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.Page;
@@ -13,21 +12,22 @@ import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.okf.CatalogEntry;
 import ai.pipestream.okf.KnowledgeBundle;
 import ai.pipestream.okf.OkfConformance;
-import ai.pipestream.okf.OkfOutput;
 import ai.pipestream.okf.warc.WarcParse;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Timestamp;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.GZIPInputStream;
-import java.util.zip.ZipFile;
+import ai.pipestream.okf.warc.WarcArchive;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,41 +36,41 @@ import static org.assertj.core.api.Assertions.assertThat;
  * per resource, conversion markdown, collection HTML linking those URIs, zip
  * as a sibling file never nested in WARC.
  */
-class OkfWarcPresentationTest {
+class ConfluenceOkfWarcPresentationTest {
 
     private static Timestamp ts() {
         return Timestamp.newBuilder().setSeconds(1_700_000_000).build();
     }
 
     @Test
-    void confluenceBundleHasSiblingWarcNotZipInsideWarc(@TempDir Path dir) throws Exception {
+    void confluenceBundleHasSiblingWarcNotZipInsideWarc() throws Exception {
         List<CatalogEntry> entries = new ArrayList<>();
-        entries.add(ConfluenceCatalog.from(entity(ConfluenceEntity.newBuilder()
+        entries.add(ConfluenceOkfTestRules.entry(entity(ConfluenceEntity.newBuilder()
                 .setEntityId("ENG")
                 .setSpace(Space.newBuilder().setId("1").setKey("ENG").setName("Engineering")
-                        .setWebUrl("https://example.atlassian.net/wiki/spaces/ENG")))).orElseThrow());
-        entries.add(ConfluenceCatalog.from(entity(ConfluenceEntity.newBuilder()
+                        .setWebUrl("https://example.atlassian.net/wiki/spaces/ENG")))));
+        entries.add(ConfluenceOkfTestRules.entry(entity(ConfluenceEntity.newBuilder()
                 .setEntityId("200")
                 .setPage(Page.newBuilder().setId("200").setTitle("Runbook")
                         .setSpaceId("1")
                         .setWebUrl("https://example.atlassian.net/wiki/spaces/ENG/pages/200")
                         .addLabels(Label.newBuilder().setName("ops"))
                         .setBody(Body.newBuilder().setStorage(
-                                BodyType.newBuilder().setValue("<h1>Runbook</h1>")))))).orElseThrow());
-        entries.add(ConfluenceCatalog.from(entity(ConfluenceEntity.newBuilder()
+                                BodyType.newBuilder().setValue("<h1>Runbook</h1>")))))));
+        entries.add(ConfluenceOkfTestRules.entry(entity(ConfluenceEntity.newBuilder()
                 .setEntityId("201")
                 .setBlogPost(BlogPost.newBuilder().setId("201").setTitle("Release notes")
                         .setWebUrl("https://example.atlassian.net/wiki/spaces/ENG/blog/201")
                         .setBody(Body.newBuilder().setView(
-                                BodyType.newBuilder().setValue("<p>shipped</p>")))))).orElseThrow());
-        entries.add(ConfluenceCatalog.from(entity(ConfluenceEntity.newBuilder()
+                                BodyType.newBuilder().setValue("<p>shipped</p>")))))));
+        entries.add(ConfluenceOkfTestRules.entry(entity(ConfluenceEntity.newBuilder()
                 .setEntityId("9")
                 .setComment(Comment.newBuilder().setId("9").setPageId("200")
                         .setWebUrl("https://example.atlassian.net/wiki/spaces/ENG/pages/200?focusedCommentId=9")
                         .setBody(Body.newBuilder().setStorage(
-                                BodyType.newBuilder().setValue("<p>lgtm</p>")))))).orElseThrow());
+                                BodyType.newBuilder().setValue("<p>lgtm</p>")))))));
         byte[] png = new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47};
-        entries.add(ConfluenceCatalog.from(entity(ConfluenceEntity.newBuilder()
+        entries.add(ConfluenceOkfTestRules.entry(entity(ConfluenceEntity.newBuilder()
                 .setEntityId("a1")
                 .setAttachment(Attachment.newBuilder().setId("a1").setTitle("diagram.png")
                         .setPageId("200")
@@ -78,40 +78,33 @@ class OkfWarcPresentationTest {
                         .setFileSize(png.length)
                         .setWebUrl("https://example.atlassian.net/wiki/spaces/ENG/pages/200")
                         .setDownloadUrl("https://example.atlassian.net/wiki/download/a1")
-                        .setContent(ByteString.copyFrom(png))))).orElseThrow());
+                        .setContent(ByteString.copyFrom(png))))));
 
         KnowledgeBundle bundle = KnowledgeBundle.assemble(
                 "Engineering space",
-                "OKF v0.2 capture of a ConfluenceService.Sync run.",
-                ConfluenceCatalog.ACTOR,
+                "OKF v0.2 capture of a Confluence connection.",
+                ConfluenceOkfTestRules.rules().mapping().getActor(),
                 Instant.parse("2026-08-23T12:00:00Z"),
                 "grpc-confluence/okf-producer",
                 entries);
-        Path tree = dir.resolve("eng");
-        Path zip = dir.resolve("eng.zip");
-        Path warcGz = dir.resolve("eng.warc.gz");
-        bundle.write(new OkfOutput(tree, zip, warcGz));
+        Map<String, byte[]> written = new HashMap<>();
+        bundle.write(object -> written.put(object.key(), object.content()), "eng");
 
         assertThat(OkfConformance.check(bundle.okf())).isEmpty();
-        assertThat(Files.readString(tree.resolve("index.md"))).contains("okf_version: \"0.2\"");
-        assertThat(tree.resolve("pages/200.md")).exists();
-        assertThat(tree.resolve("blogs/201.md")).exists();
-        assertThat(tree.resolve("comments/9.md")).exists();
-        assertThat(tree.resolve("attachments/a1.md")).exists();
-        assertThat(tree.resolve("spaces/ENG.md")).exists();
-        assertThat(tree.resolve("attested-computations/run-grpc-sync.md")).exists();
-        String collection = Files.readString(tree.resolve("collection.html"));
+        assertThat(text(written, "eng/okf/index.md")).contains("okf_version: \"0.2\"");
+        assertThat(written).containsKeys("eng/okf/pages/200.md", "eng/okf/blogs/201.md", "eng/okf/comments/9.md",
+                "eng/okf/attachments/a1.md", "eng/okf/spaces/ENG.md", "eng/okf/attested-computations/run-okf-sink.md");
+        String collection = text(written, "eng/okf/collection.html");
         assertThat(collection).contains("href=\"https://example.atlassian.net/wiki/spaces/ENG/pages/200\"");
         assertThat(collection).contains("href=\"https://example.atlassian.net/wiki/download/a1\"");
         assertThat(collection).doesNotContain("href=\"pages/200.md\"");
 
-        try (ZipFile zipFile = new ZipFile(zip.toFile())) {
-            assertThat(zipFile.getEntry("pages/200.md")).isNotNull();
-            assertThat(zipFile.getEntry("collection.html")).isNotNull();
-        }
+        byte[] zip = written.get("eng/bundle.zip");
+        assertThat(zipEntries(zip)).contains("pages/200.md", "collection.html");
 
         byte[] warcBytes;
-        try (GZIPInputStream in = new GZIPInputStream(Files.newInputStream(warcGz))) {
+        byte[] warcGz = written.get("eng/bundle.warc.gz");
+        try (GZIPInputStream in = new GZIPInputStream(new ByteArrayInputStream(warcGz))) {
             warcBytes = in.readAllBytes();
         }
         List<WarcParse.Record> records = WarcParse.parse(warcBytes);
@@ -128,7 +121,7 @@ class OkfWarcPresentationTest {
         List<String> liveUris = entries.stream().map(CatalogEntry::targetUri).toList();
         assertThat(resources).extracting(WarcParse.Record::targetUri)
                 .containsAll(liveUris)
-                .contains(ai.pipestream.okf.warc.WarcArchive.COLLECTION_URI);
+                .contains(WarcArchive.COLLECTION_URI);
 
         for (int i = 0; i < entries.size(); i++) {
             WarcParse.Record resource = records.get(1 + i * 2);
@@ -146,21 +139,26 @@ class OkfWarcPresentationTest {
 
         String warcText = new String(warcBytes, StandardCharsets.ISO_8859_1);
         assertThat(warcText).doesNotContain("PK\u0003\u0004");
-        assertThat(Files.size(zip)).isPositive();
-        assertThat(Files.size(warcGz)).isPositive();
-        assertThat(warcBytes.length).isNotEqualTo(Files.size(zip));
+        assertThat(zip).isNotEmpty();
+        assertThat(warcGz).isNotEmpty();
+        assertThat(warcBytes.length).isNotEqualTo(zip.length);
     }
 
-    @Test
-    void changeWithoutEntityIsSkipped() {
-        assertThat(ConfluenceCatalog.from(ConfluenceChange.newBuilder().setChangeId("x").build()))
-                .isEmpty();
+    private static ConfluenceEntity entity(ConfluenceEntity.Builder entity) {
+        return entity.setIngestedAt(ts()).build();
     }
 
-    private static ConfluenceChange entity(ConfluenceEntity.Builder entity) {
-        return ConfluenceChange.newBuilder()
-                .setChangeId("c")
-                .setEntity(entity.setIngestedAt(ts()))
-                .build();
+    private static String text(Map<String, byte[]> written, String key) {
+        return new String(written.get(key), StandardCharsets.UTF_8);
+    }
+
+    private static List<String> zipEntries(byte[] zip) throws Exception {
+        List<String> names = new ArrayList<>();
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip))) {
+            for (ZipEntry entry = in.getNextEntry(); entry != null; entry = in.getNextEntry()) {
+                names.add(entry.getName());
+            }
+        }
+        return names;
     }
 }

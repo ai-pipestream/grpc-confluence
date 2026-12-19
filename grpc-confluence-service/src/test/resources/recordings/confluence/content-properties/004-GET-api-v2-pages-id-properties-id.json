@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/43188312/properties/43942057",
+    "path" : "/wiki/api/v2/pages/55410947/properties/55345268",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"
@@ -23,13 +23,13 @@
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-07T18:32:38.771Z"
+          "createdAt" : "2026-12-13T22:18:57.282Z"
         },
         "value" : {
           "big" : 123456789012345678901234567890
         },
-        "key" : "pipestream-live-write-20261207T183232Z-f43190e9-exact",
-        "id" : "43942057"
+        "key" : "pipestream-live-write-20261213T221851Z-066e1400-exact",
+        "id" : "55345268"
       }
     }
   }

@@ -17,10 +17,52 @@ export function eventKey(now = Date.now(), id = randomUUID()) {
   return `${PREFIX}${String(now).padStart(15, '0')}:${id}`;
 }
 
-/** Stores one product event in {@code target}, without its short-lived context token. */
+/** Fields of an event the connector reads (see ForgeEventQueue.event). */
+const EVENT_FIELDS = ['eventType', 'updateTrigger', 'atlassianId', 'selfGenerated', 'eventCreatedDate',
+  'originContentId'];
+/** Objects an event can be about; the connector reads the first one present. */
+const SUBJECTS = ['content', 'attachment', 'comment', 'space', 'customContent', 'user', 'group', 'task'];
+/** Fields of the object an event is about that the connector reads. */
+const SUBJECT_FIELDS = ['id', 'type', 'subType', 'title', 'name', 'key', 'accountId'];
+
+function pick(from, fields) {
+  const out = {};
+  for (const field of fields) {
+    if (from?.[field] !== undefined && from[field] !== null) {
+      out[field] = from[field];
+    }
+  }
+  return out;
+}
+
+function nested(out, from, field, fields) {
+  if (from?.[field] && typeof from[field] === 'object') {
+    out[field] = pick(from[field], fields);
+  }
+}
+
+/** The part of a product event the connector reads: what it is about, by whom and when. */
+export function kept(event) {
+  const out = pick(event, EVENT_FIELDS);
+  nested(out, event, 'label', ['id', 'name']);
+  nested(out, event, 'prevContent', ['parentId']);
+  nested(out, event, 'space', ['id', 'key']);
+  for (const field of SUBJECTS) {
+    const subject = event?.[field];
+    if (subject && typeof subject === 'object') {
+      const slim = pick(subject, SUBJECT_FIELDS);
+      nested(slim, subject, 'version', ['number']);
+      nested(slim, subject, 'container', ['id', 'type']);
+      nested(slim, subject, 'space', ['id', 'key']);
+      out[field] = slim;
+    }
+  }
+  return out;
+}
+
+/** Stores the part of one product event the connector reads in {@code target}. */
 export async function store(event, target) {
-  const { contextToken: _token, ...kept } = event ?? {};
-  await target.set(eventKey(), kept, { ttl: { value: TTL_DAYS, unit: 'DAYS' } });
+  await target.set(eventKey(), kept(event), { ttl: { value: TTL_DAYS, unit: 'DAYS' } });
 }
 
 /** Trigger: stores one product event in the queue. */
