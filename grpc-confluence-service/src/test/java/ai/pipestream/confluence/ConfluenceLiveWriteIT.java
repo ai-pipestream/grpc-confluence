@@ -92,6 +92,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 class ConfluenceLiveWriteIT {
 
+    /** Where the connections of the run send their REST calls; empty = the site. */
+    static final String API_BASE_URL =
+            java.util.Objects.requireNonNullElse(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL), "");
+
     private static final String DEFAULT_BASE_URL = "https://pipestreamai.atlassian.net/wiki";
     private static final String DEFAULT_SPACE_KEY = "CLAUDEGRPC";
     private static final String TAG = "[ConfluenceLiveWriteIT] ";
@@ -140,8 +144,8 @@ class ConfluenceLiveWriteIT {
                         : Long.parseLong(env("CONFLUENCE_LIVE_WRITE_OVERSIZE_BYTES")));
 
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
-        ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
+                .baseUrl(baseUrl).apiBaseUrl(API_BASE_URL).email(email).apiToken(token).pageSize(25).build();
+        ConfluenceClient client = new ConfluenceClient(config.apiBaseUrl(), config.email(),
                 config.apiToken(), Duration.ofMillis(100), tape);
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
@@ -213,12 +217,12 @@ class ConfluenceLiveWriteIT {
                 + "-" + UUID.randomUUID().toString().substring(0, 8);
 
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
+                .baseUrl(baseUrl).apiBaseUrl(API_BASE_URL).email(email).apiToken(token).pageSize(25).build();
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
                 .addService(ConfluenceGrpcService.builder()
-                        .defaultConnection(config, new ConfluenceClient(config.baseUrl(),
+                        .defaultConnection(config, new ConfluenceClient(config.apiBaseUrl(),
                         config.email(), config.apiToken(), Duration.ofMillis(100)))
                         .build())
                 .build().start();
@@ -288,6 +292,7 @@ class ConfluenceLiveWriteIT {
             });
 
             String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setApiBaseUrl(API_BASE_URL)
                     .setEmail(email).addSpaceKeys(spaceKey).build(), token).getConnectionId();
             PassRecorder recorder = new PassRecorder(platform.ledgerWrite());
             ExtractRequest request = ExtractRequest.newBuilder()
@@ -369,6 +374,7 @@ class ConfluenceLiveWriteIT {
         try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
                 PlatformStack platform = PlatformStack.start(service)) {
             String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setApiBaseUrl(API_BASE_URL)
                     .setEmail(email).addSpaceKeys(spaceKey).build(), token).getConnectionId();
             EntityRef space = null;
             Iterator<DiscoverResponse> discovered = platform.connector().withDeadlineAfter(2, TimeUnit.MINUTES)
@@ -435,6 +441,7 @@ class ConfluenceLiveWriteIT {
         try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
                 PlatformStack platform = PlatformStack.start(service)) {
             String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setApiBaseUrl(API_BASE_URL)
                     .setEmail(email).addSpaceKeys(spaceKey).build(), token).getConnectionId();
             EntityRef space = null;
             Iterator<DiscoverResponse> discovered = platform.connector().withDeadlineAfter(2, TimeUnit.MINUTES)
@@ -449,7 +456,7 @@ class ConfluenceLiveWriteIT {
             if ("1".equals(env("CONFLUENCE_LIVE_WRITE_ADMIN"))) {
                 // The space the proof makes is deleted through the rpc: DeleteSpace is no action.
                 ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                        .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
+                        .baseUrl(baseUrl).apiBaseUrl(API_BASE_URL).email(email).apiToken(token).pageSize(25).build();
                 String name = InProcessServerBuilder.generateName();
                 Server server = InProcessServerBuilder.forName(name)
                         .executor(Executors.newVirtualThreadPerTaskExecutor())

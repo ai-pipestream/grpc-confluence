@@ -46,7 +46,7 @@ final class CommentHandlers extends ConfluenceHandlers {
     void listComments(ListCommentsRequest request,
             StreamObserver<ListCommentsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             CommentKind kind = request.getKind();
             boolean resolution = !request.getResolutionStatusesList().isEmpty();
             if (resolution && kind == CommentKind.COMMENT_KIND_FOOTER) {
@@ -168,7 +168,7 @@ final class CommentHandlers extends ConfluenceHandlers {
 
     void getComment(GetCommentRequest request, StreamObserver<GetCommentResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String id = requireId(request.getId(), "id");
             Query query = singleBodyQuery(request.getBodyFormat(), ConfluenceRoutes.SINGLE_BODY,
                     "GET /{kind}-comments/{id}");

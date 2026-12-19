@@ -7,6 +7,7 @@ import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 import ai.pipestream.confluence.v1.ExtractOptions;
 import ai.pipestream.confluence.v1.Space;
+import ai.pipestream.integration.v1.AclCompleteness;
 import ai.pipestream.integration.v1.Change;
 import ai.pipestream.integration.v1.ChangeSource;
 import ai.pipestream.integration.v1.Entity;
@@ -20,6 +21,8 @@ import ai.pipestream.integration.v1.ScopeCompleted;
 import ai.pipestream.integration.v1.ScopeCursor;
 import io.grpc.Status;
 import io.grpc.protobuf.StatusProto;
+import tools.jackson.databind.JsonNode;
+
 import java.io.IOException;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -35,8 +38,6 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import tools.jackson.databind.JsonNode;
-import ai.pipestream.sync.v1.AclCompleteness;
 
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 import static ai.pipestream.confluence.ProtoTime.timestamp;
@@ -99,6 +100,12 @@ final class ConfluenceExtract {
      */
     void run(ExtractRequest request, ExtractOptions options, Consumer<ExtractEvent> out, BooleanSupplier cancelled)
             throws IOException, InterruptedException {
+        run(request, options, out, cancelled, null);
+    }
+
+    /** Runs the pass and optionally shares its resolved scope with a watch. */
+    void run(ExtractRequest request, ExtractOptions options, Consumer<ExtractEvent> out, BooleanSupplier cancelled,
+            Consumer<Set<String>> coverage) throws IOException, InterruptedException {
         String connectionId = request.getConnection().getConnectionId();
         Set<String> kinds = new LinkedHashSet<>(request.getKindsList());
         check(request, options);
@@ -115,6 +122,9 @@ final class ConfluenceExtract {
         }
         Instant started = clock.instant();
         List<Space> spaces = spaces(request, options, connectionId);
+        if (coverage != null) {
+            coverage.accept(coveredKeys(request, options, spaces));
+        }
         Map<String, List<Space>> groups = new LinkedHashMap<>();
         for (Space space : spaces) {
             groups.computeIfAbsent(cursors.getOrDefault(space.getId(), everywhere), cursor -> new ArrayList<>())
@@ -130,7 +140,7 @@ final class ConfluenceExtract {
             boolean everySpace = !narrowed && !config.hasSpaceAllowlist() && groups.size() == 1;
             ConfluenceConnectorConfig scope = new ConfluenceConnectorConfig(config.baseUrl(), config.email(),
                     config.apiToken(), everySpace ? List.of() : group.getValue().stream().map(Space::getKey).toList(),
-                    config.pageSize(), bodyFormat, config.maxAttachmentBytes());
+                    config.pageSize(), bodyFormat, config.maxAttachmentBytes(), config.apiBaseUrl());
             ConfluenceCrawler crawler = new ConfluenceCrawler(scope, client, sink, clock, crawlWorkers);
             if (!request.getIncludeSecurity()) {
                 crawler.withoutSecurity();
@@ -206,21 +216,39 @@ final class ConfluenceExtract {
     }
 
     /**
-     * The keys of the spaces a pass of a request covers.
+     * The keys of the spaces whose events a watch of a request reads: the keys it names, as
+     * written, whether or not the space exists now, and the keys of the spaces it names by id.
      *
      * @param request the pass
      * @param options the request's options, or the default instance
-     * @return the keys; empty when the pass covers every space the credentials see
+     * @return the keys; empty when the watch covers every space the credentials see
      * @throws IOException when Confluence cannot be read
      * @throws InterruptedException when the calling thread is interrupted
      */
     Set<String> coveredKeys(ExtractRequest request, ExtractOptions options) throws IOException, InterruptedException {
-        if (request.getScopeCount() == 0 && options.getSpaceKeysCount() == 0 && !config.hasSpaceAllowlist()) {
+        if (coversAllSpaces(request, options)) {
+            return Set.of();
+        }
+        if (request.getScopeCount() == 0) {
+            return Set.copyOf(options.getSpaceKeysCount() > 0 ? options.getSpaceKeysList() : config.spaces());
+        }
+        Set<String> keys = new LinkedHashSet<>(options.getSpaceKeysList());
+        spaces(request, ExtractOptions.getDefaultInstance(), request.getConnection().getConnectionId())
+                .forEach(space -> keys.add(space.getKey()));
+        return Set.copyOf(keys);
+    }
+
+    private Set<String> coveredKeys(ExtractRequest request, ExtractOptions options, List<Space> spaces) {
+        if (coversAllSpaces(request, options)) {
             return Set.of();
         }
         Set<String> keys = new LinkedHashSet<>();
-        spaces(request, options, request.getConnection().getConnectionId()).forEach(space -> keys.add(space.getKey()));
-        return keys;
+        spaces.forEach(space -> keys.add(space.getKey()));
+        return Set.copyOf(keys);
+    }
+
+    private boolean coversAllSpaces(ExtractRequest request, ExtractOptions options) {
+        return request.getScopeCount() == 0 && options.getSpaceKeysCount() == 0 && !config.hasSpaceAllowlist();
     }
 
     /**

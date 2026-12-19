@@ -1,8 +1,7 @@
 """Read a Confluence site through the gRPC proxy.
 
-Lists spaces, fetches one page in storage format, streams the space's
-pages, and runs a bounded Sync - printing the resume cursor a consumer
-would persist for the next incremental pass.
+Lists spaces, streams the first space's pages and fetches one page in
+storage format.
 
 Run ./generate.sh once, then:
 
@@ -28,11 +27,6 @@ def main() -> None:
     with grpc.insecure_channel(target) as channel:
         stub = rpc.ConfluenceServiceStub(channel)
 
-        probe = stub.ProbeConnection(api.ProbeConnectionRequest(limit=3))
-        if not probe.ok:
-            raise SystemExit(f"probe failed: {probe.error_message}")
-        print(f"connected; sample spaces: {list(probe.space_keys)}")
-
         spaces = [r.space for r in stub.StreamSpaces(api.StreamSpacesRequest())]
         for space in spaces:
             print(f"space {space.key!r} id={space.id} name={space.name!r}")
@@ -53,18 +47,6 @@ def main() -> None:
                 body_format=common.BODY_FORMAT_STORAGE_XHTML))
             body = got.page.body.storage.value
             print(f"page {got.page.title!r} storage body: {len(body)} chars")
-
-        # One bounded sync pass. Persist resume_cursor and pass it back as
-        # since_cursor to receive only what changed since this run.
-        changes = 0
-        cursor = ""
-        for event in stub.Sync(api.SyncRequest(space_keys=[space.key])):
-            kind = event.WhichOneof("event")
-            if kind == "change":
-                changes += 1
-            elif kind == "resume_cursor":
-                cursor = event.resume_cursor
-        print(f"sync: {changes} changes, resume_cursor={cursor!r}")
 
 
 if __name__ == "__main__":

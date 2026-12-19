@@ -1,0 +1,23 @@
+path: comments/400.md
+target_uri: https://example.invalid/wiki/comments/400
+media_type: text/html
+kind: comment
+capture: CAPTURED
+resource_body: <p>reply</p>
+---
+---
+type: Comment
+title: "Re: Doc"
+description: "Re: Doc"
+resource: "https://example.invalid/wiki/comments/400"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "https://example.invalid/wiki/comments/400"
+    title: "Re: Doc"
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: "400"
+page_id: "200"
+---
+
+<p>reply</p>

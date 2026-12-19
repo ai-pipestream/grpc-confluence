@@ -1,9 +1,10 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.*;
-import ai.pipestream.sync.v1.AclCompleteness;
+import ai.pipestream.integration.v1.AclCompleteness;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
+
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -199,13 +200,12 @@ final class GroupChangeSteps extends ChangeSteps {
     String groupDeletedEvent() throws Exception {
         Predicate<ConfluenceEvent> match = groupEvent(
                 ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_DELETED);
-        Predicate<ConfluenceChange> wanted = c -> c.getEntity().hasGroup()
-                && c.getEntity().getEntityId().equals(groupId)
+        Predicate<ConfluenceChange> wanted = c -> c.getEntity().getEntityId().equals(groupId)
                 && c.getOperation() == ChangeOperation.CHANGE_OPERATION_DELETE;
         Drained drained = drainUntil(match, wanted);
         ConfluenceChange change = find(drained, match, wanted);
-        check(change.getEntity().getGroup().getName().equals(groupName), "the delete names "
-                + change.getEntity().getGroup().getName());
+        check(change.getEvent().getTitle().equals(groupName), "the delete's event names "
+                + change.getEvent().getTitle());
         String late = "";
         for (ForgeEventQueue.Queued queued : drained.taken()) {
             if (groupEvent(ConfluenceEventAction.CONFLUENCE_EVENT_ACTION_CREATED).test(queued.event())) {

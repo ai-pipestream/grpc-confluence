@@ -1,0 +1,17 @@
+path: pages/_.md
+target_uri: urn:okf:0.2:confluence:page:_
+media_type: text/html
+kind: page
+capture: NOT_FETCHED
+resource_body: 
+---
+---
+type: Page
+resource: "urn:okf:0.2:confluence:page:_"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:page:_"
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+capture: not_fetched
+---

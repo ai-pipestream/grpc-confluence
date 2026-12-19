@@ -49,6 +49,24 @@ final class Strings {
         return parts;
     }
 
+    /**
+     * Splits on a single character keeping every part, with the semantics of
+     * {@code String.split} with a negative limit for a literal separator:
+     * empty parts are kept wherever they are, so a value holding {@code n}
+     * separators has {@code n + 1} parts, and an empty value is one empty part.
+     */
+    static List<String> splitAll(String value, char separator) {
+        List<String> parts = new ArrayList<>();
+        int from = 0;
+        int at;
+        while ((at = value.indexOf(separator, from)) >= 0) {
+            parts.add(value.substring(from, at));
+            from = at + 1;
+        }
+        parts.add(value.substring(from));
+        return parts;
+    }
+
     /** Whether {@code c} is an ASCII hexadecimal digit. */
     static boolean isHex(char c) {
         return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');

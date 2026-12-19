@@ -1,0 +1,23 @@
+path: entities/whiteboard/x_whiteboard.md
+target_uri: urn:okf:0.2:confluence:whiteboard:x/whiteboard
+media_type: text/plain
+kind: whiteboard
+capture: CAPTURED
+resource_body: x/whiteboard
+---
+---
+type: Whiteboard
+title: x/whiteboard
+description: whiteboard
+resource: "urn:okf:0.2:confluence:whiteboard:x/whiteboard"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:whiteboard:x/whiteboard"
+    title: x/whiteboard
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/whiteboard
+entity_kind: whiteboard
+---
+
+Captured Confluence `whiteboard` `x/whiteboard`.

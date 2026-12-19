@@ -228,14 +228,13 @@ class ConfluenceWriteTest {
     void aCreateThatDoesNotFitItsKindIsRefusedBeforeConfluenceIsChanged() throws Exception {
         CreatePageRequest patch = CreatePageRequest.newBuilder().setTitle("Runbook").build();
         Map<String, WriteResponse> answers = write(
-                create("connection", ref("space", "100"), patch.toBuilder().setConnectionId("other").build()),
                 create("space", ref("space", "100"), patch.toBuilder().setSpaceId("101").build()),
                 create("parent", ref("page", "200"), patch.toBuilder().setSpaceId("100").setParentId("201").build()),
                 create("content-under-space", ref("space", "100"), patch.toBuilder().setParentId("200").build()),
                 create("type", ref("space", "100"), settings().build()),
                 frame(header("no-patch").setOperation(WriteOperation.WRITE_OPERATION_CREATE)
                         .setParent(ref("space", "100"))));
-        for (String id : List.of("connection", "space", "parent", "content-under-space", "type", "no-patch")) {
+        for (String id : List.of("space", "parent", "content-under-space", "type", "no-patch")) {
             assertThat(code(answers.get(id))).as(id).isEqualTo(Status.Code.INVALID_ARGUMENT);
             assertThat(reasons(answers.get(id))).as(id).containsExactly("WRITE_INVALID_PATCH");
         }

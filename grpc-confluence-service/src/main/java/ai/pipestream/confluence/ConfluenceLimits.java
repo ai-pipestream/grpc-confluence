@@ -6,8 +6,7 @@ import java.util.Objects;
 
 /**
  * The request budget one {@link ConfluenceClient} keeps to, the number of
- * content items one crawl walks at a time, how long a catalog connection
- * is kept before the catalog is read again, and how long and how often an
+ * content items one crawl walks at a time, and how long and how often an
  * action reads a background task of Confluence.
  *
  * @param maxInFlight the most requests a client has in flight at a time
@@ -17,10 +16,6 @@ import java.util.Objects;
  *        ({@code CONFLUENCE_REQUESTS_PER_SECOND}, default 10); 0 = no rate limit
  * @param crawlWorkers the most pages and blog posts one crawl walks at a time
  *        ({@code CONFLUENCE_CRAWL_WORKERS}, default 16); at least 1
- * @param catalogCache how long a connection read from the catalog, its
- *        credentials included, is used before it is read again
- *        ({@code CONFLUENCE_CATALOG_CACHE_SECONDS}, default 900); zero reads
- *        the catalog on every rpc
  * @param actionTaskWait how long an action whose rpc Confluence runs as a
  *        background task waits for that task to end
  *        ({@code CONFLUENCE_ACTION_TASK_WAIT_SECONDS}, default 600); zero
@@ -33,7 +28,7 @@ import java.util.Objects;
  *        {@code taskPollFirst}
  */
 public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int crawlWorkers,
-        Duration catalogCache, Duration actionTaskWait, Duration taskPollFirst, Duration taskPollMax) {
+        Duration actionTaskWait, Duration taskPollFirst, Duration taskPollMax) {
 
     /** Environment variable for the most requests in flight per client. */
     public static final String ENV_MAX_IN_FLIGHT = "CONFLUENCE_MAX_IN_FLIGHT";
@@ -41,8 +36,6 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
     public static final String ENV_REQUESTS_PER_SECOND = "CONFLUENCE_REQUESTS_PER_SECOND";
     /** Environment variable for the most content items walked at a time per crawl. */
     public static final String ENV_CRAWL_WORKERS = "CONFLUENCE_CRAWL_WORKERS";
-    /** Environment variable for the seconds a catalog connection is kept. */
-    public static final String ENV_CATALOG_CACHE_SECONDS = "CONFLUENCE_CATALOG_CACHE_SECONDS";
     /** Environment variable for the seconds an action waits for a background task. */
     public static final String ENV_ACTION_TASK_WAIT_SECONDS = "CONFLUENCE_ACTION_TASK_WAIT_SECONDS";
     /** Environment variable for {@link #taskPollFirst}, in milliseconds. */
@@ -56,8 +49,6 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
     public static final double DEFAULT_REQUESTS_PER_SECOND = 10.0;
     /** Default for {@link #ENV_CRAWL_WORKERS}. */
     public static final int DEFAULT_CRAWL_WORKERS = 16;
-    /** Default for {@link #ENV_CATALOG_CACHE_SECONDS}: 15 minutes. */
-    public static final Duration DEFAULT_CATALOG_CACHE = Duration.ofMinutes(15);
     /** Default for {@link #ENV_ACTION_TASK_WAIT_SECONDS}: 10 minutes. */
     public static final Duration DEFAULT_ACTION_TASK_WAIT = Duration.ofMinutes(10);
     /** Default for {@link #ENV_TASK_POLL_FIRST_MILLIS}: 500 ms. */
@@ -67,7 +58,7 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
 
     /** The limits used when the environment sets none. */
     public static final ConfluenceLimits DEFAULTS = new ConfluenceLimits(DEFAULT_MAX_IN_FLIGHT,
-            DEFAULT_REQUESTS_PER_SECOND, DEFAULT_CRAWL_WORKERS, DEFAULT_CATALOG_CACHE, DEFAULT_ACTION_TASK_WAIT,
+            DEFAULT_REQUESTS_PER_SECOND, DEFAULT_CRAWL_WORKERS, DEFAULT_ACTION_TASK_WAIT,
             DEFAULT_TASK_POLL_FIRST, DEFAULT_TASK_POLL_MAX);
 
     /** Validates the fields. */
@@ -81,10 +72,6 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
         }
         if (crawlWorkers < 1) {
             throw new IllegalArgumentException(ENV_CRAWL_WORKERS + " must be at least 1");
-        }
-        Objects.requireNonNull(catalogCache, "catalogCache");
-        if (catalogCache.isNegative()) {
-            throw new IllegalArgumentException(ENV_CATALOG_CACHE_SECONDS + " must not be negative");
         }
         Objects.requireNonNull(actionTaskWait, "actionTaskWait");
         if (actionTaskWait.isNegative()) {
@@ -107,22 +94,10 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
      * @param maxInFlight the most requests a client has in flight at a time
      * @param requestsPerSecond the most requests a client starts per second; 0 = no rate limit
      * @param crawlWorkers the most pages and blog posts one crawl walks at a time
-     * @param catalogCache how long a catalog connection is kept; zero reads the catalog on every rpc
-     */
-    public ConfluenceLimits(int maxInFlight, double requestsPerSecond, int crawlWorkers, Duration catalogCache) {
-        this(maxInFlight, requestsPerSecond, crawlWorkers, catalogCache, DEFAULT_ACTION_TASK_WAIT,
-                DEFAULT_TASK_POLL_FIRST, DEFAULT_TASK_POLL_MAX);
-    }
-
-    /**
-     * Limits with the default catalog cache and wait for a background task.
-     *
-     * @param maxInFlight the most requests a client has in flight at a time
-     * @param requestsPerSecond the most requests a client starts per second; 0 = no rate limit
-     * @param crawlWorkers the most pages and blog posts one crawl walks at a time
      */
     public ConfluenceLimits(int maxInFlight, double requestsPerSecond, int crawlWorkers) {
-        this(maxInFlight, requestsPerSecond, crawlWorkers, DEFAULT_CATALOG_CACHE);
+        this(maxInFlight, requestsPerSecond, crawlWorkers, DEFAULT_ACTION_TASK_WAIT, DEFAULT_TASK_POLL_FIRST,
+                DEFAULT_TASK_POLL_MAX);
     }
 
     /**
@@ -138,8 +113,6 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
                 parseInt(env, ENV_MAX_IN_FLIGHT, DEFAULT_MAX_IN_FLIGHT),
                 parseRate(env.get(ENV_REQUESTS_PER_SECOND)),
                 parseInt(env, ENV_CRAWL_WORKERS, DEFAULT_CRAWL_WORKERS),
-                Duration.ofSeconds(parseLong(env, ENV_CATALOG_CACHE_SECONDS,
-                        DEFAULT_CATALOG_CACHE.toSeconds())),
                 Duration.ofSeconds(parseLong(env, ENV_ACTION_TASK_WAIT_SECONDS,
                         DEFAULT_ACTION_TASK_WAIT.toSeconds())),
                 Duration.ofMillis(parseLong(env, ENV_TASK_POLL_FIRST_MILLIS,
@@ -156,18 +129,7 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
      */
     public ConfluenceLimits withRequestGap(Duration gap) {
         double rate = gap.isZero() || gap.isNegative() ? 0.0 : 1e9 / gap.toNanos();
-        return new ConfluenceLimits(maxInFlight, rate, crawlWorkers, catalogCache, actionTaskWait,
-                taskPollFirst, taskPollMax);
-    }
-
-    /**
-     * These limits with another catalog cache time.
-     *
-     * @param ttl how long a catalog connection is kept; zero reads the catalog on every rpc
-     * @return the limits with that cache time
-     */
-    public ConfluenceLimits withCatalogCache(Duration ttl) {
-        return new ConfluenceLimits(maxInFlight, requestsPerSecond, crawlWorkers, ttl, actionTaskWait,
+        return new ConfluenceLimits(maxInFlight, rate, crawlWorkers, actionTaskWait,
                 taskPollFirst, taskPollMax);
     }
 
@@ -178,7 +140,7 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
      * @return the limits with that wait
      */
     public ConfluenceLimits withActionTaskWait(Duration wait) {
-        return new ConfluenceLimits(maxInFlight, requestsPerSecond, crawlWorkers, catalogCache, wait,
+        return new ConfluenceLimits(maxInFlight, requestsPerSecond, crawlWorkers, wait,
                 taskPollFirst, taskPollMax);
     }
 
@@ -190,7 +152,7 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
      * @return the limits with those waits
      */
     public ConfluenceLimits withTaskPolls(Duration first, Duration max) {
-        return new ConfluenceLimits(maxInFlight, requestsPerSecond, crawlWorkers, catalogCache,
+        return new ConfluenceLimits(maxInFlight, requestsPerSecond, crawlWorkers,
                 actionTaskWait, first, max);
     }
 

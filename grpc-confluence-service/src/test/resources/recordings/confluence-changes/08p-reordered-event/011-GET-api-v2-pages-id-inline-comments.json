@@ -4,13 +4,13 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/48070657/inline-comments",
+    "path" : "/wiki/api/v2/pages/61767686/inline-comments",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
     }, {
       "name" : "limit",
-      "value" : "25"
+      "value" : "100"
     } ],
     "headers" : {
       "accept" : "application/json"

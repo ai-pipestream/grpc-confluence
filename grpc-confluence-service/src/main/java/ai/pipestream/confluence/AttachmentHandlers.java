@@ -32,7 +32,7 @@ final class AttachmentHandlers extends ConfluenceHandlers {
     void getAttachment(GetAttachmentRequest request,
             StreamObserver<GetAttachmentResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             if (request.getMaxContentBytes() < 0) {
                 throw invalid("max_content_bytes must not be negative");
             }
@@ -56,7 +56,7 @@ final class AttachmentHandlers extends ConfluenceHandlers {
     void listAttachments(ListAttachmentsRequest request,
             StreamObserver<ListAttachmentsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = limit(session);
             String path;
             String route;
@@ -95,7 +95,7 @@ final class AttachmentHandlers extends ConfluenceHandlers {
     void downloadAttachment(DownloadAttachmentRequest request,
             StreamObserver<DownloadAttachmentResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             if (request.getMaxBytes() < 0) {
                 throw invalid("max_bytes must not be negative");
             }
@@ -128,7 +128,7 @@ final class AttachmentHandlers extends ConfluenceHandlers {
                 return; // the client cancelled; nothing left to answer
             }
             StreamedBinary binary = session.client().openAttachmentStream(
-                    attachment.getDownloadUrl());
+                    session.mapper().siteRelative(attachment.getDownloadUrl()));
             try (InputStream in = binary.body()) {
                 if (max > 0 && binary.contentLength() > max) {
                     throw Status.FAILED_PRECONDITION
@@ -150,7 +150,7 @@ final class AttachmentHandlers extends ConfluenceHandlers {
     void downloadAttachmentThumbnail(DownloadAttachmentThumbnailRequest request,
             StreamObserver<DownloadAttachmentThumbnailResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String id = requireId(request.getId(), "id");
             long max = request.getMaxBytes();
             if (max < 0) {
@@ -232,7 +232,7 @@ final class AttachmentHandlers extends ConfluenceHandlers {
         }
         byte[] bytes;
         StreamedBinary binary = session.client().openAttachmentStream(
-                attachment.getDownloadUrl());
+                session.mapper().siteRelative(attachment.getDownloadUrl()));
         try (InputStream in = binary.body()) {
             if (binary.contentLength() > limit) {
                 throw tooLargeToInline(attachment,

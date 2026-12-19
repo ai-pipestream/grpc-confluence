@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
@@ -309,6 +310,30 @@ class ConfluenceFetchTest {
         assertThat(fetched.completed().getContentBytes()).isEqualTo(bytes.length);
         assertThat(fetched.completed().getSha256())
                 .isEqualTo(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
+    }
+
+    @Test
+    void aConnectionWithAnApiBaseUrlReadsTheBytesThereAndKeepsTheReferenceOnTheSite() {
+        String gateway = "/ex/confluence/11111111-2222-3333-4444-555555555555";
+        String site = "https://example.invalid/wiki";
+        fake.stub(gateway + V2 + "attachments/a1", ConfluenceFixtures.attachmentJson("a1", "200"));
+        fake.stub(gateway + V2 + "pages/200",
+                ConfluenceFixtures.pageJson("200", "100", "Design Doc", EngSite.T2.toString()));
+        fake.stub(gateway + DOWNLOAD, FakeConfluenceServer.Binary.of("png-bytes".getBytes(StandardCharsets.UTF_8)));
+        String scoped = platform.connect(settings().setBaseUrl(site)
+                .setApiBaseUrl(fake.baseUrl().replace("/wiki", gateway + "/wiki")).build(), "token-123")
+                .getConnectionId();
+        fake.clearRequests();
+
+        Fetched fetched = fetch(FetchRequest.newBuilder().setConnection(platform.context(scoped))
+                .setRef(ref("attachment", "a1").toBuilder().setConnectionId(scoped)).setIncludeContent(true));
+
+        assertThat(fetched.entity().getContent().getReference())
+                .isEqualTo(site + "/download/attachments/a1/diagram.png");
+        assertThat(new String(fetched.content(), StandardCharsets.UTF_8)).isEqualTo("png-bytes");
+        assertThat(fake.requests()).isNotEmpty().allSatisfy(request ->
+                assertThat(request.path()).startsWith(gateway + "/wiki/"));
+        assertThat(fake.requestsTo(gateway + DOWNLOAD)).hasSize(1);
     }
 
     @Test

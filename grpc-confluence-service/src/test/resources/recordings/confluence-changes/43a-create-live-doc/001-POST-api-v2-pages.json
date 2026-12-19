@@ -14,11 +14,11 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 live",
-        "parentId" : "47874049",
+        "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 live",
+        "parentId" : "62324737",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>Live doc of pipestream-live-change-20261209T015815Z-5c545e79.</p>"
+          "value" : "<p>Live doc of pipestream-live-change-20261217T181722Z-dcf5a4e9.</p>"
         },
         "subtype" : "live"
       }
@@ -33,35 +33,35 @@
       "json" : {
         "authorId" : "account-1",
         "parentType" : "page",
-        "parentId" : "47874049",
+        "spaceId" : "7798786",
+        "parentId" : "62324737",
         "ownerId" : "account-1",
         "subtype" : "live",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-09T02:11:14.099Z",
-        "position" : 738984832,
+        "createdAt" : "2026-12-17T18:31:34.530Z",
+        "position" : 784848321,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-09T02:11:14.099Z",
+          "createdAt" : "2026-12-17T18:31:34.530Z",
           "ncsStepVersion" : "1"
         },
-        "spaceId" : "7798786",
+        "id" : "61243417",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Live doc of pipestream-live-change-20261209T015815Z-5c545e79.</p>"
+            "value" : "<p>Live doc of pipestream-live-change-20261217T181722Z-dcf5a4e9.</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-change-20261209T015815Z-5c545e79 live",
-        "id" : "48463913",
+        "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 live",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/48463913/pipestream-live-change-20261209T015815Z-5c545e79+live",
-          "webui" : "/spaces/CLAUDEGRPC/pages/48463913/pipestream-live-change-20261209T015815Z-5c545e79+live",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/48463913/pipestream-live-change-20261209T015815Z-5c545e79+live",
-          "tinyui" : "/x/KYDjAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/61243417/pipestream-live-change-20261217T181722Z-dcf5a4e9+live",
+          "webui" : "/spaces/CLAUDEGRPC/pages/61243417/pipestream-live-change-20261217T181722Z-dcf5a4e9+live",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/61243417/pipestream-live-change-20261217T181722Z-dcf5a4e9+live",
+          "tinyui" : "/x/GYCmAw",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

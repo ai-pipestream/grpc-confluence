@@ -1,0 +1,44 @@
+{
+  "scenario" : "45d-cql-pass",
+  "sequence" : 84,
+  "unordered" : 2,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages/62292172/direct-children",
+    "query" : [ {
+      "name" : "limit",
+      "value" : "25"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "results" : [ {
+          "id" : "61866016",
+          "status" : "current",
+          "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 kept",
+          "childPosition" : 2,
+          "type" : "page"
+        }, {
+          "id" : "61177898",
+          "status" : "current",
+          "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 last",
+          "childPosition" : 562,
+          "type" : "page"
+        } ],
+        "_links" : {
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

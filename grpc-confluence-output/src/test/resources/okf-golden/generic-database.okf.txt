@@ -1,0 +1,23 @@
+path: entities/database/x_database.md
+target_uri: urn:okf:0.2:confluence:database:x/database
+media_type: text/plain
+kind: database
+capture: CAPTURED
+resource_body: x/database
+---
+---
+type: Database
+title: x/database
+description: database
+resource: "urn:okf:0.2:confluence:database:x/database"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:database:x/database"
+    title: x/database
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/database
+entity_kind: database
+---
+
+Captured Confluence `database` `x/database`.

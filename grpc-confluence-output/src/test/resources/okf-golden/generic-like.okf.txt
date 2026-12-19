@@ -1,0 +1,23 @@
+path: entities/like/x_like.md
+target_uri: urn:okf:0.2:confluence:like:x/like
+media_type: text/plain
+kind: like
+capture: CAPTURED
+resource_body: x/like
+---
+---
+type: Like
+title: x/like
+description: like
+resource: "urn:okf:0.2:confluence:like:x/like"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:like:x/like"
+    title: x/like
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/like
+entity_kind: like
+---
+
+Captured Confluence `like` `x/like`.

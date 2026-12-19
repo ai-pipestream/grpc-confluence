@@ -12,9 +12,8 @@ The API protos carry no `go_package` option; `buf.gen.yaml` supplies one
 through managed mode (`confluence-example/gen` prefix), so the generated
 packages resolve inside this module without touching the protos.
 
-`main.go` probes the connection, lists spaces, streams one space's pages,
-fetches a page body in storage format, and runs a bounded `Sync`,
-printing the resume cursor to persist for the next incremental pass.
+`main.go` lists spaces, streams one space's pages and
+fetches a page body in storage format.
 
 `gen/` is codegen output - regenerate with `generate.sh` after any proto
 change; do not commit it.

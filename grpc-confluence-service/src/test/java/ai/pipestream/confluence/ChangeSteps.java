@@ -2,7 +2,6 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.*;
 import com.google.protobuf.ByteString;
-import io.grpc.Context;
 import io.grpc.ManagedChannel;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -55,23 +54,59 @@ abstract class ChangeSteps {
         Drained createdDrain;
         boolean restored;
         boolean blogRestored;
-        Context.CancellableContext watch;
-        Context.CancellableContext secondWatch;
+        WatchedChanges watched;
+        WatchedChanges secondWatched;
+    }
+
+    /**
+     * One connector platform whose watch reads the run's Forge queue.
+     *
+     * @param service the connector, over the run's tape
+     * @param clock the connector's clock, which {@link WatchedChanges#drainNow} moves
+     * @param platform the platform the connection is saved in
+     * @param connectionId the connection, with the queue
+     */
+    record Collector(ConfluenceConnectorGrpcService service, ShiftedClock clock, PlatformStack platform,
+            String connectionId) implements AutoCloseable {
+
+        /**
+         * Starts a platform whose connector reads the site and the queue through {@code tape},
+         * and saves the run's connection in it.
+         *
+         * @param tape the tape every REST and queue request goes through
+         * @param limits the connector's request budget
+         * @param settings the connection's settings, with the queue
+         * @param secrets the connection's secrets
+         * @return the platform
+         * @throws Exception when it does not start
+         */
+        static Collector start(ExchangeTape tape, ConfluenceLimits limits, ConnectorSettings settings,
+                ConnectorSecrets secrets) throws Exception {
+            ShiftedClock clock = new ShiftedClock();
+            ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(limits, clock,
+                    RereadRetry.DEFAULTS, tape);
+            PlatformStack platform = PlatformStack.start(service);
+            return new Collector(service, clock, platform, platform.connect(settings, secrets).getConnectionId());
+        }
+
+        /** Stops the platform; the tape stays open. */
+        @Override
+        public void close() {
+            platform.close();
+        }
     }
 
     final ManagedChannel channel;
     final ConfluenceServiceGrpc.ConfluenceServiceBlockingStub confluence;
-    final ConfluenceChangeServiceGrpc.ConfluenceChangeServiceStub changes;
-    final ConfluenceChangeGrpcService service;
+    final ConfluenceConnectorConfig config;
+    final ConfluenceClient client;
+    final Collector collector;
     final String spaceKey;
     final String ownSpaceKey;
     final String run;
     final Events events;
-    final WatchedChanges watched;
     final ForgeEventQueue queue;
-    final ConfluenceChangeGrpcService second;
-    final WatchedChanges secondWatched;
-    final ConfluenceChangeGrpcService passes;
+    final Collector second;
     final ExchangeTape tape;
     final List<Row> rows;
     final List<Runnable> cleanups;
@@ -84,38 +119,36 @@ abstract class ChangeSteps {
     /**
      * The state of a new run.
      *
-     * @param channel the channel to the service under test
-     * @param service the change service behind the channel
+     * @param channel the channel to the Confluence service the steps write through
+     * @param config the connection's config, for the crawl passes
+     * @param client the connection's client over {@code tape}, for the crawl passes
+     * @param collector the platform whose watch the steps read
      * @param spaceKey the space the run writes in
      * @param run the name of the run, unique to it
      * @param memberSteps whether the run adds the caller to its throwaway group
      * @param events where queued events come from
-     * @param queue the event queue of {@code service}
-     * @param second a second change service that collects from the same queue
-     * @param passes a change service without an event queue, for the steps that run passes
+     * @param queue the run's event queue, over {@code tape}
+     * @param second a second platform that collects from the same queue
      * @param tape the tape the exchanges go through
      */
-    ChangeSteps(ManagedChannel channel, ConfluenceChangeGrpcService service, String spaceKey,
-            String run, boolean memberSteps, Events events, ForgeEventQueue queue,
-            ConfluenceChangeGrpcService second, ConfluenceChangeGrpcService passes,
-            ExchangeTape tape) {
+    ChangeSteps(ManagedChannel channel, ConfluenceConnectorConfig config, ConfluenceClient client,
+            Collector collector, String spaceKey, String run, boolean memberSteps, Events events,
+            ForgeEventQueue queue, Collector second, ExchangeTape tape) {
         this.channel = channel;
+        this.config = config;
+        this.client = client;
         this.memberSteps = memberSteps;
         this.groupName = run + "-group";
         this.labelName = "lc-" + run.substring(run.length() - 8).toLowerCase(Locale.ROOT);
-        this.passes = passes;
         this.tape = tape;
         this.confluence = ConfluenceServiceGrpc.newBlockingStub(channel);
-        this.changes = ConfluenceChangeServiceGrpc.newStub(channel);
-        this.service = service;
+        this.collector = collector;
         this.spaceKey = spaceKey;
         this.ownSpaceKey = "LC" + run.substring(run.length() - 8).toUpperCase(Locale.ROOT);
         this.run = run;
         this.events = events;
-        this.watched = new WatchedChanges(service);
         this.queue = queue;
         this.second = second;
-        this.secondWatched = new WatchedChanges(second);
         this.rows = new ArrayList<>();
         this.cleanups = new ArrayList<>();
         this.allTaken = new LinkedHashMap<>();
@@ -126,17 +159,15 @@ abstract class ChangeSteps {
     ChangeSteps(ChangeSteps shared) {
         this.channel = shared.channel;
         this.confluence = shared.confluence;
-        this.changes = shared.changes;
-        this.service = shared.service;
+        this.config = shared.config;
+        this.client = shared.client;
+        this.collector = shared.collector;
         this.spaceKey = shared.spaceKey;
         this.ownSpaceKey = shared.ownSpaceKey;
         this.run = shared.run;
         this.events = shared.events;
-        this.watched = shared.watched;
         this.queue = shared.queue;
         this.second = shared.second;
-        this.secondWatched = shared.secondWatched;
-        this.passes = shared.passes;
         this.tape = shared.tape;
         this.rows = shared.rows;
         this.cleanups = shared.cleanups;
@@ -197,7 +228,7 @@ abstract class ChangeSteps {
     }
 
     /** What drains took and streamed. */
-    record Drained(List<ForgeEventQueue.Queued> taken, List<WatchChangesResponse> streamed) {
+    record Drained(List<ForgeEventQueue.Queued> taken, List<WatchedChanges.Streamed> streamed) {
     }
 
     /** A content tree item whose restrictions the run changes. */
@@ -358,18 +389,18 @@ abstract class ChangeSteps {
     Drained drain(Predicate<ConfluenceEvent> event, Predicate<ConfluenceChange> wanted)
             throws Exception {
         List<ForgeEventQueue.Queued> taken = new ArrayList<>();
-        List<WatchChangesResponse> streamed = new ArrayList<>();
+        List<WatchedChanges.Streamed> streamed = new ArrayList<>();
         for (int round = 0; round < 3; round++) {
-            service.drainNow();
+            fixture.watched.drainNow();
             taken.addAll(awaitDrain());
-            watched.drainTo(streamed);
+            fixture.watched.drainTo(streamed);
             Drained drained = new Drained(taken, streamed);
             if (findOrNull(drained, event, wanted) != null) {
                 return drained;
             }
         }
         List<String> seen = new ArrayList<>();
-        for (WatchChangesResponse message : streamed) {
+        for (WatchedChanges.Streamed message : streamed) {
             if (message.hasChange()) {
                 seen.add(message.getChange().getEntity().getEntityId() + " "
                         + message.getChange().getEvent().getEventType());
@@ -401,7 +432,7 @@ abstract class ChangeSteps {
 
     static ConfluenceChange findOrNull(Drained drained, Predicate<ConfluenceEvent> event,
             Predicate<ConfluenceChange> wanted) {
-        for (WatchChangesResponse message : drained.streamed()) {
+        for (WatchedChanges.Streamed message : drained.streamed()) {
             if (message.hasChange() && wanted.test(message.getChange())
                     && event.test(message.getChange().getEvent())) {
                 return message.getChange();
@@ -411,7 +442,7 @@ abstract class ChangeSteps {
     }
 
     List<ForgeEventQueue.Queued> awaitDrain() throws Exception {
-        List<ForgeEventQueue.Queued> drained = watched.awaitDrain(STREAM_WAIT);
+        List<ForgeEventQueue.Queued> drained = fixture.watched.awaitDrain(STREAM_WAIT);
         drained.forEach(queued -> allTaken.putIfAbsent(queued.key(), queued));
         return drained;
     }

@@ -95,69 +95,24 @@ users, which that route no longer returns). Results stream with a
 `cqlQuery`, `searchDuration`, `archivedResultCount`, the next page's cursor
 and the page's own cursor).
 
-The incremental `Sync` pass can run a CQL step
-(`SyncRequest.cql_change_step`; always on in `WatchChanges`): a search for
+A pass from a cursor in `WatchChanges` runs a CQL step: a search for
 the comments and attachments modified at or after the cursor, which the
 newest-first page walk misses because they do not move the page's version.
 It adds `GET /rest/api/user/current` (the time zone CQL reads dates in) to
 the v1 routes in use. Label changes are not visible to CQL (no version, no
-`lastmodified`); the change feed takes them from the Forge
+`lastmodified`); the connector takes them from the Forge
 `avi:confluence:added:label` / `removed:label` events.
 
 ## 1c. Deletes without the Forge app, and the Forge events used
 
-A `WatchChanges` stream finds deletes by absence, so a site without the
-Forge app still learns that a space, page, blog post, whiteboard, database,
-folder, Smart Link, comment or attachment was trashed, purged or deleted.
-The server keeps in memory, per connection and space scope, the ids its
-streams sent and the ids their passes' listings showed (`ContentInventory`).
-When a pass has listed everything it covers and read its principals, a
-known item its scope no longer lists becomes a suspect, and a suspect that
-the next pass which checks it does not list either is due. A due item is
-sent as a `CHANGE_OPERATION_DELETE` (identity fields only, as a Forge
-delete is) only when a direct read confirms it (`GET /spaces/{id}`,
-`/pages/{id}`, `/blogposts/{id}`, `/{whiteboards,databases,folders,embeds}/{id}`,
-`/attachments/{id}`, `/{footer,inline}-comments/{id}` answer 404 or 403, or
-a status other than `current` or `archived`), or when its confirmed space,
-page or blog post takes it along. A read that shows the item exists clears
-it. A read that fails, or a due item past the pass's read budget
-(`CONFLUENCE_DELETE_CONFIRM_READS`, default 200), is held for a later pass
-and counted on `PassCompleted.held_delete_count`. A 403 counts as
-confirmed: the service user may not view the item, which a
-security-trimmed index reads as deleted. From the second pass on, a listed
-item the inventory does not know (deleted by the stream, restored, moved
-in, visible again) is read again and sent as an upsert, at most
-`CONFLUENCE_REPAIR_READS` (default 200) per pass; the rest wait
-(`held_repair_count`) and stay unknown until read. Both budgets go to the
-items read longest ago first, so an item whose read keeps failing does not
-hold back the others. A scope no stream used for
-`CONFLUENCE_INVENTORY_IDLE_MINUTES` (default one day) is dropped. The
-listings are the ones each pass already makes: `GET /spaces`,
-`GET /pages` and `GET /blogposts` per space (default statuses `current` and
-`archived`), and `direct-children` below every page. Comments and
-attachments are listed per page or blog post (`footer-comments`,
-`inline-comments` with every `resolution-status`, `attachments`, ids
-only): for the items the pass crawls in full, and in a window of at most
-`CONFLUENCE_RECONCILE_CONTAINERS` pages and blog posts per pass (default
-100, three list calls each, only the inline listing for a page crawled in
-full), in id order where the previous pass stopped. The v2 documents give
-no default for `resolution-status`, so only the window's listing checks
-inline comments, and none for `subtype`, so live docs are never deleted by
-absence.
-
-The direct read replaces a cap on deletes per pass: a cap would refuse a
-real deletion of a large space (or a space the service user lost), and
-whatever ended the stream would drop the deletes for good. With the read,
-a short or empty listing deletes nothing, and one read confirms a whole
-space. The memory outlives a stream, so a stream opened again after a
-failure goes on with its suspects; a process restart loses it. A change of
-the connection's site, account or allowlist starts it again. More than
-`CONFLUENCE_RECONCILE_MAX_IDS` tracked ids turn deletes by absence off for
-the scope (`PassCompleted.absence_deletes_off`), and
-`CONFLUENCE_DELETES_BY_ABSENCE=off` turns them off everywhere. A tree
-listing or tree item read that answers 404 keeps that pass from checking
-tree items. A page or blog post that answers 404 in the window is left for
-a later pass. Comment replies are listed by no pass and are not tracked.
+Deletes by absence belong to the platform: after a full pass, its ledger
+deletes what an earlier pass sent under a scope the pass listed in full and
+this one did not. The connector sends a scope marker for each space a full
+pass lists, and the platform needs no Forge app to learn that a space,
+page, blog post, whiteboard, database, folder, Smart Link, comment or
+attachment was trashed, purged or deleted. Between full passes, deletes
+come from the Forge events below and from a CQL hit whose REST v2 read
+answers 404.
 
 The other ways were checked and not used: v2 list routes with
 `status=trashed` show trash only, never a purge, and comments are deleted
@@ -170,10 +125,6 @@ delete. The audit log (`GET /rest/api/audit`) needs Confluence
 administrator permission and records administration events, not every
 content delete. Only a set difference against REST v2 listings sees
 purges, comment deletes and the tree.
-
-A plain `Sync` and the Kafka Connect source keep no inventory between
-passes and find no deletes by absence. A full `Sync` reconciles the
-sync-table ledger and the outputs (by run id), as before.
 
 Forge events (`grpc-confluence-forge/manifest.yml`), checked against
 `developer.atlassian.com/platform/forge/events-reference/confluence/`:
@@ -309,7 +260,7 @@ Legend: **present** = existed; **added** = new rpc in this proposal; **drifted**
 | User | `POST /users-bulk` (read), `POST /user/access/check-access-by-email`, `POST /user/access/invite-by-email` | none | `BatchGetUsers` **added** | The two access routes are out (§5). |
 | Classification Level | `GET /classification-levels`, `GET /{pages,blogposts,databases,whiteboards}/{id}/classification-level`, `GET /spaces/{id}/classification-level/default` | none | `ListClassificationLevels`, `GetClassificationLevel` (content or space default) **added** | Governance signal for trimming/compliance. |
 | Data Policies | `GET /data-policies/spaces`, `GET /data-policies/metadata` (apps only) | none | `ListDataPolicySpaces`, `GetDataPolicyMetadata` **added** | Metadata route is app-credential only upstream; rpc comment says so. |
-| Content Properties / Space Properties | `GET /{9 content types}/{id}/properties[/{property-id}]`, `GET /spaces/{id}/properties[/{property-id}]` | none (inlined; `Sync` crawls page/blog properties) | `ListContentProperties`, `GetContentProperty`, `ListSpaceProperties`, `GetSpaceProperty` **added** | |
+| Content Properties / Space Properties | `GET /{9 content types}/{id}/properties[/{property-id}]`, `GET /spaces/{id}/properties[/{property-id}]` | none (inlined; the crawler reads page/blog properties) | `ListContentProperties`, `GetContentProperty`, `ListSpaceProperties`, `GetSpaceProperty` **added** | |
 | App Properties | `GET /app/properties[/{key}]` | none | **left out** | Forge `asApp()` only; proxy uses user credentials. `AppProperty` message stays. |
 | **Content Permissions — new upstream (Oct 2026)** | `GET /{pages,blogposts,databases,whiteboards,folders}/{id}/restriction-state`, `…/permissions` (filters operation, principal-type, principal-id; max 250/page) | none | `GetRestrictionState`, `ListContentPermissions` **added**; new `RestrictionState`, `ContentPermission`, enums | Security trimming. Writes out. |
 | Space Permissions | `GET /space-permissions`, `GET /spaces/{id}/permissions` | none (`SpacePermission*` modeled) | `ListSpacePermissions`, `ListSpacePermissionAssignments` **added** | |
@@ -318,7 +269,7 @@ Legend: **present** = existed; **added** = new rpc in this proposal; **drifted**
 | Content | `POST /content/convert-ids-to-types` (read) | none (`ContentIdToContentTypeResponse` modeled) | `ResolveContentTypes` **added** (typed `ResolvedContentType`) | Useful when a webhook hands an id without a type. |
 | Redactions | `POST /{pages,blogposts}/{id}/redact` | none | **left out** (write) | `Redaction*` messages stay. |
 | Admin Key | `GET/POST/DELETE /admin-key` | none | **left out** | Caller-session admin state; not content. |
-| Sync / Probe | n/a (crawler) | `Sync`, `ProbeConnection` | unchanged | |
+| Crawl / Probe | n/a (crawler) | `ConnectorService.Extract`, `Probe` | moved to the platform contract | |
 
 ## 3. Entity and enum drift vs the current spec
 
@@ -428,7 +379,7 @@ One `ListComments` covers five route families via scope resolution (replies → 
 | `ListSpacePermissions` / `ListSpacePermissionAssignments` | `GET /space-permissions` / `GET /spaces/{id}/permissions` |
 | `ListSpaceRoles` / `GetSpaceRole` / `ListSpaceRoleAssignments` / `GetSpaceRoleMode` | `GET /space-roles` / `GET /space-roles/{id}` / `GET /spaces/{id}/role-assignments` / `GET /space-role-mode` |
 | `ResolveContentTypes` | `POST /content/convert-ids-to-types` (≤100 ids per call; server chunks) |
-| `Sync`, `ProbeConnection` | crawler (unchanged) |
+| `ConnectorService.Extract`, `Probe` | crawler |
 | `SearchContent` | v1 `GET /rest/api/search` (section 1b) |
 | `SearchUsers` | v1 `GET /rest/api/search/user` (section 1b) |
 
@@ -440,7 +391,7 @@ One `ListComments` covers five route families via scope resolution (replies → 
 4. **`include-collaborators` / `include-webresources`**: the OpenAPI document has no response schema for either. Should I probe a live tenant to learn the shape (likely `collaborators: {results: [accountId…]}`) and add `repeated string collaborator_ids`, or leave them out?
 5. **`ContentRef` vs per-type rpcs**: the proposal uses one `ContentRef`-keyed rpc per sub-resource (matches the vendor's `{content-type}` axis; 50 rpcs total). Alternative is per-type rpcs (`ListPageVersions`, `ListBlogPostVersions`, …; ~110 rpcs). Preference?
 6. **Attachment chunk default**: `DownloadAttachmentRequest.chunk_bytes = 0` means "server default". Is a server default of ~1 MiB per gRPC message acceptable, and should the server env var replacing `CONFLUENCE_ATTACHMENT_MAX_BYTES` exist at all (as a default ceiling applied only when the caller sets none), or should it be dropped entirely?
-7. **Should the crawler (`Sync`) start emitting the new entity arms** (restriction state, content permissions, space role assignments, database rows) so the index mirror has trimming data without a second pass? That is a crawler-scope change, not a contract one, but the arms are there for it.
+7. **Should the crawler start emitting the new entity arms** (restriction state, content permissions, space role assignments, database rows) so the index mirror has trimming data without a second pass? That is a crawler-scope change, not a contract one, but the arms are there for it.
 8. **`DataPolicyMetadata`** is app-credential only upstream; keep the rpc (fails `PERMISSION_DENIED` with basic auth) or drop it until the proxy supports Connect/Forge credentials?
 
 ## Review (Opus)
@@ -512,7 +463,7 @@ rather than kept for wire compatibility.
 4. **`include-collaborators` / `include-webresources`.** Every Atlassian spec must be downloaded and vendored: see `docs/upstream/atlassian/`. The v2 document declares both flags but no response schema, so the shapes come from a live tenant run of `ConfluenceLiveSmokeIT` (2026-11-08): `collaborators` is `[{accountId}]`, and `webResources` (camelCase; there is no lowercase `webresources`) is `{tags, superbatch: {tags}}`. These are typed as `collaborator_account_ids` on Page, BlogPost, Attachment, CustomContent, Whiteboard, Database, SmartLink and Folder, and as `WebResources web_resources` on Page and BlogPost. Both are requested through `ContentIncludes.collaborators` / `web_resources`, which GetPage and GetBlogPost now honour. The REST v1 document is not vendored yet because the build sandbox cannot reach Atlassian's hosts.
 5. **Keyed by default, per-type when asked.** The `ContentRef`-keyed rpcs stay the default surface. A per-type twin (for example `ListPageVersions`) is added only when a caller has a concrete need for it, not wholesale.
 6. **`chunk_bytes` vs `max_bytes`.** These are different things. `chunk_bytes` is gRPC framing: the size of each streamed message. The server reads the file from Confluence and re-chunks it, so this is not a Confluence parameter, and 0 means the server implementation's default. `max_bytes` is an optional ceiling on the whole file, where 0 means no cap. There is no hardcoded cap in the contract.
-7. **The crawler should emit the new arms.** `Sync` should emit restriction state, content permissions, space role assignments and database rows, so the index has the data it needs for security trimming without a second pass. This is implementation work for the services phase.
+7. **The crawler should emit the new arms.** A pass should emit restriction state, content permissions, space role assignments and database rows, so the index has the data it needs for security trimming without a second pass. This is implementation work for the services phase.
 8. **Data policies are tracked.** `ListDataPolicySpaces` and `GetDataPolicyMetadata` are restored. Upstream serves them only to app (Connect/Forge) credentials, so with API-token auth they fail with `PERMISSION_DENIED`.
 
 Lint: real `buf lint` (1.54.0, STANDARD+COMMENTS) is clean. `buf breaking --against main` is clean for WIRE_JSON. FILE reports only the Microsoft messages that moved into new files (same package and Java names).

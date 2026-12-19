@@ -1,14 +1,15 @@
 package ai.pipestream.confluence;
 
-import ai.pipestream.confluence.v1.ContentType;
 import ai.pipestream.confluence.v1.ChangeSource;
 import ai.pipestream.confluence.v1.CommentKind;
-import ai.pipestream.confluence.v1.ContentRestrictionState;
-import ai.pipestream.confluence.v1.DatabaseFieldType;
 import ai.pipestream.confluence.v1.ConfluenceChange;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
-import ai.pipestream.sync.v1.AclCompleteness;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
+import ai.pipestream.confluence.v1.ContentRestrictionState;
+import ai.pipestream.confluence.v1.ContentType;
+import ai.pipestream.confluence.v1.DatabaseFieldType;
+import ai.pipestream.integration.v1.AclCompleteness;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Timeout;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -26,8 +28,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.IntStream;
-import java.util.HashMap;
-import org.assertj.core.api.Assertions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -64,6 +64,16 @@ class ConfluenceMapperTest {
 
     private final ConfluenceMapper mapper = new ConfluenceMapper(BASE);
 
+    @Test
+    void siteRelativeStripsOnlyTheTenantBaseUrl() {
+        assertThat(mapper.siteRelative(BASE + "/download/attachments/1/a.png?version=2"))
+                .isEqualTo("/download/attachments/1/a.png?version=2");
+        assertThat(mapper.siteRelative("https://elsewhere.example/wiki/download/attachments/1/a.png"))
+                .isEqualTo("https://elsewhere.example/wiki/download/attachments/1/a.png");
+        assertThat(mapper.siteRelative(BASE + "-other/download/x")).isEqualTo(BASE + "-other/download/x");
+        assertThat(mapper.siteRelative("/download/attachments/1/a.png")).isEqualTo("/download/attachments/1/a.png");
+    }
+
     private static JsonNode tree(String json) throws Exception {
         return JSON.readTree(json);
     }

@@ -25,7 +25,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     void getContentState(GetContentStateRequest request,
             StreamObserver<GetContentStateResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String status = switch (request.getTarget()) {
                 case CONTENT_STATE_TARGET_UNSPECIFIED -> null;
                 case CONTENT_STATE_TARGET_CURRENT -> "current";
@@ -43,7 +43,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     void getAvailableContentStates(GetAvailableContentStatesRequest request,
             StreamObserver<GetAvailableContentStatesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get(
                     CollaborationWrites.statePath(request.getContentId()) + "/available");
             GetAvailableContentStatesResponse.Builder response =
@@ -59,7 +59,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     void listCustomContentStates(ListCustomContentStatesRequest request,
             StreamObserver<ListCustomContentStatesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             for (JsonNode state : requireArray(session.client().get("/rest/api/content-states"),
                     "/rest/api/content-states")) {
                 observer.onNext(ListCustomContentStatesResponse.newBuilder()
@@ -72,7 +72,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     void listSpaceContentStates(ListSpaceContentStatesRequest request,
             StreamObserver<ListSpaceContentStatesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String path = WriteRequests.spacePath(request.getSpaceKey()) + "/state";
             for (JsonNode state : requireArray(session.client().get(path), path)) {
                 observer.onNext(ListSpaceContentStatesResponse.newBuilder()
@@ -85,7 +85,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     void getContentStateSettings(GetContentStateSettingsRequest request,
             StreamObserver<GetContentStateSettingsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get(
                     WriteRequests.spacePath(request.getSpaceKey()) + "/state/settings");
             reply(observer, GetContentStateSettingsResponse.newBuilder()
@@ -96,7 +96,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     void listContentWithState(ListContentWithStateRequest request,
             StreamObserver<ListContentWithStateResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             if (request.getStateId() < 0) {
                 throw invalid("state_id must not be negative, got " + request.getStateId());
             }
@@ -115,7 +115,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     void getWatchStatus(GetWatchStatusRequest request,
             StreamObserver<GetWatchStatusResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String path = CollaborationWrites.watchPath(request.getTarget());
             JsonNode node = session.client().get(path,
                     CollaborationWrites.watcher(request.getAccountId()));
@@ -130,7 +130,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     void listContentWatches(ListContentWatchesRequest request,
             StreamObserver<ListContentWatchesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             walkV1(session, "/rest/api/content/"
                     + WriteRequests.pathId(request.getContentId(), "content_id")
                     + "/notification/child-created", Map.of(), request.getPageSize(),
@@ -144,7 +144,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     void listSpaceWatches(ListSpaceWatchesRequest request,
             StreamObserver<ListSpaceWatchesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String path = switch (request.getSpaceCase()) {
                 case SPACE_KEY -> WriteRequests.spacePath(request.getSpaceKey()) + "/watch";
                 case CONTENT_ID -> "/rest/api/content/"
@@ -162,7 +162,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     void listRelationTargets(ListRelationTargetsRequest request,
             StreamObserver<ListRelationTargetsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             RelationEntity source = request.getSource();
             String targetType = CollaborationWrites.relationType(request.getTargetType(), "target_type");
             String path = "/rest/api/relation/"
@@ -190,7 +190,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     void listRelationSources(ListRelationSourcesRequest request,
             StreamObserver<ListRelationSourcesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             RelationEntity target = request.getTarget();
             String sourceType = CollaborationWrites.relationType(request.getSourceType(), "source_type");
             String path = "/rest/api/relation/"
@@ -218,7 +218,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     void getRelation(GetRelationRequest request,
             StreamObserver<GetRelationResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             RelationEntity source = request.getSource();
             RelationEntity target = request.getTarget();
             JsonNode node = session.client().get(
@@ -279,7 +279,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     void getContentViews(GetContentViewsRequest request,
             StreamObserver<GetContentViewsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = analytics(session, request.getContentId(), "views",
                     request.hasFromDate() ? request.getFromDate() : null);
             reply(observer, GetContentViewsResponse.newBuilder()
@@ -291,7 +291,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     void getContentViewers(GetContentViewersRequest request,
             StreamObserver<GetContentViewersResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = analytics(session, request.getContentId(), "viewers",
                     request.hasFromDate() ? request.getFromDate() : null);
             reply(observer, GetContentViewersResponse.newBuilder()
@@ -319,7 +319,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
 
     void listLikes(ListLikesRequest request, StreamObserver<ListLikesResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String path = ConfluenceRoutes.contentPath(request.getContent(), LIKEABLE, "ListLikes")
                     + "/likes/users";
             stream(session, path, limit(session), observer, node -> ListLikesResponse.newBuilder()
@@ -330,7 +330,7 @@ final class CollaborationHandlers extends ConfluenceHandlers {
     void getLikeCount(GetLikeCountRequest request,
             StreamObserver<GetLikeCountResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String path = ConfluenceRoutes.contentPath(request.getContent(), LIKEABLE, "GetLikeCount")
                     + "/likes/count";
             JsonNode count = session.client().get(path).path("count");

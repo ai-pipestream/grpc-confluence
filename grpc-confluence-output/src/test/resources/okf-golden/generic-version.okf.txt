@@ -1,0 +1,23 @@
+path: entities/version/x_version.md
+target_uri: urn:okf:0.2:confluence:version:x/version
+media_type: text/plain
+kind: version
+capture: CAPTURED
+resource_body: x/version
+---
+---
+type: Version
+title: x/version
+description: version
+resource: "urn:okf:0.2:confluence:version:x/version"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:version:x/version"
+    title: x/version
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/version
+entity_kind: version
+---
+
+Captured Confluence `version` `x/version`.

@@ -35,6 +35,25 @@ class ConfluenceConnectorConfigTest {
     }
 
     @Test
+    void theApiBaseUrlIsTheBaseUrlUnlessSet() {
+        assertThat(valid().baseUrl("https://example.atlassian.net/wiki/").build().apiBaseUrl())
+                .isEqualTo("https://example.atlassian.net/wiki");
+        assertThat(valid().apiBaseUrl(" ").build().apiBaseUrl())
+                .isEqualTo(valid().build().baseUrl());
+
+        ConfluenceConnectorConfig scoped = ConfluenceConnectorConfig.fromEnvironment(Map.of(
+                "CONFLUENCE_BASE_URL", "https://example.atlassian.net/wiki",
+                "CONFLUENCE_API_BASE_URL",
+                "https://api.atlassian.com/ex/confluence/11111111-2222-3333-4444-555555555555/wiki/",
+                "CONFLUENCE_EMAIL", "bot@pipestream.ai",
+                "CONFLUENCE_API_TOKEN", "token"));
+
+        assertThat(scoped.baseUrl()).isEqualTo("https://example.atlassian.net/wiki");
+        assertThat(scoped.apiBaseUrl()).isEqualTo(
+                "https://api.atlassian.com/ex/confluence/11111111-2222-3333-4444-555555555555/wiki");
+    }
+
+    @Test
     void requiresBaseUrlEmailAndToken() {
         assertThatThrownBy(() -> valid().baseUrl(null).build())
                 .isInstanceOf(IllegalArgumentException.class)

@@ -1,0 +1,23 @@
+path: entities/admin_key/x_admin_key.md
+target_uri: urn:okf:0.2:confluence:admin_key:x/admin_key
+media_type: text/plain
+kind: admin_key
+capture: CAPTURED
+resource_body: x/admin_key
+---
+---
+type: Admin Key
+title: x/admin_key
+description: admin_key
+resource: "urn:okf:0.2:confluence:admin_key:x/admin_key"
+generated: { by: "process:grpc-confluence/okf-producer", at: "2025-12-06T05:46:40.005Z" }
+sources:
+  - resource: "urn:okf:0.2:confluence:admin_key:x/admin_key"
+    title: x/admin_key
+    author: "process:grpc-confluence/okf-producer"
+    last_modified: "2025-12-06T05:46:40.005Z"
+confluence_id: x/admin_key
+entity_kind: admin_key
+---
+
+Captured Confluence `admin_key` `x/admin_key`.

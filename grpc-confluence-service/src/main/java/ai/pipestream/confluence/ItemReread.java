@@ -9,17 +9,17 @@ import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ContentProperty;
 import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.Page;
-import ai.pipestream.sync.v1.AclCompleteness;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.SpaceProperty;
+import ai.pipestream.integration.v1.AclCompleteness;
 import tools.jackson.databind.JsonNode;
+
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import ai.pipestream.confluence.ContentCrawl.CommentIds;
 
 /**
  * Reads one item again by id and emits it: a page, blog post, space, tree item, comment,
@@ -65,12 +65,9 @@ final class ItemReread extends CrawlerBase {
                         page.getSpaceId(), source, cursor, counts);
                 emit(entity(page.getId()).setPage(page).setSecurityCompleteness(security).build(),
                         source, cursor);
-                CommentIds comments = contentCrawl.crawlComments("/api/v2/pages/" + page.getId(), source, cursor,
-                        counts);
-                List<String> attachments = contentCrawl.crawlSubEntities("/api/v2/pages/" + page.getId(),
+                contentCrawl.crawlComments("/api/v2/pages/" + page.getId(), source, cursor, counts);
+                contentCrawl.crawlSubEntities("/api/v2/pages/" + page.getId(),
                         "page:" + page.getId(), source, cursor, counts);
-                observe(p -> p.children(page.getId(), comments.footer(), comments.inline(),
-                        attachments, true, false));
             });
         }
     }

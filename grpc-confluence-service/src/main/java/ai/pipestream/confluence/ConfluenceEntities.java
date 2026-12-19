@@ -16,6 +16,7 @@ import com.google.protobuf.Descriptors.EnumValueDescriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.security.MessageDigest;
@@ -371,7 +372,7 @@ final class ConfluenceEntities {
     private static EntityAccess access(String connectionId, String kind, ConfluenceEntity record,
             Container container, String spaceId) {
         boolean refused = record.getSecurityCompleteness()
-                == ai.pipestream.sync.v1.AclCompleteness.ACL_COMPLETENESS_UNAVAILABLE;
+                == AclCompleteness.ACL_COMPLETENESS_UNAVAILABLE;
         switch (ConfluenceKinds.role(kind)) {
             case KIND_ROLE_ACCESS_CONTROL:
                 return EntityAccess.newBuilder().setCompleteness(completeness(!refused)).build();

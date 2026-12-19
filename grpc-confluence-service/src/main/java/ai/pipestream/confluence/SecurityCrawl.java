@@ -1,5 +1,7 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.CrawlerBase.OwnerRead;
+import ai.pipestream.confluence.CrawlerBase.SecurityRead;
 import ai.pipestream.confluence.v1.ChangeSource;
 import ai.pipestream.confluence.v1.ContentAccessChain;
 import ai.pipestream.confluence.v1.ContentAccessOwner;
@@ -9,13 +11,14 @@ import ai.pipestream.confluence.v1.ContentRef;
 import ai.pipestream.confluence.v1.ContentType;
 import ai.pipestream.confluence.v1.PrincipalType;
 import ai.pipestream.confluence.v1.RestrictionState;
-import ai.pipestream.sync.v1.AclCompleteness;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.SpaceAccess;
 import ai.pipestream.confluence.v1.SpacePermissionAssignment;
 import ai.pipestream.confluence.v1.SpacePermissionPrincipalType;
 import ai.pipestream.confluence.v1.SpaceRoleAssignment;
+import ai.pipestream.integration.v1.AclCompleteness;
 import tools.jackson.databind.JsonNode;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -24,8 +27,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
-import ai.pipestream.confluence.CrawlerBase.OwnerRead;
-import ai.pipestream.confluence.CrawlerBase.SecurityRead;
 
 /**
  * Reads and emits security data: the grants of a space, and the restriction state, direct

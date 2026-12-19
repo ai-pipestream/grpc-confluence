@@ -37,19 +37,34 @@ import ai.pipestream.integration.v1.WriteReceipt;
 import ai.pipestream.integration.v1.WriteRequest;
 import ai.pipestream.integration.v1.WriteResponse;
 import ai.pipestream.server.FlowControlInterceptor;
+import ai.pipestream.server.WatchStream;
+import ai.pipestream.server.WriteDedupe;
+import ai.pipestream.server.WriteRefused;
+import ai.pipestream.server.WriteStream;
 import com.google.protobuf.Any;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
+import io.grpc.BindableService;
+import io.grpc.Context;
+import io.grpc.MethodDescriptor;
+import io.grpc.ServerInterceptors;
+import io.grpc.ServerServiceDefinition;
 import io.grpc.Status;
+import io.grpc.protobuf.StatusProto;
 import io.grpc.stub.ServerCallStreamObserver;
 import io.grpc.stub.StreamObserver;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.http.HttpClient;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
@@ -60,20 +75,10 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.JsonNodeFactory;
-import tools.jackson.databind.node.ObjectNode;
-import io.grpc.BindableService;
-import io.grpc.Context;
-import io.grpc.MethodDescriptor;
-import io.grpc.ServerInterceptors;
-import io.grpc.ServerServiceDefinition;
-import io.grpc.protobuf.StatusProto;
-import java.nio.ByteBuffer;
-import java.util.Objects;
 
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 
@@ -100,6 +105,7 @@ public final class ConfluenceConnectorGrpcService
     private final WriteDedupe<List<InvokeActionResponse>> actionDedupe = new WriteDedupe<>(
             WriteDedupe.DEFAULT_CAPACITY, ConfluenceConnectorGrpcService::replayed);
     private final RereadRetry retry;
+    private volatile ConfluenceWatch.QueueListener queueListener = ConfluenceWatch.QueueListener.NONE;
 
     /** One site as a connection reads it, kept while its address and credentials stay the same. */
     private record Site(byte[] fingerprint, ConfluenceConnectorConfig config, ConfluenceClient client,
@@ -130,10 +136,22 @@ public final class ConfluenceConnectorGrpcService
     }
 
     ConfluenceConnectorGrpcService(ConfluenceLimits limits, InstantSource clock, RereadRetry retry) {
+        this(limits, clock, retry, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build());
+    }
+
+    /**
+     * Creates the service over an HTTP client of the caller's.
+     *
+     * @param limits the request budget of each connection
+     * @param clock the time source
+     * @param retry when a failed read of a queued event is tried again, and how often
+     * @param http the client of every REST and queue request; {@link #close} shuts it down
+     */
+    ConfluenceConnectorGrpcService(ConfluenceLimits limits, InstantSource clock, RereadRetry retry, HttpClient http) {
         this.limits = limits;
         this.clock = clock;
         this.retry = Objects.requireNonNull(retry, "retry");
-        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
+        this.http = Objects.requireNonNull(http, "http");
         String version = ConfluenceConnectorGrpcService.class.getPackage().getImplementationVersion();
         this.descriptor = ConfluenceKinds.descriptor(version == null ? "" : version);
     }
@@ -148,6 +166,15 @@ public final class ConfluenceConnectorGrpcService
     public ServerServiceDefinition bindService() {
         return ServerInterceptors.intercept(ConnectorServiceGrpc.bindService(this),
                 new FlowControlInterceptor());
+    }
+
+    /**
+     * Tells {@code listener} of each read and acknowledgement of the event queue by the watches opened after.
+     *
+     * @param listener the listener
+     */
+    void onQueue(ConfluenceWatch.QueueListener listener) {
+        this.queueListener = Objects.requireNonNull(listener, "listener");
     }
 
     /** Ends the requests in flight and releases the HTTP client. */
@@ -296,7 +323,7 @@ public final class ConfluenceConnectorGrpcService
                 MessageDigest digest = Sha256.digest();
                 long sent = 0;
                 StreamedBinary binary = site.client.openAttachmentStream(
-                        entity.getContent().getReference());
+                        site.mapper.siteRelative(entity.getContent().getReference()));
                 try (InputStream in = binary.body()) {
                     if (max > 0 && binary.contentLength() > max) {
                         throw ConnectorErrors.contentTooLarge("the download of " + what + " is "
@@ -326,11 +353,11 @@ public final class ConfluenceConnectorGrpcService
 
     @Override
     public StreamObserver<WriteRequest> write(StreamObserver<WriteResponse> observer) {
-        return new ConfluenceWriteStream(observer, connection -> {
+        return new WriteStream(observer, connection -> {
             Site site = site(connection);
             return new ConfluenceWrite(connection.getConnectionId(), site.config, site.client, site.mapper, clock,
                     TaskPoller.of(limits));
-        }, dedupe, WriteHandlers.MUTATE_CONCURRENCY);
+        }, ConfluenceWrite::status, dedupe, WriteHandlers.MUTATE_CONCURRENCY);
     }
 
     @Override
@@ -364,7 +391,7 @@ public final class ConfluenceConnectorGrpcService
             if (t instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
-            observer.onError(t instanceof ConfluenceWrite.Refused refused
+            observer.onError(t instanceof WriteRefused refused
                     ? StatusProto.toStatusRuntimeException(refused.status())
                     : ConnectorErrors.of(t));
         }
@@ -599,10 +626,11 @@ public final class ConfluenceConnectorGrpcService
 
     @Override
     public StreamObserver<WatchChangesRequest> watchChanges(StreamObserver<WatchChangesResponse> observer) {
-        return new ConfluenceWatch(observer, connection -> {
-            Site site = site(connection);
-            return new ConfluenceWatch.Site(site.config, site.client, site.queue);
-        }, clock, retry, limits.crawlWorkers());
+        return new WatchStream(observer, open -> {
+            Site site = site(open.getConnection());
+            return new ConfluenceWatch(open, new ConfluenceWatch.Site(site.config, site.client, site.queue), clock,
+                    retry, limits.crawlWorkers(), queueListener);
+        }, ConnectorErrors::of, ConfluenceWatch.DEFAULT_POLL_INTERVAL, clock);
     }
 
     private static FetchResponse frame(FetchFrame.Builder frame) {
@@ -655,6 +683,10 @@ public final class ConfluenceConnectorGrpcService
         if (!isHttpUrl(settings.getBaseUrl())) {
             throw invalid("connection.settings base_url must be an http or https URL");
         }
+        String apiBaseUrl = settings.getApiBaseUrl().strip();
+        if (!apiBaseUrl.isEmpty() && !isHttpUrl(apiBaseUrl)) {
+            throw invalid("connection.settings api_base_url must be an http or https URL");
+        }
         if (secrets.getApiToken().isBlank()) {
             throw invalid("connection.secrets needs api_token");
         }
@@ -663,6 +695,7 @@ public final class ConfluenceConnectorGrpcService
         }
         ConfluenceConnectorConfig.Builder config = ConfluenceConnectorConfig.builder()
                 .baseUrl(settings.getBaseUrl())
+                .apiBaseUrl(apiBaseUrl)
                 .email(settings.getEmail())
                 .apiToken(secrets.getApiToken())
                 .spaces(settings.getSpaceKeysList())
@@ -714,7 +747,7 @@ public final class ConfluenceConnectorGrpcService
 
     private Site newSite(byte[] fingerprint, ConfluenceConnectorConfig config, String queueUrl, String queueSecret,
             ForgeApp app) {
-        ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(), limits,
+        ConfluenceClient client = new ConfluenceClient(config.apiBaseUrl(), config.email(), config.apiToken(), limits,
                 http);
         // The connection names the site's app; the one of the process environment may be another site's.
         client.forgeAppOnly(app);
@@ -754,8 +787,8 @@ public final class ConfluenceConnectorGrpcService
     private static byte[] fingerprint(ConfluenceConnectorConfig config, String queueUrl, String queueSecret,
             String appUrl, String appSecret) {
         MessageDigest digest = Sha256.digest();
-        for (String part : List.of(config.baseUrl(), config.email(), config.apiToken(), queueUrl, queueSecret,
-                appUrl, appSecret)) {
+        for (String part : List.of(config.baseUrl(), config.apiBaseUrl(), config.email(), config.apiToken(),
+                queueUrl, queueSecret, appUrl, appSecret)) {
             byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
             digest.update(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
             digest.update(bytes);

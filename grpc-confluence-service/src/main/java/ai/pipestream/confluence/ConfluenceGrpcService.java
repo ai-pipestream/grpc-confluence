@@ -2,7 +2,6 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.*;
 import ai.pipestream.server.FlowControlInterceptor;
-import ai.pipestream.sync.v1.ConnectionServiceGrpc;
 import com.google.protobuf.CodedOutputStream;
 import io.grpc.BindableService;
 import io.grpc.ServerInterceptors;
@@ -24,7 +23,7 @@ import java.util.List;
  * {@link ConfluenceValidator}.</p>
  */
 public final class ConfluenceGrpcService
-        implements ConfluenceServiceGrpc.AsyncService, BindableService, AutoCloseable {
+        implements ConfluenceServiceGrpc.AsyncService, BindableService {
 
     /**
      * The service definition, with every server-streaming rpc behind
@@ -63,7 +62,6 @@ public final class ConfluenceGrpcService
             - CodedOutputStream.computeTagSize(DownloadAttachmentResponse.DATA_FIELD_NUMBER)
             - CodedOutputStream.computeUInt32SizeNoTag(GRPC_DEFAULT_MAX_MESSAGE_BYTES);
 
-    private final ConfluenceSessions sessions;
     private final SpaceHandlers spaces;
     private final ContentHandlers content;
     private final AttachmentHandlers attachments;
@@ -74,7 +72,6 @@ public final class ConfluenceGrpcService
     private final PermissionHandlers permissions;
     private final SiteHandlers site;
     private final BodyConversionHandlers conversions;
-    private final SyncHandlers sync;
     private final WriteHandlers writes;
 
     private ConfluenceGrpcService(Builder builder) {
@@ -87,11 +84,10 @@ public final class ConfluenceGrpcService
         if (builder.downloadMaxChunkBytes <= 0) {
             throw new IllegalArgumentException("downloadMaxChunkBytes must be positive");
         }
-        this.sessions = new ConfluenceSessions(builder.config, builder.client, builder.connections,
+        ConfluenceSessions sessions = new ConfluenceSessions(builder.config, builder.client,
                 builder.limits == null ? ConfluenceLimits.fromEnvironment(System.getenv()) : builder.limits);
         ConfluenceHandlers.Shared shared = new ConfluenceHandlers.Shared(sessions,
-                builder.attachmentMaxBytes, builder.downloadChunkBytes, builder.downloadMaxChunkBytes,
-                builder.downstream, builder.ledgerSink);
+                builder.attachmentMaxBytes, builder.downloadChunkBytes, builder.downloadMaxChunkBytes);
         this.spaces = new SpaceHandlers(shared);
         this.content = new ContentHandlers(shared);
         this.attachments = new AttachmentHandlers(shared);
@@ -102,13 +98,11 @@ public final class ConfluenceGrpcService
         this.permissions = new PermissionHandlers(shared, contentTree);
         this.site = new SiteHandlers(shared);
         this.conversions = new BodyConversionHandlers(shared);
-        this.sync = new SyncHandlers(shared);
         this.writes = new WriteHandlers(shared);
     }
 
     /**
-     * Starts a service. Set the process-default connection, the
-     * {@code ConnectionService} stub of the catalog, or both.
+     * Starts a service. Set the process connection.
      *
      * @return a builder with the defaults: no inline cap, the default download
      *         chunk sizes and the limits of the environment
@@ -122,9 +116,6 @@ public final class ConfluenceGrpcService
         private ConfluenceConnectorConfig config;
         private ConfluenceClient client;
         private long attachmentMaxBytes = DEFAULT_ATTACHMENT_MAX_BYTES;
-        private ChangeSink downstream;
-        private ConnectionServiceGrpc.ConnectionServiceBlockingStub connections;
-        private SyncTableChangeSink ledgerSink;
         private int downloadChunkBytes = DEFAULT_DOWNLOAD_CHUNK_BYTES;
         private int downloadMaxChunkBytes = DEFAULT_DOWNLOAD_MAX_CHUNK_BYTES;
         private ConfluenceLimits limits;
@@ -133,7 +124,7 @@ public final class ConfluenceGrpcService
         }
 
         /**
-         * The connection a request with an empty {@code connection_id} uses.
+         * The process connection every rpc reads and writes. Required.
          *
          * @param config connector config
          * @param client the authorized REST client
@@ -153,39 +144,6 @@ public final class ConfluenceGrpcService
          */
         public Builder attachmentMaxBytes(long attachmentMaxBytes) {
             this.attachmentMaxBytes = attachmentMaxBytes;
-            return this;
-        }
-
-        /**
-         * An extra sink every {@code Sync} also writes to.
-         *
-         * @param downstream the sink; {@code null} for none
-         * @return this builder
-         */
-        public Builder downstream(ChangeSink downstream) {
-            this.downstream = downstream;
-            return this;
-        }
-
-        /**
-         * The catalog that resolves a request's {@code connection_id}.
-         *
-         * @param connections the {@code ConnectionService} stub; {@code null} for none
-         * @return this builder
-         */
-        public Builder catalog(ConnectionServiceGrpc.ConnectionServiceBlockingStub connections) {
-            this.connections = connections;
-            return this;
-        }
-
-        /**
-         * The ledger sink that {@code Sync} stamps with the connection id.
-         *
-         * @param ledgerSink the sink; {@code null} for none
-         * @return this builder
-         */
-        public Builder ledgerSink(SyncTableChangeSink ledgerSink) {
-            this.ledgerSink = ledgerSink;
             return this;
         }
 
@@ -214,8 +172,7 @@ public final class ConfluenceGrpcService
         }
 
         /**
-         * The request budget of each catalog connection's client and the crawl
-         * worker limit of every {@code Sync}.
+         * The request and worker limits.
          *
          * @param limits the limits
          * @return this builder
@@ -229,23 +186,12 @@ public final class ConfluenceGrpcService
          * Builds the service.
          *
          * @return the service
-         * @throws IllegalArgumentException when neither a default connection nor a
-         *         catalog is set, or a size is out of range
+         * @throws IllegalArgumentException when a size is out of range
+         * @throws NullPointerException when the process connection is not set
          */
         public ConfluenceGrpcService build() {
             return new ConfluenceGrpcService(this);
         }
-    }
-
-    /** Shuts down the HTTP client of the catalog connections, if one was built. */
-    @Override
-    public void close() {
-        sessions.close();
-    }
-
-    /** @return the connections of this service, for tests that count catalog reads */
-    ConfluenceSessions sessions() {
-        return sessions;
     }
 
     @Override
@@ -868,607 +814,580 @@ public final class ConfluenceGrpcService
         conversions.startMacroBodyConversion(request, observer);
     }
 
-    /** Delegates to {@link SyncHandlers}. */
-    ConfluenceCrawler crawler(String connectionId, ChangeSink sink) {
-        return sync.crawler(connectionId, sink);
-    }
-
-    /** Delegates to {@link SyncHandlers}. */
-    List<String> spaceScope(SyncRequest request) {
-        return sync.spaceScope(request);
-    }
-
-    @Override
-    public void sync(SyncRequest request, StreamObserver<SyncResponse> observer) {
-        sync.sync(request, observer);
-    }
-
-    /** Delegates to {@link SyncHandlers}. */
-    void sync(SyncRequest request, StreamObserver<SyncResponse> observer,
-            ContentInventory inventory) {
-        sync.sync(request, observer, inventory);
-    }
-
-    @Override
-    public void probeConnection(ProbeConnectionRequest request,
-            StreamObserver<ProbeConnectionResponse> observer) {
-        sync.probeConnection(request, observer);
-    }
-
     @Override
     public void createPage(CreatePageRequest request, StreamObserver<CreatePageResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::createPage);
+        writes.write(request, observer, PageWrites::createPage);
     }
 
     @Override
     public void updatePage(UpdatePageRequest request, StreamObserver<UpdatePageResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::updatePage);
+        writes.write(request, observer, PageWrites::updatePage);
     }
 
     @Override
     public void deletePage(DeletePageRequest request, StreamObserver<DeletePageResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::deletePage);
+        writes.write(request, observer, PageWrites::deletePage);
     }
 
     @Override
     public void updatePageTitle(UpdatePageTitleRequest request,
             StreamObserver<UpdatePageTitleResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::updatePageTitle);
+        writes.write(request, observer, PageWrites::updatePageTitle);
     }
 
     @Override
     public void copyPage(CopyPageRequest request, StreamObserver<CopyPageResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::copyPage);
+        writes.write(request, observer, PageWrites::copyPage);
     }
 
     @Override
     public void copyPageHierarchy(CopyPageHierarchyRequest request,
             StreamObserver<CopyPageHierarchyResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::copyPageHierarchy);
+        writes.write(request, observer, PageWrites::copyPageHierarchy);
     }
 
     @Override
     public void archivePages(ArchivePagesRequest request,
             StreamObserver<ArchivePagesResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::archivePages);
+        writes.write(request, observer, PageWrites::archivePages);
     }
 
     @Override
     public void createGroup(CreateGroupRequest request,
             StreamObserver<CreateGroupResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PeopleWrites::createGroup);
+        writes.write(request, observer, PeopleWrites::createGroup);
     }
 
     @Override
     public void deleteGroup(DeleteGroupRequest request,
             StreamObserver<DeleteGroupResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PeopleWrites::deleteGroup);
+        writes.write(request, observer, PeopleWrites::deleteGroup);
     }
 
     @Override
     public void addGroupMember(AddGroupMemberRequest request,
             StreamObserver<AddGroupMemberResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PeopleWrites::addGroupMember);
+        writes.write(request, observer, PeopleWrites::addGroupMember);
     }
 
     @Override
     public void removeGroupMember(RemoveGroupMemberRequest request,
             StreamObserver<RemoveGroupMemberResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PeopleWrites::removeGroupMember);
+        writes.write(request, observer, PeopleWrites::removeGroupMember);
     }
 
     @Override
     public void createBlogPost(CreateBlogPostRequest request,
             StreamObserver<CreateBlogPostResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::createBlogPost);
+        writes.write(request, observer, PageWrites::createBlogPost);
     }
 
     @Override
     public void updateBlogPost(UpdateBlogPostRequest request,
             StreamObserver<UpdateBlogPostResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::updateBlogPost);
+        writes.write(request, observer, PageWrites::updateBlogPost);
     }
 
     @Override
     public void deleteBlogPost(DeleteBlogPostRequest request,
             StreamObserver<DeleteBlogPostResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::deleteBlogPost);
+        writes.write(request, observer, PageWrites::deleteBlogPost);
     }
 
     @Override
     public void createFooterComment(CreateFooterCommentRequest request,
             StreamObserver<CreateFooterCommentResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, CommentWrites::createFooterComment);
+        writes.write(request, observer, CommentWrites::createFooterComment);
     }
 
     @Override
     public void updateFooterComment(UpdateFooterCommentRequest request,
             StreamObserver<UpdateFooterCommentResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, CommentWrites::updateFooterComment);
+        writes.write(request, observer, CommentWrites::updateFooterComment);
     }
 
     @Override
     public void deleteFooterComment(DeleteFooterCommentRequest request,
             StreamObserver<DeleteFooterCommentResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, CommentWrites::deleteFooterComment);
+        writes.write(request, observer, CommentWrites::deleteFooterComment);
     }
 
     @Override
     public void createInlineComment(CreateInlineCommentRequest request,
             StreamObserver<CreateInlineCommentResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, CommentWrites::createInlineComment);
+        writes.write(request, observer, CommentWrites::createInlineComment);
     }
 
     @Override
     public void updateInlineComment(UpdateInlineCommentRequest request,
             StreamObserver<UpdateInlineCommentResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, CommentWrites::updateInlineComment);
+        writes.write(request, observer, CommentWrites::updateInlineComment);
     }
 
     @Override
     public void deleteInlineComment(DeleteInlineCommentRequest request,
             StreamObserver<DeleteInlineCommentResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, CommentWrites::deleteInlineComment);
+        writes.write(request, observer, CommentWrites::deleteInlineComment);
     }
 
     @Override
     public void createCustomContent(CreateCustomContentRequest request,
             StreamObserver<CreateCustomContentResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, ContentTreeWrites::createCustomContent);
+        writes.write(request, observer, ContentTreeWrites::createCustomContent);
     }
 
     @Override
     public void updateCustomContent(UpdateCustomContentRequest request,
             StreamObserver<UpdateCustomContentResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, ContentTreeWrites::updateCustomContent);
+        writes.write(request, observer, ContentTreeWrites::updateCustomContent);
     }
 
     @Override
     public void deleteCustomContent(DeleteCustomContentRequest request,
             StreamObserver<DeleteCustomContentResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, ContentTreeWrites::deleteCustomContent);
+        writes.write(request, observer, ContentTreeWrites::deleteCustomContent);
     }
 
     @Override
     public void createDatabase(CreateDatabaseRequest request,
             StreamObserver<CreateDatabaseResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, ContentTreeWrites::createDatabase);
+        writes.write(request, observer, ContentTreeWrites::createDatabase);
     }
 
     @Override
     public void deleteDatabase(DeleteDatabaseRequest request,
             StreamObserver<DeleteDatabaseResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, ContentTreeWrites::deleteDatabase);
+        writes.write(request, observer, ContentTreeWrites::deleteDatabase);
     }
 
     @Override
     public void createFolder(CreateFolderRequest request,
             StreamObserver<CreateFolderResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, ContentTreeWrites::createFolder);
+        writes.write(request, observer, ContentTreeWrites::createFolder);
     }
 
     @Override
     public void deleteFolder(DeleteFolderRequest request,
             StreamObserver<DeleteFolderResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, ContentTreeWrites::deleteFolder);
+        writes.write(request, observer, ContentTreeWrites::deleteFolder);
     }
 
     @Override
     public void createWhiteboard(CreateWhiteboardRequest request,
             StreamObserver<CreateWhiteboardResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, ContentTreeWrites::createWhiteboard);
+        writes.write(request, observer, ContentTreeWrites::createWhiteboard);
     }
 
     @Override
     public void deleteWhiteboard(DeleteWhiteboardRequest request,
             StreamObserver<DeleteWhiteboardResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, ContentTreeWrites::deleteWhiteboard);
+        writes.write(request, observer, ContentTreeWrites::deleteWhiteboard);
     }
 
     @Override
     public void createSmartLink(CreateSmartLinkRequest request,
             StreamObserver<CreateSmartLinkResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, ContentTreeWrites::createSmartLink);
+        writes.write(request, observer, ContentTreeWrites::createSmartLink);
     }
 
     @Override
     public void deleteSmartLink(DeleteSmartLinkRequest request,
             StreamObserver<DeleteSmartLinkResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, ContentTreeWrites::deleteSmartLink);
+        writes.write(request, observer, ContentTreeWrites::deleteSmartLink);
     }
 
     @Override
     public void deleteAttachment(DeleteAttachmentRequest request,
             StreamObserver<DeleteAttachmentResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, ContentTreeWrites::deleteAttachment);
+        writes.write(request, observer, ContentTreeWrites::deleteAttachment);
     }
 
     @Override
     public void createSpace(CreateSpaceRequest request,
             StreamObserver<CreateSpaceResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SpaceWrites::createSpace);
+        writes.write(request, observer, SpaceWrites::createSpace);
     }
 
     @Override
     public void updateTask(UpdateTaskRequest request, StreamObserver<UpdateTaskResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::updateTask);
+        writes.write(request, observer, PageWrites::updateTask);
     }
 
     @Override
     public void createContentProperty(CreateContentPropertyRequest request,
             StreamObserver<CreateContentPropertyResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::createContentProperty);
+        writes.write(request, observer, PageWrites::createContentProperty);
     }
 
     @Override
     public void updateContentProperty(UpdateContentPropertyRequest request,
             StreamObserver<UpdateContentPropertyResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::updateContentProperty);
+        writes.write(request, observer, PageWrites::updateContentProperty);
     }
 
     @Override
     public void deleteContentProperty(DeleteContentPropertyRequest request,
             StreamObserver<DeleteContentPropertyResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::deleteContentProperty);
+        writes.write(request, observer, PageWrites::deleteContentProperty);
     }
 
     @Override
     public void createSpaceProperty(CreateSpacePropertyRequest request,
             StreamObserver<CreateSpacePropertyResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SpaceWrites::createSpaceProperty);
+        writes.write(request, observer, SpaceWrites::createSpaceProperty);
     }
 
     @Override
     public void updateSpaceProperty(UpdateSpacePropertyRequest request,
             StreamObserver<UpdateSpacePropertyResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SpaceWrites::updateSpaceProperty);
+        writes.write(request, observer, SpaceWrites::updateSpaceProperty);
     }
 
     @Override
     public void deleteSpaceProperty(DeleteSpacePropertyRequest request,
             StreamObserver<DeleteSpacePropertyResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SpaceWrites::deleteSpaceProperty);
+        writes.write(request, observer, SpaceWrites::deleteSpaceProperty);
     }
 
     @Override
     public void setAppProperty(SetAppPropertyRequest request,
             StreamObserver<SetAppPropertyResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SiteWrites::setAppProperty);
+        writes.write(request, observer, SiteWrites::setAppProperty);
     }
 
     @Override
     public void deleteAppProperty(DeleteAppPropertyRequest request,
             StreamObserver<DeleteAppPropertyResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SiteWrites::deleteAppProperty);
+        writes.write(request, observer, SiteWrites::deleteAppProperty);
     }
 
     @Override
     public void setContentState(SetContentStateRequest request,
             StreamObserver<SetContentStateResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, CollaborationWrites::setContentState);
+        writes.write(request, observer, CollaborationWrites::setContentState);
     }
 
     @Override
     public void removeContentState(RemoveContentStateRequest request,
             StreamObserver<RemoveContentStateResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, CollaborationWrites::removeContentState);
+        writes.write(request, observer, CollaborationWrites::removeContentState);
     }
 
     @Override
     public void movePage(MovePageRequest request,
             StreamObserver<MovePageResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::movePage);
+        writes.write(request, observer, PageWrites::movePage);
     }
 
     @Override
     public void deletePageTree(DeletePageTreeRequest request,
             StreamObserver<DeletePageTreeResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::deletePageTree);
+        writes.write(request, observer, PageWrites::deletePageTree);
     }
 
     @Override
     public void restoreContentVersion(RestoreContentVersionRequest request,
             StreamObserver<RestoreContentVersionResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::restoreContentVersion);
+        writes.write(request, observer, PageWrites::restoreContentVersion);
     }
 
     @Override
     public void deleteContentVersion(DeleteContentVersionRequest request,
             StreamObserver<DeleteContentVersionResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::deleteContentVersion);
+        writes.write(request, observer, PageWrites::deleteContentVersion);
     }
 
     @Override
     public void updateAttachmentProperties(UpdateAttachmentPropertiesRequest request,
             StreamObserver<UpdateAttachmentPropertiesResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, ContentTreeWrites::updateAttachmentProperties);
+        writes.write(request, observer, ContentTreeWrites::updateAttachmentProperties);
     }
 
     @Override
     public void updateSpace(UpdateSpaceRequest request,
             StreamObserver<UpdateSpaceResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SpaceWrites::updateSpace);
+        writes.write(request, observer, SpaceWrites::updateSpace);
     }
 
     @Override
     public void updateSpaceSettings(UpdateSpaceSettingsRequest request,
             StreamObserver<UpdateSpaceSettingsResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SpaceWrites::updateSpaceSettings);
+        writes.write(request, observer, SpaceWrites::updateSpaceSettings);
     }
 
     @Override
     public void addSpaceLabels(AddSpaceLabelsRequest request,
             StreamObserver<AddSpaceLabelsResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SpaceWrites::addSpaceLabels);
+        writes.write(request, observer, SpaceWrites::addSpaceLabels);
     }
 
     @Override
     public void removeSpaceLabel(RemoveSpaceLabelRequest request,
             StreamObserver<RemoveSpaceLabelResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SpaceWrites::removeSpaceLabel);
+        writes.write(request, observer, SpaceWrites::removeSpaceLabel);
     }
 
     @Override
     public void addSpacePermission(AddSpacePermissionRequest request,
             StreamObserver<AddSpacePermissionResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::addSpacePermission);
+        writes.write(request, observer, PermissionWrites::addSpacePermission);
     }
 
     @Override
     public void setSpaceCustomContentPermissions(SetSpaceCustomContentPermissionsRequest request,
             StreamObserver<SetSpaceCustomContentPermissionsResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::setSpaceCustomContentPermissions);
+        writes.write(request, observer, PermissionWrites::setSpaceCustomContentPermissions);
     }
 
     @Override
     public void removeSpacePermission(RemoveSpacePermissionRequest request,
             StreamObserver<RemoveSpacePermissionResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::removeSpacePermission);
+        writes.write(request, observer, PermissionWrites::removeSpacePermission);
     }
 
     @Override
     public void addWatcher(AddWatcherRequest request,
             StreamObserver<AddWatcherResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, CollaborationWrites::addWatcher);
+        writes.write(request, observer, CollaborationWrites::addWatcher);
     }
 
     @Override
     public void removeWatcher(RemoveWatcherRequest request,
             StreamObserver<RemoveWatcherResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, CollaborationWrites::removeWatcher);
+        writes.write(request, observer, CollaborationWrites::removeWatcher);
     }
 
     @Override
     public void createContentTemplate(CreateContentTemplateRequest request,
             StreamObserver<CreateContentTemplateResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SiteWrites::createContentTemplate);
+        writes.write(request, observer, SiteWrites::createContentTemplate);
     }
 
     @Override
     public void updateContentTemplate(UpdateContentTemplateRequest request,
             StreamObserver<UpdateContentTemplateResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SiteWrites::updateContentTemplate);
+        writes.write(request, observer, SiteWrites::updateContentTemplate);
     }
 
     @Override
     public void deleteContentTemplate(DeleteContentTemplateRequest request,
             StreamObserver<DeleteContentTemplateResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SiteWrites::deleteContentTemplate);
+        writes.write(request, observer, SiteWrites::deleteContentTemplate);
     }
 
     @Override
     public void createRelation(CreateRelationRequest request,
             StreamObserver<CreateRelationResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, CollaborationWrites::createRelation);
+        writes.write(request, observer, CollaborationWrites::createRelation);
     }
 
     @Override
     public void deleteRelation(DeleteRelationRequest request,
             StreamObserver<DeleteRelationResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, CollaborationWrites::deleteRelation);
+        writes.write(request, observer, CollaborationWrites::deleteRelation);
     }
 
     @Override
     public void createUserProperty(CreateUserPropertyRequest request,
             StreamObserver<CreateUserPropertyResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PeopleWrites::createUserProperty);
+        writes.write(request, observer, PeopleWrites::createUserProperty);
     }
 
     @Override
     public void updateUserProperty(UpdateUserPropertyRequest request,
             StreamObserver<UpdateUserPropertyResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PeopleWrites::updateUserProperty);
+        writes.write(request, observer, PeopleWrites::updateUserProperty);
     }
 
     @Override
     public void deleteUserProperty(DeleteUserPropertyRequest request,
             StreamObserver<DeleteUserPropertyResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PeopleWrites::deleteUserProperty);
+        writes.write(request, observer, PeopleWrites::deleteUserProperty);
     }
 
     @Override
     public void publishBlueprintDraft(PublishBlueprintDraftRequest request,
             StreamObserver<PublishBlueprintDraftResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::publishBlueprintDraft);
+        writes.write(request, observer, PageWrites::publishBlueprintDraft);
     }
 
     @Override
     public void setAuditRetentionPeriod(SetAuditRetentionPeriodRequest request,
             StreamObserver<SetAuditRetentionPeriodResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SiteWrites::setAuditRetentionPeriod);
+        writes.write(request, observer, SiteWrites::setAuditRetentionPeriod);
     }
 
     @Override
     public void createAuditRecord(CreateAuditRecordRequest request,
             StreamObserver<CreateAuditRecordResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SiteWrites::createAuditRecord);
+        writes.write(request, observer, SiteWrites::createAuditRecord);
     }
 
     @Override
     public void selectLookAndFeel(SelectLookAndFeelRequest request,
             StreamObserver<SelectLookAndFeelResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SiteWrites::selectLookAndFeel);
+        writes.write(request, observer, SiteWrites::selectLookAndFeel);
     }
 
     @Override
     public void updateCustomLookAndFeel(UpdateCustomLookAndFeelRequest request,
             StreamObserver<UpdateCustomLookAndFeelResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SiteWrites::updateCustomLookAndFeel);
+        writes.write(request, observer, SiteWrites::updateCustomLookAndFeel);
     }
 
     @Override
     public void resetCustomLookAndFeel(ResetCustomLookAndFeelRequest request,
             StreamObserver<ResetCustomLookAndFeelResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SiteWrites::resetCustomLookAndFeel);
+        writes.write(request, observer, SiteWrites::resetCustomLookAndFeel);
     }
 
     @Override
     public void setSpaceTheme(SetSpaceThemeRequest request,
             StreamObserver<SetSpaceThemeResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SpaceWrites::setSpaceTheme);
+        writes.write(request, observer, SpaceWrites::setSpaceTheme);
     }
 
     @Override
     public void resetSpaceTheme(ResetSpaceThemeRequest request,
             StreamObserver<ResetSpaceThemeResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SpaceWrites::resetSpaceTheme);
+        writes.write(request, observer, SpaceWrites::resetSpaceTheme);
     }
 
     @Override
     public void addLabels(AddLabelsRequest request, StreamObserver<AddLabelsResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::addLabels);
+        writes.write(request, observer, PageWrites::addLabels);
     }
 
     @Override
     public void removeLabel(RemoveLabelRequest request,
             StreamObserver<RemoveLabelResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::removeLabel);
+        writes.write(request, observer, PageWrites::removeLabel);
     }
 
     @Override
     public void addContentPermissions(AddContentPermissionsRequest request,
             StreamObserver<AddContentPermissionsResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::addContentPermissions);
+        writes.write(request, observer, PermissionWrites::addContentPermissions);
     }
 
     @Override
     public void setContentPermissions(SetContentPermissionsRequest request,
             StreamObserver<SetContentPermissionsResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::setContentPermissions);
+        writes.write(request, observer, PermissionWrites::setContentPermissions);
     }
 
     @Override
     public void deleteContentPermissions(DeleteContentPermissionsRequest request,
             StreamObserver<DeleteContentPermissionsResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::deleteContentPermissions);
+        writes.write(request, observer, PermissionWrites::deleteContentPermissions);
     }
 
     @Override
     public void setRestrictionState(SetRestrictionStateRequest request,
             StreamObserver<SetRestrictionStateResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::setRestrictionState);
+        writes.write(request, observer, PermissionWrites::setRestrictionState);
     }
 
     @Override
     public void setContentClassificationLevel(SetContentClassificationLevelRequest request,
             StreamObserver<SetContentClassificationLevelResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::setContentClassificationLevel);
+        writes.write(request, observer, PermissionWrites::setContentClassificationLevel);
     }
 
     @Override
     public void resetContentClassificationLevel(ResetContentClassificationLevelRequest request,
             StreamObserver<ResetContentClassificationLevelResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::resetContentClassificationLevel);
+        writes.write(request, observer, PermissionWrites::resetContentClassificationLevel);
     }
 
     @Override
     public void updateSpaceDefaultClassificationLevel(UpdateSpaceDefaultClassificationLevelRequest request,
             StreamObserver<UpdateSpaceDefaultClassificationLevelResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::updateSpaceDefaultClassificationLevel);
+        writes.write(request, observer, PermissionWrites::updateSpaceDefaultClassificationLevel);
     }
 
     @Override
     public void deleteSpaceDefaultClassificationLevel(DeleteSpaceDefaultClassificationLevelRequest request,
             StreamObserver<DeleteSpaceDefaultClassificationLevelResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::deleteSpaceDefaultClassificationLevel);
+        writes.write(request, observer, PermissionWrites::deleteSpaceDefaultClassificationLevel);
     }
 
     @Override
     public void createSpaceRole(CreateSpaceRoleRequest request,
             StreamObserver<CreateSpaceRoleResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::createSpaceRole);
+        writes.write(request, observer, PermissionWrites::createSpaceRole);
     }
 
     @Override
     public void updateSpaceRole(UpdateSpaceRoleRequest request,
             StreamObserver<UpdateSpaceRoleResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::updateSpaceRole);
+        writes.write(request, observer, PermissionWrites::updateSpaceRole);
     }
 
     @Override
     public void deleteSpace(DeleteSpaceRequest request,
             StreamObserver<DeleteSpaceResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SpaceWrites::deleteSpace);
+        writes.write(request, observer, SpaceWrites::deleteSpace);
     }
 
     @Override
     public void deleteSpaceRole(DeleteSpaceRoleRequest request,
             StreamObserver<DeleteSpaceRoleResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::deleteSpaceRole);
+        writes.write(request, observer, PermissionWrites::deleteSpaceRole);
     }
 
     @Override
     public void setSpaceRoleAssignments(SetSpaceRoleAssignmentsRequest request,
             StreamObserver<SetSpaceRoleAssignmentsResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::setSpaceRoleAssignments);
+        writes.write(request, observer, PermissionWrites::setSpaceRoleAssignments);
     }
 
     @Override
     public void generateSpacePermissionTransitionCombinations(
             GenerateSpacePermissionTransitionCombinationsRequest request,
             StreamObserver<GenerateSpacePermissionTransitionCombinationsResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::generateSpacePermissionTransitionCombinations);
+        writes.write(request, observer, PermissionWrites::generateSpacePermissionTransitionCombinations);
     }
 
     @Override
     public void bulkAssignSpaceRoles(BulkAssignSpaceRolesRequest request,
             StreamObserver<BulkAssignSpaceRolesResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::bulkAssignSpaceRoles);
+        writes.write(request, observer, PermissionWrites::bulkAssignSpaceRoles);
     }
 
     @Override
     public void bulkRemoveSpaceAccess(BulkRemoveSpaceAccessRequest request,
             StreamObserver<BulkRemoveSpaceAccessResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PermissionWrites::bulkRemoveSpaceAccess);
+        writes.write(request, observer, PermissionWrites::bulkRemoveSpaceAccess);
     }
 
     @Override
     public void inviteByEmail(InviteByEmailRequest request,
             StreamObserver<InviteByEmailResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PeopleWrites::inviteByEmail);
+        writes.write(request, observer, PeopleWrites::inviteByEmail);
     }
 
     @Override
     public void redactPage(RedactPageRequest request, StreamObserver<RedactPageResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::redactPage);
+        writes.write(request, observer, PageWrites::redactPage);
     }
 
     @Override
     public void redactBlogPost(RedactBlogPostRequest request,
             StreamObserver<RedactBlogPostResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, PageWrites::redactBlogPost);
+        writes.write(request, observer, PageWrites::redactBlogPost);
     }
 
     @Override
     public void enableAdminKey(EnableAdminKeyRequest request,
             StreamObserver<EnableAdminKeyResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SiteWrites::enableAdminKey);
+        writes.write(request, observer, SiteWrites::enableAdminKey);
     }
 
     @Override
     public void disableAdminKey(DisableAdminKeyRequest request,
             StreamObserver<DisableAdminKeyResponse> observer) {
-        writes.write(request.getConnectionId(), request, observer, SiteWrites::disableAdminKey);
+        writes.write(request, observer, SiteWrites::disableAdminKey);
     }
 
     @Override

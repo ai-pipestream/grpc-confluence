@@ -3,8 +3,6 @@ package ai.pipestream.confluence;
 import ai.pipestream.confluence.ConfluenceRoutes.Query;
 import ai.pipestream.confluence.v1.*;
 import ai.pipestream.server.FlowControlInterceptor;
-import ai.pipestream.sync.v1.ConnectionOutput;
-import ai.pipestream.sync.v1.ConnectionServiceGrpc;
 import com.google.protobuf.Any;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Message;
@@ -48,36 +46,28 @@ abstract class ConfluenceHandlers {
      * @param attachmentMaxBytes inline attachment byte cap; 0 means no cap
      * @param downloadChunkBytes default bytes per download message
      * @param downloadMaxChunkBytes the most bytes per download message
-     * @param downstream optional extra sink for {@code Sync}; {@code null} for none
-     * @param ledgerSink optional ledger sink for {@code Sync}; {@code null} for none
      */
     record Shared(ConfluenceSessions sessions, long attachmentMaxBytes, int downloadChunkBytes,
-            int downloadMaxChunkBytes, ChangeSink downstream, SyncTableChangeSink ledgerSink) {
+            int downloadMaxChunkBytes) {
     }
 
     final ConfluenceSessions sessions;
     final ConfluenceLimits limits;
-    final ConnectionServiceGrpc.ConnectionServiceBlockingStub connections;
     final long attachmentMaxBytes;
     final int downloadChunkBytes;
     final int downloadMaxChunkBytes;
-    final ChangeSink downstream;
-    final SyncTableChangeSink ledgerSink;
 
     ConfluenceHandlers(Shared shared) {
         this.sessions = shared.sessions();
         this.limits = shared.sessions().limits();
-        this.connections = shared.sessions().connections();
         this.attachmentMaxBytes = shared.attachmentMaxBytes();
         this.downloadChunkBytes = shared.downloadChunkBytes();
         this.downloadMaxChunkBytes = shared.downloadMaxChunkBytes();
-        this.downstream = shared.downstream();
-        this.ledgerSink = shared.ledgerSink();
     }
 
-    /** The connection a request names: the catalog row, or the process default when empty. */
-    Session session(String connectionId) {
-        return sessions.session(connectionId);
+    /** The process connection every rpc reads and writes. */
+    Session session() {
+        return sessions.session();
     }
 
     /** The largest {@code limit} any v2 list route accepts. */
@@ -473,27 +463,10 @@ abstract class ConfluenceHandlers {
                 return new Failure(status, e.status(), e.retryAfterSeconds());
             }
             Status status;
-            if (t instanceof SyncTableChangeSink.WriteFailedException e) {
-                // The ledger's own code is not this call's: its PERMISSION_DENIED
-                // or NOT_FOUND would read as Confluence's. A ledger that could
-                // not be reached in time is UNAVAILABLE (run the Sync again);
-                // any other refusal is INTERNAL. The description names the RPC.
-                status = (switch (e.ledgerStatus()) {
-                    case UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED, CANCELLED, ABORTED ->
-                            Status.UNAVAILABLE;
-                    default -> Status.INTERNAL;
-                }).withDescription(e.getMessage());
-            } else if (t instanceof ConfluenceCrawler.SpacesNotFoundException e) {
+            if (t instanceof ConfluenceCrawler.SpacesNotFoundException e) {
                 status = Status.NOT_FOUND.withDescription(e.getMessage());
             } else if (t instanceof ForgeAppRequiredException e) {
                 status = Status.FAILED_PRECONDITION.withDescription(e.getMessage());
-            } else if (t instanceof KafkaChangeSink.DeliveryFailedException e) {
-                // Kafka's refusal is not this call's: a missing grant there
-                // would read as Confluence's. Retriable (broker unreachable,
-                // timed out) is UNAVAILABLE, run the Sync again; any other
-                // refusal is INTERNAL. The description names topic and key.
-                status = (e.retriable() ? Status.UNAVAILABLE : Status.INTERNAL)
-                        .withDescription(e.getMessage());
             } else if (t instanceof RepeatedCursorException
                     || t instanceof MalformedResponseException
                     || t instanceof AdfCodec.UnreadableAdfException) {
@@ -556,13 +529,11 @@ abstract class ConfluenceHandlers {
     /**
      * One resolved connection.
      *
-     * @param connectionId the catalog connection id
      * @param config the connector config
      * @param client the authorized REST client
      * @param mapper the response mapper
-     * @param output the connection's output settings
      */
-    record Session(String connectionId, ConfluenceConnectorConfig config,
-            ConfluenceClient client, ConfluenceMapper mapper, ConnectionOutput output) {
+    record Session(ConfluenceConnectorConfig config,
+            ConfluenceClient client, ConfluenceMapper mapper) {
     }
 }

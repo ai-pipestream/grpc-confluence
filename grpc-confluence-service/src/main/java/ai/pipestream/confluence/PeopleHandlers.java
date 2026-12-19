@@ -31,7 +31,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
     void batchGetUsers(BatchGetUsersRequest request,
             StreamObserver<BatchGetUsersResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             List<String> ids = distinctNonBlank(request.getAccountIdsList());
             BatchGetUsersResponse.Builder response = BatchGetUsersResponse.newBuilder();
             for (int from = 0; from < ids.size(); from += USERS_BULK_MAX_IDS) {
@@ -57,7 +57,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
 
     void getGroup(GetGroupRequest request, StreamObserver<GetGroupResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get("/rest/api/group/by-id",
                     Map.of("id", requireId(request.getGroupId(), "group_id")));
             reply(observer, GetGroupResponse.newBuilder().setGroup(PeopleMapper.toGroup(node)).build());
@@ -66,7 +66,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
 
     void listGroups(ListGroupsRequest request, StreamObserver<ListGroupsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             String accessType = switch (request.getAccessType()) {
                 case GROUP_ACCESS_TYPE_UNSPECIFIED -> null;
                 case GROUP_ACCESS_TYPE_USER -> "user";
@@ -85,7 +85,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
     void listGroupMembers(ListGroupMembersRequest request,
             StreamObserver<ListGroupMembersResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             walkOffsets(session, "/rest/api/group/" + requireId(request.getGroupId(), "group_id")
                     + "/membersByGroupId", Map.of(), node -> observer.onNext(
                     ListGroupMembersResponse.newBuilder().setUser(PeopleMapper.toUser(node)).build()));
@@ -96,7 +96,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
     void listUserGroups(ListUserGroupsRequest request,
             StreamObserver<ListUserGroupsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             walkOffsets(session, "/rest/api/user/memberof",
                     Map.of("accountId", requireId(request.getAccountId(), "account_id")), node ->
                     observer.onNext(ListUserGroupsResponse.newBuilder().setGroup(PeopleMapper.toGroup(node)).build()));
@@ -129,7 +129,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
     void searchGroups(SearchGroupsRequest request,
             StreamObserver<SearchGroupsResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             Query query = new Query().put("query", requireId(request.getQuery(), "query"))
                     .flag("shouldReturnTotalSize", request.getReturnTotalSize());
             walkV1(session, "/rest/api/group/picker", query.map(), request.getPageSize(),
@@ -149,7 +149,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
     void getAnonymousUser(GetAnonymousUserRequest request,
             StreamObserver<GetAnonymousUserResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get("/rest/api/user/anonymous", new Query()
                     .put("expand", request.getIncludeOperations() ? "operations" : null).map());
             reply(observer, GetAnonymousUserResponse.newBuilder()
@@ -160,7 +160,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
     void listUserPropertyKeys(ListUserPropertyKeysRequest request,
             StreamObserver<ListUserPropertyKeysResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             walkV1(session, PeopleWrites.userPropertiesPath(request.getUserId()), Map.of(),
                     request.getPageSize(), request.getMaxResults(), 5,
                     node -> observer.onNext(ListUserPropertyKeysResponse.newBuilder()
@@ -172,7 +172,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
     void getUserProperty(GetUserPropertyRequest request,
             StreamObserver<GetUserPropertyResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             JsonNode node = session.client().get(PeopleWrites.userPropertyPath(
                     request.getUserId(), request.getKey()));
             reply(observer, GetUserPropertyResponse.newBuilder()
@@ -184,7 +184,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
             StreamObserver<SearchUsersResponse> observer) {
         handle(observer, () -> {
             Map<String, String> query = CqlSearch.userQuery(request);
-            Session session = session(request.getConnectionId());
+            Session session = session();
             CqlSearch search = new CqlSearch(session.client(), session.mapper());
             searchPages(search, CqlSearch.USER_ROUTE, query, "", request.getMaxResults(),
                     node -> observer.onNext(SearchUsersResponse.newBuilder()
@@ -197,7 +197,7 @@ final class PeopleHandlers extends ConfluenceHandlers {
     void checkAccessByEmail(CheckAccessByEmailRequest request,
             StreamObserver<CheckAccessByEmailResponse> observer) {
         handle(observer, () -> {
-            Session session = session(request.getConnectionId());
+            Session session = session();
             List<String> emails = distinctNonBlank(request.getEmailsList());
             CheckAccessByEmailResponse.Builder response = CheckAccessByEmailResponse.newBuilder();
             for (int from = 0; from < emails.size(); from += CHECK_ACCESS_MAX_EMAILS) {
