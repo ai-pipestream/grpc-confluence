@@ -1,7 +1,5 @@
 package ai.pipestream.confluence;
 
-import ai.pipestream.confluence.v1.BodyFormat;
-import ai.pipestream.confluence.v1.BodyType;
 import ai.pipestream.confluence.v1.DatabaseAiSummaryFieldSettings;
 import ai.pipestream.confluence.v1.DatabaseAiSummaryUpdater;
 import ai.pipestream.confluence.v1.DatabaseAiSummaryValue;
@@ -39,6 +37,7 @@ import ai.pipestream.confluence.v1.DatabaseViewType;
 import tools.jackson.databind.JsonNode;
 import java.util.Map;
 
+import static ai.pipestream.confluence.MapperSupport.adfDocument;
 import static ai.pipestream.confluence.MapperSupport.setTimestamp;
 import static ai.pipestream.confluence.MapperSupport.snake;
 import static ai.pipestream.confluence.MapperSupport.text;
@@ -142,7 +141,7 @@ final class DatabaseDataMapper {
                     DatabaseTextValue.Builder text = DatabaseTextValue.newBuilder()
                             .setPlain(text(node, "plain"));
                     if (node.path("rich").isObject()) {
-                        text.setRich(adf(node.path("rich")));
+                        text.setRich(adfDocument(node.path("rich")));
                     }
                     b.setText(text);
                 }
@@ -187,7 +186,7 @@ final class DatabaseDataMapper {
         DatabaseAiSummaryValue.Builder summary = DatabaseAiSummaryValue.newBuilder()
                 .setPlain(text(node, "plain"));
         if (node.path("rich").isObject()) {
-            summary.setRich(adf(node.path("rich")));
+            summary.setRich(adfDocument(node.path("rich")));
         }
         JsonNode metadata = node.path("metadata");
         if (metadata.isObject()) {
@@ -269,14 +268,6 @@ final class DatabaseDataMapper {
         return DatabaseSelectOption.newBuilder()
                 .setId(text(node, "id"))
                 .setLabel(text(node, "label"))
-                .build();
-    }
-
-    /** An ADF document is serialized content in a declared format, kept as its JSON text. */
-    private static BodyType adf(JsonNode document) {
-        return BodyType.newBuilder()
-                .setFormat(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT)
-                .setValue(ConfluenceClient.writeJson(document))
                 .build();
     }
 

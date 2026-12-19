@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package ai.pipestream.confluence.v1;
 
-import "ai/pipestream/confluence/v1/property.proto";
+import "ai/pipestream/confluence/v1/property_value.proto";
 
 option java_multiple_files = true;
 option java_package = "ai.pipestream.confluence.v1";

@@ -575,8 +575,7 @@ final class CqlSearch {
             String text = value.path("value").asString("");
             switch (entry.getKey()) {
                 case "storage" -> out.setStorage(bodyType(BodyFormat.BODY_FORMAT_STORAGE_XHTML, text));
-                case "atlas_doc_format" -> out.setAtlasDocFormat(
-                        bodyType(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT, text));
+                case "atlas_doc_format" -> out.setAtlasDocFormat(MapperSupport.adfDocument(value.path("value")));
                 case "view" -> out.setView(bodyType(BodyFormat.BODY_FORMAT_RENDERED_XHTML, text));
                 case "export_view" -> out.setExportView(
                         bodyType(BodyFormat.BODY_FORMAT_EXPORT_XHTML, text));

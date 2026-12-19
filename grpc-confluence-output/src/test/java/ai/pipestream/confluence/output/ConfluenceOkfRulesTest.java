@@ -2,6 +2,7 @@ package ai.pipestream.confluence.output;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ai.pipestream.confluence.v1.AdfDocument;
 import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.BlogPost;
 import ai.pipestream.confluence.v1.Body;
@@ -54,9 +55,12 @@ class ConfluenceOkfRulesTest {
     }
 
     private static Body body(String view, String storage, String adf) {
-        return Body.newBuilder().setView(BodyType.newBuilder().setValue(view))
-                .setStorage(BodyType.newBuilder().setValue(storage))
-                .setAtlasDocFormat(BodyType.newBuilder().setValue(adf)).build();
+        Body.Builder body = Body.newBuilder().setView(BodyType.newBuilder().setValue(view))
+                .setStorage(BodyType.newBuilder().setValue(storage));
+        if (!adf.isEmpty()) {
+            body.setAtlasDocFormat(AdfDocument.newBuilder().setVersion(1));
+        }
+        return body.build();
     }
 
     private static List<Label> labels() {

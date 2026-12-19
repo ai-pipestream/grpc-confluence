@@ -3,8 +3,9 @@ syntax = "proto3";
 package ai.pipestream.confluence.v1;
 
 import "ai/pipestream/confluence/v1/common.proto";
+import "ai/pipestream/confluence/v1/adf.proto";
 import "ai/pipestream/confluence/v1/content_body.proto";
-import "ai/pipestream/confluence/v1/property.proto";
+import "ai/pipestream/confluence/v1/property_value.proto";
 import "google/protobuf/timestamp.proto";
 
 option java_multiple_files = true;
@@ -148,7 +149,12 @@ message MediaToken {
 // A body in the representation a conversion was asked for.
 message ConvertedBody {
   // The converted body.
-  BodyType body = 1;
+  oneof converted {
+    // A body converted to ATLAS_DOC_FORMAT.
+    AdfDocument adf = 5;
+    // A body converted to any other format, serialized in that format.
+    BodyType body = 1;
+  }
   // Metadata of nested content; when expanded.
   repeated EmbeddedContent embedded_content = 2;
   // The web resources the body needs; when expanded.

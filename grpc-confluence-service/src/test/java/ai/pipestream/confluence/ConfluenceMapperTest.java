@@ -13,6 +13,8 @@ import ai.pipestream.confluence.v1.RestrictionState;
 import ai.pipestream.confluence.v1.SmartLink;
 import ai.pipestream.confluence.v1.BlogPost;
 import ai.pipestream.confluence.v1.BlogPostContentStatus;
+import ai.pipestream.confluence.v1.AdfNode;
+import ai.pipestream.confluence.v1.AdfNodeType;
 import ai.pipestream.confluence.v1.BodyFormat;
 import ai.pipestream.confluence.v1.ClassificationLevel;
 import ai.pipestream.confluence.v1.ClassificationLevelColor;
@@ -47,6 +49,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Mapper round-trips: spec-shaped REST JSON becomes the domain protos, one
@@ -76,14 +79,34 @@ class ConfluenceMapperTest {
     }
 
     @Test
-    void anAdfValueDeeperThanJacksonsDefaultWriteLimitKeepsItsText() throws Exception {
-        // 700 levels: past Jackson 3's default write limit (500), within the
-        // client's (ConfluenceClient.MAX_JSON_DEPTH).
-        String rich = "{\"c\":".repeat(699) + "{}" + "}".repeat(699);
+    void anAdfValueDeeperThanJacksonsDefaultLimitKeepsItsText() throws Exception {
+        // 150 nested lists are 600 JSON levels: past Jackson 3's default limit
+        // (500), within the client's (ConfluenceClient.MAX_JSON_DEPTH).
+        int lists = 150;
+        String open = "{\"type\":\"bulletList\",\"content\":[{\"type\":\"listItem\",\"content\":[";
+        String rich = "{\"type\":\"doc\",\"version\":1,\"content\":[" + open.repeat(lists)
+                + "{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"deep\"}]}"
+                + "]}]}".repeat(lists) + "]}";
         DatabaseEntry entry = DatabaseDataMapper.toDatabaseEntry(tree("{\"id\":\"e1\",\"databaseId\":\"d1\","
                 + "\"values\":{\"f1\":{\"type\":\"text\",\"plain\":\"p\",\"rich\":" + rich + "}}}"));
 
-        assertThat(entry.getValuesMap().get("f1").getText().getRich().getValue()).isEqualTo(rich);
+        AdfNode node = entry.getValuesMap().get("f1").getText().getRich().getContent(0);
+        for (int level = 0; level < lists; level++) {
+            assertThat(node.getType()).isEqualTo(AdfNodeType.ADF_NODE_TYPE_BULLET_LIST);
+            node = node.getContent(0).getContent(0);
+        }
+        assertThat(node.getContent(0).getText()).isEqualTo("deep");
+    }
+
+    @Test
+    void anAdfBodyTheModelDoesNotHoldFailsTheRead() throws Exception {
+        assertThatThrownBy(() -> ContentMetadataMapper.toVersion(tree("""
+                {"number": 2, "page": {"id": "42", "body": {"atlas_doc_format": {
+                  "representation": "atlas_doc_format",
+                  "value": "{\\"type\\":\\"doc\\",\\"version\\":1,\\"content\\":[{\\"type\\":\\"hologram\\"}]}"}}}}
+                """)))
+                .isInstanceOf(AdfCodec.UnreadableAdfException.class)
+                .hasMessageContaining("hologram");
     }
 
     @Test
@@ -485,15 +508,15 @@ class ConfluenceMapperTest {
                      "%s": {"id": "42", "title": "Snapshot",
                             "body": {"storage": {"representation": "storage", "value": "<p>old</p>"},
                                      "atlas_doc_format": {"representation": "atlas_doc_format",
-                                                          "value": "{\\"type\\":\\"doc\\"}"}}}}
+                                                          "value": "{\\"type\\":\\"doc\\",\\"version\\":1,\\"content\\":[{\\"type\\":\\"paragraph\\",\\"content\\":[{\\"type\\":\\"text\\",\\"text\\":\\"old\\"}]}]}"}}}}
                     """.formatted(kind)));
             assertThat(version.getNumber()).as(kind).isEqualTo(4);
             assertThat(version.getEntity().getId()).as(kind).isEqualTo("42");
             assertThat(version.getEntity().getTitle()).as(kind).isEqualTo("Snapshot");
             assertThat(version.getEntity().getBody().getStorage().getValue()).as(kind)
                     .isEqualTo("<p>old</p>");
-            assertThat(version.getEntity().getBody().getAtlasDocFormat().getFormat()).as(kind)
-                    .isEqualTo(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT);
+            assertThat(version.getEntity().getBody().getAtlasDocFormat().getContent(0).getContent(0).getText())
+                    .as(kind).isEqualTo("old");
         }
         assertThat(ContentMetadataMapper.toVersion(tree("{\"number\": 1}")).hasEntity()).isFalse();
     }

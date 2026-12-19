@@ -1,7 +1,6 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.*;
-import tools.jackson.databind.ObjectMapper;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
@@ -27,7 +26,6 @@ final class PageWriteSteps extends WriteSteps {
         super(shared);
     }
 
-    private static final ObjectMapper JSON = new ObjectMapper();
     private static final String STATE_NAME = "pipestream-live";
     private static final String STATE_COLOR = "#2684ff";
 
@@ -57,8 +55,7 @@ final class PageWriteSteps extends WriteSteps {
             created.set(page);
             Page read = stub().getPage(GetPageRequest.newBuilder().setId(page.getId())
                     .setBodyFormat(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT).build()).getPage();
-            AdfDocument back = AdfCodec.fromJson(
-                    JSON.readTree(read.getBody().getAtlasDocFormat().getValue()));
+            AdfDocument back = read.getBody().getAtlasDocFormat();
             List<String> texts = new ArrayList<>();
             Set<AdfNodeType> types = new LinkedHashSet<>();
             collect(back.getContentList(), texts, types);
@@ -268,10 +265,13 @@ final class PageWriteSteps extends WriteSteps {
                     .setId(page.getId()).setCreatedAt(read.getVersion().getCreatedAt())
                     .addBodyRedactions(RedactionPointer.newBuilder().setPointer("/content/1/content/0")
                             .setFrom(6).setTo(14).setReason("live write test")).build()).getRedactions();
-            String body = stub().getPage(GetPageRequest.newBuilder().setId(page.getId())
+            AdfDocument body = stub().getPage(GetPageRequest.newBuilder().setId(page.getId())
                     .setBodyFormat(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT).build()).getPage()
-                    .getBody().getAtlasDocFormat().getValue();
-            check(!body.contains("REDACTME"), "the redacted text is still in the body");
+                    .getBody().getAtlasDocFormat();
+            List<String> texts = new ArrayList<>();
+            collect(body.getContentList(), texts, new LinkedHashSet<>());
+            check(texts.stream().noneMatch(text -> text.contains("REDACTME")),
+                    "the redacted text is still in the body");
             return redactions.getBody().getRedactionsCount() + " redaction(s) applied";
         });
     }

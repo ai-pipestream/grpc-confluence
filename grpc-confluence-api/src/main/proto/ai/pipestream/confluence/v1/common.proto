@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package ai.pipestream.confluence.v1;
 
+import "ai/pipestream/confluence/v1/adf.proto";
 import "google/protobuf/timestamp.proto";
 
 option java_multiple_files = true;
@@ -71,9 +72,9 @@ message BodyType {
 message Body {
   // The body in storage format (XHTML), populated when storage was fetched.
   BodyType storage = 1;
-  // The body as a serialized ProseMirror document, populated when
+  // The body as an Atlassian Document Format document, populated when
   // atlas_doc_format was fetched.
-  BodyType atlas_doc_format = 2;
+  AdfDocument atlas_doc_format = 2;
   // The rendered body (XHTML), populated when the view format was fetched.
   BodyType view = 3;
   // Unprocessed editor content; only custom content has this format.

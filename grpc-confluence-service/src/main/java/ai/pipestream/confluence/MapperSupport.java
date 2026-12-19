@@ -1,5 +1,6 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.AdfDocument;
 import ai.pipestream.confluence.v1.Body;
 import ai.pipestream.confluence.v1.BodyFormat;
 import ai.pipestream.confluence.v1.BodyType;
@@ -10,6 +11,7 @@ import ai.pipestream.confluence.v1.PropertyNull;
 import ai.pipestream.confluence.v1.PropertyObject;
 import ai.pipestream.confluence.v1.PropertyValue;
 import ai.pipestream.confluence.v1.Version;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import com.google.protobuf.Timestamp;
 import java.math.BigDecimal;
@@ -96,7 +98,7 @@ final class MapperSupport {
         }
         JsonNode adf = body.path("atlas_doc_format");
         if (adf.isObject()) {
-            b.setAtlasDocFormat(toBodyType(adf, BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT));
+            b.setAtlasDocFormat(adfDocument(adf.path("value")));
         }
         JsonNode view = body.path("view");
         if (view.isObject()) {
@@ -124,6 +126,26 @@ final class MapperSupport {
             b.setEditor(toBodyType(editor, BodyFormat.BODY_FORMAT_EDITOR));
         }
         bodySetter.accept(b.build());
+    }
+
+    /**
+     * An ADF document Confluence answered: its JSON text, or the document itself.
+     *
+     * @param value the {@code value} of an {@code atlas_doc_format} body, or a rich text document
+     * @return the typed document; empty when the value is missing or empty
+     * @throws AdfCodec.UnreadableAdfException when the value is not ADF the typed model holds
+     */
+    static AdfDocument adfDocument(JsonNode value) {
+        if (value.isMissingNode() || value.isNull() || value.isString() && value.asString().isEmpty()) {
+            return AdfDocument.getDefaultInstance();
+        }
+        try {
+            return AdfCodec.fromJson(value.isString() ? ConfluenceClient.responseJson().readTree(value.asString())
+                    : value);
+        } catch (JacksonException | AdfCodec.AdfException e) {
+            throw new AdfCodec.UnreadableAdfException("Confluence answered an ADF body this connector cannot read: "
+                    + e.getMessage(), e);
+        }
     }
 
     static BodyType toBodyType(JsonNode node, BodyFormat slotDefault) {

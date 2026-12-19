@@ -3,6 +3,7 @@ syntax = "proto3";
 package ai.pipestream.confluence.v1;
 
 import "ai/pipestream/confluence/v1/common.proto";
+import "ai/pipestream/confluence/v1/property_value.proto";
 import "google/protobuf/timestamp.proto";
 
 option java_multiple_files = true;
@@ -34,74 +35,6 @@ enum PropertyKey {
   PROPERTY_KEY_CONTENT_APPEARANCE_DRAFT = 3;
   // Any other key; see the property's custom_key.
   PROPERTY_KEY_CUSTOM = 99;
-}
-
-// A typed property value: one JSON value, recursively. The set arm matches
-// the value's actual JSON type, and objects and arrays nest further
-// PropertyValues, so any JSON document maps without loss and without
-// google.protobuf.Struct. An unset oneof means the API returned no value.
-message PropertyValue {
-  // The typed value; the set arm matches the value's actual type.
-  oneof value {
-    // JSON string.
-    string string_value = 1;
-    // JSON integer (a number token with no fraction or exponent) that fits
-    // in a signed 64-bit integer.
-    int64 integer_value = 2;
-    // JSON true or false.
-    bool bool_value = 3;
-    // JSON number with a fraction or exponent whose exact value is the
-    // shortest round-trip decimal form of an IEEE 754 double (0.1, 2.5,
-    // 1e3), so the double loses nothing. Other such numbers use
-    // decimal_value.
-    double double_value = 4;
-    // JSON null, stated explicitly (distinct from an unset oneof, which
-    // means no value was returned).
-    PropertyNull null_value = 7;
-    // JSON array: its elements in source order.
-    PropertyList list_value = 8;
-    // JSON object: its members in source order.
-    PropertyObject object_value = 9;
-    // JSON integer outside the signed 64-bit range, kept exactly as its
-    // canonical base-10 digits (an optional leading '-', no leading zeros),
-    // so no precision is lost to a double.
-    string big_integer_value = 10;
-    // JSON number with a fraction or exponent that a double cannot hold
-    // exactly (too many significant digits, or outside the double range),
-    // kept as the exact decimal in java.math.BigDecimal#toString form: an
-    // optional '-', the coefficient digits with an optional '.' fraction,
-    // and, when the exponent is large or small, 'E' with a signed exponent
-    // (for example "1.00000000000000000001" or "1E+400"). Always valid JSON
-    // number text; the parsed scale (trailing zeros) is kept. Read only: a
-    // write that carries it fails with INVALID_ARGUMENT, because Confluence
-    // stores the number rounded to a double.
-    string decimal_value = 11;
-  }
-}
-
-// The JSON null value. Carries no fields; its presence in
-// PropertyValue.null_value is the value.
-message PropertyNull {}
-
-// A JSON array of property values.
-message PropertyList {
-  // The array's elements, in source order.
-  repeated PropertyValue values = 1;
-}
-
-// A JSON object, as an ordered list of members rather than a map, so member
-// order is preserved and duplicate keys are kept instead of silently merged.
-message PropertyObject {
-  // The object's members, in source order.
-  repeated PropertyEntry entries = 1;
-}
-
-// One member of a JSON object.
-message PropertyEntry {
-  // The member name, exactly as in the source.
-  string key = 1;
-  // The member value.
-  PropertyValue value = 2;
 }
 
 // A content property (typed key-value metadata attached to content).

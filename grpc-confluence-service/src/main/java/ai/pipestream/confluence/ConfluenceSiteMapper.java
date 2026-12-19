@@ -323,8 +323,12 @@ final class ConfluenceSiteMapper {
                     + "representation \"" + text(node, "representation") + "\", one BodyFormat "
                     + "does not name; not answering without it").asRuntimeException();
         }
-        ConvertedBody.Builder body = ConvertedBody.newBuilder().setBody(BodyType.newBuilder()
-                .setFormat(format).setValue(text(node, "value")));
+        ConvertedBody.Builder body = ConvertedBody.newBuilder();
+        if (format == BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT) {
+            body.setAdf(MapperSupport.adfDocument(node.path("value")));
+        } else {
+            body.setBody(BodyType.newBuilder().setFormat(format).setValue(text(node, "value")));
+        }
         node.path("embeddedContent").forEach(embedded -> {
             EmbeddedContent.Builder content = EmbeddedContent.newBuilder()
                     .setEntityId(embedded.path("entityId").asLong(0L))
