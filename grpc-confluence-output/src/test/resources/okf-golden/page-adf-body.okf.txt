@@ -2,11 +2,8 @@ path: pages/200.md
 target_uri: https://example.invalid/wiki/pages/200
 media_type: text/html
 kind: page
-capture: CAPTURED
-resource_body: ```json
-{"type":"doc"}
-```
-
+capture: NOT_FETCHED
+resource_body: 
 ---
 ---
 type: Page
@@ -24,8 +21,5 @@ confluence_id: "200"
 space_id: S1
 parent_id: "100"
 author_id: u1
+capture: not_fetched
 ---
-
-```json
-{"type":"doc"}
-```
