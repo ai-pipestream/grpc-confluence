@@ -27,7 +27,105 @@ def run_block(step_name, job=None):
     return textwrap.dedent("\n".join(lines))
 
 
+def evaluate(expression, inputs, secrets):
+    """The value of a ${{ }} expression built from inputs, secrets, literals, !, && and ||."""
+    def term(text):
+        if text.startswith("!"):
+            return not term(text[1:])
+        if text == "always()":
+            return True
+        if text.startswith("'") and text.endswith("'"):
+            return text[1:-1]
+        context, name = text.split(".")
+        return {"inputs": inputs, "secrets": secrets}[context].get(name, "")
+
+    value = ""
+    for alternative in expression.split(" || "):
+        for part in alternative.split(" && "):
+            value = term(part.strip())
+            if not value:
+                break
+        if value:
+            break
+    return value
+
+
+def step_env(step_name, job, inputs, secrets):
+    text = WORKFLOW.split("\n  " + job + ":\n", 1)[1]
+    block = text.split("      - name: " + step_name + "\n", 1)[1]
+    block = block.split("        env:\n", 1)[1].split("        run: |\n", 1)[0]
+    env = {}
+    for line in block.splitlines():
+        if line.strip().startswith("#"):
+            continue
+        key, value = line.strip().split(": ", 1)
+        if value.startswith("${{ ") and value.endswith(" }}"):
+            value = evaluate(value[4:-3], inputs, secrets)
+            value = str(value).lower() if isinstance(value, bool) else value
+        env[key] = value.strip('"')
+    return env
+
+
 class LiveGateTest(unittest.TestCase):
+    MAIN = {"CONFLUENCE_EMAIL": "main-email", "CONFLUENCE_API_TOKEN": "main-token"}
+    MIN = {"CONFLUENCE_MIN_EMAIL": "min-email", "CONFLUENCE_MIN_API_TOKEN": "min-token"}
+    GH = {"GH_CONFLUENCE_NON_ADMIN_USER": "gh-email", "GH_CONFLUENCE_NON_ADMIN_KEY": "gh-token"}
+
+    def account(self, step, job, inputs, secrets):
+        """Runs the step with its own env and a stub gradlew; the result and the account Gradle got."""
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            gradlew = folder / "gradlew"
+            gradlew.write_text("#!/bin/sh\n"
+                               "echo \"$CONFLUENCE_EMAIL $CONFLUENCE_API_TOKEN\" > \"$RUNNER_TEMP/account\"\n")
+            gradlew.chmod(0o755)
+            env = {"PATH": os.defpath, "RUNNER_TEMP": directory,
+                   "GITHUB_STEP_SUMMARY": str(folder / "summary"),
+                   **step_env(step, job, inputs, secrets)}
+            result = subprocess.run(["bash", "-e", "-c", run_block(step, job)],
+                                    cwd=folder, env=env, capture_output=True, text=True)
+            account = folder / "account"
+            return result, account.read_text().strip() if account.exists() else None
+
+    def test_each_run_uses_the_account_its_inputs_name(self):
+        minimal = {"live_minimal_account": True}
+        token = {"live_non_admin_token": True}
+        cases = [
+            ("no input", {}, {**self.MAIN, **self.MIN, **self.GH}, "main-email main-token"),
+            ("minimal, CONFLUENCE_MIN_*", minimal, {**self.MAIN, **self.MIN}, "min-email min-token"),
+            ("minimal, both pairs", minimal, {**self.MAIN, **self.MIN, **self.GH},
+             "min-email min-token"),
+            ("minimal, GH_* only", minimal, {**self.MAIN, **self.GH}, "gh-email gh-token"),
+            ("non-admin token", token, {**self.MAIN, **self.MIN, **self.GH}, "gh-email gh-token"),
+        ]
+        for step, job in [("Live Confluence write run", "live-confluence-write"),
+                          ("Live Confluence coverage run", "live-confluence-coverage")]:
+            for name, inputs, secrets, expected in cases:
+                with self.subTest(job=job, case=name):
+                    result, account = self.account(step, job, inputs, secrets)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(account, expected)
+
+    def test_minimal_account_is_never_the_main_one(self):
+        same = {**self.MAIN, "CONFLUENCE_MIN_EMAIL": "main-email", "CONFLUENCE_MIN_API_TOKEN": "t"}
+        for step, job in [("Live Confluence write run", "live-confluence-write"),
+                          ("Live Confluence coverage run", "live-confluence-coverage")]:
+            for name, secrets in [("same address", same), ("no non-admin secrets", self.MAIN)]:
+                with self.subTest(job=job, case=name):
+                    result, account = self.account(step, job, {"live_minimal_account": True}, secrets)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIsNone(account, "Gradle must not start")
+
+    def test_acl_recordings_are_uploaded_unless_the_run_was_non_admin(self):
+        # The ACL run always signs in as the main account when live_minimal_account is set.
+        job = WORKFLOW.split("\n  live-confluence-acl:\n", 1)[1]
+        step = job.split("      - uses: actions/upload-artifact@v7\n        if: ${{ ", 1)[1]
+        self.assertIn("name: confluence-acl-recordings", step.split("      - ", 1)[0])
+        condition = step.split(" }}\n", 1)[0]
+        self.assertTrue(evaluate(condition, {}, {}))
+        self.assertTrue(evaluate(condition, {"live_minimal_account": True}, {}))
+        self.assertFalse(evaluate(condition, {"live_non_admin_token": True}, {}))
+
     def preflight(self, values, required, expected_code, ready):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)

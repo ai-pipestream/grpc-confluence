@@ -847,7 +847,7 @@ jobs:
             echo "No live ACL report was written." >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/upload-artifact@v7
-        if: ${{ always() && !inputs.live_minimal_account && !inputs.live_non_admin_token }}
+        if: ${{ always() && !inputs.live_non_admin_token }}
         with:
           name: confluence-acl-recordings
           path: grpc-confluence/grpc-confluence-service/src/test/resources/recordings/confluence-acl/
@@ -1014,8 +1014,8 @@ jobs:
         working-directory: grpc-confluence
         env:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
-          CONFLUENCE_EMAIL: ${{ inputs.live_non_admin_token && secrets.GH_CONFLUENCE_NON_ADMIN_USER || inputs.live_minimal_account && secrets.CONFLUENCE_MIN_EMAIL || secrets.CONFLUENCE_EMAIL }}
-          CONFLUENCE_API_TOKEN: ${{ inputs.live_non_admin_token && secrets.GH_CONFLUENCE_NON_ADMIN_KEY || inputs.live_minimal_account && secrets.CONFLUENCE_MIN_API_TOKEN || secrets.CONFLUENCE_API_TOKEN }}
+          CONFLUENCE_EMAIL: ${{ inputs.live_non_admin_token && secrets.GH_CONFLUENCE_NON_ADMIN_USER || secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ inputs.live_non_admin_token && secrets.GH_CONFLUENCE_NON_ADMIN_KEY || secrets.CONFLUENCE_API_TOKEN }}
           CONFLUENCE_MIN_EMAIL: ${{ secrets.CONFLUENCE_MIN_EMAIL || secrets.GH_CONFLUENCE_NON_ADMIN_USER }}
           CONFLUENCE_MIN_API_TOKEN: ${{ secrets.CONFLUENCE_MIN_API_TOKEN || secrets.GH_CONFLUENCE_NON_ADMIN_KEY }}
           MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
