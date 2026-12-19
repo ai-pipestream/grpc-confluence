@@ -205,7 +205,7 @@ class ConfluenceLiveAppPropertyIT {
         String key = "pipestream-action-" + UUID.randomUUID().toString().substring(0, 8);
 
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
+                .baseUrl(baseUrl).apiBaseUrl(API_BASE_URL).email(email).apiToken(token).pageSize(25).build();
         ConfluenceClient client = new ConfluenceClient(config);
         client.forgeApp(new ConfluenceClient.ForgeApp(triggerUrl, secret));
         String name = InProcessServerBuilder.generateName();

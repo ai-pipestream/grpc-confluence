@@ -227,11 +227,11 @@ class ConfluenceLiveWriteIT {
                 + "-" + UUID.randomUUID().toString().substring(0, 8);
 
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
+                .baseUrl(baseUrl).apiBaseUrl(API_BASE_URL).email(email).apiToken(token).pageSize(25).build();
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(new ConfluenceGrpcService(config, new ConfluenceClient(config.baseUrl(),
+                .addService(new ConfluenceGrpcService(config, new ConfluenceClient(config.apiBaseUrl(),
                         config.email(), config.apiToken(), Duration.ofMillis(100)),
                         ConfluenceGrpcService.DEFAULT_ATTACHMENT_MAX_BYTES))
                 .build().start();
@@ -466,7 +466,7 @@ class ConfluenceLiveWriteIT {
             if ("1".equals(env("CONFLUENCE_LIVE_WRITE_ADMIN"))) {
                 // The space the proof makes is deleted through the rpc: DeleteSpace is no action.
                 ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                        .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
+                        .baseUrl(baseUrl).apiBaseUrl(API_BASE_URL).email(email).apiToken(token).pageSize(25).build();
                 String name = InProcessServerBuilder.generateName();
                 Server server = InProcessServerBuilder.forName(name)
                         .executor(Executors.newVirtualThreadPerTaskExecutor())
