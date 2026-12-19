@@ -40,6 +40,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.Executors;
 import java.util.Locale;
 
@@ -54,6 +55,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * the token. Never runs a crawl pass.
  */
 class ConfluenceLiveSmokeIT {
+
+    /** Where the connections of the run send their REST calls; empty = the site. */
+    private static final String API_BASE_URL =
+            Objects.requireNonNullElse(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL), "");
 
     private static final String DEFAULT_BASE_URL = "https://pipestreamai.atlassian.net/wiki";
     private static final ConfluenceValidator VALIDATOR = ConfluenceValidator.create();
@@ -71,6 +76,7 @@ class ConfluenceLiveSmokeIT {
 
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
                 .baseUrl(baseUrl)
+                .apiBaseUrl(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL))
                 .email(email)
                 .apiToken(token)
                 .pageSize(10)
@@ -179,7 +185,7 @@ class ConfluenceLiveSmokeIT {
                         + registration.getConnector().getTypes().getFileCount() + " proto files");
 
                 ConnectorSettings settings = ConnectorSettings.newBuilder()
-                        .setBaseUrl(baseUrl).setEmail(email).setPageSize(10).build();
+                        .setBaseUrl(baseUrl).setApiBaseUrl(API_BASE_URL).setEmail(email).setPageSize(10).build();
                 String id = catalog.createConnection(CreateConnectionRequest.newBuilder()
                         .setConnection(Connection.newBuilder()
                                 .setConnectorId(registration.getConnector().getConnectorId())

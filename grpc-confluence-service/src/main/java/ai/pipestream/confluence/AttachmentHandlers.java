@@ -128,7 +128,7 @@ final class AttachmentHandlers extends ConfluenceHandlers {
                 return; // the client cancelled; nothing left to answer
             }
             StreamedBinary binary = session.client().openAttachmentStream(
-                    attachment.getDownloadUrl());
+                    session.mapper().siteRelative(attachment.getDownloadUrl()));
             try (InputStream in = binary.body()) {
                 if (max > 0 && binary.contentLength() > max) {
                     throw Status.FAILED_PRECONDITION
@@ -232,7 +232,7 @@ final class AttachmentHandlers extends ConfluenceHandlers {
         }
         byte[] bytes;
         StreamedBinary binary = session.client().openAttachmentStream(
-                attachment.getDownloadUrl());
+                session.mapper().siteRelative(attachment.getDownloadUrl()));
         try (InputStream in = binary.body()) {
             if (binary.contentLength() > limit) {
                 throw tooLargeToInline(attachment,

@@ -64,6 +64,7 @@ final class PlatformCoverage extends LiveCoverageCalls {
         try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
                 PlatformStack platform = PlatformStack.start(service)) {
             String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setApiBaseUrl(ConfluenceLiveCoverageIT.API_BASE_URL)
                     .setEmail(email).addSpaceKeys(space.getKey()).build(), token).getConnectionId();
             PassRecorder recorder = new PassRecorder(platform.ledgerWrite());
             ExtractRequest request = ExtractRequest.newBuilder()
@@ -312,6 +313,7 @@ final class PlatformCoverage extends LiveCoverageCalls {
         try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
                 PlatformStack platform = PlatformStack.start(service)) {
             String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setApiBaseUrl(ConfluenceLiveCoverageIT.API_BASE_URL)
                     .setEmail(email).setPageSize(PROBE_PAGE_SIZE).build(), token).getConnectionId();
             Map<String, Integer> counts = shadow.counts();
             // The connection names no Forge app, so the actions Confluence serves to an app only are refused.

@@ -137,6 +137,17 @@ reference.
 
 ## Open
 
+- Run on 2026-12-07 as a non-admin account that is a collaborator on the
+  test space (`live_non_admin_token`, unscoped API token): the smoke passes,
+  the read coverage answers 58 OK, and the write run passes 42 steps. Refused
+  to that account: `CreateSpace` (403), `CheckContentPermission` for another
+  user (403), `CreateSpaceProperty` (404) and the purge step of `DeletePage`
+  and `DeleteBlogPost` (404; the trash step works). A viewer-only account and
+  a scoped API token are not yet run.
+- Through `CONFLUENCE_API_BASE_URL` on `api.atlassian.com` the same account
+  gets the same answers. Attachment uploads through the gateway pass (2026-12-13,
+  with and without a body length); attachment downloads go through the
+  gateway since the download link is resolved under the API base URL.
 - The reads and writes are proven with a non-admin account that can create
   content on the space. Not tried: an account with only a viewer role, a
   non-admin write to content another account created, and `ArchivePages`,

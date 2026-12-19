@@ -59,7 +59,7 @@ final class CrawlPass {
         InMemoryChangeSink sink = new InMemoryChangeSink();
         ConfluenceConnectorConfig scope = spaceKeys.isEmpty() ? config
                 : new ConfluenceConnectorConfig(config.baseUrl(), config.email(), config.apiToken(), spaceKeys,
-                        config.pageSize(), config.bodyFormat(), config.maxAttachmentBytes());
+                        config.pageSize(), config.bodyFormat(), config.maxAttachmentBytes(), config.apiBaseUrl());
         ConfluenceCrawler crawler = new ConfluenceCrawler(scope, client, sink, ConfluenceLimits.DEFAULT_CRAWL_WORKERS);
         try {
             String cursor = since.isEmpty() ? crawler.crawl() : crawler.crawlIncremental(since, cqlChangeStep);

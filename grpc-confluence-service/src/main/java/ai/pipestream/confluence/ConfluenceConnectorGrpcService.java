@@ -323,7 +323,7 @@ public final class ConfluenceConnectorGrpcService
                 MessageDigest digest = Sha256.digest();
                 long sent = 0;
                 StreamedBinary binary = site.client.openAttachmentStream(
-                        entity.getContent().getReference());
+                        site.mapper.siteRelative(entity.getContent().getReference()));
                 try (InputStream in = binary.body()) {
                     if (max > 0 && binary.contentLength() > max) {
                         throw ConnectorErrors.contentTooLarge("the download of " + what + " is "
@@ -683,6 +683,10 @@ public final class ConfluenceConnectorGrpcService
         if (!isHttpUrl(settings.getBaseUrl())) {
             throw invalid("connection.settings base_url must be an http or https URL");
         }
+        String apiBaseUrl = settings.getApiBaseUrl().strip();
+        if (!apiBaseUrl.isEmpty() && !isHttpUrl(apiBaseUrl)) {
+            throw invalid("connection.settings api_base_url must be an http or https URL");
+        }
         if (secrets.getApiToken().isBlank()) {
             throw invalid("connection.secrets needs api_token");
         }
@@ -691,6 +695,7 @@ public final class ConfluenceConnectorGrpcService
         }
         ConfluenceConnectorConfig.Builder config = ConfluenceConnectorConfig.builder()
                 .baseUrl(settings.getBaseUrl())
+                .apiBaseUrl(apiBaseUrl)
                 .email(settings.getEmail())
                 .apiToken(secrets.getApiToken())
                 .spaces(settings.getSpaceKeysList())
@@ -742,7 +747,7 @@ public final class ConfluenceConnectorGrpcService
 
     private Site newSite(byte[] fingerprint, ConfluenceConnectorConfig config, String queueUrl, String queueSecret,
             ForgeApp app) {
-        ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(), limits,
+        ConfluenceClient client = new ConfluenceClient(config.apiBaseUrl(), config.email(), config.apiToken(), limits,
                 http);
         // The connection names the site's app; the one of the process environment may be another site's.
         client.forgeAppOnly(app);
@@ -782,8 +787,8 @@ public final class ConfluenceConnectorGrpcService
     private static byte[] fingerprint(ConfluenceConnectorConfig config, String queueUrl, String queueSecret,
             String appUrl, String appSecret) {
         MessageDigest digest = Sha256.digest();
-        for (String part : List.of(config.baseUrl(), config.email(), config.apiToken(), queueUrl, queueSecret,
-                appUrl, appSecret)) {
+        for (String part : List.of(config.baseUrl(), config.apiBaseUrl(), config.email(), config.apiToken(),
+                queueUrl, queueSecret, appUrl, appSecret)) {
             byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
             digest.update(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
             digest.update(bytes);

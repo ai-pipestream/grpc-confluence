@@ -51,6 +51,12 @@ message ConnectorSettings {
   // are FAILED_PRECONDITION. With it, ConnectorSecrets.forge_app_secret is
   // required.
   string forge_app_url = 8;
+  // Base URL the REST calls are sent to, including "/wiki", when it is not
+  // base_url: a scoped API token is served only at the API gateway
+  // ("https://api.atlassian.com/ex/confluence/{cloudId}/wiki"). Empty =
+  // base_url. The links an entity carries (web_url, download_url) stay on
+  // base_url.
+  string api_base_url = 9;
 }
 
 // Secrets of one Confluence site (ConnectorDescriptor.secrets_type).

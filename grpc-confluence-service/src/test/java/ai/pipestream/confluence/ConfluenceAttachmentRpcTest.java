@@ -229,6 +229,53 @@ class ConfluenceAttachmentRpcTest extends ConfluenceRpcTestBase {
     }
 
     @Test
+    void downloadAttachmentBehindAnApiGatewayFetchesThroughTheGateway() throws Exception {
+        String gateway = startBehindGateway();
+        fake.stub(gateway + "/wiki/api/v2/attachments/a1", ConfluenceFixtures.attachmentJson("a1", "200"));
+        fake.stub(gateway + "/wiki/download/attachments/a1/diagram.png", "png-bytes");
+
+        List<DownloadAttachmentResponse> parts = download(
+                DownloadAttachmentRequest.newBuilder().setId("a1").build());
+
+        assertThat(parts.get(0).getAttachment().getDownloadUrl())
+                .isEqualTo("https://example.invalid/wiki/download/attachments/a1/diagram.png");
+        assertThat(parts.subList(1, parts.size()))
+                .extracting(p -> p.getData().toString(StandardCharsets.UTF_8))
+                .containsExactly("png-bytes");
+        assertThat(fake.requestsTo(gateway + "/wiki/download/attachments/a1/diagram.png")).hasSize(1);
+    }
+
+    @Test
+    void getAttachmentWithContentBehindAnApiGatewayFetchesThroughTheGateway() throws Exception {
+        String gateway = startBehindGateway();
+        fake.stub(gateway + "/wiki/api/v2/attachments/a1", ConfluenceFixtures.attachmentJson("a1", "200"));
+        fake.stub(gateway + "/wiki/download/attachments/a1/diagram.png", "png-bytes");
+
+        GetAttachmentResponse response = stub.getAttachment(GetAttachmentRequest.newBuilder()
+                .setId("a1").setIncludeContent(true).build());
+
+        assertThat(response.getAttachment().getContent().toString(StandardCharsets.UTF_8))
+                .isEqualTo("png-bytes");
+        assertThat(fake.requestsTo(gateway + "/wiki/download/attachments/a1/diagram.png")).hasSize(1);
+    }
+
+    /** Restarts the service with a site URL that is not served and an API base on the fake's gateway path. */
+    private String startBehindGateway() throws Exception {
+        server.shutdown();
+        channel.shutdownNow();
+        String gateway = "/ex/confluence/11111111-2222-3333-4444-555555555555";
+        ConfluenceConnectorConfig scoped = ConfluenceConnectorConfig.builder()
+                .baseUrl("https://example.invalid/wiki")
+                .apiBaseUrl(fake.baseUrl().replace("/wiki", gateway + "/wiki"))
+                .email("bot@pipestream.ai").apiToken("token-123").build();
+        startServer(ConfluenceGrpcService.builder()
+                .defaultConnection(scoped, new ConfluenceClient(scoped.apiBaseUrl(), scoped.email(),
+                        scoped.apiToken(), Duration.ZERO))
+                .build());
+        return gateway;
+    }
+
+    @Test
     void downloadAttachmentUsesTheConfiguredChunkDefault() throws Exception {
         server.shutdown();
         channel.shutdownNow();

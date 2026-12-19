@@ -50,6 +50,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  */
 class ConfluenceLiveCoverageIT extends LiveCoverageCalls {
 
+    /** Where the connections of the run send their REST calls; empty = the site. */
+    static final String API_BASE_URL =
+            java.util.Objects.requireNonNullElse(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL), "");
+
     private static final String DEFAULT_BASE_URL = "https://pipestreamai.atlassian.net/wiki";
     /** Max candidate spaces probed when picking the richest one. */
     private static final int SPACE_CANDIDATES = 5;
@@ -94,7 +98,7 @@ class ConfluenceLiveCoverageIT extends LiveCoverageCalls {
         this.token = token;
         // Small REST pages for the per-rpc probes; Extract uses the connection defaults.
         ConfluenceConnectorConfig probeConfig = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).email(email).apiToken(token).pageSize(PROBE_PAGE_SIZE).build();
+                .baseUrl(baseUrl).apiBaseUrl(API_BASE_URL).email(email).apiToken(token).pageSize(PROBE_PAGE_SIZE).build();
         ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
         String probeName = InProcessServerBuilder.generateName();
         Server probeServer = InProcessServerBuilder.forName(probeName).executor(executor)

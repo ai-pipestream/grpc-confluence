@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -59,6 +60,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * secret never reach the report, stdout or the recording.</p>
  */
 class ConfluenceLiveAppPropertyIT {
+
+    /** Where the connections of the run send their REST calls; empty = the site. */
+    private static final String API_BASE_URL =
+            Objects.requireNonNullElse(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL), "");
 
     private static final String DEFAULT_BASE_URL = "https://pipestreamai.atlassian.net/wiki";
     private static final String TAG = "[ConfluenceLiveAppPropertyIT] ";
@@ -122,8 +127,9 @@ class ConfluenceLiveAppPropertyIT {
                 tape, 0);
 
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
-        ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
+                .baseUrl(baseUrl).apiBaseUrl(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL))
+                .email(email).apiToken(token).pageSize(25).build();
+        ConfluenceClient client = new ConfluenceClient(config.apiBaseUrl(), config.email(),
                 config.apiToken(), Duration.ofMillis(100), tape);
         client.forgeApp(new ForgeApp(triggerUrl, secret));
         String name = InProcessServerBuilder.generateName();
@@ -191,7 +197,7 @@ class ConfluenceLiveAppPropertyIT {
         String key = "pipestream-action-" + UUID.randomUUID().toString().substring(0, 8);
 
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
+                .baseUrl(baseUrl).apiBaseUrl(API_BASE_URL).email(email).apiToken(token).pageSize(25).build();
         ConfluenceClient client = new ConfluenceClient(config);
         client.forgeApp(new ForgeApp(triggerUrl, secret));
         String name = InProcessServerBuilder.generateName();
@@ -208,7 +214,8 @@ class ConfluenceLiveAppPropertyIT {
         Map<String, String> rows = new LinkedHashMap<>();
         try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
                 PlatformStack platform = PlatformStack.start(service)) {
-            ConnectorSettings settings = ConnectorSettings.newBuilder().setBaseUrl(baseUrl).setEmail(email)
+            ConnectorSettings settings = ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setApiBaseUrl(API_BASE_URL).setEmail(email)
                     .setPageSize(25).build();
             String withApp = platform.connect(settings.toBuilder().setForgeAppUrl(triggerUrl).build(),
                     ConnectorSecrets.newBuilder().setApiToken(token).setForgeAppSecret(secret).build())

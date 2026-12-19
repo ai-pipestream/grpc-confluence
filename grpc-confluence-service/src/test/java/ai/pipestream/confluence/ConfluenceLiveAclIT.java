@@ -70,8 +70,9 @@ class ConfluenceLiveAclIT {
         RecordingTape tape = new RecordingTape(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build(),
                 recordings, scrubber);
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
-                .baseUrl(baseUrl).email(email).apiToken(token).pageSize(25).build();
-        ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
+                .baseUrl(baseUrl).apiBaseUrl(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL))
+                .email(email).apiToken(token).pageSize(25).build();
+        ConfluenceClient client = new ConfluenceClient(config.apiBaseUrl(), config.email(), config.apiToken(),
                 Duration.ofMillis(100), tape);
         AclScenarios.Backend backend = new AclScenarios.Backend(spaceKey, run, List.of(token, email), tape, email,
                 config, client);

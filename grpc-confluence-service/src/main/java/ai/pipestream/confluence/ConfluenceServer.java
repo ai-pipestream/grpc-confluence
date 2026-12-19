@@ -72,7 +72,7 @@ public final class ConfluenceServer {
      */
     private static List<BindableService> siteServices(ConfluenceConnectorConfig config, ConfluenceLimits limits,
             List<AutoCloseable> closables) {
-        ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(), limits);
+        ConfluenceClient client = new ConfluenceClient(config.apiBaseUrl(), config.email(), config.apiToken(), limits);
         closables.add(client);
         ConfluenceGrpcService service = ConfluenceGrpcService.builder()
                 .defaultConnection(config, client)
