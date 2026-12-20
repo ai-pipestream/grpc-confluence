@@ -39,6 +39,7 @@ import java.util.function.Predicate;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import opennlp.tools.util.StringUtil;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -110,7 +111,7 @@ class ConfluenceLiveChangeIT {
         RecordingScrubber scrubber = new RecordingScrubber();
         scrubber.site(URI.create(baseUrl).getAuthority());
         scrubber.site(queue.getAuthority());
-        for (String segment : queue.getPath().split("/")) {
+        for (String segment : StringUtil.split(queue.getPath(), '/')) {
             if (segment.length() >= 16) {
                 scrubber.secret(segment);
             }

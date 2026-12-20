@@ -1,5 +1,6 @@
 package ai.pipestream.confluence;
 
+import opennlp.tools.util.StringUtil;
 import ai.pipestream.confluence.v1.AddContentPermissionsRequest;
 import ai.pipestream.confluence.v1.AddContentPermissionsResponse;
 import ai.pipestream.confluence.v1.AddGroupMemberRequest;
@@ -238,7 +239,7 @@ class ConfluenceActionTest {
             file.getMessageTypeList().forEach(type -> messages.add(file.getPackage() + "." + type.getName()));
         }
         assertThat(descriptor.getCustomActionsList()).allSatisfy(action -> {
-            assertThat(action.getCustomActionId()).matches("[a-z][a-z0-9_]*");
+            assertThat(isSnakeCaseIdentifier(action.getCustomActionId())).as(action.getCustomActionId()).isTrue();
             assertThat(action.getDisplayName()).isNotBlank();
             assertThat(action.getDescription()).isNotBlank();
             assertThat(action.getKindsList()).as("an action runs on the connection").isEmpty();
@@ -1305,5 +1306,19 @@ class ConfluenceActionTest {
         } catch (StatusRuntimeException e) {
             return e.getStatus().getCode();
         }
+    }
+
+    /** Whether {@code id} is a lower-case ASCII letter then lower-case letters, digits and underscores. */
+    private static boolean isSnakeCaseIdentifier(String id) {
+        if (id.isEmpty() || !StringUtil.isAsciiLowerCase(id.charAt(0))) {
+            return false;
+        }
+        for (int i = 1; i < id.length(); i++) {
+            char c = id.charAt(i);
+            if (!StringUtil.isAsciiLowerCase(c) && !StringUtil.isAsciiDigit(c) && c != '_') {
+                return false;
+            }
+        }
+        return true;
     }
 }

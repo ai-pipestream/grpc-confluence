@@ -39,6 +39,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.LinkedHashMap;
+import opennlp.tools.util.StringUtil;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -1332,7 +1333,7 @@ class ConfluenceWriteRpcTest {
     /** A route template with every path parameter set to 77. */
     private static String concrete(String route) {
         StringBuilder path = new StringBuilder();
-        for (String segment : route.split("/")) {
+        for (String segment : StringUtil.split(route, '/')) {
             if (!segment.isEmpty()) {
                 path.append('/').append(segment.equals("{position}") ? "before"
                         : segment.endsWith("Type}") ? "user"
@@ -1376,7 +1377,7 @@ class ConfluenceWriteRpcTest {
             }
             case MESSAGE -> switch (field.getMessageType().getName()) {
                 case "ContentRef" -> ref(contentType(route), "77");
-                case "WatchTarget" -> switch (route.split("/")[5]) {
+                case "WatchTarget" -> switch (StringUtil.split(route, '/')[5]) {
                     case "content" -> WatchTarget.newBuilder().setContentId("77").build();
                     case "label" -> WatchTarget.newBuilder().setLabelName("77").build();
                     default -> WatchTarget.newBuilder().setSpaceKey("77").build();
@@ -1395,7 +1396,7 @@ class ConfluenceWriteRpcTest {
     }
 
     private static ContentType contentType(String route) {
-        return switch (route.split("/")[1]) {
+        return switch (StringUtil.split(route, '/')[1]) {
             case "pages" -> ContentType.CONTENT_TYPE_PAGE;
             case "blogposts" -> ContentType.CONTENT_TYPE_BLOG_POST;
             case "attachments" -> ContentType.CONTENT_TYPE_ATTACHMENT;

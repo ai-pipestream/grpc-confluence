@@ -1,5 +1,6 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.server.TextScan;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -24,6 +25,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import opennlp.tools.util.StringUtil;
 
 /**
  * The JSON form of one recorded HTTP exchange: how a request and a response
@@ -140,7 +142,7 @@ final class RecordedExchange {
     private static ArrayNode query(String rawQuery) {
         List<String[]> pairs = new ArrayList<>();
         if (rawQuery != null && !rawQuery.isEmpty()) {
-            for (String pair : rawQuery.split("&")) {
+            for (String pair : StringUtil.split(rawQuery, '&')) {
                 int eq = pair.indexOf('=');
                 pairs.add(new String[] {
                         URLDecoder.decode(eq < 0 ? pair : pair.substring(0, eq), StandardCharsets.UTF_8),
@@ -194,7 +196,7 @@ final class RecordedExchange {
             } else {
                 String digest = sha256(content);
                 part.put("filename", fileName);
-                for (String line : headers.split("\r\n")) {
+                for (String line : TextScan.splitLiteral(headers, "\r\n")) {
                     if (line.toLowerCase(Locale.ROOT).startsWith("content-type:")) {
                         part.put("contentType", line.substring("content-type:".length()).trim());
                     }
@@ -243,7 +245,7 @@ final class RecordedExchange {
     /** The file name of an exchange: {@code NNN-METHOD-short-route.json}. */
     static String fileName(int sequence, JsonNode request) {
         StringBuilder route = new StringBuilder();
-        for (String segment : request.path("path").asString().split("/")) {
+        for (String segment : StringUtil.split(request.path("path").asString(), '/')) {
             if (segment.isEmpty() || segment.equals("wiki") || route.length() > 60) {
                 continue;
             }

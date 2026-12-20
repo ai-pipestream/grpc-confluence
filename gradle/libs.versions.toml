@@ -4,6 +4,7 @@ integration = "0.1.0-SNAPSHOT"
 grpc = "1.86.0"
 protobuf = "4.36.2"
 jackson = "3.3.0"
+opennlp = "3.0.1"
 # Jackson 2 still reaches the classpath through the shared core (grpc-okf,
 # grpc-mcp); its BOM keeps those modules on one 2.x release.
 jackson2 = "2.23.0"
@@ -34,6 +35,7 @@ protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "p
 protobuf-bom = { module = "com.google.protobuf:protobuf-bom", version.ref = "protobuf" }
 tomcat-annotations = { module = "org.apache.tomcat:annotations-api", version = "6.0.53" }
 jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
+opennlp-api = { module = "org.apache.opennlp:opennlp-api", version.ref = "opennlp" }
 jackson2-bom = { module = "com.fasterxml.jackson:jackson-bom", version.ref = "jackson2" }
 log4j-core = { module = "org.apache.logging.log4j:log4j-core", version.ref = "log4j" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }

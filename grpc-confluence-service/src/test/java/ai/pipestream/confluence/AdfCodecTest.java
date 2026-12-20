@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import com.google.protobuf.Descriptors;
+import opennlp.tools.util.StringUtil;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -196,7 +197,7 @@ class AdfCodecTest {
         Set<String> names = new TreeSet<>();
         String prefix = type.getValues().get(0).getName().replace("UNSPECIFIED", "");
         type.getValues().stream().skip(1).forEach(value -> {
-            String[] words = value.getName().substring(prefix.length()).toLowerCase().split("_");
+            String[] words = StringUtil.split(value.getName().substring(prefix.length()).toLowerCase(), '_');
             StringBuilder camel = new StringBuilder(words[0]);
             for (int i = 1; i < words.length; i++) {
                 camel.append(Character.toUpperCase(words[i].charAt(0))).append(words[i].substring(1));

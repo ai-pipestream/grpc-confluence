@@ -29,6 +29,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import opennlp.tools.util.StringUtil;
 
 /**
  * Keeps every call a {@code ConfluenceService} stub makes and makes each
@@ -152,7 +153,7 @@ final class ActionShadow implements ClientInterceptor {
      * @param outcome the outcome of one action
      */
     static boolean passed(String outcome) {
-        for (String code : outcome.split(" ")) {
+        for (String code : StringUtil.split(outcome, ' ')) {
             if (!code.equals(OK) && !code.startsWith(DIFFERENT_ANSWER + "[") && !code.startsWith("REFUSED_")) {
                 return false;
             }

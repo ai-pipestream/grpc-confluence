@@ -3,6 +3,7 @@ package ai.pipestream.confluence;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import opennlp.tools.util.StringUtil;
 
 /**
  * The fake site the platform tests read: the space ENG (id 100) with two
@@ -124,6 +125,6 @@ final class EngSite {
 
     private static List<String> named(String commaSeparated) {
         return commaSeparated == null || commaSeparated.isEmpty() ? List.of()
-                : Arrays.asList(commaSeparated.split(","));
+                : Arrays.asList(StringUtil.split(commaSeparated, ','));
     }
 }
