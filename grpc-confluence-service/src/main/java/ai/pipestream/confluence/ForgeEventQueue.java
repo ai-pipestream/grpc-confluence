@@ -21,6 +21,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import opennlp.tools.util.StringUtil;
 
 /**
  * Client for the event queue of the companion Forge app
@@ -157,7 +158,7 @@ final class ForgeEventQueue {
     /** Maps one Forge product event to the typed contract. */
     static ConfluenceEvent event(String key, JsonNode event) {
         String type = event.path("eventType").asString("");
-        String[] parts = type.split(":", -1);
+        String[] parts = StringUtil.split(type, ':', -1);
         String action = parts.length > 2 ? parts[2] : "";
         String object = parts.length > 3 ? parts[3] : "";
         JsonNode subject = subject(event);

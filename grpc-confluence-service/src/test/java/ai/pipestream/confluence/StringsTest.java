@@ -18,15 +18,6 @@ class StringsTest {
     }
 
     @Test
-    void splitMatchesStringSplitForALiteralSeparator() {
-        for (String value : List.of("", "a", "a,b", "a,,b", "a,b,", "a,b,,", ",a", ",", ",,", " a , b ")) {
-            assertThat(Strings.split(value, ','))
-                    .as("split of '%s'", value)
-                    .containsExactly(value.split(","));
-        }
-    }
-
-    @Test
     void uuidAndEmailShapes() {
         assertThat(Strings.isUuid("123e4567-e89b-12d3-a456-426614174000")).isTrue();
         assertThat(Strings.isUuid("123E4567-E89B-12D3-A456-426614174000")).isTrue();

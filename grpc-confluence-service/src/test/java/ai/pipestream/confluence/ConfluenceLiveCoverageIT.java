@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import opennlp.tools.util.StringUtil;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -76,7 +77,7 @@ class ConfluenceLiveCoverageIT extends LiveCoverageCalls {
         List<String> spaceKeys = new ArrayList<>();
         String spacesEnv = System.getenv(ConfluenceConnectorConfig.ENV_SPACES);
         if (spacesEnv != null) {
-            for (String part : Strings.split(spacesEnv, ',')) {
+            for (String part : StringUtil.split(spacesEnv, ',')) {
                 if (!part.isBlank()) {
                     spaceKeys.add(part.strip());
                 }

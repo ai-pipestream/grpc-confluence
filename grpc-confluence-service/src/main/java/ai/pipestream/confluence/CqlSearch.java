@@ -43,6 +43,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import opennlp.tools.util.StringUtil;
 
 import static ai.pipestream.confluence.ConfluenceRoutes.invalid;
 
@@ -202,7 +203,7 @@ final class CqlSearch {
         if (raw == null || raw.isEmpty()) {
             return params;
         }
-        for (String pair : raw.split("&")) {
+        for (String pair : StringUtil.split(raw, '&')) {
             int eq = pair.indexOf('=');
             String name = eq < 0 ? pair : pair.substring(0, eq);
             String value = eq < 0 ? "" : pair.substring(eq + 1);

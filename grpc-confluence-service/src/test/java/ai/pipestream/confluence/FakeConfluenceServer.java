@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.concurrent.Executors;
 import java.util.function.Function;
+import opennlp.tools.util.StringUtil;
 
 /**
  * An in-process fake of the Confluence Cloud REST API over
@@ -66,7 +67,7 @@ final class FakeConfluenceServer implements AutoCloseable {
             if (query.isEmpty()) {
                 return params;
             }
-            for (String pair : query.split("&")) {
+            for (String pair : StringUtil.split(query, '&')) {
                 int eq = pair.indexOf('=');
                 String name = eq < 0 ? pair : pair.substring(0, eq);
                 String value = eq < 0 ? "" : pair.substring(eq + 1);

@@ -1,10 +1,12 @@
 package ai.pipestream.confluence;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import opennlp.tools.util.StringUtil;
 
 /**
  * Everything the Confluence crawler needs from the outside world, in one value
@@ -176,7 +178,7 @@ public record ConfluenceConnectorConfig(
         if (value == null || value.isBlank()) {
             return List.of();
         }
-        return Strings.split(value, ',').stream()
+        return Arrays.stream(StringUtil.split(value, ','))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .toList();

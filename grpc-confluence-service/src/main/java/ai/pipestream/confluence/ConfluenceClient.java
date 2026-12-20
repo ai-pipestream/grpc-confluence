@@ -29,6 +29,7 @@ import java.io.SequenceInputStream;
 import java.net.URISyntaxException;
 import java.util.Collections;
 import java.util.UUID;
+import opennlp.tools.util.StringUtil;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -703,10 +704,10 @@ public final class ConfluenceClient implements AutoCloseable {
      */
     static Optional<String> nextFromLinkHeader(HttpResponse<?> response) {
         return response.headers().firstValue("Link").flatMap(header -> {
-            for (String part : Strings.split(header, ',')) {
-                List<String> segments = Strings.split(part, ';');
-                if (segments.size() == 2 && segments.get(1).trim().equals("rel=\"next\"")) {
-                    String url = segments.get(0).trim();
+            for (String part : StringUtil.split(header, ',')) {
+                String[] segments = StringUtil.split(part, ';');
+                if (segments.length == 2 && segments[1].trim().equals("rel=\"next\"")) {
+                    String url = segments[0].trim();
                     if (url.startsWith("<") && url.endsWith(">")) {
                         return Optional.of(url.substring(1, url.length() - 1));
                     }
@@ -767,7 +768,7 @@ public final class ConfluenceClient implements AutoCloseable {
                         + "', which a Confluence id never does");
             }
         }
-        for (String segment : Strings.split(path, '/')) {
+        for (String segment : StringUtil.split(path, '/')) {
             if (segment.equals(".") || segment.equals("..")) {
                 throw new UnsafePathException("an id in the route is a dot segment");
             }

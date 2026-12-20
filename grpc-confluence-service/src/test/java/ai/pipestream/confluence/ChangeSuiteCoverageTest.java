@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.util.List;
 import java.util.function.Predicate;
+import opennlp.tools.util.StringUtil;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -45,7 +46,7 @@ class ChangeSuiteCoverageTest {
             assertThat(ConfluenceWriteRoutes.rpcs()).containsAll(ConfluenceWriteRoutes.CHANGE_SUITE);
             for (String rpc : ConfluenceWriteRoutes.CHANGE_SUITE) {
                 assertThat(labels).as("a step that names %s", rpc)
-                        .anyMatch(label -> List.of(label.split("[ ,()]+")).contains(rpc));
+                        .anyMatch(label -> List.of(StringUtil.splitNonEmpty(label, ' ', ',', '(', ')')).contains(rpc));
             }
         } finally {
             channel.shutdownNow();

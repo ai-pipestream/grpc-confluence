@@ -17,6 +17,7 @@ dependencies {
     testImplementation(libs.grpc.inprocess)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.assertj)
+    testImplementation(libs.opennlp.api)
     testRuntimeOnly(libs.junit.launcher)
 }
 
@@ -67,10 +68,15 @@ data class ReleaseOrder(val numbers: List<Int>, val rank: Int, val qualifierNumb
 }
 
 fun releaseOrder(version: String): ReleaseOrder {
-    val numeric = Regex("^(\\d+(?:\\.\\d+)*)(.*)$").matchEntire(version)
-        ?: throw GradleException("$version is not a version this check can order")
-    val numbers = numeric.groupValues[1].split('.').map { it.toInt() }
-    val qualifier = numeric.groupValues[2].trimStart('-', '.').lowercase()
+    // Leading dotted run of ASCII digits; a '.' belongs to it only when a digit follows.
+    var end = 0
+    while (end < version.length && version[end] in '0'..'9') {
+        end++
+        if (end + 1 < version.length && version[end] == '.' && version[end + 1] in '0'..'9') end++
+    }
+    if (end == 0) throw GradleException("$version is not a version this check can order")
+    val numbers = version.substring(0, end).split('.').map { it.toInt() }
+    val qualifier = version.substring(end).trimStart('-', '.').lowercase()
     val label = qualifier.takeWhile { it.isLetter() }
     val rank = when (label) {
         "alpha", "a" -> 1

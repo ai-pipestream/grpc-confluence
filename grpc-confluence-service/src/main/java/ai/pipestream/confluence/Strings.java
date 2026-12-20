@@ -1,8 +1,5 @@
 package ai.pipestream.confluence;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
  * Plain character-loop string helpers, so production code never reaches for
  * the regex engine behind {@code String.split}, {@code replaceAll} or
@@ -20,33 +17,6 @@ final class Strings {
             end--;
         }
         return value.substring(0, end);
-    }
-
-    /**
-     * Splits on a single character with {@code String.split} semantics for a
-     * literal separator: trailing empty parts are dropped, and a value
-     * without the separator is one part.
-     */
-    static List<String> split(String value, char separator) {
-        List<String> parts = new ArrayList<>();
-        int from = 0;
-        while (true) {
-            int at = value.indexOf(separator, from);
-            if (at < 0) {
-                parts.add(value.substring(from));
-                break;
-            }
-            parts.add(value.substring(from, at));
-            from = at + 1;
-        }
-        int size = parts.size();
-        while (size > 1 && parts.get(size - 1).isEmpty()) {
-            parts.remove(--size);
-        }
-        if (size == 1 && parts.getFirst().isEmpty() && !value.isEmpty()) {
-            parts.clear(); // only separators: String.split answers no parts
-        }
-        return parts;
     }
 
     /** Whether {@code c} is an ASCII hexadecimal digit. */

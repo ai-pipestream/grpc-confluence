@@ -31,8 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import opennlp.tools.util.StringUtil;
 import io.modelcontextprotocol.server.McpServerFeatures;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -193,15 +192,9 @@ class ConfluenceMcpToolsTest {
                 assertThat(search.isError()).isFalse();
                 String body = ((McpSchema.TextContent) search.content().get(0)).text();
                 assertThat(body).contains("\"totalSize\":7");
-                Matcher id = Pattern.compile("\"id\":\"(\\d+)\"")
-                        .matcher(body);
-                while (id.find()) {
-                    ids.add(id.group(1));
-                }
-                Matcher next = Pattern
-                        .compile("\"nextCursor\":\"([^\"]*)\"").matcher(body);
-                assertThat(next.find()).isTrue();
-                cursor = next.group(1);
+                ids.addAll(quotedIds(body));
+                cursor = quotedValue(body, "\"nextCursor\":\"");
+                assertThat(cursor).isNotNull();
                 if (cursor.isEmpty()) {
                     break;
                 }
@@ -221,5 +214,32 @@ class ConfluenceMcpToolsTest {
             assertThat(users.isError()).isFalse();
             assertThat(users.content().get(0).toString()).contains("Ada Lovelace");
         }
+    }
+
+    /** The digits of every {@code "id":"<digits>"} member in {@code body}. */
+    private static List<String> quotedIds(String body) {
+        String key = "\"id\":\"";
+        List<String> found = new ArrayList<>();
+        int at = body.indexOf(key);
+        while (at >= 0) {
+            int start = at + key.length();
+            int end = StringUtil.endOfAsciiDigits(body, start);
+            if (end > start && end < body.length() && body.charAt(end) == '"') {
+                found.add(body.substring(start, end));
+            }
+            at = body.indexOf(key, start);
+        }
+        return found;
+    }
+
+    /** The text after {@code prefix} up to the next quote, or {@code null} when {@code prefix} is absent. */
+    private static String quotedValue(String body, String prefix) {
+        int at = body.indexOf(prefix);
+        if (at < 0) {
+            return null;
+        }
+        int start = at + prefix.length();
+        int end = body.indexOf('"', start);
+        return end < 0 ? null : body.substring(start, end);
     }
 }
