@@ -468,7 +468,8 @@ abstract class ConfluenceHandlers {
             } else if (t instanceof ForgeAppRequiredException e) {
                 status = Status.FAILED_PRECONDITION.withDescription(e.getMessage());
             } else if (t instanceof RepeatedCursorException
-                    || t instanceof MalformedResponseException) {
+                    || t instanceof MalformedResponseException
+                    || t instanceof AdfCodec.UnreadableAdfException) {
                 // Confluence was reached and answered; the answer cannot be read.
                 status = Status.INTERNAL.withDescription(t.getMessage());
             } else if (t instanceof UnsafePathException

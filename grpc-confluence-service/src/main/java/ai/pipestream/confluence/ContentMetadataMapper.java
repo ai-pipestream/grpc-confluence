@@ -99,7 +99,7 @@ final class ContentMetadataMapper {
             }
             JsonNode adf = body.path("atlas_doc_format");
             if (adf.isObject()) {
-                bb.setAtlasDocFormat(toBodyType(adf, BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT));
+                bb.setAtlasDocFormat(MapperSupport.adfDocument(adf.path("value")));
             }
             b.setBody(bb.build());
         }

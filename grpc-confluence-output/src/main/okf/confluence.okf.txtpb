@@ -30,7 +30,7 @@ kinds {
   rules { target: "concept.tags" selector: "payload.labels.map(l, l.name)" }
   rules {
     target: "concept.body.text"
-    selector: "payload.body.view.value.trim() != '' ? payload.body.view.value : payload.body.storage.value.trim() != '' ? payload.body.storage.value : payload.body.atlas_doc_format.value.trim() != '' ? '```json\\n' + payload.body.atlas_doc_format.value + '\\n```\\n' : ''"
+    selector: "payload.body.view.value.trim() != '' ? payload.body.view.value : payload.body.storage.value.trim() != '' ? payload.body.storage.value : ''"
   }
   rules { filter: "entry.concept.body.text.trim() != ''" target: "resource_body" selector: "bytes(entry.concept.body.text)" }
 }
@@ -55,7 +55,7 @@ kinds {
   rules { target: "concept.tags" selector: "payload.labels.map(l, l.name)" }
   rules {
     target: "concept.body.text"
-    selector: "payload.body.view.value.trim() != '' ? payload.body.view.value : payload.body.storage.value.trim() != '' ? payload.body.storage.value : payload.body.atlas_doc_format.value.trim() != '' ? '```json\\n' + payload.body.atlas_doc_format.value + '\\n```\\n' : ''"
+    selector: "payload.body.view.value.trim() != '' ? payload.body.view.value : payload.body.storage.value.trim() != '' ? payload.body.storage.value : ''"
   }
   rules { filter: "entry.concept.body.text.trim() != ''" target: "resource_body" selector: "bytes(entry.concept.body.text)" }
 }
@@ -79,7 +79,7 @@ kinds {
   }
   rules {
     target: "concept.body.text"
-    selector: "payload.body.view.value.trim() != '' ? payload.body.view.value : payload.body.storage.value.trim() != '' ? payload.body.storage.value : payload.body.atlas_doc_format.value.trim() != '' ? '```json\\n' + payload.body.atlas_doc_format.value + '\\n```\\n' : ''"
+    selector: "payload.body.view.value.trim() != '' ? payload.body.view.value : payload.body.storage.value.trim() != '' ? payload.body.storage.value : ''"
   }
   rules { filter: "entry.concept.body.text.trim() != ''" target: "resource_body" selector: "bytes(entry.concept.body.text)" }
 }
