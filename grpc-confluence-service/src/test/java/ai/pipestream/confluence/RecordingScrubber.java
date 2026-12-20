@@ -1,5 +1,7 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.server.TextScan;
+import opennlp.tools.util.StringUtil;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -15,8 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.IntFunction;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.function.Predicate;
 import java.net.URI;
 
 /**
@@ -30,26 +31,28 @@ final class RecordingScrubber {
     /** The domain of every placeholder host and address. */
     static final String PLACEHOLDER_DOMAIN = "example.invalid";
 
-    private static final String UUID =
-            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
-    private static final Pattern AUTHORIZATION =
-            Pattern.compile("\\b(?:Basic|Bearer)\\s+([A-Za-z0-9+/=._-]{16,})");
-    private static final Pattern JWT =
-            Pattern.compile("eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]*");
-    private static final Pattern API_TOKEN = Pattern.compile("\\bAT[A-Z]TT[A-Za-z0-9_=-]{8,}");
-    private static final Pattern SITE =
-            Pattern.compile("(?i)[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.atlassian\\.net");
-    private static final Pattern CLOUD_ID = Pattern.compile(
-            "(?:/ex/confluence/|ari:cloud:[a-z.-]*:|cloudId=|/tenantinfo/)(" + UUID + ")");
-    private static final Pattern ACCOUNT_ID = Pattern.compile("\\b[0-9]{4,8}:" + UUID + "\\b"
-            + "|(?<![0-9a-fA-F-])[0-9a-f]{24}(?![0-9a-fA-F-])");
+    /** The length of a UUID in its 8-4-4-4-12 form. */
+    private static final int UUID_LENGTH = 36;
+    private static final String SITE_SUFFIX = ".atlassian.net";
+
+    /** A scheme name, whitespace and a run of sixteen or more credential characters. */
+    static final Finder AUTHORIZATION = eachStart(RecordingScrubber::authorizationEnd);
+    /** Three dot-separated runs of token characters, the first starting {@code eyJ}. */
+    static final Finder JWT = eachStart(RecordingScrubber::jwtEnd);
+    /** An Atlassian API token: {@code AT}, a capital, {@code TT} and eight or more token characters. */
+    static final Finder API_TOKEN = eachStart(RecordingScrubber::apiTokenEnd);
+    /** A host name under {@code atlassian.net}, in any case. */
+    static final Finder SITE = RecordingScrubber::findSite;
+    /** A UUID that follows one of the places a cloud id is written; the match ends with the UUID. */
+    static final Finder CLOUD_ID = eachStart(RecordingScrubber::cloudIdEnd);
+    /** A {@code digits:UUID} account id, or a legacy id of twenty-four lower-case hex digits. */
+    static final Finder ACCOUNT_ID = eachStart(RecordingScrubber::accountIdEnd);
     /** An account id as a URL carries it, its colon percent-encoded. */
-    private static final Pattern ENCODED_ACCOUNT_ID =
-            Pattern.compile("(?:(?<=%[0-9A-Fa-f]{2})|(?<![0-9A-Za-z%]))[0-9]{4,8}%3[Aa]" + UUID
-                    + "\\b");
-    private static final Pattern EMAIL =
-            Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+");
-    private static final Pattern OPAQUE = Pattern.compile("[A-Za-z0-9_]{32,}={0,2}");
+    static final Finder ENCODED_ACCOUNT_ID = eachStart(RecordingScrubber::encodedAccountIdEnd);
+    /** A mailbox, an {@code @} and a host name of two or more labels. */
+    static final Finder EMAIL = RecordingScrubber::findEmail;
+    /** Thirty-two or more word characters and up to two {@code =} after them. */
+    static final Finder OPAQUE = RecordingScrubber::findOpaque;
 
     private static final Set<String> NAME_KEYS = Set.of("displayname", "publicname");
     private static final Set<String> ACCOUNT_KEYS = Set.of("accountid");
@@ -151,9 +154,9 @@ final class RecordingScrubber {
         if (text == null || text.isEmpty() || issued.contains(text)) {
             return text;
         }
-        Matcher cloud = CLOUD_ID.matcher(text);
-        while (cloud.find()) {
-            literal(cloud.group(1), cloud(cloud.group(1)));
+        for (Span found = CLOUD_ID.find(text, 0); found != null; found = CLOUD_ID.find(text, found.end())) {
+            String id = text.substring(found.end() - UUID_LENGTH, found.end());
+            literal(id, cloud(id));
         }
         String out = literals(text);
         out = replace(out, AUTHORIZATION, match -> credential(match) ? token(match) : match);
@@ -202,10 +205,9 @@ final class RecordingScrubber {
         return found;
     }
 
-    private static boolean matches(String text, Pattern pattern, Function<String, Boolean> counts) {
-        Matcher matcher = pattern.matcher(text);
-        while (matcher.find()) {
-            if (counts.apply(matcher.group())) {
+    private static boolean matches(String text, Finder finder, Predicate<String> counts) {
+        for (Span found = finder.find(text, 0); found != null; found = finder.find(text, found.end())) {
+            if (counts.test(text.substring(found.start(), found.end()))) {
                 return true;
             }
         }
@@ -278,13 +280,292 @@ final class RecordingScrubber {
         return out;
     }
 
-    private static String replace(String text, Pattern pattern, Function<String, String> replacement) {
-        Matcher matcher = pattern.matcher(text);
+    private static String replace(String text, Finder finder, Function<String, String> replacement) {
         StringBuilder out = new StringBuilder();
-        while (matcher.find()) {
-            matcher.appendReplacement(out, Matcher.quoteReplacement(replacement.apply(matcher.group())));
+        int copied = 0;
+        for (Span found = finder.find(text, 0); found != null; found = finder.find(text, found.end())) {
+            out.append(text, copied, found.start());
+            out.append(replacement.apply(text.substring(found.start(), found.end())));
+            copied = found.end();
         }
-        matcher.appendTail(out);
-        return out.toString();
+        return out.append(text, copied, text.length()).toString();
+    }
+
+    // ---- finders ------------------------------------------------------------------
+
+    /** Where one match starts and the offset after its last char. */
+    record Span(int start, int end) {
+    }
+
+    /** Finds the leftmost match that starts at or after an offset. */
+    @FunctionalInterface
+    interface Finder {
+
+        /** The first match starting at or after {@code from}, or {@code null}. */
+        Span find(String text, int from);
+    }
+
+    /** Matches at one start offset. */
+    @FunctionalInterface
+    private interface Anchored {
+
+        /** The offset after the match that starts at {@code start}, or {@code -1}. */
+        int end(String text, int start);
+    }
+
+    private static Finder eachStart(Anchored anchored) {
+        return (text, from) -> {
+            for (int start = from; start < text.length(); start++) {
+                int end = anchored.end(text, start);
+                if (end >= 0) {
+                    return new Span(start, end);
+                }
+            }
+            return null;
+        };
+    }
+
+    private static int authorizationEnd(String text, int start) {
+        int at;
+        if (text.startsWith("Basic", start)) {
+            at = start + "Basic".length();
+        } else if (text.startsWith("Bearer", start)) {
+            at = start + "Bearer".length();
+        } else {
+            return -1;
+        }
+        if (!boundaryBefore(text, start)) {
+            return -1;
+        }
+        int blank = TextScan.runLength(text, at, StringUtil::isAsciiWhitespace);
+        int value = TextScan.runLength(text, at + blank, RecordingScrubber::credentialChar);
+        return blank > 0 && value >= 16 ? at + blank + value : -1;
+    }
+
+    private static int jwtEnd(String text, int start) {
+        if (!text.startsWith("eyJ", start)) {
+            return -1;
+        }
+        int at = start + 3;
+        for (int part = 0; part < 2; part++) {
+            int run = TextScan.runLength(text, at, RecordingScrubber::jwtChar);
+            at += run;
+            if (run < 8 || at >= text.length() || text.charAt(at) != '.') {
+                return -1;
+            }
+            at++;
+        }
+        return at + TextScan.runLength(text, at, RecordingScrubber::jwtChar);
+    }
+
+    private static int apiTokenEnd(String text, int start) {
+        if (!text.startsWith("AT", start) || !text.startsWith("TT", start + 3)
+                || !isAsciiUpper(text.charAt(start + 2)) || !boundaryBefore(text, start)) {
+            return -1;
+        }
+        int run = TextScan.runLength(text, start + 5, c -> jwtChar(c) || c == '=');
+        return run >= 8 ? start + 5 + run : -1;
+    }
+
+    private static int cloudIdEnd(String text, int start) {
+        int at;
+        if (text.startsWith("/ex/confluence/", start)) {
+            at = start + "/ex/confluence/".length();
+        } else if (text.startsWith("cloudId=", start)) {
+            at = start + "cloudId=".length();
+        } else if (text.startsWith("/tenantinfo/", start)) {
+            at = start + "/tenantinfo/".length();
+        } else if (text.startsWith("ari:cloud:", start)) {
+            at = start + "ari:cloud:".length();
+            at += TextScan.runLength(text, at, c -> StringUtil.isAsciiLowerCase(c) || c == '.' || c == '-');
+            if (at >= text.length() || text.charAt(at) != ':') {
+                return -1;
+            }
+            at++;
+        } else {
+            return -1;
+        }
+        return uuidAt(text, at) ? at + UUID_LENGTH : -1;
+    }
+
+    private static int accountIdEnd(String text, int start) {
+        int digits = digitRun(text, start);
+        if (digits >= 4 && digits <= 8 && boundaryBefore(text, start)) {
+            int colon = start + digits;
+            int uuid = colon + 1;
+            if (colon < text.length() && text.charAt(colon) == ':' && uuidAt(text, uuid)
+                    && boundaryAfter(text, uuid + UUID_LENGTH)) {
+                return uuid + UUID_LENGTH;
+            }
+        }
+        int end = start + 24;
+        if (end > text.length() || (start > 0 && hexOrDash(text.charAt(start - 1)))
+                || (end < text.length() && hexOrDash(text.charAt(end)))) {
+            return -1;
+        }
+        for (int i = start; i < end; i++) {
+            char c = text.charAt(i);
+            if (!StringUtil.isAsciiDigit(c) && (c < 'a' || c > 'f')) {
+                return -1;
+            }
+        }
+        return end;
+    }
+
+    private static int encodedAccountIdEnd(String text, int start) {
+        int digits = digitRun(text, start);
+        if (digits < 4 || digits > 8) {
+            return -1;
+        }
+        boolean afterEscape = start >= 3 && text.charAt(start - 3) == '%'
+                && Strings.isHex(text.charAt(start - 2)) && Strings.isHex(text.charAt(start - 1));
+        if (!afterEscape && start > 0) {
+            char before = text.charAt(start - 1);
+            if (before == '%' || StringUtil.isAsciiLetter(before) || StringUtil.isAsciiDigit(before)) {
+                return -1;
+            }
+        }
+        int colon = start + digits;
+        if (!text.startsWith("%3A", colon) && !text.startsWith("%3a", colon)) {
+            return -1;
+        }
+        int uuid = colon + 3;
+        return uuidAt(text, uuid) && boundaryAfter(text, uuid + UUID_LENGTH) ? uuid + UUID_LENGTH : -1;
+    }
+
+    /**
+     * The longest {@code label(.label)*} from the first label char at or
+     * after {@code from} that {@code .atlassian.net} follows, with that suffix.
+     */
+    private static Span findSite(String text, int from) {
+        int length = text.length();
+        int start = from;
+        while (start < length) {
+            if (!labelChar(text.charAt(start))) {
+                start++;
+                continue;
+            }
+            int at = start;
+            int end = -1;
+            while (true) {
+                at += TextScan.runLength(text, at, RecordingScrubber::labelChar);
+                if (TextScan.indexOfIgnoreCase(text.subSequence(at, Math.min(length, at + SITE_SUFFIX.length())),
+                        SITE_SUFFIX, 0) == 0) {
+                    end = at + SITE_SUFFIX.length();
+                }
+                if (at + 1 < length && text.charAt(at) == '.' && labelChar(text.charAt(at + 1))) {
+                    at++;
+                } else {
+                    break;
+                }
+            }
+            if (end >= 0) {
+                return new Span(start, end);
+            }
+            // No later start inside these labels can match: each sees a subset of the same ends.
+            start = at;
+        }
+        return null;
+    }
+
+    private static Span findEmail(String text, int from) {
+        int length = text.length();
+        int start = from;
+        while (start < length) {
+            if (!mailboxChar(text.charAt(start))) {
+                start++;
+                continue;
+            }
+            int at = start + TextScan.runLength(text, start, RecordingScrubber::mailboxChar);
+            int mailboxEnd = at;
+            if (at < length && text.charAt(at) == '@') {
+                at++;
+                int label = TextScan.runLength(text, at, RecordingScrubber::labelChar);
+                at += label;
+                int end = -1;
+                while (label > 0 && at + 1 < length && text.charAt(at) == '.' && labelChar(text.charAt(at + 1))) {
+                    at++;
+                    at += TextScan.runLength(text, at, RecordingScrubber::labelChar);
+                    end = at;
+                }
+                if (end >= 0) {
+                    return new Span(start, end);
+                }
+            }
+            // Every later start in this mailbox run reaches the same '@' and fails the same way.
+            start = mailboxEnd;
+        }
+        return null;
+    }
+
+    private static Span findOpaque(String text, int from) {
+        int length = text.length();
+        int start = from;
+        while (start < length) {
+            int run = TextScan.runLength(text, start, c -> TextScan.isWordChar((char) c));
+            if (run >= 32) {
+                int end = start + run;
+                for (int pad = 0; pad < 2 && end < length && text.charAt(end) == '='; pad++) {
+                    end++;
+                }
+                return new Span(start, end);
+            }
+            start += Math.max(run, 1);
+        }
+        return null;
+    }
+
+    /** Whether a UUID in 8-4-4-4-12 hex form starts at {@code at}. */
+    private static boolean uuidAt(String text, int at) {
+        return at >= 0 && at + UUID_LENGTH <= text.length()
+                && Strings.isUuid(text.substring(at, at + UUID_LENGTH));
+    }
+
+    /** The count of ASCII digits from {@code start}, counted no further than nine. */
+    private static int digitRun(String text, int start) {
+        int end = Math.min(text.length(), start + 9);
+        int at = start;
+        while (at < end && StringUtil.isAsciiDigit(text.charAt(at))) {
+            at++;
+        }
+        return at - start;
+    }
+
+    /** Whether no word character stands directly before {@code at}. */
+    private static boolean boundaryBefore(String text, int at) {
+        return at == 0 || !TextScan.isWordChar(text.charAt(at - 1));
+    }
+
+    /** Whether no word character stands at {@code at}. */
+    private static boolean boundaryAfter(String text, int at) {
+        return at >= text.length() || !TextScan.isWordChar(text.charAt(at));
+    }
+
+    private static boolean isAsciiUpper(char c) {
+        return c >= 'A' && c <= 'Z';
+    }
+
+    private static boolean alphanumeric(int c) {
+        return StringUtil.isAsciiLetter(c) || StringUtil.isAsciiDigit(c);
+    }
+
+    private static boolean hexOrDash(char c) {
+        return c == '-' || Strings.isHex(c);
+    }
+
+    private static boolean labelChar(int c) {
+        return alphanumeric(c) || c == '-';
+    }
+
+    private static boolean jwtChar(int c) {
+        return alphanumeric(c) || c == '_' || c == '-';
+    }
+
+    private static boolean credentialChar(int c) {
+        return jwtChar(c) || c == '+' || c == '/' || c == '=' || c == '.';
+    }
+
+    private static boolean mailboxChar(int c) {
+        return alphanumeric(c) || c == '.' || c == '_' || c == '%' || c == '+' || c == '-';
     }
 }
