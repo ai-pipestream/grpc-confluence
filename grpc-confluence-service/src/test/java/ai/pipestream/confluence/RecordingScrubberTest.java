@@ -3,6 +3,8 @@ package ai.pipestream.confluence;
 import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
+import java.util.Locale;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class RecordingScrubberTest {
@@ -155,5 +157,135 @@ class RecordingScrubberTest {
                 .isEqualTo(RecordingScrubber.JOIN_EMAIL);
         assertThat(scrubber.scrub("login Ada.Lovelace@Acme.example, other bob@acme.example"))
                 .startsWith("login join-proof@example.invalid, other user-").doesNotContain("acme");
+    }
+
+    @Test
+    void anAuthorizationCredentialNeedsItsSchemeAsAWordAndSixteenCharacters() {
+        String credential = "Ym90QHBpcGVzdHJlYW0uYWk6dG9rZW4xMjM=";
+        assertThat(RecordingScrubber.leaks("Bearer\t" + credential)).contains("authorization credential");
+        assertThat(RecordingScrubber.leaks("Basic \r\n " + credential)).contains("authorization credential");
+        assertThat(RecordingScrubber.leaks("xBasic " + credential)).doesNotContain("authorization credential");
+        assertThat(RecordingScrubber.leaks("_Bearer " + credential)).doesNotContain("authorization credential");
+        assertThat(RecordingScrubber.leaks("basic " + credential)).doesNotContain("authorization credential");
+        assertThat(RecordingScrubber.leaks("Basic" + credential)).doesNotContain("authorization credential");
+        assertThat(RecordingScrubber.leaks("Basic\u00A0" + credential)).doesNotContain("authorization credential");
+        assertThat(RecordingScrubber.leaks("Basic Abcdefghij12345")).isEmpty();
+        assertThat(RecordingScrubber.leaks("Basic Abcdefghij123456")).containsExactly("authorization credential");
+        assertThat(new RecordingScrubber().scrub("(Bearer Abc.def/123+456=xyz) next"))
+                .isEqualTo("(token-1) next");
+    }
+
+    @Test
+    void aJwtNeedsTwoPartsOfEightCharactersAndMayEndAfterTheSecondDot() {
+        assertThat(RecordingScrubber.leaks("eyJhbGci.eyJzdWIiOiIx.sig")).isEmpty();
+        assertThat(RecordingScrubber.leaks("eyJhbGciOiJ.short.sig")).isEmpty();
+        assertThat(RecordingScrubber.leaks("eyJhbGciOiJ.eyJzdWIiOiIx")).isEmpty();
+        assertThat(RecordingScrubber.leaks("eyJhbGciOiJ.eyJzdWIiOiIx.")).containsExactly("token");
+        assertThat(new RecordingScrubber().scrub("t=xeyJhbGciOiJ.eyJzdWIi-_Ix.c2ln.tail"))
+                .isEqualTo("t=xtoken-1.tail");
+    }
+
+    @Test
+    void anApiTokenNeedsItsPrefixAsAWordAndEightCharacters() {
+        assertThat(RecordingScrubber.leaks("ATBTT3xFfGF0T")).containsExactly("token");
+        assertThat(RecordingScrubber.leaks("ATBTT3xFfGF0")).isEmpty();
+        assertThat(RecordingScrubber.leaks("ATaTT3xFfGF0T4JN")).isEmpty();
+        assertThat(RecordingScrubber.leaks("xATATT3xFfGF0T4JN")).isEmpty();
+        assertThat(RecordingScrubber.leaks("AT")).isEmpty();
+        assertThat(new RecordingScrubber().scrub("key:ATCTT3x-F_G=0T4;")).isEqualTo("key:token-1;");
+    }
+
+    @Test
+    void aSiteHostIsReplacedInAnyCaseWithEveryLabelBeforeTheSuffix() {
+        RecordingScrubber scrubber = new RecordingScrubber();
+        assertThat(scrubber.scrub("https://Acme.Sub-1.ATLASSIAN.Net/wiki"))
+                .isEqualTo("https://site-1.example.invalid/wiki");
+        assertThat(scrubber.scrub("see acme.sub-1.atlassian.net.")).isEqualTo("see site-1.example.invalid.");
+        assertThat(scrubber.scrub("host ..atlassian.net and atlassian.net and x.atlassian.ne"))
+                .isEqualTo("host ..atlassian.net and atlassian.net and x.atlassian.ne");
+    }
+
+    @Test
+    void aCloudIdIsFoundAfterEachOfItsPrefixes() {
+        String zero = "00000000-0000-0000-0000-000000000001";
+        for (String prefix : new String[] {"/ex/confluence/", "cloudId=", "/tenantinfo/",
+                "ari:cloud:confluence:", "ari:cloud::", "ari:cloud:a.b-c:"}) {
+            assertThat(new RecordingScrubber().scrub(prefix + CLOUD + "/x"))
+                    .as(prefix).isEqualTo(prefix + zero + "/x");
+        }
+        for (String prefix : new String[] {"cloudid=", "ari:cloud:Confluence:", "ari:cloud:confluence", "/ex/"}) {
+            assertThat(new RecordingScrubber().scrub(prefix + CLOUD)).as(prefix).isEqualTo(prefix + CLOUD);
+        }
+        assertThat(new RecordingScrubber().scrub("cloudId=" + CLOUD.substring(0, 35)))
+                .isEqualTo("cloudId=" + CLOUD.substring(0, 35));
+    }
+
+    @Test
+    void anAccountIdNeedsFourToEightDigitsAndWordBoundaries() {
+        String uuid = ACCOUNT.substring(ACCOUNT.indexOf(':') + 1);
+        assertThat(RecordingScrubber.leaks("1234:" + uuid)).containsExactly("account id");
+        assertThat(RecordingScrubber.leaks("12345678:" + uuid + ".")).containsExactly("account id");
+        assertThat(RecordingScrubber.leaks("123:" + uuid)).isEmpty();
+        assertThat(RecordingScrubber.leaks("123456789:" + uuid)).isEmpty();
+        assertThat(RecordingScrubber.leaks("x" + ACCOUNT)).isEmpty();
+        assertThat(RecordingScrubber.leaks(ACCOUNT + "x")).isEmpty();
+        assertThat(RecordingScrubber.leaks(ACCOUNT + "_")).isEmpty();
+        assertThat(RecordingScrubber.leaks(ACCOUNT.replace(':', ';'))).isEmpty();
+    }
+
+    @Test
+    void aLegacyAccountIdIsExactlyTwentyFourLowerCaseHexDigits() {
+        assertThat(RecordingScrubber.leaks("/" + LEGACY_ACCOUNT + "/")).containsExactly("account id");
+        assertThat(RecordingScrubber.leaks("x" + LEGACY_ACCOUNT + "z")).containsExactly("account id");
+        assertThat(RecordingScrubber.leaks(LEGACY_ACCOUNT + "a")).isEmpty();
+        assertThat(RecordingScrubber.leaks("F" + LEGACY_ACCOUNT)).isEmpty();
+        assertThat(RecordingScrubber.leaks("-" + LEGACY_ACCOUNT)).isEmpty();
+        assertThat(RecordingScrubber.leaks(LEGACY_ACCOUNT + "-")).isEmpty();
+        assertThat(RecordingScrubber.leaks(LEGACY_ACCOUNT.substring(1))).isEmpty();
+        assertThat(RecordingScrubber.leaks(LEGACY_ACCOUNT.toUpperCase(Locale.ROOT))).isEmpty();
+    }
+
+    @Test
+    void anEncodedAccountIdStartsAfterAnEscapeOrANonAlphanumeric() {
+        String encoded = ACCOUNT.replace(":", "%3A");
+        assertThat(RecordingScrubber.leaks("%22" + encoded)).containsExactly("account id");
+        assertThat(RecordingScrubber.leaks("=" + encoded + "&")).containsExactly("account id");
+        assertThat(RecordingScrubber.leaks("x" + encoded)).isEmpty();
+        assertThat(RecordingScrubber.leaks("%2G" + encoded)).isEmpty();
+        assertThat(RecordingScrubber.leaks(encoded + "x")).isEmpty();
+        assertThat(RecordingScrubber.leaks(ACCOUNT.replace(":", "%3B"))).isEmpty();
+        assertThat(RecordingScrubber.leaks("123%3A" + ACCOUNT.substring(ACCOUNT.indexOf(':') + 1))).isEmpty();
+    }
+
+    @Test
+    void anEmailNeedsAHostOfTwoLabelsAndStopsAtTheLastWholeLabel() {
+        assertThat(RecordingScrubber.leaks("ada@localhost")).isEmpty();
+        assertThat(RecordingScrubber.leaks("ada@acme..example")).isEmpty();
+        assertThat(RecordingScrubber.leaks("@acme.example")).isEmpty();
+        assertThat(RecordingScrubber.leaks("ada@.example")).isEmpty();
+        RecordingScrubber scrubber = new RecordingScrubber();
+        assertThat(scrubber.scrub("<a.b+c%d_e-f@x-1.co.uk.>")).isEqualTo("<user-1@example.invalid.>");
+        assertThat(scrubber.scrub("to:a@b.c,d@e.f;")).isEqualTo("to:user-2@example.invalid,user-3@example.invalid;");
+    }
+
+    @Test
+    void anOpaqueValueIsThirtyTwoMixedWordCharactersAndItsPadding() {
+        String mixed = "Abcdefghij0123456789ABCDEFGHIJ_k";
+        assertThat(RecordingScrubber.leaks(mixed)).containsExactly("token");
+        assertThat(RecordingScrubber.leaks(mixed.substring(1))).isEmpty();
+        assertThat(RecordingScrubber.leaks(mixed.toLowerCase(Locale.ROOT))).isEmpty();
+        assertThat(RecordingScrubber.leaks(mixed.substring(0, 16) + "-" + mixed.substring(16))).isEmpty();
+        RecordingScrubber scrubber = new RecordingScrubber();
+        assertThat(scrubber.scrub("c=" + mixed + "==&x")).isEqualTo("c=opaque-1&x");
+        assertThat(scrubber.scrub("c=" + mixed + "x===")).isEqualTo("c=opaque-2=");
+    }
+
+    @Test
+    void textOutsideAsciiNeverJoinsOrSplitsAMatch() {
+        RecordingScrubber scrubber = new RecordingScrubber();
+        assertThat(scrubber.scrub("\uD83D\uDE00ada@acme.example\u4E2D")).isEqualTo("\uD83D\uDE00user-1@example.invalid\u4E2D");
+        assertThat(scrubber.scrub("\u00E9" + ACCOUNT + "\u00E9")).isEqualTo("\u00E9account-1\u00E9");
+        assertThat(scrubber.scrub("x.atlass\u0131an.net")).isEqualTo("x.atlass\u0131an.net");
+        assertThat(RecordingScrubber.leaks("\u00E9Basic Abcdefghij123456")).containsExactly("authorization credential");
     }
 }
