@@ -122,7 +122,10 @@ final class PlatformCoverage extends LiveCoverageCalls {
             if (first.written() != first.entities().size() || !first.deleted().isEmpty()) {
                 problems.add("LEDGER");
             }
-            row("Extract", full, problems, first.entities().size() + " entities, all written");
+            row("Extract", full, problems, first.entities().size() + " entities, all written, "
+                    + first.errors().size() + " entity errors");
+            first.errors().forEach(error -> extractLines.add("Entity error: " + error.getRef().getKind() + " "
+                    + Status.fromCodeValue(error.getStatus().getCode()).getCode()));
             extractLines.add("Space: " + space.getKey() + ". First pass, entities by kind:");
             counts.forEach((kind, n) -> extractLines.add("- " + kind + ": " + n));
             extractLines.add("");
@@ -143,16 +146,18 @@ final class PlatformCoverage extends LiveCoverageCalls {
                     .withDeadlineAfter(PASS_DEADLINE_MINUTES, TimeUnit.MINUTES)
                     .extract(request.toBuilder().addAllSince(first.completed().getCursorsList()).build()));
             List<String> thirdProblems = ledgerProblems(third);
-            if (third.completed() == null || third.completed().getFull()
+            // A space with an entity error keeps an empty cursor, so the pass from the cursors sweeps it in full.
+            boolean resweep = !first.errors().isEmpty();
+            if (third.completed() == null || third.completed().getFull() != resweep
                     || third.completed().getCursorsCount() != 1) {
                 thirdProblems.add("PASS_MARKER");
             }
-            if (third.scopes().stream().filter(ScopeCompleted::hasScope)
+            if (!resweep && third.scopes().stream().filter(ScopeCompleted::hasScope)
                     .anyMatch(marker -> marker.getEnumeratedKindsCount() > 0)) {
                 thirdProblems.add("SCOPE_MARKERS");
             }
             row("Extract", since, thirdProblems, third.entities().size() + " entities, " + third.replayed()
-                    + " replays, " + third.written() + " written");
+                    + " replays, " + third.written() + " written" + (resweep ? ", swept in full again" : ""));
             extractLines.add("");
             extractLines.add("Second full pass: " + second.replayed() + " replays, " + second.written()
                     + " written, " + second.deleted().size() + " deleted.");
@@ -165,7 +170,8 @@ final class PlatformCoverage extends LiveCoverageCalls {
             }
             fetch(platform, recorder, connectionId, latest.values());
         } catch (Throwable t) {
-            error("Extract", running, t);
+            // A pass must end: one Confluence refused is a failure of the run, not a route it may refuse.
+            failed("Extract", running, t);
         }
     }
 

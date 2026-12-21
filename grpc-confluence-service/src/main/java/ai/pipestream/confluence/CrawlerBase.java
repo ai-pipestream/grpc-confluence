@@ -149,9 +149,10 @@ abstract class CrawlerBase {
 
     /**
      * Runs the read of one content item. A failure that belongs to the
-     * item alone (an answer of Confluence other than 401 and 429, or a
-     * response the connector cannot read) ends the walk and is handed to the
-     * sink; the pass goes on when the sink takes it.
+     * item alone (an answer of Confluence other than 401 and 429, a 401 for
+     * a scope the token was not granted, or a response the connector cannot
+     * read) ends the walk and is handed to the sink; the pass goes on when
+     * the sink takes it.
      *
      * @param spaceId the space the item is in
      * @param kind the item's platform kind
@@ -165,7 +166,8 @@ abstract class CrawlerBase {
         try {
             walk.run();
         } catch (ConfluenceApiException | MalformedResponseException e) {
-            boolean ofItem = !(e instanceof ConfluenceApiException api) || api.status() != 401 && api.status() != 429;
+            boolean ofItem = !(e instanceof ConfluenceApiException api)
+                    || api.scopeRefused() || api.status() != 401 && api.status() != 429;
             if (!ofItem || id.isEmpty() || !sink.failed(ChangeSink.Origin.ofSpace(spaceId), kind, id, e)) {
                 throw e;
             }

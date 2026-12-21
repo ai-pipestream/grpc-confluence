@@ -28,6 +28,16 @@ class ConnectorErrorsTest {
     }
 
     @Test
+    void aScopeTheTokenWasNotGrantedIsPermissionDeniedWithNoSignInReason() throws Exception {
+        StatusRuntimeException failure = ConnectorErrors.of(new ConfluenceApiException(401,
+                "{\"code\":401,\"message\":\"Unauthorized; scope does not match\"}"));
+
+        assertThat(failure.getStatus().getCode()).isEqualTo(Status.Code.PERMISSION_DENIED);
+        assertThat(failure.getStatus().getDescription()).contains("scope does not match");
+        assertThat(reasons(failure)).isEmpty();
+    }
+
+    @Test
     void aThrottledRequestIsResourceExhaustedWithTheReasonAndTheWaitConfluenceNamed() throws Exception {
         StatusRuntimeException failure = ConnectorErrors.of(
                 new ConfluenceApiException(429, "{}", 7));
