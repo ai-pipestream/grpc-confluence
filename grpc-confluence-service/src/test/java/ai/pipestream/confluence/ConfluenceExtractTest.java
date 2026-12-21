@@ -658,6 +658,33 @@ class ConfluenceExtractTest {
     }
 
     @Test
+    void aDatabaseTheTokenHasNoScopeForIsAnEntityErrorAndThePassGoesOn() {
+        pass(request().setIncludeSecurity(true));
+        assertThat(status("database", "d1")).isNotEqualTo(AssetStatus.ASSET_STATUS_DELETED);
+        fake.stub("/wiki/api/v2/databases/d1", new FakeConfluenceServer.Stub(401,
+                "{\"code\":401,\"message\":\"Unauthorized; scope does not match\"}", Map.of()));
+
+        PassRecorder.Pass pass = pass(request().setIncludeSecurity(true));
+
+        assertThat(pass.errors()).singleElement().satisfies(error -> {
+            assertThat(error.getRef()).isEqualTo(ref("database", "d1"));
+            assertThat(Status.fromCodeValue(error.getStatus().getCode()).getCode())
+                    .isEqualTo(Status.Code.PERMISSION_DENIED);
+            assertThat(error.getStatus().getMessage()).contains("scope does not match")
+                    .doesNotContain("token-123");
+        });
+        // The rest of the space was read, the database and what hangs below it are not deleted.
+        assertThat(byLabel(pass)).containsKeys("page 201", "blog_post 300", "whiteboard w1")
+                .doesNotContainKey("database d1");
+        assertThat(spaceMarker(pass, "100").getEnumeratedKindsList())
+                .containsExactlyInAnyOrder("page", "blog_post", "space_property");
+        assertThat(pass.deleted()).isEmpty();
+        assertThat(status("database", "d1")).isNotEqualTo(AssetStatus.ASSET_STATUS_DELETED);
+        assertThat(pass.completed().getErrors()).isEqualTo(1);
+        assertThat(pass.completed().getCursorsList()).containsExactly(cursor("100", ""));
+    }
+
+    @Test
     void aSignInThatIsRefusedOnOneItemStillFailsThePass() {
         fake.stub(PAGES + "/200/labels", new FakeConfluenceServer.Stub(401, "{\"message\":\"expired\"}", Map.of()));
 

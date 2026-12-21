@@ -44,6 +44,8 @@ final class ConnectorErrors {
     /**
      * Maps a failure of a call. A status a handler built is kept as it is.
      * A 401 of Confluence is UNAUTHENTICATED with UPSTREAM_UNAUTHENTICATED,
+     * unless it refused a scope the token was not granted: that is
+     * PERMISSION_DENIED,
      * a 429 is RESOURCE_EXHAUSTED with RATE_LIMITED and the wait Confluence
      * named; everything else maps as the connector's own service maps it.
      *
@@ -53,6 +55,9 @@ final class ConnectorErrors {
     static StatusRuntimeException of(Throwable failure) {
         if (failure instanceof StatusRuntimeException status) {
             return status;
+        }
+        if (failure instanceof ConfluenceApiException api && api.scopeRefused()) {
+            return Status.PERMISSION_DENIED.withDescription(api.getMessage()).asRuntimeException();
         }
         return of(ConfluenceHandlers.Failure.of(failure));
     }

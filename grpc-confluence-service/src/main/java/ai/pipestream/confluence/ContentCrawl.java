@@ -268,36 +268,49 @@ final class ContentCrawl extends CrawlerBase {
             if (childSegment == null || childId.isEmpty() || !seenTree.add(type + ":" + childId)) {
                 continue;
             }
-            JsonNode node = getOptional("/api/v2/" + childSegment + "/" + childId, type);
-            if (node == null) {
-                // What hangs below the node was not walked.
-                treeIncomplete();
-                continue;
-            }
-            Timestamp modified = MapperSupport.timestamp(
-                    node.path("version").path("createdAt").asString(""));
-            boolean changed = stopAt == null || modified == null || compare(modified, stopAt) > 0;
-            // Smart Links have no restriction or permission routes.
-            AclCompleteness security = "embed".equals(type)
-                    ? AclCompleteness.ACL_COMPLETENESS_UNSPECIFIED
-                    : securityCrawl.crawlSecurity(childSegment, type, childId, spaceId, source, changeCursor, counts);
-            if (changed) {
-                ConfluenceEntity.Builder entity = entity(childId).setSecurityCompleteness(security);
-                switch (type) {
-                    case "whiteboard" -> entity.setWhiteboard(mapper.toWhiteboard(node));
-                    case "database" -> entity.setDatabase(mapper.toDatabase(node));
-                    case "folder" -> entity.setFolder(mapper.toFolder(node));
-                    default -> entity.setSmartLink(mapper.toSmartLink(node));
-                }
-                emit(entity.build(), source, changeCursor);
-                count(counts, "embed".equals(type) ? "smart_link" : type);
-                if ("database".equals(type)) {
-                    crawlDatabaseData(childId, source, changeCursor, counts);
-                }
-            }
-            crawlTreeChildren(childSegment, childId, spaceId, source, changeCursor, counts, seenTree,
-                    stopAt);
+            walkItem(spaceId, "embed".equals(type) ? "smart_link" : type, childId,
+                    () -> readTreeChild(type, childSegment, childId, spaceId, source, changeCursor, counts,
+                            seenTree, stopAt));
         }
+    }
+
+    /**
+     * Reads, emits and descends into one non-page child of the tree. A
+     * failure of its read that belongs to the child alone is handed to the
+     * sink by the caller.
+     */
+    private void readTreeChild(String type, String childSegment, String childId, String spaceId,
+            ChangeSource source, String changeCursor, Map<String, Long> counts, Set<String> seenTree,
+            Timestamp stopAt) throws IOException, InterruptedException {
+        JsonNode node = getOptional("/api/v2/" + childSegment + "/" + childId, type);
+        if (node == null) {
+            // What hangs below the node was not walked.
+            treeIncomplete();
+            return;
+        }
+        Timestamp modified = MapperSupport.timestamp(
+                node.path("version").path("createdAt").asString(""));
+        boolean changed = stopAt == null || modified == null || compare(modified, stopAt) > 0;
+        // Smart Links have no restriction or permission routes.
+        AclCompleteness security = "embed".equals(type)
+                ? AclCompleteness.ACL_COMPLETENESS_UNSPECIFIED
+                : securityCrawl.crawlSecurity(childSegment, type, childId, spaceId, source, changeCursor, counts);
+        if (changed) {
+            ConfluenceEntity.Builder entity = entity(childId).setSecurityCompleteness(security);
+            switch (type) {
+                case "whiteboard" -> entity.setWhiteboard(mapper.toWhiteboard(node));
+                case "database" -> entity.setDatabase(mapper.toDatabase(node));
+                case "folder" -> entity.setFolder(mapper.toFolder(node));
+                default -> entity.setSmartLink(mapper.toSmartLink(node));
+            }
+            emit(entity.build(), source, changeCursor);
+            count(counts, "embed".equals(type) ? "smart_link" : type);
+            if ("database".equals(type)) {
+                crawlDatabaseData(childId, source, changeCursor, counts);
+            }
+        }
+        crawlTreeChildren(childSegment, childId, spaceId, source, changeCursor, counts, seenTree,
+                stopAt);
     }
 
     /** A listing or read of the tree below a content item was not served. */

@@ -122,7 +122,10 @@ final class PlatformCoverage extends LiveCoverageCalls {
             if (first.written() != first.entities().size() || !first.deleted().isEmpty()) {
                 problems.add("LEDGER");
             }
-            row("Extract", full, problems, first.entities().size() + " entities, all written");
+            row("Extract", full, problems, first.entities().size() + " entities, all written, "
+                    + first.errors().size() + " entity errors");
+            first.errors().forEach(error -> extractLines.add("Entity error: " + error.getRef().getKind() + " "
+                    + Status.fromCodeValue(error.getStatus().getCode()).getCode()));
             extractLines.add("Space: " + space.getKey() + ". First pass, entities by kind:");
             counts.forEach((kind, n) -> extractLines.add("- " + kind + ": " + n));
             extractLines.add("");
@@ -165,7 +168,8 @@ final class PlatformCoverage extends LiveCoverageCalls {
             }
             fetch(platform, recorder, connectionId, latest.values());
         } catch (Throwable t) {
-            error("Extract", running, t);
+            // A pass must end: one Confluence refused is a failure of the run, not a route it may refuse.
+            failed("Extract", running, t);
         }
     }
 

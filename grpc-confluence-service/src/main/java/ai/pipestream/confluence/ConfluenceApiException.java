@@ -9,6 +9,9 @@ public final class ConfluenceApiException extends IOException {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** What the API gateway answers a scoped token that lacks a route's scope. */
+    private static final String SCOPE_MISMATCH = "scope does not match";
+
     /** HTTP status of the failing response. */
     private final int status;
     /** Raw error response body. */
@@ -74,6 +77,17 @@ public final class ConfluenceApiException extends IOException {
      */
     public String body() {
         return body;
+    }
+
+    /**
+     * Whether Confluence refused the request because the API token was not
+     * granted a scope the route needs. The credentials are good; the token
+     * cannot read or write this route, so other routes still work.
+     *
+     * @return true for a 401 whose body says the scope does not match
+     */
+    public boolean scopeRefused() {
+        return status == 401 && body.contains(SCOPE_MISMATCH);
     }
 
     private static String abbreviate(String body) {
