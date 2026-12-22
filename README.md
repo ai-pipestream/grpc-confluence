@@ -88,6 +88,8 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # CONFLUENCE_MAX_IN_FLIGHT=8          # requests in flight per connection
 # CONFLUENCE_REQUESTS_PER_SECOND=10   # requests started per second per connection; 0 = no rate limit
 # CONFLUENCE_CRAWL_WORKERS=16         # content items walked at a time per pass
+# optional: seconds until a pass reads an item again that Confluence refused or whose content cannot be read
+# CONFLUENCE_REFUSED_RETRY_SECONDS=86400
 # optional: seconds an action of the connector platform waits for a background task of Confluence to end
 # CONFLUENCE_ACTION_TASK_WAIT_SECONDS=600
 # optional: milliseconds between two reads of that task; the wait doubles from FIRST up to MAX
@@ -283,8 +285,9 @@ revision than the full envelope of the same state.
 - Cursors: a space with a cursor in `since` (its own, or the one with no
   scope) is read from that cursor; a space with none is
   swept in full. The pass marker carries one cursor for each space.
-  Cursors are times and do not expire, so `on_expired_cursor` changes
-  nothing.
+  A cursor is a `SpaceCursor`: the time the next pass reads from, and the
+  items that could not be read (see "Unread items"). It does not expire, so
+  `on_expired_cursor` changes nothing.
 - Kinds: `space`, `page`, `blog_post`, `comment`, `attachment`, `label`,
   `whiteboard`, `database`, `folder`, `smart_link`, `content_property`,
   `space_property`, `database_entry`, `database_field_definition`, the
@@ -317,25 +320,31 @@ revision than the full envelope of the same state.
   database route answered too; the access controls when security was read,
   nothing was refused and the tree is whole. A pass from a cursor lists no
   content kind in full.
-- `EntityError`: a page or blog post the walk cannot read (an answer of
-  Confluence other than 401 and 429, or a response or an ADF body the
-  connector cannot read, on any route of the item), or a comment or attachment of the CQL
-  change step, is sent as an `EntityError` with the item's ref and the
-  mapped status, and the pass goes on. Its space then lists in full only
-  `page`, `blog_post` and `space_property`, since what hangs on the item
-  may be missing. After a full sweep the space's cursor is empty, so the
-  next pass sweeps it in full again; after a pass from a cursor the pass
-  sends no cursor for the space, so the next pass reads from the cursor it
-  had. `PassCompleted.errors` counts the errors sent. A 401 or 429, and a failed listing
-  of the space's pages or blog posts, fail the pass. The connection-level marker lists `space` unless
-  the request named spaces.
+- `EntityError`: a page, blog post, whiteboard, database, folder or Smart
+  Link the walk cannot read (an answer of Confluence other than 401 and 429,
+  a scope the token was not granted, no answer in time, or a response or an
+  ADF body the connector cannot read, on any route of the item), or a comment
+  or attachment of the CQL change step, is sent as an `EntityError` with the
+  item's ref and the mapped status, and the pass goes on. Its space then
+  lists in full only `page`, `blog_post` and `space_property`, since what
+  hangs on the item may be missing. `PassCompleted.errors` counts the errors
+  sent. A 401 or 429, and a failed listing of the space's pages or blog
+  posts, fail the pass. The connection-level marker lists `space` unless the
+  request named spaces.
+- Unread items: the space's cursor moves on past an item that could not be
+  read and holds its id, and a later pass from the cursor reads that item
+  again by id, with what hangs on it. After a failure that may pass (5xx, no
+  answer in time) that is the next pass. After a refusal (no scope, 403, 404,
+  content the connector cannot read) it is the first pass
+  `CONFLUENCE_REFUSED_RETRY_SECONDS` later (a day when unset), or the pass
+  that finds the item changed; until then no pass reads its content or sends
+  its error again. A full sweep reads every item.
 - `metadata_only` leaves page, blog post and comment bodies out and marks
   every entity partial. `ExtractOptions.body_format` other than the
   connection's marks the entities with a body partial.
 - Not there yet: `user`, `group` and `group_member` are never listed in
   full, so the platform does not delete those by absence. A failed read of
-  a space, a principal or a listing fails the pass; only a page or blog
-  post is an `EntityError`.
+  a space, a principal or a listing fails the pass.
 
 ### Fetch
 
@@ -524,7 +533,7 @@ revision than the full envelope of the same state.
   the full pass; the failed reads of an event are counted for one
   stream, and a new stream starts the count again; at most 100 events wait
   for their ack at a time, and the queue is not read further until an ack
-  arrives; a pass sends an `EntityError` for a page or blog post it cannot
+  arrives; a pass sends an `EntityError` for an item it cannot
   read, as Extract does, and any other failure ends the stream.
 
 ### InvokeAction

@@ -81,15 +81,18 @@ final class CqlChangeCrawl extends CrawlerBase {
                         if (compare(hit.modified(), since) < 0 || !seen.add(hit.id())
                                 || !keys.containsKey(hit.spaceKey())
                                 || !("page".equals(hit.containerType())
-                                        || "blogpost".equals(hit.containerType()))
-                                || fullyCrawled.contains(hit.containerId())) {
+                                        || "blogpost".equals(hit.containerType()))) {
+                            continue;
+                        }
+                        String kind = "attachment".equals(hit.type()) ? "attachment" : "comment";
+                        passState.unread.take(new Unread.Item(keys.get(hit.spaceKey()), kind, hit.id()));
+                        if (fullyCrawled.contains(hit.containerId())) {
                             continue;
                         }
                         hits[1]++;
                         ChangeSink.Origin container = ChangeSink.Origin.ofSpace(keys.get(hit.spaceKey()))
                                 .on(hit.containerType(), hit.containerId());
-                        submitWorker(executor, failure, () -> walkItem(keys.get(hit.spaceKey()),
-                                "attachment".equals(hit.type()) ? "attachment" : "comment", hit.id(),
+                        submitWorker(executor, failure, () -> walkItem(keys.get(hit.spaceKey()), kind, hit.id(),
                                 () -> within(container, () -> emitCqlHit(hit, changeCursor))));
                     }
                     return failure.get() == null;

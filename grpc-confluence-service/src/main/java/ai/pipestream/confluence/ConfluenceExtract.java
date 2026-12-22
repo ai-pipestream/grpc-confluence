@@ -7,6 +7,8 @@ import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 import ai.pipestream.confluence.v1.ExtractOptions;
 import ai.pipestream.confluence.v1.Space;
+import ai.pipestream.confluence.v1.SpaceCursor;
+import ai.pipestream.confluence.v1.UnreadItems;
 import ai.pipestream.integration.v1.AclCompleteness;
 import ai.pipestream.integration.v1.Change;
 import ai.pipestream.integration.v1.ChangeSource;
@@ -26,6 +28,7 @@ import tools.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.InstantSource;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -46,7 +49,8 @@ import static ai.pipestream.confluence.ProtoTime.timestamp;
  * One Extract pass of the connector platform: runs the crawler over the
  * spaces the request covers, in full for a space with no cursor and from its
  * cursor otherwise, and turns what the crawler emits into the platform's
- * changes, scope markers and the pass marker.
+ * changes, scope markers and the pass marker. The cursor of a space also
+ * holds the items that could not be read, which later passes read again.
  */
 final class ConfluenceExtract {
 
@@ -69,7 +73,7 @@ final class ConfluenceExtract {
     private final ConfluenceConnectorConfig config;
     private final ConfluenceClient client;
     private final InstantSource clock;
-    private final int crawlWorkers;
+    private final ConfluenceLimits limits;
 
     /**
      * Creates the pass runner of one connection.
@@ -77,14 +81,15 @@ final class ConfluenceExtract {
      * @param config the connection's site, credentials and defaults
      * @param client the connection's REST client
      * @param clock the time source of pass markers and cursors
-     * @param crawlWorkers the most pages and blog posts walked at a time
+     * @param limits the most pages and blog posts walked at a time, and when an item Confluence
+     *        refused is read again
      */
     ConfluenceExtract(ConfluenceConnectorConfig config, ConfluenceClient client, InstantSource clock,
-            int crawlWorkers) {
+            ConfluenceLimits limits) {
         this.config = config;
         this.client = client;
         this.clock = clock;
-        this.crawlWorkers = crawlWorkers;
+        this.limits = limits;
     }
 
     /**
@@ -111,37 +116,29 @@ final class ConfluenceExtract {
         check(request, options);
         String bodyFormat = bodyFormat(options.getBodyFormat(), config.bodyFormat());
         boolean narrowed = request.getScopeCount() > 0 || options.getSpaceKeysCount() > 0;
-        Map<String, String> cursors = new HashMap<>();
-        String everywhere = "";
-        for (ScopeCursor cursor : request.getSinceList()) {
-            if (cursor.hasScope()) {
-                cursors.put(cursor.getScope().getNativeId(), cursor.getCursor());
-            } else {
-                everywhere = cursor.getCursor();
-            }
-        }
         Instant started = clock.instant();
+        Unread unread = new Unread(started);
+        Map<String, String> sinces = sinces(request, unread);
         List<Space> spaces = spaces(request, options, connectionId);
         if (coverage != null) {
             coverage.accept(coveredKeys(request, options, spaces));
         }
         Map<String, List<Space>> groups = new LinkedHashMap<>();
         for (Space space : spaces) {
-            groups.computeIfAbsent(cursors.getOrDefault(space.getId(), everywhere), cursor -> new ArrayList<>())
-                    .add(space);
+            groups.computeIfAbsent(sinces.getOrDefault(space.getId(), sinces.getOrDefault("", "")),
+                    since -> new ArrayList<>()).add(space);
         }
         PassSink sink = new PassSink(connectionId, kinds, request.getIncludeSecurity(), request.getMetadataOnly(),
                 !bodyFormat.equals(config.bodyFormat()), out, cancelled);
         PassCompleted.Builder pass = PassCompleted.newBuilder().setStartedAt(timestamp(started)).setFull(true);
-        List<String> swept = new ArrayList<>();
-        List<String> resweep = new ArrayList<>();
+        Set<String> swept = new LinkedHashSet<>();
         String resume = "";
         for (Map.Entry<String, List<Space>> group : groups.entrySet()) {
             boolean everySpace = !narrowed && !config.hasSpaceAllowlist() && groups.size() == 1;
             ConfluenceConnectorConfig scope = new ConfluenceConnectorConfig(config.baseUrl(), config.email(),
                     config.apiToken(), everySpace ? List.of() : group.getValue().stream().map(Space::getKey).toList(),
                     config.pageSize(), bodyFormat, config.maxAttachmentBytes(), config.apiBaseUrl());
-            ConfluenceCrawler crawler = new ConfluenceCrawler(scope, client, sink, clock, crawlWorkers);
+            ConfluenceCrawler crawler = new ConfluenceCrawler(scope, client, sink, clock, limits.crawlWorkers());
             if (!request.getIncludeSecurity()) {
                 crawler.withoutSecurity();
             }
@@ -152,7 +149,7 @@ final class ConfluenceExtract {
                 ended = crawler.crawl();
             } else {
                 pass.setFull(false);
-                ended = crawler.crawlIncremental(since, options.getCqlChangeStep());
+                ended = crawler.crawlIncremental(since, options.getCqlChangeStep(), unread);
                 sink.completeIncremental(clock.instant());
             }
             if (!ended.isEmpty()) {
@@ -160,30 +157,64 @@ final class ConfluenceExtract {
                 if (resume.isEmpty()) {
                     resume = ended;
                 }
-                for (String spaceId : sink.swept()) {
-                    if (!sink.failedIn(spaceId)) {
-                        swept.add(spaceId);
-                    } else if (since.isEmpty()) {
-                        // An item a full sweep could not read: the next pass sweeps the space in full again.
-                        resweep.add(spaceId);
-                    }
-                    // From a cursor, the space keeps the cursor it had, so the item is read again.
-                }
+                swept.addAll(sink.swept());
             }
         }
+        Map<String, Map<Unread.Item, Instant>> again = again(unread, sink.failures(),
+                started.plus(limits.refusedRetry()).truncatedTo(ChronoUnit.SECONDS));
         for (String spaceId : swept) {
             pass.addCursors(ScopeCursor.newBuilder()
-                    .setScope(ConfluenceEntities.space(connectionId, spaceId)).setCursor(resume));
-        }
-        for (String spaceId : resweep) {
-            pass.addCursors(ScopeCursor.newBuilder()
-                    .setScope(ConfluenceEntities.space(connectionId, spaceId)).setCursor(""));
+                    .setScope(ConfluenceEntities.space(connectionId, spaceId))
+                    .setCursor(SpaceCursors.encode(MapperSupport.timestamp(resume),
+                            again.getOrDefault(spaceId, Map.of()))));
         }
         sink.completeConnection(started, clock.instant(), !narrowed);
         out.accept(ExtractEvent.newBuilder().setPassCompleted(pass
                 .putAllEntityCounts(sink.totals())
                 .setErrors(sink.errors())
                 .setCompletedAt(timestamp(clock.instant()))).build());
+    }
+
+    /**
+     * The time each space is read from, by space id, from the cursors of a request: "" for a space
+     * to sweep in full, and under the id "" the time of every space the request names no cursor for.
+     * The items the cursors hold are added to {@code unread}.
+     */
+    private static Map<String, String> sinces(ExtractRequest request, Unread unread) {
+        Map<String, String> sinces = new HashMap<>();
+        for (ScopeCursor cursor : request.getSinceList()) {
+            String spaceId = cursor.getScope().getNativeId();
+            if (cursor.getCursor().isEmpty()) {
+                sinces.put(spaceId, "");
+                continue;
+            }
+            SpaceCursor decoded = SpaceCursors.decode(cursor.getCursor());
+            sinces.put(spaceId, CrawlerBase.rfc3339(decoded.getSince()));
+            for (UnreadItems items : decoded.getUnreadList()) {
+                Instant retryAt = items.hasRetryAt() ? ProtoTime.instant(items.getRetryAt()) : Instant.MIN;
+                items.getIdsList().forEach(id -> unread.add(new Unread.Item(spaceId, items.getKind(), id), retryAt));
+            }
+        }
+        return sinces;
+    }
+
+    /**
+     * The items later passes read again, by space id: those the pass left for later and those it
+     * could not read. An item left for later that failed again keeps its time.
+     *
+     * @param unread what the pass left
+     * @param failures what the pass could not read, with whether another attempt soon would not change it
+     * @param refusedUntil when those are read again; the others are read by the next pass
+     */
+    private static Map<String, Map<Unread.Item, Instant>> again(Unread unread, Map<Unread.Item, Boolean> failures,
+            Instant refusedUntil) {
+        Map<Unread.Item, Instant> items = unread.left();
+        failures.forEach((item, refused) -> items.merge(item, refused ? refusedUntil : Instant.MIN,
+                (before, now) -> before.isBefore(now) ? before : now));
+        Map<String, Map<Unread.Item, Instant>> bySpace = new HashMap<>();
+        items.forEach((item, retryAt) -> bySpace.computeIfAbsent(item.spaceId(), id -> new HashMap<>())
+                .put(item, retryAt));
+        return bySpace;
     }
 
     /**
@@ -206,8 +237,10 @@ final class ConfluenceExtract {
             spaceId(scope, connectionId, "scope");
         }
         for (ScopeCursor cursor : request.getSinceList()) {
-            if (!cursor.getCursor().isEmpty() && MapperSupport.timestamp(cursor.getCursor()) == null) {
-                throw invalid("since holds a cursor this connector did not return");
+            boolean unread = !cursor.getCursor().isEmpty()
+                    && SpaceCursors.decode(cursor.getCursor()).getUnreadCount() > 0;
+            if (unread && !cursor.hasScope()) {
+                throw invalid("since holds a cursor with items of one space and no scope that names the space");
             }
             if (cursor.hasScope()) {
                 spaceId(cursor.getScope(), connectionId, "since.scope");
@@ -388,6 +421,8 @@ final class ConfluenceExtract {
         private final Set<String> securityGaps = new HashSet<>();
         /** The spaces with a content item that could not be read. */
         private final Set<String> itemGaps = new HashSet<>();
+        /** The items that could not be read, with whether another attempt soon would not change it. */
+        private final Map<Unread.Item, Boolean> failures = new HashMap<>();
         private int errors;
         /** The spaces the running crawl emitted, in order. */
         private final List<String> swept = new ArrayList<>();
@@ -473,8 +508,11 @@ final class ConfluenceExtract {
                 throw Status.CANCELLED.withDescription("the caller cancelled").asRuntimeException();
             }
             com.google.rpc.Status status = StatusProto.fromThrowable(ConnectorErrors.of(cause));
+            boolean refused = cause instanceof ConfluenceApiException api && api.scopeRefused()
+                    || QueuedEvents.permanent(cause);
             synchronized (lock) {
                 itemGaps.add(origin.spaceId());
+                failures.merge(new Unread.Item(origin.spaceId(), kind, id), refused, Boolean::logicalAnd);
                 if (kinds.isEmpty() || kinds.contains(kind)) {
                     errors++;
                     out.accept(ExtractEvent.newBuilder().setEntityError(EntityError.newBuilder()
@@ -485,10 +523,10 @@ final class ConfluenceExtract {
             return true;
         }
 
-        /** Whether a content item of a space could not be read in this pass. */
-        boolean failedIn(String spaceId) {
+        /** The items this pass could not read, with whether another attempt soon would not change it. */
+        Map<Unread.Item, Boolean> failures() {
             synchronized (lock) {
-                return itemGaps.contains(spaceId);
+                return Map.copyOf(failures);
             }
         }
 

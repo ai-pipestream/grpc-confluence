@@ -151,6 +151,7 @@ public final class ConfluenceCrawler extends CrawlerBase {
      */
     public String crawl() throws IOException, InterruptedException {
         Timestamp resume = passCursor();
+        passState.unread = new Unread(clock.instant());
         boolean swept = false;
         String runId = UUID.randomUUID().toString();
         groupIds.clear();
@@ -198,7 +199,24 @@ public final class ConfluenceCrawler extends CrawlerBase {
      */
     public String crawlIncremental(String sinceRfc3339, boolean cqlChangeStep)
             throws IOException, InterruptedException {
+        return crawlIncremental(sinceRfc3339, cqlChangeStep, new Unread(clock.instant()));
+    }
+
+    /**
+     * An incremental pass, as {@link #crawlIncremental(String, boolean)}, that also reads the due
+     * items of {@code unread} again, changed or not, with what hangs on each.
+     *
+     * @param sinceRfc3339 the cursor a previous pass returned (an RFC3339 timestamp)
+     * @param cqlChangeStep whether to run the CQL step
+     * @param unread the items earlier passes could not read; the pass takes out each one it reads
+     * @return the new cursor
+     * @throws IOException if a REST call fails
+     * @throws InterruptedException if the calling thread is interrupted while waiting
+     */
+    String crawlIncremental(String sinceRfc3339, boolean cqlChangeStep, Unread unread)
+            throws IOException, InterruptedException {
         Objects.requireNonNull(sinceRfc3339, "sinceRfc3339");
+        passState.unread = Objects.requireNonNull(unread, "unread");
         Timestamp since = MapperSupport.timestamp(sinceRfc3339);
         Timestamp resume = passCursor();
         groupIds.clear();
@@ -212,6 +230,9 @@ public final class ConfluenceCrawler extends CrawlerBase {
         }
         if (cqlChangeStep) {
             cqlCrawl.crawlCqlChanges(spaces, since, sinceRfc3339);
+        }
+        for (Space space : spaces) {
+            itemReread.readUnread(space.getId(), ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, sinceRfc3339);
         }
         principalCrawl.crawlPrincipals(ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, sinceRfc3339);
         return rfc3339(resume);
@@ -314,7 +335,10 @@ public final class ConfluenceCrawler extends CrawlerBase {
         Instant started = clock.instant();
         Map<String, Long> counts = new ConcurrentHashMap<>();
         AtomicReference<Throwable> failure = new AtomicReference<>();
+        // The walk of the tree leaves out the unread items: those due are read on their own, the others later.
         Set<String> seenTree = ConcurrentHashMap.newKeySet();
+        passState.unread.of(space.getId(), ContentCrawl.TREE_KINDS)
+                .forEach(item -> seenTree.add(ContentCrawl.treeKey(item)));
 
         AclCompleteness spaceSecurity = securityCrawl.crawlSpaceSecurity(space, source, changeCursor, counts);
         emit(entity(space.getId()).setSpace(space).setSecurityCompleteness(spaceSecurity).build(),
@@ -332,6 +356,13 @@ public final class ConfluenceCrawler extends CrawlerBase {
                 try {
                     contentCrawl.crawlContent(space, "blogpost", source, stopAt, changeCursor, counts,
                             seenTree);
+                } catch (Throwable t) {
+                    failure.compareAndSet(null, t);
+                }
+            });
+            executor.submit(() -> {
+                try {
+                    contentCrawl.readUnreadTree(space.getId(), source, changeCursor, counts, seenTree);
                 } catch (Throwable t) {
                     failure.compareAndSet(null, t);
                 }

@@ -13,6 +13,8 @@ import tools.jackson.databind.JsonNode;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.http.HttpConnectTimeoutException;
+import java.net.http.HttpTimeoutException;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
@@ -73,6 +75,8 @@ abstract class CrawlerBase {
         final Set<String> fullyCrawled = ConcurrentHashMap.newKeySet();
         /** The security reads of each owner this run, by {@code <segment>/<id>}. */
         final Map<String, CompletableFuture<OwnerRead>> ownerReads = new ConcurrentHashMap<>();
+        /** The items earlier passes could not read; empty on a full crawl. */
+        volatile Unread unread = new Unread(Instant.MIN);
         /** Whether passes read permissions and restrictions. */
         volatile boolean security = true;
     }
@@ -151,9 +155,9 @@ abstract class CrawlerBase {
     /**
      * Runs the read of one content item. A failure that belongs to the
      * item alone (an answer of Confluence other than 401 and 429, a 401 for
-     * a scope the token was not granted, or a response or an ADF body the
-     * connector cannot read) ends the walk and is handed to the sink; the
-     * pass goes on when the sink takes it.
+     * a scope the token was not granted, no answer in time, or a response or
+     * an ADF body the connector cannot read) ends the walk and is handed to
+     * the sink; the pass goes on when the sink takes it.
      *
      * @param spaceId the space the item is in
      * @param kind the item's platform kind
@@ -166,9 +170,11 @@ abstract class CrawlerBase {
             throws IOException, InterruptedException {
         try {
             walk.run();
-        } catch (ConfluenceApiException | MalformedResponseException | AdfCodec.UnreadableAdfException e) {
-            boolean ofItem = !(e instanceof ConfluenceApiException api)
-                    || api.scopeRefused() || api.status() != 401 && api.status() != 429;
+        } catch (ConfluenceApiException | MalformedResponseException | HttpTimeoutException
+                | AdfCodec.UnreadableAdfException e) {
+            boolean ofItem = e instanceof ConfluenceApiException api
+                    ? api.scopeRefused() || api.status() != 401 && api.status() != 429
+                    : !(e instanceof HttpConnectTimeoutException);
             if (!ofItem || id.isEmpty() || !sink.failed(ChangeSink.Origin.ofSpace(spaceId), kind, id, e)) {
                 throw e;
             }

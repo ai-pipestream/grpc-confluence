@@ -33,6 +33,15 @@ overlap also covers the difference between this host's clock and
 Confluence's, and an edit that a list call does not show yet although its
 timestamp has passed.
 
+An item that could not be read does not hold the cursor back. The cursor a
+space hands on (`SpaceCursor`) is that time with the ids of the items the pass
+could not read (`Unread`), and the next incremental pass reads those by id: a
+page or blog post with all that hangs on it, a whiteboard, database, folder or
+Smart Link with the tree below it, or one comment or attachment. An item
+Confluence refused (no scope, 403, 404), or whose content cannot be read,
+carries the time from which it is read again; until then the walk leaves its
+content out (the security data of a page or blog post is still read).
+
 ## Incremental passes and the CQL step
 
 An incremental pass lists pages and blog posts with `sort=-modified-date` (a

@@ -19,7 +19,11 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Reads one item again by id and emits it: a page, blog post, space, tree item, comment,
@@ -163,6 +167,38 @@ final class ItemReread extends CrawlerBase {
             case "group_member" -> readGroupMember(id, source, cursor);
             case "user" -> readUser(id, source, cursor);
             default -> throw new IllegalArgumentException("not a kind read by id: " + kind);
+        }
+    }
+
+    /**
+     * Reads the due unread comments and attachments of a space again and emits each.
+     *
+     * @param spaceId the space id
+     * @param source the change source to stamp
+     * @param cursor the cursor to stamp
+     * @throws IOException if a REST call fails and the sink does not take the failure
+     * @throws InterruptedException if the calling thread is interrupted while waiting
+     */
+    void readUnread(String spaceId, ChangeSource source, String cursor) throws IOException, InterruptedException {
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (Unread.Item item : passState.unread.takeDue(spaceId, Set.of("comment", "attachment"))) {
+                submitWorker(executor, failure, () -> walkItem(spaceId, item.kind(), item.id(), () -> {
+                    ConfluenceEntity.Builder entity = entity(item.id());
+                    if (item.kind().equals("comment")) {
+                        entity.setComment(readComment(item.id()));
+                    } else {
+                        entity.setAttachment(mapper.toAttachment(
+                                client.get("/api/v2/attachments/" + item.id(), Map.of())));
+                    }
+                    within(ChangeSink.Origin.ofSpace(spaceId), () -> emit(entity.build(), source, cursor));
+                }));
+            }
+            executor.shutdown();
+            awaitTermination(executor);
+        }
+        if (failure.get() != null) {
+            rethrow(failure.get());
         }
     }
 

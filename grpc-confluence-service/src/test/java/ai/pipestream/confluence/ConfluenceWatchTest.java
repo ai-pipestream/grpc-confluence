@@ -168,15 +168,15 @@ class ConfluenceWatchTest {
                 .extracting(frame -> frame.getEvent().getChange().getEntity().getRef().getKind())
                 .contains("space").doesNotContain("page", "blog_post", "comment", "attachment", "label");
         assertThat(fake.requestsTo("/wiki/rest/api/search")).as("a pass from a cursor runs the CQL step").isNotEmpty();
-        assertThat(Instant.parse(second.getCursors(0).getCursor()))
-                .isAfter(Instant.parse(first.getCursors(0).getCursor()));
+        assertThat(ProtoTime.instant(SpaceCursors.decode(second.getCursors(0).getCursor()).getSince()))
+                .isAfter(ProtoTime.instant(SpaceCursors.decode(first.getCursors(0).getCursor()).getSince()));
         assertThat(pass.getFirst().getSequence()).as("sequences go on across passes")
                 .isGreaterThan(call.awaitPass(1).getLast().getSequence());
     }
 
     @Test
     void aWatchOpenedWithCursorsStartsFromThem() throws Exception {
-        String cursor = Instant.now().minus(Duration.ofMinutes(5)).toString();
+        String cursor = SpaceCursors.encode(timestamp(Instant.now().minus(Duration.ofMinutes(5))), Map.of());
         WatchCall call = open(watch().setPollInterval(HOUR)
                 .addSince(ScopeCursor.newBuilder().setScope(ref("space", "100")).setCursor(cursor)));
 
@@ -191,7 +191,7 @@ class ConfluenceWatchTest {
 
     @Test
     void aFullPassIsDueWhenTheLastOneIsOlderThanTheFullPassInterval() throws Exception {
-        String cursor = Instant.now().minus(Duration.ofMinutes(5)).toString();
+        String cursor = SpaceCursors.encode(timestamp(Instant.now().minus(Duration.ofMinutes(5))), Map.of());
         WatchOpen.Builder open = watch().setPollInterval(HOUR).setFullPassInterval(HOUR)
                 .addSince(ScopeCursor.newBuilder().setScope(ref("space", "100")).setCursor(cursor));
 
@@ -600,9 +600,9 @@ class ConfluenceWatchTest {
                         .setBodyFormat(BodyFormat.BODY_FORMAT_WIKI).build())),
                 watch().addKinds("task"),
                 watch().addScope(ref("page", "200")),
-                watch().addSince(ScopeCursor.newBuilder().setCursor("not-a-time")),
+                watch().addSince(ScopeCursor.newBuilder().setCursor("not-a-cursor")),
                 watch().setSkipInitialPass(true).addKinds("task"),
-                watch().setSkipInitialPass(true).addSince(ScopeCursor.newBuilder().setCursor("not-a-time")),
+                watch().setSkipInitialPass(true).addSince(ScopeCursor.newBuilder().setCursor("not-a-cursor")),
                 WatchOpen.newBuilder().setConnection(platform.context(noSecret)),
                 WatchOpen.newBuilder().setConnection(platform.context(badUrl)));
 
