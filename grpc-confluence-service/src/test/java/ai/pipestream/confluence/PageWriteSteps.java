@@ -319,11 +319,11 @@ final class PageWriteSteps extends WriteSteps {
         step("DeleteBlogPost", "DeleteBlogPost (trash, then purge)", () -> {
             BlogPost post = require(created.get(), "no blog post was created");
             stub().deleteBlogPost(DeleteBlogPostRequest.newBuilder().setId(post.getId()).build());
-            purgeTrashed("blog post " + post.getId(), () -> stub().deleteBlogPost(
+            String purged = purgeTrashed("blog post " + post.getId(), () -> stub().deleteBlogPost(
                     DeleteBlogPostRequest.newBuilder().setId(post.getId()).setPurge(true).build()));
             expectNotFound(() -> stub().getBlogPost(GetBlogPostRequest.newBuilder()
                     .setId(post.getId()).build()));
-            return "blog post gone";
+            return backend.nonAdmin() ? purged : "blog post gone";
         });
     }
 
@@ -393,13 +393,12 @@ final class PageWriteSteps extends WriteSteps {
                     .setBody(storage("<p>delete me</p>")).build()).getPage();
             trackPage(page.getId());
             stub().deletePage(DeletePageRequest.newBuilder().setId(page.getId()).build());
-            ContentStatus status = trashedStatus(page.getId());
-            check(status == ContentStatus.CONTENT_STATUS_TRASHED, "the status after the delete is " + status);
-            purgeTrashed("page " + page.getId(), () -> stub().deletePage(
+            checkTrashed(page.getId());
+            String purged = purgeTrashed("page " + page.getId(), () -> stub().deletePage(
                     DeletePageRequest.newBuilder().setId(page.getId()).setPurge(true).build()));
             expectNotFound(() -> stub().getPage(GetPageRequest.newBuilder().setId(page.getId())
                     .addStatuses(ContentStatus.CONTENT_STATUS_TRASHED).build()));
-            return "trashed, then purged";
+            return purged;
         });
     }
 
@@ -407,6 +406,10 @@ final class PageWriteSteps extends WriteSteps {
         AtomicReference<String> pageId = new AtomicReference<>();
         AtomicReference<ContentState> assigned = new AtomicReference<>();
         step("GetContentStateSettings", "GetContentStateSettings", () -> {
+            if (backend.nonAdmin()) {
+                return AdminOnly.CONTENT_STATE_SETTINGS.refused(() -> stub().getContentStateSettings(
+                        GetContentStateSettingsRequest.newBuilder().setSpaceKey(space.getKey()).build()));
+            }
             ContentStateSettings settings = stub().getContentStateSettings(
                     GetContentStateSettingsRequest.newBuilder().setSpaceKey(space.getKey()).build())
                     .getSettings();
@@ -547,8 +550,14 @@ final class PageWriteSteps extends WriteSteps {
         step("DeleteContentVersion", "DeleteContentVersion (a historical version)", () -> {
             require(pageId.get(), "no page with versions was created");
             int before = versionCount(ref[0]);
-            stub().deleteContentVersion(DeleteContentVersionRequest.newBuilder()
+            Runnable delete = () -> stub().deleteContentVersion(DeleteContentVersionRequest.newBuilder()
                     .setContentId(pageId.get()).setVersionNumber(2).build());
+            if (backend.nonAdmin()) {
+                String refused = AdminOnly.DELETE_CONTENT_VERSION.refused(delete);
+                check(versionCount(ref[0]) == before, "the refused delete changed the versions listed");
+                return refused;
+            }
+            delete.run();
             int after = versionCount(ref[0]);
             check(after == before - 1, "versions listed after the delete: " + after + ", before: " + before);
             check(readStorage(pageId.get()).contains("first body"), "the delete changed the current body");

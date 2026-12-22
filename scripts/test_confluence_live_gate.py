@@ -126,6 +126,20 @@ class LiveGateTest(unittest.TestCase):
         self.assertTrue(evaluate(condition, {"live_minimal_account": True}, {}))
         self.assertFalse(evaluate(condition, {"live_non_admin_token": True}, {}))
 
+    def test_the_admin_only_steps_must_be_refused_when_the_run_is_non_admin(self):
+        def value(step, job, inputs):
+            return step_env(step, job, inputs, {**self.MAIN, **self.GH})["CONFLUENCE_LIVE_NON_ADMIN"]
+
+        write = ("Live Confluence write run", "live-confluence-write")
+        self.assertEqual(value(*write, {}), "")
+        self.assertEqual(value(*write, {"live_non_admin_token": True}), "1")
+        self.assertEqual(value(*write, {"live_minimal_account": True}), "1")
+        # The ACL run signs in as the main account when live_minimal_account is set.
+        acl = ("Live Confluence ACL run", "live-confluence-acl")
+        self.assertEqual(value(*acl, {}), "")
+        self.assertEqual(value(*acl, {"live_non_admin_token": True}), "1")
+        self.assertEqual(value(*acl, {"live_minimal_account": True}), "")
+
     def preflight(self, values, required, expected_code, ready):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)

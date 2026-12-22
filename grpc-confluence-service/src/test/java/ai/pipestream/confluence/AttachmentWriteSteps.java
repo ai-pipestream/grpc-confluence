@@ -68,6 +68,10 @@ final class AttachmentWriteSteps extends WriteSteps {
         step("DeleteAttachment", "DeleteAttachment (trash, then purge)", () -> {
             Attachment attachment = require(small.get(), "no attachment was uploaded");
             stub().deleteAttachment(DeleteAttachmentRequest.newBuilder().setId(attachment.getId()).build());
+            if (backend.nonAdmin()) {
+                return purgeTrashed("attachment " + attachment.getId(), () -> stub().deleteAttachment(
+                        DeleteAttachmentRequest.newBuilder().setId(attachment.getId()).setPurge(true).build()));
+            }
             String purge;
             try {
                 stub().deleteAttachment(DeleteAttachmentRequest.newBuilder().setId(attachment.getId())

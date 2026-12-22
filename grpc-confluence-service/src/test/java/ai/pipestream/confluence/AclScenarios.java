@@ -47,9 +47,16 @@ final class AclScenarios {
      * @param loginEmail the email the run signs in with, or empty when replaying
      * @param config the connection's config, for the crawl passes
      * @param client the connection's client over {@code tape}, for the crawl passes
+     * @param nonAdmin whether the account is no admin, so that each {@link AdminOnly} step must be refused
      */
     record Backend(String spaceKey, String run, List<String> secrets, ExchangeTape tape, String loginEmail,
-            ConfluenceConnectorConfig config, ConfluenceClient client) {
+            ConfluenceConnectorConfig config, ConfluenceClient client, boolean nonAdmin) {
+
+        /** A run whose account may do every step. */
+        Backend(String spaceKey, String run, List<String> secrets, ExchangeTape tape, String loginEmail,
+                ConfluenceConnectorConfig config, ConfluenceClient client) {
+            this(spaceKey, run, secrets, tape, loginEmail, config, client, false);
+        }
     }
 
     /** One report row. */
@@ -385,6 +392,15 @@ final class AclScenarios {
         String caller = parent.getAuthorId();
         step("CheckContentPermission", "Confluence's own READ answer for each user granted on the parent", () -> {
             check(read(caller, parent.getId()).getHasPermission(), "the caller cannot read its own parent page");
+            if (backend.nonAdmin()) {
+                for (String user : granted) {
+                    for (String id : List.of(space.getHomepageId(), parent.getId(), child.getId())) {
+                        AdminOnly.CHECK_ANOTHER_USER.refusal(() -> read(user, id));
+                    }
+                }
+                return "the caller reads its parent page; the checks of " + granted.size()
+                        + " other users are refused to the non-admin account";
+            }
             int withSpace = 0;
             int withoutSpace = 0;
             backend.tape().unordered(true);
@@ -410,11 +426,14 @@ final class AclScenarios {
     private void privateSpace() {
         String caller = parent.getAuthorId();
         step("CreateSpace", "a private space with a page granted to users who cannot view the space", () -> {
-            String key = "ACLP" + Integer.toHexString(backend.run().hashCode() & 0x7fffffff)
-                    .toUpperCase(Locale.ROOT);
-            privateSpace = stub().createSpace(CreateSpaceRequest.newBuilder().setName(backend.run() + " private")
-                    .setKey(key).setCreatePrivateSpace(true)
+            String key = privateSpaceKey();
+            Runnable create = () -> privateSpace = stub().createSpace(CreateSpaceRequest.newBuilder()
+                    .setName(backend.run() + " private").setKey(key).setCreatePrivateSpace(true)
                     .setDescription("Private space of the ACL run " + backend.run()).build()).getSpace();
+            if (backend.nonAdmin()) {
+                return AdminOnly.CREATE_SPACE.refused(create);
+            }
+            create.run();
             Space read = stub().getSpace(GetSpaceRequest.newBuilder().setId(privateSpace.getId()).build()).getSpace();
             Page page = stub().createPage(CreatePageRequest.newBuilder().setSpaceId(privateSpace.getId())
                     .setTitle(backend.run() + " private page").setBody(storage("<p>Private page.</p>")).build())
@@ -483,8 +502,32 @@ final class AclScenarios {
         });
     }
 
+    private String privateSpaceKey() {
+        return "ACLP" + Integer.toHexString(backend.run().hashCode() & 0x7fffffff).toUpperCase(Locale.ROOT);
+    }
+
+    /** Asks for the delete of the space the non-admin account could not make, once no space has its key. */
+    private void deleteNoSpace() {
+        step("DeleteSpace", "DeleteSpace of the key the refused CreateSpace named", () -> {
+            String key = privateSpaceKey();
+            try {
+                stub().getSpace(GetSpaceRequest.newBuilder().setKey(key).build());
+                throw new AssertionError("a space has the key of the run: it is not deleted");
+            } catch (StatusRuntimeException e) {
+                if (e.getStatus().getCode() != Status.Code.NOT_FOUND) {
+                    throw e;
+                }
+            }
+            return AdminOnly.DELETE_SPACE.refused(() -> stub().deleteSpace(
+                    DeleteSpaceRequest.newBuilder().setKey(key).build()));
+        });
+    }
+
     private void deletePrivateSpace() {
         if (privateSpace == null) {
+            if (backend.nonAdmin() && parent != null) {
+                deleteNoSpace();
+            }
             return;
         }
         step("DeleteSpace", "delete the private space", () -> {
@@ -538,7 +581,10 @@ final class AclScenarios {
             String id = created.get(i);
             try {
                 stub().deletePage(DeletePageRequest.newBuilder().setId(id).build());
-                stub().deletePage(DeletePageRequest.newBuilder().setId(id).setPurge(true).build());
+                AdminOnly.PURGE.call(backend.nonAdmin(), () -> stub().deletePage(
+                        DeletePageRequest.newBuilder().setId(id).setPurge(true).build()));
+            } catch (AssertionError e) {
+                leftBehind.add("page " + id + ": " + e.getMessage());
             } catch (StatusRuntimeException e) {
                 if (e.getStatus().getCode() != Status.Code.NOT_FOUND) {
                     leftBehind.add("page " + id + ": " + describe(e));

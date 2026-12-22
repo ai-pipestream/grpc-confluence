@@ -246,7 +246,12 @@ final class TreeActionSteps extends ActionProofSteps {
                 act("delete_page", DeletePageRequest.newBuilder().setId(id).build(), "");
                 Acted purged = act("delete_page", DeletePageRequest.newBuilder().setId(id).setPurge(true).build(),
                         "");
-                if (purged.failure() != null && !purged.failure().equals("NOT_FOUND")) {
+                if (fixture.nonAdmin) {
+                    String refused = purged.refused(AdminOnly.PURGE);
+                    if (!refused.equals(OK)) {
+                        left.add(refused);
+                    }
+                } else if (purged.failure() != null && !purged.failure().equals("NOT_FOUND")) {
                     left.add(purged.failure());
                 }
             }

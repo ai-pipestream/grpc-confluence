@@ -85,6 +85,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * transitions and the Forge app properties are never run. Credential values
  * never reach the report, stdout or the recording.</p>
  *
+ * <p>With {@code CONFLUENCE_LIVE_NON_ADMIN=1} the account is no admin: each
+ * step only an admin may take must end with the refusal {@link AdminOnly}
+ * names for it, and a refused scope of the API token still fails the run.</p>
+ *
  * <p>A second test, under the same gates, proves the connector platform's
  * Extract and Fetch for the kinds the site holds only while a write run
  * has made them: a blog post, an inline comment, a folder, a whiteboard
@@ -141,7 +145,8 @@ class ConfluenceLiveWriteIT {
                 env("CONFLUENCE_LIVE_WRITE_CUSTOM_CONTENT_TYPE"),
                 env("CONFLUENCE_LIVE_WRITE_INVITE_EMAIL"), List.of(token, email), tape,
                 env("CONFLUENCE_LIVE_WRITE_OVERSIZE_BYTES") == null ? 0
-                        : Long.parseLong(env("CONFLUENCE_LIVE_WRITE_OVERSIZE_BYTES")));
+                        : Long.parseLong(env("CONFLUENCE_LIVE_WRITE_OVERSIZE_BYTES")),
+                AdminOnly.nonAdmin(System::getenv));
 
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
                 .baseUrl(baseUrl).apiBaseUrl(API_BASE_URL).email(email).apiToken(token).pageSize(25).build();
@@ -231,6 +236,7 @@ class ConfluenceLiveWriteIT {
         // Each call gets a deadline of its own.
         Supplier<ConfluenceServiceGrpc.ConfluenceServiceBlockingStub> stub =
                 () -> calls.withDeadlineAfter(2, TimeUnit.MINUTES);
+        boolean nonAdmin = AdminOnly.nonAdmin(System::getenv);
         Deque<Runnable> cleanups = new ArrayDeque<>();
         Map<String, String> made = new LinkedHashMap<>();
         Map<String, String> outcomes = new LinkedHashMap<>();
@@ -250,7 +256,8 @@ class ConfluenceLiveWriteIT {
             }
             cleanups.push(() -> {
                 stub.get().deletePage(DeletePageRequest.newBuilder().setId(parent.getId()).build());
-                stub.get().deletePage(DeletePageRequest.newBuilder().setId(parent.getId()).setPurge(true).build());
+                AdminOnly.PURGE.call(nonAdmin, () -> stub.get().deletePage(DeletePageRequest.newBuilder()
+                        .setId(parent.getId()).setPurge(true).build()));
             });
             make("comment", made, outcomes, () -> stub.get().createInlineComment(
                     CreateInlineCommentRequest.newBuilder().setPageId(parent.getId())
@@ -286,7 +293,8 @@ class ConfluenceLiveWriteIT {
                         .getBlogPost().getId();
                 cleanups.push(() -> {
                     stub.get().deleteBlogPost(DeleteBlogPostRequest.newBuilder().setId(id).build());
-                    stub.get().deleteBlogPost(DeleteBlogPostRequest.newBuilder().setId(id).setPurge(true).build());
+                    AdminOnly.PURGE.call(nonAdmin, () -> stub.get().deleteBlogPost(
+                            DeleteBlogPostRequest.newBuilder().setId(id).setPurge(true).build()));
                 });
                 return id;
             });
@@ -329,6 +337,8 @@ class ConfluenceLiveWriteIT {
                     cleanup.run();
                 } catch (StatusRuntimeException e) {
                     leftBehind.add(e.getStatus().getCode().name());
+                } catch (AssertionError e) {
+                    leftBehind.add(e.getMessage());
                 }
             }
             channel.shutdownNow();
@@ -387,7 +397,8 @@ class ConfluenceLiveWriteIT {
             }
             assertThat(space).as("the space of the connection, from Discover").isNotNull();
             LiveWriteProof proof = new LiveWriteProof(platform, connectionId, space, run,
-                    "1".equals(env("CONFLUENCE_LIVE_WRITE_ADMIN")));
+                    "1".equals(env("CONFLUENCE_LIVE_WRITE_ADMIN")))
+                            .withNonAdmin(AdminOnly.nonAdmin(System::getenv));
             outcomes = proof.run();
             writes = proof.writes();
         }
@@ -481,6 +492,7 @@ class ConfluenceLiveWriteIT {
                 }
             } else {
                 LiveActionProof proof = new LiveActionProof(platform, connectionId, space, run)
+                        .withNonAdmin(AdminOnly.nonAdmin(System::getenv))
                         .withCustomContent(env("CONFLUENCE_LIVE_WRITE_CUSTOM_CONTENT_TYPE"));
                 outcomes = proof.run();
                 actions = proof.actions();
