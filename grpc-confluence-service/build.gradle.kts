@@ -12,11 +12,13 @@ dependencies {
     runtimeOnly(libs.log4j.core)
 
     testImplementation(libs.integration.catalog)
+    testImplementation(libs.integration.entity)
     testImplementation(libs.integration.ledger)
     testImplementation(libs.integration.host)
     testImplementation(libs.integration.sinks)
     testImplementation(project(":grpc-confluence-output"))
     testImplementation(testFixtures(libs.integration.okf))
+    testImplementation(testFixtures(libs.integration.server.support))
     testImplementation(project(":grpc-confluence-mcp"))
     testImplementation(libs.mcp.core)
     testImplementation(libs.grpc.inprocess)
@@ -40,6 +42,7 @@ tasks.named<Test>("test") {
     exclude("**/ConfluenceLiveChangeIT.class")
     exclude("**/ConfluenceLiveAclIT.class")
     exclude("**/ConfluenceLiveAppPropertyIT.class")
+    exclude("**/ConfluenceLiveThroughCoreIT.class")
 }
 
 tasks.register<Test>("liveSmokeTest") {
@@ -134,4 +137,16 @@ tasks.register<Test>("liveAppPropertiesTest") {
     testLogging {
         showStandardStreams = true
     }
+}
+
+tasks.register<Test>("liveCoreTest") {
+    description = "Runs two Extract passes of the live test space through a running stack of this connector, the core and its OKF sink, compares the bundle with the site and writes build/live-core.md; started by scripts/live-core.sh, skips without the live credentials and STACK_DIR"
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    filter {
+        includeTestsMatching("ai.pipestream.confluence.ConfluenceLiveThroughCoreIT")
+    }
+    systemProperty("liveCore.report", layout.buildDirectory.file("live-core.md").get().asFile.path)
+    outputs.upToDateWhen { false }
 }

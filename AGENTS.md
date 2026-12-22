@@ -101,6 +101,7 @@ build. Do not change how tests are run.
 | `AclScenarios` | `liveAclTest` | `ConfluenceAclReplayTest` | `recordings/confluence-acl/` |
 | `ChangeScenarios` | `liveChangesTest` | `ConfluenceChangeReplayTest` | `recordings/confluence-changes/` |
 | read coverage, three `Extract` passes of one space recorded into the platform's ledger, a `Fetch` of one entity of each kind against what the passes sent, and every read of the run made again through `InvokeAction` (`ActionShadow`: one row for each custom action) | `liveCoverageTest` | `ConfluenceExtractTest` for `Extract`, `ConfluenceFetchTest` for `Fetch` and `ConfluenceActionTest` for `InvokeAction` (fake server, not a replay) | report only |
+| two `Extract` passes of the test space through this connector, the core and its OKF sink in three containers, and the bundle compared with the site | `liveCoreTest`, started by `scripts/live-core.sh` (read-only) | `ConfluenceThroughCoreTest` (fake server, not a replay) | report only |
 | smoke, and `ConnectorService` through the platform's catalog | `liveSmokeTest` (read-only; runs in each CI run that has the credentials) | `ConfluenceConnectorServiceTest` (fake server, not a replay) | none |
 
 `WriteScenarios` and `ChangeScenarios` list the steps in run order; the
@@ -117,7 +118,8 @@ Recording and scrubbing rules:
 Live runs go through `.github/workflows/ci.yml` `workflow_dispatch` inputs
 (`run_live_write`, `live_write_custom_content`, `import_recordings_run_id`,
 `run_live_acl`, `import_acl_recordings_run_id`, `run_live_changes` with
-`live_changes_group_member` and `forge_environment`, `run_live_coverage`;
+`live_changes_group_member` and `forge_environment`, `run_live_coverage`,
+`run_live_core`;
 `live_minimal_account` runs the coverage and the account probe as the
 non-admin test account; `live_non_admin_token` runs the smoke, coverage, write
 and ACL runs as the non-admin account, through `CONFLUENCE_API_BASE_URL` on
