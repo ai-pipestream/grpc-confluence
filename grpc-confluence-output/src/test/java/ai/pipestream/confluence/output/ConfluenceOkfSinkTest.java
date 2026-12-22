@@ -22,14 +22,13 @@ import ai.pipestream.integration.v1.ReadContentResponse;
 import ai.pipestream.integration.v1.SinkServiceGrpc;
 import ai.pipestream.okf.OkfPluginWriter;
 import ai.pipestream.okf.warc.WarcParse;
+import ai.pipestream.server.GrpcTransport;
 import com.google.protobuf.Any;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Duration;
 import com.google.protobuf.Message;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
-import io.grpc.netty.shaded.io.grpc.netty.NettyChannelBuilder;
-import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder;
 import io.grpc.stub.StreamObserver;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -49,6 +48,7 @@ import org.junit.jupiter.api.io.TempDir;
 class ConfluenceOkfSinkTest {
 
     private static final byte[] PNG = {(byte) 0x89, 0x50, 0x4e, 0x47};
+    private static final GrpcTransport TRANSPORT = GrpcTransport.from(Map.of());
 
     @TempDir
     Path root;
@@ -59,7 +59,7 @@ class ConfluenceOkfSinkTest {
     /** Starts the part of the core the sink reads content from: every entity's bytes are {@link #PNG}. */
     @BeforeEach
     void startCore() throws Exception {
-        core = NettyServerBuilder.forPort(0).addService(new EntityServiceGrpc.EntityServiceImplBase() {
+        core = TRANSPORT.server(0).addService(new EntityServiceGrpc.EntityServiceImplBase() {
             @Override
             public void readContent(ReadContentRequest request, StreamObserver<ReadContentResponse> out) {
                 contentReads.add(request.getRevision());
@@ -137,7 +137,7 @@ class ConfluenceOkfSinkTest {
         try (SinkServer server = SinkServer.start(Map.of(SinkServer.ENV_SINK_ID, "okf",
                 SinkServer.ENV_GRPC_PORT, "0", SinkServer.ENV_PLUGIN_DIR, plugins.toString(),
                 SinkServer.ENV_INTEGRATION_TARGET, "localhost:" + core.getPort()))) {
-            ManagedChannel channel = NettyChannelBuilder.forAddress("localhost", server.port()).usePlaintext().build();
+            ManagedChannel channel = TRANSPORT.channel("localhost:" + server.port()).build();
             try {
                 CompletableFuture<DeliverResponse> answer = new CompletableFuture<>();
                 StreamObserver<DeliverRequest> stream = SinkServiceGrpc.newStub(channel).deliver(

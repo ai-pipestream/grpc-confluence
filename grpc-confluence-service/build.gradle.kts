@@ -6,7 +6,6 @@ dependencies {
     implementation(project(":grpc-confluence-api"))
     implementation(libs.integration.api)
     implementation(libs.integration.server.support)
-    implementation(libs.grpc.netty.shaded)
     implementation(libs.grpc.services)
     implementation(libs.jackson.databind)
     implementation(libs.opennlp.api)

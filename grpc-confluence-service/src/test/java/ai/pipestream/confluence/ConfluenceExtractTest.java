@@ -13,6 +13,7 @@ import ai.pipestream.integration.v1.AssetStatus;
 import ai.pipestream.integration.v1.ChangeOperation;
 import ai.pipestream.integration.v1.ChangeSource;
 import ai.pipestream.integration.v1.ConnectionContext;
+import ai.pipestream.integration.v1.ConnectorServiceGrpc;
 import ai.pipestream.integration.v1.DescribeRequest;
 import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityKind;
@@ -25,8 +26,13 @@ import ai.pipestream.integration.v1.KindRole;
 import ai.pipestream.integration.v1.ListAssetsRequest;
 import ai.pipestream.integration.v1.ScopeCompleted;
 import ai.pipestream.integration.v1.ScopeCursor;
+import ai.pipestream.server.EntitySizeGuard;
+import ai.pipestream.server.GrpcTransport;
 import com.google.protobuf.Any;
 import com.google.protobuf.Timestamp;
+import com.google.rpc.ErrorInfo;
+import io.grpc.ManagedChannel;
+import io.grpc.Server;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import org.junit.jupiter.api.AfterEach;
@@ -667,6 +673,31 @@ class ConfluenceExtractTest {
         PassRecorder.Pass attachments = pass(request().addKinds("attachment"));
         assertThat(attachments.errors()).isEmpty();
         assertThat(attachments.completed().getErrors()).isZero();
+    }
+
+    @Test
+    void aPageLargerThanTheCallerAcceptsIsAnEntityErrorAndThePassGoesOn() throws Exception {
+        fake.stub(PAGES, ConfluenceFixtures.pageListJson(null,
+                ConfluenceFixtures.pageJson("200", "100", "Design Doc", T2.toString()),
+                EngSite.childPage().replace("Hello Child", "x".repeat(100_000))));
+        Server server = ConfluenceServer.startNetty(GrpcTransport.from(Map.of()), 0, service);
+        ManagedChannel caller = GrpcTransport.from(Map.of(GrpcTransport.ENV_MAX_MESSAGE_BYTES, "65536"))
+                .channel("localhost:" + server.getPort()).build();
+        try {
+            PassRecorder.Pass pass = recorder.record(connectionId,
+                    ConnectorServiceGrpc.newBlockingStub(caller).extract(request().build()));
+
+            assertThat(pass.errors()).singleElement().satisfies(error -> {
+                assertThat(error.getRef()).isEqualTo(ref("page", "201"));
+                assertThat(error.getStatus().getDetails(0).unpack(ErrorInfo.class).getReason())
+                        .isEqualTo(EntitySizeGuard.ENTITY_TOO_LARGE);
+            });
+            assertThat(byLabel(pass)).containsKeys("page 200", "blog_post 300").doesNotContainKey("page 201");
+            assertThat(pass.completed().getErrors()).isEqualTo(1);
+        } finally {
+            caller.shutdownNow();
+            server.shutdownNow();
+        }
     }
 
     @Test

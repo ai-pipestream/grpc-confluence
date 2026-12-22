@@ -104,6 +104,9 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # CONFLUENCE_CHANGE_RETRY_MAX_DELAY_SECONDS=900
 # CONFLUENCE_CHANGE_RETRY_MAX_ATTEMPTS=10
 CONFLUENCE_GRPC_PORT=9095
+# optional: the largest gRPC message in bytes the server accepts, unset = no limit of its own; a pass sends an entity
+# larger than this, or than the caller says it accepts, as an EntityError with reason ENTITY_TOO_LARGE
+# GRPC_MAX_MESSAGE_BYTES=
 # optional: the most bytes in one message of a download stream; a larger chunk_bytes is lowered to it
 # CONFLUENCE_DOWNLOAD_MAX_CHUNK_BYTES=4194299
 ```

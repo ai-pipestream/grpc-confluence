@@ -9,6 +9,7 @@ import ai.pipestream.confluence.v1.ListAttachmentsRequest;
 import ai.pipestream.confluence.v1.ListAttachmentsResponse;
 import ai.pipestream.confluence.v1.SortField;
 import ai.pipestream.confluence.v1.SortOrder;
+import ai.pipestream.server.GrpcTransport;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
 import io.grpc.Status;
@@ -485,7 +486,7 @@ class ConfluenceAttachmentRpcTest extends ConfluenceRpcTestBase {
         byte[] body = binaryOf(5 * MIB);
         fake.stub("/wiki/api/v2/attachments/a1", attachmentWithFileSize(""));
         fake.stub(DOWNLOAD, FakeConfluenceServer.Binary.of(body));
-        Server netty = ConfluenceServer.startNetty(0, ConfluenceGrpcService.builder()
+        Server netty = ConfluenceServer.startNetty(GrpcTransport.from(Map.of()), 0, ConfluenceGrpcService.builder()
                 .defaultConnection(config, client)
                 .build());
         ManagedChannel overTcp = ManagedChannelBuilder

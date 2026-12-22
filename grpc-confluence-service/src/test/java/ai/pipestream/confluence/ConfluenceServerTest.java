@@ -1,6 +1,7 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
+import ai.pipestream.server.GrpcTransport;
 import com.google.protobuf.DescriptorProtos;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -47,9 +48,9 @@ class ConfluenceServerTest {
     }
 
     private void startOnEphemeralPort() throws Exception {
-        server = ConfluenceServer.startNetty(
+        server = ConfluenceServer.startNetty(GrpcTransport.from(Map.of()), 0,
                 new ConfluenceServiceGrpc.ConfluenceServiceImplBase() {
-                }, 0);
+                });
         channel = ManagedChannelBuilder.forAddress("127.0.0.1", server.getPort())
                 .usePlaintext()
                 .build();

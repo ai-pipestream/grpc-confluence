@@ -1,9 +1,11 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.server.EntitySizeGuard;
+import ai.pipestream.server.GrpcTransport;
 import io.grpc.BindableService;
 import io.grpc.Server;
+import io.grpc.ServerBuilder;
 import io.grpc.health.v1.HealthCheckResponse;
-import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder;
 import io.grpc.protobuf.services.HealthStatusManager;
 import io.grpc.protobuf.services.ProtoReflectionServiceV1;
 
@@ -55,7 +57,8 @@ public final class ConfluenceServer {
         if (config != null) {
             services.addAll(siteServices(config, limits, closables));
         }
-        Server server = startNetty(intSetting(System.getenv(), ENV_GRPC_PORT, DEFAULT_GRPC_PORT),
+        Server server = startNetty(GrpcTransport.from(System.getenv()),
+                intSetting(System.getenv(), ENV_GRPC_PORT, DEFAULT_GRPC_PORT),
                 services.toArray(BindableService[]::new));
         closeOnShutdown(server, closables);
         LOG.log(System.Logger.Level.INFO,
@@ -106,29 +109,21 @@ public final class ConfluenceServer {
     }
 
     /**
-     * Binds {@code service} on Netty with reflection, health, and a virtual-thread executor.
+     * Binds {@code services} on Netty with reflection, health, and a virtual-thread executor. An entity
+     * larger than {@code transport} or the caller accepts is sent as an {@code EntityError}.
      *
-     * @param service the gRPC service to serve
-     * @param port the listen port
-     * @return the started server
-     * @throws IOException if the port cannot be bound
-     */
-    public static Server startNetty(BindableService service, int port) throws IOException {
-        return startNetty(port, service);
-    }
-
-    /**
-     * Binds {@code services} on Netty with reflection, health, and a virtual-thread executor.
-     *
+     * @param transport the largest message the server accepts
      * @param port the listen port
      * @param services the gRPC services to serve
      * @return the started server
      * @throws IOException if the port cannot be bound
      */
-    public static Server startNetty(int port, BindableService... services) throws IOException {
+    public static Server startNetty(GrpcTransport transport, int port, BindableService... services)
+            throws IOException {
         HealthStatusManager health = new HealthStatusManager();
-        NettyServerBuilder builder = NettyServerBuilder.forPort(port)
-                .executor(Executors.newVirtualThreadPerTaskExecutor());
+        ServerBuilder<?> builder = transport.server(port)
+                .executor(Executors.newVirtualThreadPerTaskExecutor())
+                .intercept(new EntitySizeGuard(transport));
         for (BindableService service : services) {
             builder.addService(service);
         }
