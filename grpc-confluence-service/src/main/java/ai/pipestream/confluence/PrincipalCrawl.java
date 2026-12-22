@@ -45,9 +45,9 @@ final class PrincipalCrawl extends CrawlerBase {
      * Emits the members of a group, then the group with the completeness of
      * that read. The members are not read when the group itself was not.
      *
-     * @return the account ids of the members read
+     * @return the account ids of the members, and whether they are all of them
      */
-    private Set<String> emitGroup(Group group, boolean groupRead, ChangeSource source,
+    private SecurityRead<Set<String>> emitGroup(Group group, boolean groupRead, ChangeSource source,
             String changeCursor) throws IOException, InterruptedException {
         Set<String> memberIds = new HashSet<>();
         boolean complete = groupRead;
@@ -66,7 +66,7 @@ final class PrincipalCrawl extends CrawlerBase {
         }
         emit(entity(group.getId()).setGroup(group).setSecurityCompleteness(completeness(complete))
                 .build(), source, changeCursor);
-        return memberIds;
+        return new SecurityRead<>(memberIds, complete);
     }
 
     /**
@@ -76,13 +76,15 @@ final class PrincipalCrawl extends CrawlerBase {
      * member with the operations it may do in Confluence. A group the
      * directory lists is taken from the listing; a named group it does not
      * list is read by id, and emitted UNAVAILABLE when that read fails with a
-     * 4xx other than 404. A directory the account may not list (a 4xx other
+     * 4xx. A directory the account may not list (a 4xx other
      * than 429) is logged at WARN and the named groups are still emitted.
+     * The sink is told whether every group and every member was read.
      */
     void crawlPrincipals(ChangeSource source, String changeCursor)
             throws IOException, InterruptedException {
         Map<String, JsonNode> listed = new TreeMap<>();
-        for (JsonNode node : walkOffsets("/rest/api/group", "group directory").value()) {
+        SecurityRead<List<JsonNode>> directory = walkOffsets("/rest/api/group", "group directory");
+        for (JsonNode node : directory.value()) {
             String id = node.path("id").asString("");
             if (!id.isEmpty()) {
                 listed.put(id, node);
@@ -91,22 +93,25 @@ final class PrincipalCrawl extends CrawlerBase {
         Set<String> ids = new TreeSet<>(groupIds);
         ids.addAll(listed.keySet());
         Set<String> memberIds = new HashSet<>();
+        boolean everyMember = directory.complete();
         for (String groupId : ids) {
             if (groupId.isEmpty()) {
                 continue;
             }
             JsonNode node = listed.get(groupId);
-            boolean read = node != null;
+            boolean gone = false;
             if (node == null) {
-                SecurityRead<JsonNode> byId = getSecurity("/rest/api/group/by-id",
-                        Map.of("id", groupId), "group");
+                SecurityRead<JsonNode> byId = groupById(groupId);
                 node = byId.value();
-                read = byId.complete() && node != null;
+                gone = node == null && byId.complete();
             }
             Group group = node == null ? Group.newBuilder().setId(groupId).build()
                     : PeopleMapper.toGroup(node);
-            memberIds.addAll(emitGroup(group, read, source, changeCursor));
+            SecurityRead<Set<String>> members = emitGroup(group, node != null, source, changeCursor);
+            memberIds.addAll(members.value());
+            everyMember &= members.complete() || gone;
         }
+        sink.groupsRead(directory.complete(), everyMember);
         Set<String> users = new TreeSet<>(accountIds);
         users.addAll(memberIds);
         users.remove("");
@@ -118,6 +123,24 @@ final class PrincipalCrawl extends CrawlerBase {
             if (read.value() != null) {
                 emit(entity(accountId).setUser(PeopleMapper.toUser(read.value())).build(), source, changeCursor);
             }
+        }
+    }
+
+    /**
+     * Reads a group a permission names. No value and complete: the group is gone (400 or 404);
+     * no value and not complete: the read was refused.
+     */
+    private SecurityRead<JsonNode> groupById(String id) throws IOException, InterruptedException {
+        try {
+            return new SecurityRead<>(client.get("/rest/api/group/by-id", Map.of("id", id)), true);
+        } catch (ConfluenceApiException e) {
+            if (!unserved(e)) {
+                throw e;
+            }
+            boolean gone = e.status() == 400 || e.status() == 404;
+            LOG.log(gone ? System.Logger.Level.INFO : System.Logger.Level.WARNING,
+                    "group {0}, which a permission names, could not be read: HTTP {1}", id, e.status());
+            return new SecurityRead<>(null, gone);
         }
     }
 

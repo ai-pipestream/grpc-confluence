@@ -14,11 +14,11 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 tree",
-        "parentId" : "62324737",
+        "title" : "pipestream-live-change-20261222T204555Z-6aa59834 tree",
+        "parentId" : "65077487",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>Tree of pipestream-live-change-20261217T181722Z-dcf5a4e9.</p>"
+          "value" : "<p>Tree of pipestream-live-change-20261222T204555Z-6aa59834.</p>"
         }
       }
     }
@@ -32,34 +32,34 @@
       "json" : {
         "authorId" : "account-1",
         "parentType" : "page",
-        "parentId" : "62324737",
+        "parentId" : "65077487",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-17T18:20:34.349Z",
-        "position" : 668407386,
+        "createdAt" : "2026-12-22T20:48:28.544Z",
+        "position" : 474034704,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-17T18:20:34.349Z",
+          "createdAt" : "2026-12-22T20:48:28.544Z",
           "ncsStepVersion" : "1"
         },
-        "id" : "61276173",
         "spaceId" : "7798786",
-        "status" : "current",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Tree of pipestream-live-change-20261217T181722Z-dcf5a4e9.</p>"
+            "value" : "<p>Tree of pipestream-live-change-20261222T204555Z-6aa59834.</p>"
           }
         },
-        "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 tree",
+        "status" : "current",
+        "title" : "pipestream-live-change-20261222T204555Z-6aa59834 tree",
+        "id" : "64782552",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/61276173",
-          "webui" : "/spaces/CLAUDEGRPC/pages/61276173/pipestream-live-change-20261217T181722Z-dcf5a4e9+tree",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/61276173",
-          "tinyui" : "/x/DQCnAw",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/64782552",
+          "webui" : "/spaces/CLAUDEGRPC/pages/64782552/pipestream-live-change-20261222T204555Z-6aa59834+tree",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/64782552",
+          "tinyui" : "/x/2IDcAw",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

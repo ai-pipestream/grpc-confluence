@@ -29,9 +29,11 @@ class ConfluenceLimitsTest {
                 ConfluenceLimits.ENV_CRAWL_WORKERS, "4",
                 ConfluenceLimits.ENV_ACTION_TASK_WAIT_SECONDS, "30",
                 ConfluenceLimits.ENV_TASK_POLL_FIRST_MILLIS, "100",
-                ConfluenceLimits.ENV_TASK_POLL_MAX_MILLIS, "800"));
+                ConfluenceLimits.ENV_TASK_POLL_MAX_MILLIS, "800",
+                ConfluenceLimits.ENV_REFUSED_RETRY_SECONDS, "7200"));
 
-        assertThat(limits).isEqualTo(new ConfluenceLimits(3, 2.5, 4, Duration.ofSeconds(30), Duration.ofMillis(100), Duration.ofMillis(800)));
+        assertThat(limits).isEqualTo(new ConfluenceLimits(3, 2.5, 4, Duration.ofSeconds(30), Duration.ofMillis(100),
+                Duration.ofMillis(800), Duration.ofHours(2)));
         // 0 reads a background task once.
         assertThat(ConfluenceLimits.fromEnvironment(Map.of(
                 ConfluenceLimits.ENV_ACTION_TASK_WAIT_SECONDS, "0")).actionTaskWait()).isZero();
@@ -47,7 +49,8 @@ class ConfluenceLimitsTest {
         for (String name : new String[] {ConfluenceLimits.ENV_MAX_IN_FLIGHT,
                 ConfluenceLimits.ENV_REQUESTS_PER_SECOND, ConfluenceLimits.ENV_CRAWL_WORKERS,
                 ConfluenceLimits.ENV_ACTION_TASK_WAIT_SECONDS,
-                ConfluenceLimits.ENV_TASK_POLL_FIRST_MILLIS, ConfluenceLimits.ENV_TASK_POLL_MAX_MILLIS}) {
+                ConfluenceLimits.ENV_TASK_POLL_FIRST_MILLIS, ConfluenceLimits.ENV_TASK_POLL_MAX_MILLIS,
+                ConfluenceLimits.ENV_REFUSED_RETRY_SECONDS}) {
             assertThatThrownBy(() -> ConfluenceLimits.fromEnvironment(Map.of(name, "many")))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(name);
             assertThatThrownBy(() -> ConfluenceLimits.fromEnvironment(Map.of(name, "-1")))
@@ -85,7 +88,13 @@ class ConfluenceLimitsTest {
     void theWaitForABackgroundTaskCanBeReplaced() {
         assertThat(ConfluenceLimits.DEFAULTS.withActionTaskWait(Duration.ofSeconds(5)))
                 .isEqualTo(new ConfluenceLimits(8, 10.0, 16, Duration.ofSeconds(5),
-                        Duration.ofMillis(500), Duration.ofSeconds(2)));
+                        Duration.ofMillis(500), Duration.ofSeconds(2), Duration.ofDays(1)));
+    }
+
+    @Test
+    void theWaitBeforeARefusedItemIsReadAgainCanBeReplaced() {
+        assertThat(ConfluenceLimits.DEFAULTS.refusedRetry()).isEqualTo(Duration.ofDays(1));
+        assertThat(ConfluenceLimits.DEFAULTS.withRefusedRetry(Duration.ZERO).refusedRetry()).isZero();
     }
 
     @Test

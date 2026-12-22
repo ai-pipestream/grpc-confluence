@@ -8,15 +8,15 @@ import ai.pipestream.confluence.v1.Comment;
 import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.Page;
 import ai.pipestream.okf.CatalogEntry;
-import ai.pipestream.okf.KnowledgeBundle;
-import ai.pipestream.okf.OkfConformance;
+import ai.pipestream.okf.WrittenBundle;
 import ai.pipestream.okf.OkfYaml;
 import ai.pipestream.okf.warc.WarcParse;
-import ai.pipestream.okf.warc.WarcWriter;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Timestamp;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
@@ -73,8 +73,7 @@ class NotFetchedContentTest {
                 .setEntityId("a1")
                 .setAttachment(Attachment.newBuilder().setId("a1").setTitle("report.pdf")
                         .setMediaType("application/pdf")
-                        .setDownloadUrl(DOWNLOAD)
-                        .setContent(ByteString.copyFrom(pdf))));
+                        .setDownloadUrl(DOWNLOAD)), ByteString.copyFrom(pdf));
 
         List<WarcParse.Record> records = warc(entry);
 
@@ -143,20 +142,24 @@ class NotFetchedContentTest {
     }
 
     private static CatalogEntry entry(ConfluenceEntity.Builder entity) {
+        return entry(entity, ByteString.EMPTY);
+    }
+
+    private static CatalogEntry entry(ConfluenceEntity.Builder entity, ByteString content) {
         return ConfluenceOkfTestRules.entry(entity.setIngestedAt(Timestamp.newBuilder().setSeconds(1_700_000_000))
-                .build());
+                .build(), content);
     }
 
     private static List<WarcParse.Record> warc(CatalogEntry... entries) {
-        KnowledgeBundle bundle = KnowledgeBundle.assemble(
-                "Engineering space",
-                "OKF v0.2 capture of a Confluence connection.",
-                ConfluenceOkfTestRules.rules().mapping().getActor(),
-                Instant.parse("2026-08-23T12:00:00Z"),
-                "grpc-confluence/okf-producer",
-                List.of(entries));
-        assertThat(OkfConformance.check(bundle.okf())).isEmpty();
-        return WarcParse.parse(WarcWriter.toBytes(bundle.warcRecords()));
+        try {
+            WrittenBundle bundle = WrittenBundle.of(ConfluenceOkfTestRules.rules().mapping().getBundle(),
+                    ConfluenceOkfTestRules.rules().mapping().getActor(), Instant.parse("2026-08-23T12:00:00Z"),
+                    List.of(entries));
+            assertThat(bundle.violations()).isEmpty();
+            return bundle.warc();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static WarcParse.Record resource(List<WarcParse.Record> records, String uri) {

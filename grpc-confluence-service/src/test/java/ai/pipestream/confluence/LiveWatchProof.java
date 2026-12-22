@@ -16,6 +16,7 @@ import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.FetchRequest;
 import ai.pipestream.integration.v1.PassCompleted;
+import ai.pipestream.integration.v1.ScopeCursor;
 import ai.pipestream.integration.v1.WatchChangesResponse;
 import ai.pipestream.integration.v1.WatchOpen;
 import ai.pipestream.integration.v1.WriteHeader;
@@ -109,6 +110,7 @@ final class LiveWatchProof {
 
     private void steps() throws Exception {
         PassCompleted firstPass;
+        List<ScopeCursor> cursors;
         String pending;
         String changed;
         try (WatchCall first = WatchCall.open(platform.connectorAsync(), open().build())) {
@@ -119,9 +121,10 @@ final class LiveWatchProof {
             }
             firstPass = pass.getLast().getEvent().getPassCompleted();
             PassRecorder.Pass recorded = recorder.record(connectionId, WatchCall.asExtract(pass));
+            cursors = recorded.cursors();
             outcomes.put("a watch with no cursor starts with a full pass", !firstPass.getFull() ? "NOT_FULL"
                     : trigger(firstPass) != PassTrigger.PASS_TRIGGER_START ? "TRIGGER"
-                    : firstPass.getCursorsCount() == 0 ? "NO_CURSOR"
+                    : recorded.cursors().isEmpty() ? "NO_CURSOR"
                     : recorded.written() == 0 ? "NOTHING_RECORDED" : numbered(pass));
 
             // A page made through Write arrives as the change of its Forge event.
@@ -179,7 +182,7 @@ final class LiveWatchProof {
                 held().contains(pending) ? OK : "NOT_HELD");
 
         try (WatchCall second = WatchCall.open(platform.connectorAsync(), open()
-                .addAllSince(firstPass.getCursorsList()).setLastFullPassAt(firstPass.getCompletedAt()).build())) {
+                .addAllSince(cursors).setLastFullPassAt(firstPass.getCompletedAt()).build())) {
             // A stream opened with the cursors of the last pass starts from them.
             String fromCursors = "a watch opened with cursors starts with a pass from them that sends the changed"
                     + " page";

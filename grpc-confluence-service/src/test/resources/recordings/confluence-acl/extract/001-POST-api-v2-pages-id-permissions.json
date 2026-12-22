@@ -4,7 +4,7 @@
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/39124993/permissions",
+    "path" : "/wiki/api/v2/pages/64684033/permissions",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -36,7 +36,7 @@
             "principalType" : "user",
             "principalId" : "account-1"
           },
-          "createdAt" : "2026-12-01T02:06:44.448Z",
+          "createdAt" : "2026-12-22T19:43:08.273Z",
           "createdByAaid" : "account-1",
           "createdBy" : "account-1"
         }, {
@@ -45,7 +45,7 @@
             "principalType" : "user",
             "principalId" : "account-2"
           },
-          "createdAt" : "2026-12-01T02:06:49.889Z",
+          "createdAt" : "2026-12-22T19:43:11.335Z",
           "createdByAaid" : "account-1",
           "createdBy" : "account-1"
         }, {
@@ -54,7 +54,7 @@
             "principalType" : "user",
             "principalId" : "account-3"
           },
-          "createdAt" : "2026-12-01T02:06:50.624Z",
+          "createdAt" : "2026-12-22T19:43:11.760Z",
           "createdByAaid" : "account-1",
           "createdBy" : "account-1"
         }, {
@@ -63,7 +63,7 @@
             "principalType" : "user",
             "principalId" : "account-4"
           },
-          "createdAt" : "2026-12-01T02:06:51.385Z",
+          "createdAt" : "2026-12-22T19:43:12.194Z",
           "createdByAaid" : "account-1",
           "createdBy" : "account-1"
         }, {
@@ -72,7 +72,7 @@
             "principalType" : "user",
             "principalId" : "account-5"
           },
-          "createdAt" : "2026-12-01T02:06:52.165Z",
+          "createdAt" : "2026-12-22T19:43:12.588Z",
           "createdByAaid" : "account-1",
           "createdBy" : "account-1"
         }, {
@@ -81,7 +81,16 @@
             "principalType" : "user",
             "principalId" : "account-6"
           },
-          "createdAt" : "2026-12-01T02:06:53.061Z",
+          "createdAt" : "2026-12-22T19:43:13.024Z",
+          "createdByAaid" : "account-1",
+          "createdBy" : "account-1"
+        }, {
+          "operation" : "read",
+          "principal" : {
+            "principalType" : "user",
+            "principalId" : "account-7"
+          },
+          "createdAt" : "2026-12-22T19:43:13.434Z",
           "createdByAaid" : "account-1",
           "createdBy" : "account-1"
         }, {
@@ -90,7 +99,7 @@
             "principalType" : "group",
             "principalId" : "7c989546-0d14-4a91-99ec-a0afdaaedc22"
           },
-          "createdAt" : "2026-12-01T02:06:53.808Z",
+          "createdAt" : "2026-12-22T19:43:13.861Z",
           "createdByAaid" : "account-1",
           "createdBy" : "account-1"
         } ],

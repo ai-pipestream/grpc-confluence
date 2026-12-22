@@ -98,7 +98,7 @@ class WatchDrainTest {
     private WatchSource.Events events(RereadRetry retry, InstantSource clock) {
         WatchOpen open = WatchOpen.newBuilder().setConnection(ConnectionContext.newBuilder()
                 .setConnectionId("c1")).setIncludeSecurity(true).build();
-        return new ConfluenceWatch(open, site, clock, retry, ConfluenceLimits.DEFAULT_CRAWL_WORKERS,
+        return new ConfluenceWatch(open, site, clock, retry, ConfluenceLimits.DEFAULTS,
                 ConfluenceWatch.QueueListener.NONE).events();
     }
 

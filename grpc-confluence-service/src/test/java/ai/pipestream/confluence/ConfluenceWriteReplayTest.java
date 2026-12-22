@@ -1,6 +1,7 @@
 package ai.pipestream.confluence;
 
 import tools.jackson.databind.JsonNode;
+import io.grpc.Channel;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
 import io.grpc.inprocess.InProcessChannelBuilder;
@@ -15,6 +16,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
+import java.util.function.BiFunction;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -34,6 +36,8 @@ class ConfluenceWriteReplayTest {
     static final String APP_PROPERTY_RECORDINGS = "src/test/resources/recordings/confluence-app-properties";
     /** Where the recording of a write run with a custom content type lives, relative to the module directory. */
     static final String CUSTOM_CONTENT_RECORDINGS = "src/test/resources/recordings/confluence-custom-content";
+    /** Where the recording of the pages as the editor saves them lives, relative to the module directory. */
+    static final String EDITOR_PAGE_RECORDINGS = "src/test/resources/recordings/confluence-editor-pages";
 
     private Server server;
     private ManagedChannel channel;
@@ -51,24 +55,30 @@ class ConfluenceWriteReplayTest {
     @TestFactory
     List<DynamicTest> everyWriteScenarioAgainstTheRecording() throws IOException {
         return replay(Path.of(System.getProperty("writeReplay.recordings", DEFAULT_RECORDINGS)),
-                WriteScenarios.names(), false, "liveWriteTest");
+                WriteScenarios.names(), WriteScenarios::new, "liveWriteTest");
     }
 
     @TestFactory
     List<DynamicTest> everyWriteScenarioAgainstTheCustomContentRecording() throws IOException {
         return replay(Path.of(System.getProperty("customContentReplay.recordings", CUSTOM_CONTENT_RECORDINGS)),
-                WriteScenarios.names(), false, "liveWriteTest");
+                WriteScenarios.names(), WriteScenarios::new, "liveWriteTest");
     }
 
     @TestFactory
     List<DynamicTest> everyAppPropertyScenarioAgainstTheRecording() throws IOException {
         return replay(Path.of(System.getProperty("appPropertyReplay.recordings", APP_PROPERTY_RECORDINGS)),
-                WriteScenarios.appPropertyNames(), true, "liveAppPropertiesTest");
+                WriteScenarios.appPropertyNames(), WriteScenarios::appProperties, "liveAppPropertiesTest");
+    }
+
+    @TestFactory
+    List<DynamicTest> everyEditorPageScenarioAgainstTheRecording() throws IOException {
+        return replay(Path.of(System.getProperty("editorPageReplay.recordings", EDITOR_PAGE_RECORDINGS)),
+                WriteScenarios.editorPageNames(), WriteScenarios::editorPages, "liveWriteTest");
     }
 
     /** One test per scenario name against the recording under {@code recordings}. */
-    private List<DynamicTest> replay(Path recordings, List<String> names, boolean appProperties,
-            String task) throws IOException {
+    private List<DynamicTest> replay(Path recordings, List<String> names,
+            BiFunction<Channel, WriteScenarios.Backend, WriteScenarios> suite, String task) throws IOException {
         List<DynamicTest> tests = new ArrayList<>();
         if (!ReplayTape.recorded(recordings)) {
             for (String name : names) {
@@ -79,7 +89,7 @@ class ConfluenceWriteReplayTest {
         }
         ReplayTape tape = new ReplayTape(recordings);
         JsonNode run = tape.run();
-        WriteScenarios scenarios = start(tape, run, appProperties);
+        WriteScenarios scenarios = start(tape, run, suite);
         for (WriteScenarios.Scenario scenario : scenarios.scenarios()) {
             tests.add(DynamicTest.dynamicTest(scenario.name(), () -> {
                 assumeTrue(tape.has(scenario.name()) || recordedWithoutRequests(run, scenario.name()),
@@ -106,15 +116,15 @@ class ConfluenceWriteReplayTest {
     }
 
     /** Starts the service on the tape and answers the scenarios that call it. */
-    private WriteScenarios start(ReplayTape tape, JsonNode run, boolean appProperties)
-            throws IOException {
+    private WriteScenarios start(ReplayTape tape, JsonNode run,
+            BiFunction<Channel, WriteScenarios.Backend, WriteScenarios> suite) throws IOException {
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
                 .baseUrl(run.path("baseUrl").asString()).email("replay@" + RecordingScrubber.PLACEHOLDER_DOMAIN)
                 .apiToken("replay").pageSize(25).build();
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(),
                 config.apiToken(), Duration.ZERO, tape);
-        client.forgeApp(appProperties
-                ? new ForgeApp(run.path("forgeAppUrl").asString(), "replay") : null);
+        client.forgeApp(run.path("forgeAppUrl").isMissingNode() ? null
+                : new ForgeApp(run.path("forgeAppUrl").asString(), "replay"));
         String name = InProcessServerBuilder.generateName();
         server = InProcessServerBuilder.forName(name)
                 .executor(Executors.newVirtualThreadPerTaskExecutor())
@@ -123,8 +133,7 @@ class ConfluenceWriteReplayTest {
                         .build())
                 .build().start();
         channel = InProcessChannelBuilder.forName(name).build();
-        return appProperties ? WriteScenarios.appProperties(channel, backend(tape, run))
-                : new WriteScenarios(channel, backend(tape, run));
+        return suite.apply(channel, backend(tape, run));
     }
 
     /** The backend the recording was made with. */

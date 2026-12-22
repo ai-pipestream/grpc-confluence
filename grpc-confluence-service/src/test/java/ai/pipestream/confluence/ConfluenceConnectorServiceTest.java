@@ -15,6 +15,7 @@ import ai.pipestream.integration.catalog.AesGcmSeal;
 import ai.pipestream.integration.catalog.Catalog;
 import ai.pipestream.integration.catalog.CatalogGrpcService;
 import ai.pipestream.integration.catalog.LedgerPositions;
+import ai.pipestream.integration.entity.CelTransformCompiler;
 import ai.pipestream.integration.ledger.Ledger;
 import ai.pipestream.integration.ledger.LedgerGrpcService;
 import ai.pipestream.integration.ledger.LedgerWriteGrpcService;
@@ -114,6 +115,7 @@ class ConfluenceConnectorServiceTest {
                 .seal(AesGcmSeal.fromBase64(Base64.getEncoder().encodeToString(new byte[32])))
                 .ledger(LedgerPositions.over(channel("ledger")))
                 .endpoints(target -> InProcessChannelBuilder.forName(prefix + target).build())
+                .transformCompiler(new CelTransformCompiler())
                 .build();
         serve("catalog", new CatalogGrpcService(catalog));
         catalogStub = CatalogServiceGrpc.newBlockingStub(channel("catalog"));

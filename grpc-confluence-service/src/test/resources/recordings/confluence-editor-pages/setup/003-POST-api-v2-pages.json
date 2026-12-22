@@ -1,0 +1,67 @@
+{
+  "scenario" : "setup",
+  "sequence" : 3,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "spaceId" : "7798786",
+        "title" : "pipestream-live-editor-20261222T200331Z-dae50bb3",
+        "body" : {
+          "representation" : "storage",
+          "value" : "<p>Parent of the live write run pipestream-live-editor-20261222T200331Z-dae50bb3.</p>"
+        }
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "authorId" : "account-1",
+        "parentType" : "page",
+        "parentId" : "7798963",
+        "ownerId" : "account-1",
+        "lastOwnerId" : null,
+        "createdAt" : "2026-12-22T20:03:33.733Z",
+        "position" : 516384069,
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-22T20:03:33.733Z",
+          "ncsStepVersion" : "1"
+        },
+        "id" : "65044614",
+        "spaceId" : "7798786",
+        "body" : {
+          "storage" : {
+            "value" : "<p>Parent of the live write run pipestream-live-editor-20261222T200331Z-dae50bb3.</p>",
+            "representation" : "storage"
+          }
+        },
+        "status" : "current",
+        "title" : "pipestream-live-editor-20261222T200331Z-dae50bb3",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/65044614",
+          "webui" : "/spaces/CLAUDEGRPC/pages/65044614/pipestream-live-editor-20261222T200331Z-dae50bb3",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/65044614",
+          "tinyui" : "/x/hoDgAw",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

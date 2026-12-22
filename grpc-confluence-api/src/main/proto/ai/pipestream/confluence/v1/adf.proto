@@ -11,7 +11,9 @@ option java_package = "ai.pipestream.confluence.v1";
 // ATLASSIAN DOCUMENT FORMAT (ADF)
 //
 // A typed model of the nodes and marks of the ADF JSON schema
-// (docs/upstream/atlassian/adf-schema-full.json).
+// (docs/upstream/atlassian/adf-schema-full.json). What Confluence answers
+// beyond it, such as a new node type, is kept in the `other_*` fields, and a
+// write sends those back as they are.
 // ============================================================================
 
 // An ADF document: the root `doc` node.
@@ -20,6 +22,9 @@ message AdfDocument {
   int32 version = 1;
   // The top-level block nodes, in order.
   repeated AdfNode content = 2;
+  // The members of the `doc` node beside `type`, `version` and `content`, in
+  // source order.
+  repeated PropertyEntry other_members = 3;
 }
 
 // The kind of an ADF node.
@@ -110,6 +115,9 @@ enum AdfNodeType {
   ADF_NODE_TYPE_TASK_LIST = 41;
   // A run of text. Wire value `text`.
   ADF_NODE_TYPE_TEXT = 42;
+  // A node of a type this enum does not name; `AdfNode.other_type` is its
+  // wire value.
+  ADF_NODE_TYPE_OTHER = 43;
 }
 
 // One ADF node.
@@ -118,10 +126,18 @@ message AdfNode {
   AdfNodeType type = 1;
   // The child nodes, in order.
   repeated AdfNode content = 2;
-  // The text of a text node.
+  // The text of a text node, or of a node of type OTHER that carries one.
   string text = 3;
   // The marks applied to the node, in order.
   repeated AdfMark marks = 4;
+  // The wire value of the node type when `type` is OTHER; empty otherwise.
+  string other_type = 5;
+  // The attributes with no field in `attrs`, or with a value their field
+  // cannot hold (such as a new enum value), in source order; every attribute
+  // of a node of type OTHER. An attribute here is not set in `attrs`.
+  repeated PropertyEntry other_attrs = 6;
+  // The members of the node no other field holds, in source order.
+  repeated PropertyEntry other_members = 7;
   // The node's attributes; the arm must match `type`.
   oneof attrs {
     // Attributes of a `blockCard` node.
@@ -245,12 +261,23 @@ enum AdfMarkType {
   ADF_MARK_TYPE_TEXT_COLOR = 16;
   // Underline. Wire value `underline`.
   ADF_MARK_TYPE_UNDERLINE = 17;
+  // A mark of a type this enum does not name; `AdfMark.other_type` is its
+  // wire value.
+  ADF_MARK_TYPE_OTHER = 18;
 }
 
 // One ADF mark.
 message AdfMark {
   // The mark kind.
   AdfMarkType type = 1;
+  // The wire value of the mark type when `type` is OTHER; empty otherwise.
+  string other_type = 2;
+  // The attributes with no field in `attrs`, or with a value their field
+  // cannot hold, in source order; every attribute of a mark of type OTHER.
+  // An attribute here is not set in `attrs`.
+  repeated PropertyEntry other_attrs = 3;
+  // The members of the mark no other field holds, in source order.
+  repeated PropertyEntry other_members = 4;
   // The mark's attributes; the arm must match `type`.
   oneof attrs {
     // Attributes of a `alignment` mark.

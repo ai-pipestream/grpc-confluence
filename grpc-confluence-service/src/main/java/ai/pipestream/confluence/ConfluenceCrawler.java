@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -151,13 +152,29 @@ public final class ConfluenceCrawler extends CrawlerBase {
      */
     public String crawl() throws IOException, InterruptedException {
         Timestamp resume = passCursor();
+        return crawl(spacesInScope(), resume);
+    }
+
+    /**
+     * A full crawl, as {@link #crawl()}, of spaces the caller listed.
+     *
+     * @param spaces the spaces
+     * @return the resume cursor
+     * @throws IOException if a REST call fails
+     * @throws InterruptedException if the calling thread is interrupted while waiting
+     */
+    String crawl(List<Space> spaces) throws IOException, InterruptedException {
+        return crawl(spaces, passCursor());
+    }
+
+    private String crawl(List<Space> spaces, Timestamp resume) throws IOException, InterruptedException {
+        passState.unread = new Unread(clock.instant());
         boolean swept = false;
         String runId = UUID.randomUUID().toString();
         groupIds.clear();
         accountIds.clear();
         ownerReads.clear();
         fullyCrawled.clear();
-        List<Space> spaces = spacesInScope();
         for (Space space : spaces) {
             crawlSpace(space, runId, ChangeSource.CHANGE_SOURCE_CRAWL, null, runId, resume);
             swept = true;
@@ -198,23 +215,61 @@ public final class ConfluenceCrawler extends CrawlerBase {
      */
     public String crawlIncremental(String sinceRfc3339, boolean cqlChangeStep)
             throws IOException, InterruptedException {
-        Objects.requireNonNull(sinceRfc3339, "sinceRfc3339");
-        Timestamp since = MapperSupport.timestamp(sinceRfc3339);
         Timestamp resume = passCursor();
+        return crawlIncremental(spacesInScope(), sinceRfc3339, cqlChangeStep, new Unread(clock.instant()), resume);
+    }
+
+    /**
+     * An incremental pass, as {@link #crawlIncremental(String, boolean)}, of spaces the caller
+     * listed, that also reads the due items of {@code unread} again, changed or not, with what
+     * hangs on each.
+     *
+     * @param spaces the spaces
+     * @param sinceRfc3339 the cursor a previous pass returned (an RFC3339 timestamp)
+     * @param cqlChangeStep whether to run the CQL step
+     * @param unread the items earlier passes could not read; the pass takes out each one it reads
+     * @return the new cursor
+     * @throws IOException if a REST call fails
+     * @throws InterruptedException if the calling thread is interrupted while waiting
+     */
+    String crawlIncremental(List<Space> spaces, String sinceRfc3339, boolean cqlChangeStep, Unread unread)
+            throws IOException, InterruptedException {
+        return crawlIncremental(spaces, sinceRfc3339, cqlChangeStep, unread, passCursor());
+    }
+
+    private String crawlIncremental(List<Space> spaces, String sinceRfc3339, boolean cqlChangeStep, Unread unread,
+            Timestamp resume) throws IOException, InterruptedException {
+        Objects.requireNonNull(sinceRfc3339, "sinceRfc3339");
+        passState.unread = Objects.requireNonNull(unread, "unread");
+        Timestamp since = MapperSupport.timestamp(sinceRfc3339);
         groupIds.clear();
         accountIds.clear();
         ownerReads.clear();
         fullyCrawled.clear();
-        List<Space> spaces = spacesInScope();
+        Map<String, Instant> started = new HashMap<>();
         for (Space space : spaces) {
+            started.put(space.getId(), clock.instant());
             crawlSpace(space, UUID.randomUUID().toString(),
                     ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, since, sinceRfc3339, resume);
+            if (!cqlChangeStep) {
+                endSpace(space, sinceRfc3339, started.get(space.getId()), resume);
+            }
         }
         if (cqlChangeStep) {
             cqlCrawl.crawlCqlChanges(spaces, since, sinceRfc3339);
+            for (Space space : spaces) {
+                endSpace(space, sinceRfc3339, started.get(space.getId()), resume);
+            }
         }
         principalCrawl.crawlPrincipals(ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, sinceRfc3339);
         return rfc3339(resume);
+    }
+
+    /** Reads the due comments and attachments no pass could read, the last an incremental pass reads of a space. */
+    private void endSpace(Space space, String changeCursor, Instant started, Timestamp resume)
+            throws IOException, InterruptedException {
+        itemReread.readUnread(space.getId(), ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, changeCursor);
+        sink.spaceRead(space.getId(), rfc3339(resume), started, clock.instant());
     }
 
     /**
@@ -314,7 +369,10 @@ public final class ConfluenceCrawler extends CrawlerBase {
         Instant started = clock.instant();
         Map<String, Long> counts = new ConcurrentHashMap<>();
         AtomicReference<Throwable> failure = new AtomicReference<>();
+        // The walk of the tree leaves out the unread items: those due are read on their own, the others later.
         Set<String> seenTree = ConcurrentHashMap.newKeySet();
+        passState.unread.of(space.getId(), ContentCrawl.TREE_KINDS)
+                .forEach(item -> seenTree.add(ContentCrawl.treeKey(item)));
 
         AclCompleteness spaceSecurity = securityCrawl.crawlSpaceSecurity(space, source, changeCursor, counts);
         emit(entity(space.getId()).setSpace(space).setSecurityCompleteness(spaceSecurity).build(),
@@ -332,6 +390,13 @@ public final class ConfluenceCrawler extends CrawlerBase {
                 try {
                     contentCrawl.crawlContent(space, "blogpost", source, stopAt, changeCursor, counts,
                             seenTree);
+                } catch (Throwable t) {
+                    failure.compareAndSet(null, t);
+                }
+            });
+            executor.submit(() -> {
+                try {
+                    contentCrawl.readUnreadTree(space.getId(), source, changeCursor, counts, seenTree);
                 } catch (Throwable t) {
                     failure.compareAndSet(null, t);
                 }

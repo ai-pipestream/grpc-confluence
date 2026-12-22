@@ -6,14 +6,19 @@ dependencies {
     implementation(project(":grpc-confluence-api"))
     implementation(libs.integration.api)
     implementation(libs.integration.server.support)
-    implementation(libs.grpc.netty.shaded)
     implementation(libs.grpc.services)
     implementation(libs.jackson.databind)
     implementation(libs.opennlp.api)
     runtimeOnly(libs.log4j.core)
 
     testImplementation(libs.integration.catalog)
+    testImplementation(libs.integration.entity)
     testImplementation(libs.integration.ledger)
+    testImplementation(libs.integration.host)
+    testImplementation(libs.integration.sinks)
+    testImplementation(project(":grpc-confluence-output"))
+    testImplementation(testFixtures(libs.integration.okf))
+    testImplementation(testFixtures(libs.integration.server.support))
     testImplementation(project(":grpc-confluence-mcp"))
     testImplementation(libs.mcp.core)
     testImplementation(libs.grpc.inprocess)
@@ -29,12 +34,15 @@ application {
 // The live smoke, coverage and write tests hit the real workspace, so they never run
 // in the default test task (and are assumption-gated on credentials as a second guard).
 tasks.named<Test>("test") {
+    // ConfluenceThroughCoreTest gives the OKF sink these rules.
+    inputs.dir(project(":grpc-confluence-output").file("src/main/okf"))
     exclude("**/ConfluenceLiveSmokeIT.class")
     exclude("**/ConfluenceLiveCoverageIT.class")
     exclude("**/ConfluenceLiveWriteIT.class")
     exclude("**/ConfluenceLiveChangeIT.class")
     exclude("**/ConfluenceLiveAclIT.class")
     exclude("**/ConfluenceLiveAppPropertyIT.class")
+    exclude("**/ConfluenceLiveThroughCoreIT.class")
 }
 
 tasks.register<Test>("liveSmokeTest") {
@@ -89,6 +97,8 @@ tasks.register<Test>("liveWriteTest") {
     }
     systemProperty("liveWrite.report", layout.buildDirectory.file("live-write.md").get().asFile.path)
     systemProperty("liveWrite.recordings", layout.projectDirectory.dir("src/test/resources/recordings/confluence").asFile.path)
+    systemProperty("liveEditorPages.report", layout.buildDirectory.file("live-editor-pages.md").get().asFile.path)
+    systemProperty("liveEditorPages.recordings", layout.projectDirectory.dir("src/test/resources/recordings/confluence-editor-pages").asFile.path)
     // A live run is never up to date, and the report goes to stdout too.
     outputs.upToDateWhen { false }
     testLogging {
@@ -127,4 +137,16 @@ tasks.register<Test>("liveAppPropertiesTest") {
     testLogging {
         showStandardStreams = true
     }
+}
+
+tasks.register<Test>("liveCoreTest") {
+    description = "Runs two Extract passes of the live test space through a running stack of this connector, the core and its OKF sink, compares the bundle with the site and writes build/live-core.md; started by scripts/live-core.sh, skips without the live credentials and STACK_DIR"
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    filter {
+        includeTestsMatching("ai.pipestream.confluence.ConfluenceLiveThroughCoreIT")
+    }
+    systemProperty("liveCore.report", layout.buildDirectory.file("live-core.md").get().asFile.path)
+    outputs.upToDateWhen { false }
 }

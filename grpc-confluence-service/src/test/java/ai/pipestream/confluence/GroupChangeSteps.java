@@ -1,7 +1,6 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.*;
-import ai.pipestream.integration.v1.AclCompleteness;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 
@@ -122,13 +121,15 @@ final class GroupChangeSteps extends ChangeSteps {
         }
         Predicate<ConfluenceChange> wanted = c -> c.getEntity().hasGroup()
                 && c.getEntity().getEntityId().equals(groupId);
-        ConfluenceChange change = find(drain(match, wanted), match, wanted);
+        Drained drained = drain(match, wanted);
+        ConfluenceChange change = find(drained, match, wanted);
         check(change.getOperation() == ChangeOperation.CHANGE_OPERATION_UPSERT,
                 "operation " + change.getOperation());
         check(change.getEntity().getGroup().getName().equals(groupName), "re-read name differs");
-        check(change.getEntity().getSecurityCompleteness() == AclCompleteness.ACL_COMPLETENESS_COMPLETE,
-                "members are " + change.getEntity().getSecurityCompleteness());
-        return event(change) + " -> group upsert with its members read";
+        check(drained.streamed().stream().filter(WatchedChanges.Streamed::hasChange)
+                .noneMatch(sent -> sent.getChange().getEntity().getGroupMember().getGroupId().equals(groupId)),
+                "the new group was sent with members");
+        return event(change) + " -> group upsert without members";
     }
 
     private List<String> members() {

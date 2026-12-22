@@ -21,6 +21,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.BooleanSupplier;
@@ -479,7 +480,8 @@ abstract class ConfluenceHandlers {
                 Thread.currentThread().interrupt();
                 status = Status.CANCELLED.withDescription("interrupted: " + e.getMessage());
             } else if (t instanceof IOException e) {
-                status = Status.UNAVAILABLE.withDescription("Confluence unreachable: " + e.getMessage());
+                status = Status.UNAVAILABLE.withDescription("Confluence unreachable: "
+                        + Objects.requireNonNullElseGet(e.getMessage(), e.getClass()::getSimpleName));
             } else {
                 status = Status.INTERNAL.withDescription(String.valueOf(t.getMessage()));
             }

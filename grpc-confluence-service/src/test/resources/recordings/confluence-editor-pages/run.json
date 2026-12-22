@@ -1,0 +1,30 @@
+{
+  "baseUrl" : "https://site-1.example.invalid/wiki",
+  "spaceKey" : "CLAUDEGRPC",
+  "run" : "pipestream-live-editor-20261222T200331Z-dae50bb3",
+  "admin" : false,
+  "customContentType" : null,
+  "inviteEmail" : null,
+  "outcomes" : [ {
+    "rpc" : "CreatePage",
+    "step" : "CreatePage (parent page, storage body)",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "GetPage",
+    "step" : "GetPage (ADF of the space's home page)",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "CreatePage",
+    "step" : "CreatePage (the ADF of the home page, written back)",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "CreatePage",
+    "step" : "CreatePage (each element of the editor's insert menu, storage body)",
+    "outcome" : "PASS"
+  }, {
+    "rpc" : "CreatePage",
+    "step" : "CreatePage (the ADF of those elements, written back)",
+    "outcome" : "PASS"
+  } ],
+  "scenarios" : [ "setup", "editor-pages", "cleanup" ]
+}

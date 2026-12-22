@@ -13,10 +13,10 @@
     "authorized" : true,
     "body" : {
       "json" : {
-        "pageId" : "61866016",
+        "pageId" : "65208589",
         "body" : {
           "representation" : "storage",
-          "value" : "<p>earlier comment pipestream-live-change-20261217T181722Z-dcf5a4e9</p>"
+          "value" : "<p>earlier comment pipestream-live-change-20261222T204555Z-6aa59834</p>"
         }
       }
     }
@@ -25,30 +25,30 @@
     "status" : 201,
     "headers" : {
       "content-type" : "application/json",
-      "location" : "/wiki/api/v2/footer-comments/61702184"
+      "location" : "/wiki/api/v2/footer-comments/65110263"
     },
     "body" : {
       "json" : {
-        "id" : "61702184",
+        "id" : "65110263",
         "status" : "current",
-        "title" : "Re: pipestream-live-change-20261217T181722Z-dcf5a4e9 kept",
-        "pageId" : "61866016",
+        "title" : "Re: pipestream-live-change-20261222T204555Z-6aa59834 kept",
+        "pageId" : "65208589",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-17T18:38:26.641Z",
+          "createdAt" : "2026-12-22T21:05:10.462Z",
           "contributorIds" : [ ]
         },
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>earlier comment pipestream-live-change-20261217T181722Z-dcf5a4e9</p>"
+            "value" : "<p>earlier comment pipestream-live-change-20261222T204555Z-6aa59834</p>"
           }
         },
         "_links" : {
-          "webui" : "/spaces/LCDCF5A4E9/pages/61866016/pipestream-live-change-20261217T181722Z-dcf5a4e9+kept?focusedCommentId=61702184",
+          "webui" : "/spaces/LC6AA59834/pages/65208589/pipestream-live-change-20261222T204555Z-6aa59834+kept?focusedCommentId=65110263",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

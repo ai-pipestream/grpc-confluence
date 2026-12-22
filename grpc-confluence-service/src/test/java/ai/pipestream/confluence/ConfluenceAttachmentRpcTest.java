@@ -485,7 +485,7 @@ class ConfluenceAttachmentRpcTest extends ConfluenceRpcTestBase {
         byte[] body = binaryOf(5 * MIB);
         fake.stub("/wiki/api/v2/attachments/a1", attachmentWithFileSize(""));
         fake.stub(DOWNLOAD, FakeConfluenceServer.Binary.of(body));
-        Server netty = ConfluenceServer.startNetty(0, ConfluenceGrpcService.builder()
+        Server netty = ConfluenceServer.startNetty(Transports.PLAINTEXT, 0, ConfluenceGrpcService.builder()
                 .defaultConnection(config, client)
                 .build());
         ManagedChannel overTcp = ManagedChannelBuilder

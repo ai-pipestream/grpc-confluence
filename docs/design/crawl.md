@@ -7,7 +7,8 @@ The javadoc of those classes says what they do; this page says why.
 
 A pass lists the spaces in scope (every space, or the configured allowlist),
 then sweeps each space's pages and blog posts, bodies in the configured
-format, with each item's footer and inline comments, attachments (metadata;
+format, with each item's footer and inline comments (inline ones with every
+resolution status, and the replies under each comment), attachments (metadata;
 the bytes come from `ConfluenceClient.openAttachmentStream` on demand),
 labels and properties. Every entity leaves as a `ConfluenceChange{UPSERT}`,
 and each completed space leaves one `ConfluenceSnapshot` with per-kind counts
@@ -31,6 +32,18 @@ inside the overlap; consumers already treat every change as an upsert. The
 overlap also covers the difference between this host's clock and
 Confluence's, and an edit that a list call does not show yet although its
 timestamp has passed.
+
+Each space hands its cursor on with its own marker, when all of it was read, so
+a pass that fails in a later space keeps the spaces it finished.
+
+An item that could not be read does not hold the cursor back. The cursor a
+space hands on (`SpaceCursor`) is that time with the ids of the items the pass
+could not read (`Unread`), and the next incremental pass reads those by id: a
+page or blog post with all that hangs on it, a whiteboard, database, folder or
+Smart Link with the tree below it, or one comment or attachment. An item
+Confluence refused (no scope, 403, 404), or whose content cannot be read,
+carries the time from which it is read again; until then the walk leaves its
+content out (the security data of a page or blog post is still read).
 
 ## Incremental passes and the CQL step
 
@@ -99,6 +112,18 @@ children, the experimental database routes) are logged at WARN and skipped.
 
 The crawler finds no deletes by absence. A full pass sends a scope marker
 for each space it listed in full, and the platform's ledger deletes what an
-earlier pass sent under that scope and this one did not. Between full
-passes, deletes reach the platform through the Forge delete and trash
-events, and through a CQL hit whose REST v2 read answers 404.
+earlier pass sent under that scope and this one did not. The marker of the
+connection does the same for the spaces, the groups and their members.
+
+A deleted space takes everything in it along, and one listing of the spaces
+can leave a space out for a moment. A pass of every space therefore reads a
+space that has a cursor and is not listed by its id, and lists the spaces again
+when it ends: when that listing holds a space older than the pass that the
+pass did not send, the marker does not list `space`.
+
+A group that the complete directory does not list and that only a permission of
+an unread item names is deleted, which takes access away and never gives any;
+the pass that reads the item sends it again.
+
+Between full passes, deletes of content reach the platform through the Forge
+delete and trash events, and through a CQL hit whose REST v2 read answers 404.

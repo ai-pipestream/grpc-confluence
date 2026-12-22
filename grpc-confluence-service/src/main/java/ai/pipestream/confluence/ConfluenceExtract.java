@@ -7,6 +7,8 @@ import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 import ai.pipestream.confluence.v1.ExtractOptions;
 import ai.pipestream.confluence.v1.Space;
+import ai.pipestream.confluence.v1.SpaceCursor;
+import ai.pipestream.confluence.v1.UnreadItems;
 import ai.pipestream.integration.v1.AclCompleteness;
 import ai.pipestream.integration.v1.Change;
 import ai.pipestream.integration.v1.ChangeSource;
@@ -26,6 +28,7 @@ import tools.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.InstantSource;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -46,15 +49,19 @@ import static ai.pipestream.confluence.ProtoTime.timestamp;
  * One Extract pass of the connector platform: runs the crawler over the
  * spaces the request covers, in full for a space with no cursor and from its
  * cursor otherwise, and turns what the crawler emits into the platform's
- * changes, scope markers and the pass marker.
+ * changes, scope markers and the pass marker. The marker of a space carries
+ * its cursor, which also holds the items that could not be read; later
+ * passes read those again.
  */
 final class ConfluenceExtract {
 
     /** The most space ids or keys one {@code GET /spaces} names. */
     private static final int SPACES_PER_REQUEST = 100;
+    /** The most space keys the CQL step names; past it the step searches the site and keeps the hits of the spaces. */
+    private static final int SPACES_PER_SEARCH = 50;
 
     /** The content kinds a full sweep of a space lists in full. */
-    private static final List<String> SWEPT = List.of("page", "blog_post", "attachment", "label",
+    private static final List<String> SWEPT = List.of("page", "blog_post", "comment", "attachment", "label",
             "content_property", "space_property");
     /** The kinds a full sweep lists in full when a page or blog post could not be read. */
     private static final List<String> SWEPT_ITEMS = List.of("page", "blog_post", "space_property");
@@ -66,10 +73,12 @@ final class ConfluenceExtract {
     private static final List<String> SWEPT_SECURITY = List.of("access_chain", "restriction_state",
             "content_permission", "space_access", "space_permission_assignment", "space_role_assignment");
 
+    private static final System.Logger LOG = System.getLogger(ConfluenceExtract.class.getName());
+
     private final ConfluenceConnectorConfig config;
     private final ConfluenceClient client;
     private final InstantSource clock;
-    private final int crawlWorkers;
+    private final ConfluenceLimits limits;
 
     /**
      * Creates the pass runner of one connection.
@@ -77,14 +86,15 @@ final class ConfluenceExtract {
      * @param config the connection's site, credentials and defaults
      * @param client the connection's REST client
      * @param clock the time source of pass markers and cursors
-     * @param crawlWorkers the most pages and blog posts walked at a time
+     * @param limits the most pages and blog posts walked at a time, and when an item Confluence
+     *        refused is read again
      */
     ConfluenceExtract(ConfluenceConnectorConfig config, ConfluenceClient client, InstantSource clock,
-            int crawlWorkers) {
+            ConfluenceLimits limits) {
         this.config = config;
         this.client = client;
         this.clock = clock;
-        this.crawlWorkers = crawlWorkers;
+        this.limits = limits;
     }
 
     /**
@@ -107,83 +117,71 @@ final class ConfluenceExtract {
     void run(ExtractRequest request, ExtractOptions options, Consumer<ExtractEvent> out, BooleanSupplier cancelled,
             Consumer<Set<String>> coverage) throws IOException, InterruptedException {
         String connectionId = request.getConnection().getConnectionId();
-        Set<String> kinds = new LinkedHashSet<>(request.getKindsList());
         check(request, options);
         String bodyFormat = bodyFormat(options.getBodyFormat(), config.bodyFormat());
         boolean narrowed = request.getScopeCount() > 0 || options.getSpaceKeysCount() > 0;
-        Map<String, String> cursors = new HashMap<>();
-        String everywhere = "";
-        for (ScopeCursor cursor : request.getSinceList()) {
-            if (cursor.hasScope()) {
-                cursors.put(cursor.getScope().getNativeId(), cursor.getCursor());
-            } else {
-                everywhere = cursor.getCursor();
-            }
-        }
         Instant started = clock.instant();
-        List<Space> spaces = spaces(request, options, connectionId);
+        Unread unread = new Unread(started);
+        Map<String, String> sinces = sinces(request, unread);
+        List<Space> spaces = spaces(request, options, connectionId, sinces.keySet());
         if (coverage != null) {
             coverage.accept(coveredKeys(request, options, spaces));
         }
         Map<String, List<Space>> groups = new LinkedHashMap<>();
         for (Space space : spaces) {
-            groups.computeIfAbsent(cursors.getOrDefault(space.getId(), everywhere), cursor -> new ArrayList<>())
-                    .add(space);
+            groups.computeIfAbsent(sinces.getOrDefault(space.getId(), sinces.getOrDefault("", "")),
+                    since -> new ArrayList<>()).add(space);
         }
-        PassSink sink = new PassSink(connectionId, kinds, request.getIncludeSecurity(), request.getMetadataOnly(),
-                !bodyFormat.equals(config.bodyFormat()), out, cancelled);
+        PassSink sink = new PassSink(request, !bodyFormat.equals(config.bodyFormat()), unread,
+                started.plus(limits.refusedRetry()).truncatedTo(ChronoUnit.SECONDS), out, cancelled);
         PassCompleted.Builder pass = PassCompleted.newBuilder().setStartedAt(timestamp(started)).setFull(true);
-        List<String> swept = new ArrayList<>();
-        List<String> resweep = new ArrayList<>();
-        String resume = "";
         for (Map.Entry<String, List<Space>> group : groups.entrySet()) {
-            boolean everySpace = !narrowed && !config.hasSpaceAllowlist() && groups.size() == 1;
+            boolean searchSite = group.getValue().size() > SPACES_PER_SEARCH
+                    || !narrowed && !config.hasSpaceAllowlist() && groups.size() == 1;
             ConfluenceConnectorConfig scope = new ConfluenceConnectorConfig(config.baseUrl(), config.email(),
-                    config.apiToken(), everySpace ? List.of() : group.getValue().stream().map(Space::getKey).toList(),
+                    config.apiToken(), searchSite ? List.of() : group.getValue().stream().map(Space::getKey).toList(),
                     config.pageSize(), bodyFormat, config.maxAttachmentBytes(), config.apiBaseUrl());
-            ConfluenceCrawler crawler = new ConfluenceCrawler(scope, client, sink, clock, crawlWorkers);
+            ConfluenceCrawler crawler = new ConfluenceCrawler(scope, client, sink, clock, limits.crawlWorkers());
             if (!request.getIncludeSecurity()) {
                 crawler.withoutSecurity();
             }
-            sink.begin(clock.instant());
             String since = group.getKey();
-            String ended;
             if (since.isEmpty()) {
-                ended = crawler.crawl();
+                crawler.crawl(group.getValue());
             } else {
                 pass.setFull(false);
-                ended = crawler.crawlIncremental(since, options.getCqlChangeStep());
-                sink.completeIncremental(clock.instant());
-            }
-            if (!ended.isEmpty()) {
-                // The first crawl began earliest: its cursor is safe for every space of the pass.
-                if (resume.isEmpty()) {
-                    resume = ended;
-                }
-                for (String spaceId : sink.swept()) {
-                    if (!sink.failedIn(spaceId)) {
-                        swept.add(spaceId);
-                    } else if (since.isEmpty()) {
-                        // An item a full sweep could not read: the next pass sweeps the space in full again.
-                        resweep.add(spaceId);
-                    }
-                    // From a cursor, the space keeps the cursor it had, so the item is read again.
-                }
+                crawler.crawlIncremental(group.getValue(), since, options.getCqlChangeStep(), unread);
             }
         }
-        for (String spaceId : swept) {
-            pass.addCursors(ScopeCursor.newBuilder()
-                    .setScope(ConfluenceEntities.space(connectionId, spaceId)).setCursor(resume));
-        }
-        for (String spaceId : resweep) {
-            pass.addCursors(ScopeCursor.newBuilder()
-                    .setScope(ConfluenceEntities.space(connectionId, spaceId)).setCursor(""));
-        }
-        sink.completeConnection(started, clock.instant(), !narrowed);
+        boolean everySpace = !narrowed && sink.sends(ConfluenceKinds.SPACE) && everySpaceSent(sink, started);
+        sink.completeConnection(started, clock.instant(), everySpace, !narrowed && request.getIncludeSecurity());
         out.accept(ExtractEvent.newBuilder().setPassCompleted(pass
                 .putAllEntityCounts(sink.totals())
                 .setErrors(sink.errors())
                 .setCompletedAt(timestamp(clock.instant()))).build());
+    }
+
+    /**
+     * The time each space is read from, by space id, from the cursors of a request: "" for a space
+     * to sweep in full, and under the id "" the time of every space the request names no cursor for.
+     * The items the cursors hold are added to {@code unread}.
+     */
+    private static Map<String, String> sinces(ExtractRequest request, Unread unread) {
+        Map<String, String> sinces = new HashMap<>();
+        for (ScopeCursor cursor : request.getSinceList()) {
+            String spaceId = cursor.getScope().getNativeId();
+            if (cursor.getCursor().isEmpty()) {
+                sinces.put(spaceId, "");
+                continue;
+            }
+            SpaceCursor decoded = SpaceCursors.decode(cursor.getCursor());
+            sinces.put(spaceId, CrawlerBase.rfc3339(decoded.getSince()));
+            for (UnreadItems items : decoded.getUnreadList()) {
+                Instant retryAt = items.hasRetryAt() ? ProtoTime.instant(items.getRetryAt()) : Instant.MIN;
+                items.getIdsList().forEach(id -> unread.add(new Unread.Item(spaceId, items.getKind(), id), retryAt));
+            }
+        }
+        return sinces;
     }
 
     /**
@@ -206,8 +204,10 @@ final class ConfluenceExtract {
             spaceId(scope, connectionId, "scope");
         }
         for (ScopeCursor cursor : request.getSinceList()) {
-            if (!cursor.getCursor().isEmpty() && MapperSupport.timestamp(cursor.getCursor()) == null) {
-                throw invalid("since holds a cursor this connector did not return");
+            boolean unread = !cursor.getCursor().isEmpty()
+                    && SpaceCursors.decode(cursor.getCursor()).getUnreadCount() > 0;
+            if (unread && !cursor.hasScope()) {
+                throw invalid("since holds a cursor with items of one space and no scope that names the space");
             }
             if (cursor.hasScope()) {
                 spaceId(cursor.getScope(), connectionId, "since.scope");
@@ -233,7 +233,7 @@ final class ConfluenceExtract {
             return Set.copyOf(options.getSpaceKeysCount() > 0 ? options.getSpaceKeysList() : config.spaces());
         }
         Set<String> keys = new LinkedHashSet<>(options.getSpaceKeysList());
-        spaces(request, ExtractOptions.getDefaultInstance(), request.getConnection().getConnectionId())
+        spaces(request, ExtractOptions.getDefaultInstance(), request.getConnection().getConnectionId(), Set.of())
                 .forEach(space -> keys.add(space.getKey()));
         return Set.copyOf(keys);
     }
@@ -286,9 +286,43 @@ final class ConfluenceExtract {
                         metadataOnly ? ConfluenceEntities.withoutBody(record) : record, origin, security, partial));
     }
 
-    /** The spaces the pass covers; every space the request or the connection names must exist. */
-    private List<Space> spaces(ExtractRequest request, ExtractOptions options, String connectionId)
-            throws IOException, InterruptedException {
+    /**
+     * Whether the pass sent every space of the connection, so that a space it did not send is gone
+     * and may be deleted with all that is in it. A listing can leave a space out for a moment, so
+     * the site is listed once more: a space older than the pass that the pass did not send, or a
+     * listing that fails, means no.
+     */
+    private boolean everySpaceSent(PassSink sink, Instant started) throws InterruptedException {
+        if (config.hasSpaceAllowlist()) {
+            return true; // Each named space was returned, or the pass has failed.
+        }
+        Map<String, Space> listed = new LinkedHashMap<>();
+        try {
+            list(Map.of(), new ConfluenceMapper(config.baseUrl()), listed);
+        } catch (IOException e) {
+            LOG.log(System.Logger.Level.WARNING, "the spaces could not be listed again, so this pass deletes no "
+                    + "space: {0}", e.getMessage());
+            return false;
+        }
+        Set<String> sent = sink.sentSpaces();
+        List<String> left = listed.values().stream()
+                .filter(space -> !sent.contains(space.getId()) && (!space.hasCreatedAt()
+                        || ProtoTime.instant(space.getCreatedAt()).isBefore(started)))
+                .map(Space::getKey).toList();
+        if (!left.isEmpty()) {
+            LOG.log(System.Logger.Level.WARNING, "the first listing of the spaces left out {0}, so this pass "
+                    + "deletes no space", String.join(", ", left));
+        }
+        return left.isEmpty();
+    }
+
+    /**
+     * The spaces the pass covers; every space the request or the connection names must exist. A
+     * pass of every space also covers those with a cursor that the listing left out and that
+     * Confluence returns by id.
+     */
+    private List<Space> spaces(ExtractRequest request, ExtractOptions options, String connectionId,
+            Set<String> withCursor) throws IOException, InterruptedException {
         ConfluenceMapper mapper = new ConfluenceMapper(config.baseUrl());
         Map<String, Space> found = new LinkedHashMap<>();
         List<String> ids = new ArrayList<>();
@@ -299,12 +333,11 @@ final class ConfluenceExtract {
                 : config.spaces();
         if (ids.isEmpty() && keys.isEmpty()) {
             list(Map.of(), mapper, found);
+            listByIds(withCursor.stream().filter(id -> !id.isEmpty() && !found.containsKey(id)).toList(), mapper,
+                    found);
             return List.copyOf(found.values());
         }
-        for (int from = 0; from < ids.size(); from += SPACES_PER_REQUEST) {
-            list(Map.of("ids", String.join(",", ids.subList(from, Math.min(ids.size(), from + SPACES_PER_REQUEST)))),
-                    mapper, found);
-        }
+        listByIds(ids, mapper, found);
         for (int from = 0; from < keys.size(); from += SPACES_PER_REQUEST) {
             list(Map.of("keys", String.join(",", keys.subList(from, Math.min(keys.size(), from + SPACES_PER_REQUEST)))),
                     mapper, found);
@@ -324,10 +357,19 @@ final class ConfluenceExtract {
         return List.copyOf(found.values());
     }
 
+    private void listByIds(List<String> ids, ConfluenceMapper mapper, Map<String, Space> found)
+            throws IOException, InterruptedException {
+        for (int from = 0; from < ids.size(); from += SPACES_PER_REQUEST) {
+            list(Map.of("ids", String.join(",", ids.subList(from, Math.min(ids.size(), from + SPACES_PER_REQUEST)))),
+                    mapper, found);
+        }
+    }
+
     private void list(Map<String, String> filter, ConfluenceMapper mapper, Map<String, Space> found)
             throws IOException, InterruptedException {
         Map<String, String> query = new TreeMap<>(filter);
         query.put("limit", String.valueOf(config.pageSize()));
+        query.put("description-format", "view");
         String url = "/api/v2/spaces";
         CursorGuard guard = new CursorGuard("GET /spaces");
         while (url != null) {
@@ -388,35 +430,29 @@ final class ConfluenceExtract {
         private final Set<String> securityGaps = new HashSet<>();
         /** The spaces with a content item that could not be read. */
         private final Set<String> itemGaps = new HashSet<>();
+        /** The items that could not be read, with whether another attempt soon would not change it. */
+        private final Map<Unread.Item, Boolean> failures = new HashMap<>();
+        /** The items earlier passes could not read. */
+        private final Unread unread;
+        /** When an item is read again that another attempt soon would not change. */
+        private final Instant refusedUntil;
+        /** Whether each crawl emitted every group, and every member of each; false before the first crawl. */
+        private boolean everyGroup;
+        private boolean everyMember;
+        private boolean groupsRead;
         private int errors;
-        /** The spaces the running crawl emitted, in order. */
-        private final List<String> swept = new ArrayList<>();
-        private Instant began = Instant.EPOCH;
 
-        PassSink(String connectionId, Set<String> kinds, boolean security, boolean metadataOnly, boolean otherFormat,
+        PassSink(ExtractRequest request, boolean otherFormat, Unread unread, Instant refusedUntil,
                 Consumer<ExtractEvent> out, BooleanSupplier cancelled) {
-            this.connectionId = connectionId;
-            this.kinds = kinds;
-            this.security = security;
-            this.metadataOnly = metadataOnly;
+            this.connectionId = request.getConnection().getConnectionId();
+            this.kinds = new LinkedHashSet<>(request.getKindsList());
+            this.security = request.getIncludeSecurity();
+            this.metadataOnly = request.getMetadataOnly();
             this.otherFormat = otherFormat;
+            this.unread = unread;
+            this.refusedUntil = refusedUntil;
             this.out = out;
             this.cancelled = cancelled;
-        }
-
-        /** A crawl begins. */
-        void begin(Instant now) {
-            synchronized (lock) {
-                swept.clear();
-                began = now;
-            }
-        }
-
-        /** The spaces the last crawl emitted. */
-        List<String> swept() {
-            synchronized (lock) {
-                return List.copyOf(swept);
-            }
         }
 
         Map<String, Long> totals() {
@@ -443,9 +479,6 @@ final class ConfluenceExtract {
             synchronized (lock) {
                 if (space && !delete) {
                     spaceIds.put(record.getSpace().getKey(), spaceId);
-                    if (!swept.contains(spaceId)) {
-                        swept.add(spaceId);
-                    }
                 }
                 if (record.getSecurityCompleteness()
                         == AclCompleteness.ACL_COMPLETENESS_UNAVAILABLE) {
@@ -468,14 +501,17 @@ final class ConfluenceExtract {
         }
 
         @Override
-        public boolean failed(Origin origin, String kind, String id, IOException cause) {
+        public boolean failed(Origin origin, String kind, String id, Exception cause) {
             if (cancelled.getAsBoolean()) {
                 throw Status.CANCELLED.withDescription("the caller cancelled").asRuntimeException();
             }
             com.google.rpc.Status status = StatusProto.fromThrowable(ConnectorErrors.of(cause));
+            boolean refused = cause instanceof ConfluenceApiException api && api.scopeRefused()
+                    || QueuedEvents.permanent(cause);
             synchronized (lock) {
                 itemGaps.add(origin.spaceId());
-                if (kinds.isEmpty() || kinds.contains(kind)) {
+                failures.merge(new Unread.Item(origin.spaceId(), kind, id), refused, Boolean::logicalAnd);
+                if (sends(kind)) {
                     errors++;
                     out.accept(ExtractEvent.newBuilder().setEntityError(EntityError.newBuilder()
                             .setRef(ConfluenceEntities.item(connectionId, kind, id))
@@ -485,10 +521,39 @@ final class ConfluenceExtract {
             return true;
         }
 
-        /** Whether a content item of a space could not be read in this pass. */
-        boolean failedIn(String spaceId) {
+        /**
+         * The cursor of a space the pass has read: the time its next pass reads from, and the items
+         * left for later or not read now. An item left for later that failed again keeps its time.
+         */
+        private String cursor(String spaceId, String resume) {
+            Map<Unread.Item, Instant> again = unread.left(spaceId);
+            failures.forEach((item, refused) -> {
+                if (item.spaceId().equals(spaceId)) {
+                    again.merge(item, refused ? refusedUntil : Instant.MIN,
+                            (before, now) -> before.isBefore(now) ? before : now);
+                }
+            });
+            return SpaceCursors.encode(MapperSupport.timestamp(resume), again);
+        }
+
+        @Override
+        public void groupsRead(boolean groups, boolean members) {
             synchronized (lock) {
-                return itemGaps.contains(spaceId);
+                everyGroup = groups && (everyGroup || !groupsRead);
+                everyMember = members && (everyMember || !groupsRead);
+                groupsRead = true;
+            }
+        }
+
+        /** Whether the pass sends a kind. */
+        boolean sends(String kind) {
+            return kinds.isEmpty() || kinds.contains(kind);
+        }
+
+        /** The ids of the spaces emitted. */
+        Set<String> sentSpaces() {
+            synchronized (lock) {
+                return Set.copyOf(spaceIds.values());
             }
         }
 
@@ -535,34 +600,47 @@ final class ConfluenceExtract {
                         .putAllEntityCounts(counts.getOrDefault(spaceId, Map.of()))
                         .setStartedAt(snapshot.getStartedAt())
                         .setCompletedAt(snapshot.getCompletedAt())
+                        .setCursor(cursor(spaceId, snapshot.getCursor()))
                         .addAllEnumeratedKinds(listed)).build());
             }
         }
 
-        /** A crawl from a cursor ended: one marker for each space it swept, with nothing to reconcile. */
-        void completeIncremental(Instant now) {
+        /** The marker of a space read from its cursor, with nothing to reconcile. */
+        @Override
+        public void spaceRead(String spaceId, String cursor, Instant started, Instant completed) {
             synchronized (lock) {
-                for (String spaceId : swept) {
-                    out.accept(ExtractEvent.newBuilder().setScopeCompleted(ScopeCompleted.newBuilder()
-                            .setScope(ConfluenceEntities.space(connectionId, spaceId))
-                            .setSnapshotId(UUID.randomUUID().toString())
-                            .putAllEntityCounts(counts.getOrDefault(spaceId, Map.of()))
-                            .setStartedAt(timestamp(began))
-                            .setCompletedAt(timestamp(now))).build());
-                }
+                out.accept(ExtractEvent.newBuilder().setScopeCompleted(ScopeCompleted.newBuilder()
+                        .setScope(ConfluenceEntities.space(connectionId, spaceId))
+                        .setSnapshotId(UUID.randomUUID().toString())
+                        .putAllEntityCounts(counts.getOrDefault(spaceId, Map.of()))
+                        .setStartedAt(timestamp(started))
+                        .setCompletedAt(timestamp(completed))
+                        .setCursor(cursor(spaceId, cursor))).build());
             }
         }
 
-        /** The marker of what belongs to no space; the spaces were listed in full unless the pass named some. */
-        void completeConnection(Instant started, Instant now, boolean everySpace) {
+        /**
+         * The marker of what belongs to no space.
+         *
+         * @param everySpace whether the pass sent every space
+         * @param everyPermission whether the pass read the permissions of every space, which name the
+         *        groups the directory does not list
+         */
+        void completeConnection(Instant started, Instant now, boolean everySpace, boolean everyPermission) {
             synchronized (lock) {
                 ScopeCompleted.Builder marker = ScopeCompleted.newBuilder()
                         .setSnapshotId(UUID.randomUUID().toString())
                         .putAllEntityCounts(counts.getOrDefault("", Map.of()))
                         .setStartedAt(timestamp(started))
                         .setCompletedAt(timestamp(now));
-                if (everySpace && (kinds.isEmpty() || kinds.contains(ConfluenceKinds.SPACE))) {
+                if (everySpace) {
                     marker.addEnumeratedKinds(ConfluenceKinds.SPACE);
+                }
+                if (everyPermission && everyGroup && sends("group")) {
+                    marker.addEnumeratedKinds("group");
+                }
+                if (everyPermission && everyMember && sends("group_member")) {
+                    marker.addEnumeratedKinds("group_member");
                 }
                 out.accept(ExtractEvent.newBuilder().setScopeCompleted(marker).build());
             }

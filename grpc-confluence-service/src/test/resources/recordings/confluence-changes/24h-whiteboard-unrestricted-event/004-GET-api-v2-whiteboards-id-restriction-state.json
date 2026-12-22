@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/whiteboards/61210634/restriction-state",
+    "path" : "/wiki/api/v2/whiteboards/65241322/restriction-state",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json"

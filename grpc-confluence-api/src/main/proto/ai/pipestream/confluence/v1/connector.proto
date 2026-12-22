@@ -7,6 +7,7 @@ import "ai/pipestream/confluence/v1/confluence_service.proto";
 import "ai/pipestream/confluence/v1/space.proto";
 import "ai/pipestream/confluence/v1/write.proto";
 import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
 
 option java_multiple_files = true;
 option java_package = "ai.pipestream.confluence.v1";
@@ -155,6 +156,30 @@ enum PassTrigger {
   PASS_TRIGGER_TIMER = 2;
   // The full pass interval of a connector platform watch elapsed.
   PASS_TRIGGER_FULL_INTERVAL = 3;
+}
+
+// Where the next pass of one space begins. A ScopeCursor of this connector
+// carries it as unpadded base64url; a caller stores the string and sends it
+// back as it is.
+message SpaceCursor {
+  // The next pass reads what changed after this time.
+  google.protobuf.Timestamp since = 1;
+  // The items of the space that could not be read, which a later pass reads
+  // again by id whether or not they changed.
+  repeated UnreadItems unread = 2;
+}
+
+// Items of one kind that could not be read and are read again together.
+message UnreadItems {
+  // The kind of the items: page, blog_post, comment, attachment, whiteboard,
+  // database, folder or smart_link.
+  string kind = 1;
+  // The ids of the items.
+  repeated string ids = 2;
+  // The first pass that begins at or after this time reads the items again;
+  // unset when the next pass does. Set for items Confluence refused or whose
+  // content cannot be read, which another attempt soon would not change.
+  google.protobuf.Timestamp retry_at = 3;
 }
 
 // Detail of one pass of a watch (PassCompleted.detail of WatchChanges).

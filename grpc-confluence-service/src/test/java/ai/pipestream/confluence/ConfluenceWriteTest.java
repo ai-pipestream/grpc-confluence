@@ -31,6 +31,7 @@ import ai.pipestream.confluence.v1.UpdateSpaceRequest;
 import ai.pipestream.confluence.v1.UploadAttachmentHeader;
 import ai.pipestream.confluence.v1.WikiBody;
 import ai.pipestream.integration.v1.Action;
+import ai.pipestream.integration.v1.ConnectorServiceGrpc;
 import ai.pipestream.integration.v1.Content;
 import ai.pipestream.integration.v1.DeleteMode;
 import ai.pipestream.integration.v1.DescribeRequest;
@@ -57,6 +58,9 @@ import com.google.protobuf.ByteString;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
 import com.google.rpc.ErrorInfo;
+import io.grpc.ManagedChannel;
+import io.grpc.ManagedChannelBuilder;
+import io.grpc.Server;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import org.junit.jupiter.api.AfterEach;
@@ -204,6 +208,29 @@ class ConfluenceWriteTest {
         recorder.recordOne(observed);
         assertThat(platform.ledger().getAsset(GetAssetRequest.newBuilder().setRef(ref("page", "900")).build())
                 .getAsset().getRevisionId()).isEqualTo(receipt.getRevisionId());
+    }
+
+    @Test
+    void aWriteOverFourMebibytesReachesConfluenceThroughTheServer() throws Exception {
+        fake.stub("POST", V2 + "pages", FakeConfluenceServer.Stub.json(page("900", "Runbook")));
+        fake.stub(V2 + "pages/900", page("900", "Runbook"));
+        String body = "<p>" + "x".repeat(5 * 1024 * 1024) + "</p>";
+
+        Server server = ConfluenceServer.startNetty(Transports.PLAINTEXT, 0, service);
+        ManagedChannel channel = ManagedChannelBuilder.forAddress("127.0.0.1", server.getPort()).usePlaintext()
+                .build();
+        try {
+            WriteRequest write = create("w1", ref("space", "100"),
+                    CreatePageRequest.newBuilder().setTitle("Runbook").setBody(storage(body)).build());
+            WriteReceipt receipt = ack(WriteCalls.send(ConnectorServiceGrpc.newStub(channel), write)
+                    .get(30, TimeUnit.SECONDS).get("w1"));
+
+            assertThat(receipt.getEntity()).isEqualTo(ref("page", "900"));
+            assertThat(fake.lastTo("POST", V2 + "pages").body()).hasSizeGreaterThan(body.length());
+        } finally {
+            channel.shutdownNow();
+            server.shutdownNow();
+        }
     }
 
     @Test
