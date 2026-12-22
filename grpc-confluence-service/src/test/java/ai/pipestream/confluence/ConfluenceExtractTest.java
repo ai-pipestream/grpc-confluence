@@ -587,6 +587,34 @@ class ConfluenceExtractTest {
                 .containsExactly("100", "101");
     }
 
+    /** The platform sends every stored cursor of the connection, whatever spaces the pass covers. */
+    @Test
+    void aPassOfOneSpaceLeavesTheCursorsOfTheOthersAlone() {
+        spaces.add(new String[] {"101", "OPS", "Operations"});
+        ScopeCursor other = cursor("101", resume(PASS_START.minus(Duration.ofDays(1)),
+                Map.of(new Unread.Item("101", "page", "900"), Instant.MIN)));
+        ScopeCursor everySpace = ScopeCursor.newBuilder()
+                .setCursor(resume(PASS_START.minus(Duration.ofDays(2)), Map.of())).build();
+        EntityRef space = ref("space", "100");
+
+        PassRecorder.Pass pass = pass(request().addScope(space)
+                .addSince(everySpace).addSince(other).addSince(cursor("100", PASS_CURSOR)));
+        assertThat(pass.changes()).isNotEmpty().allSatisfy(change -> {
+            assertThat(change.getSource()).isEqualTo(ChangeSource.CHANGE_SOURCE_INCREMENTAL);
+            assertThat(change.getCursor()).isEqualTo(PASS_START.minus(ConfluenceCrawler.CURSOR_OVERLAP).toString());
+        });
+        assertThat(pass.entities()).filteredOn(Entity::hasScope).isNotEmpty()
+                .allSatisfy(entity -> assertThat(entity.getScope()).isEqualTo(space));
+        assertThat(pass.cursors()).extracting(ScopeCursor::getScope).containsExactly(space);
+        assertThat(fake.requests()).as("nothing of the other space is read").allSatisfy(request ->
+                assertThat(request.path() + "?" + request.query()).doesNotContain("101").doesNotContain("900"));
+
+        PassRecorder.Pass swept = pass(request().addScope(space).addSince(other));
+        assertThat(swept.completed().getFull()).as("no cursor covers the space").isTrue();
+        assertThat(spaceMarker(swept, "100").getEnumeratedKindsList()).contains("page");
+        assertThat(swept.cursors()).extracting(ScopeCursor::getScope).containsExactly(space);
+    }
+
     // ======================================================================
     // PARTIAL ENVELOPES
     // ======================================================================
