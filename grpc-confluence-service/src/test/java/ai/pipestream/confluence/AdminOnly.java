@@ -17,8 +17,8 @@ enum AdminOnly {
     READ_TRASHED(Status.Code.NOT_FOUND, "Confluence 404"),
     /** Deleting an old version of the account's own page. */
     DELETE_CONTENT_VERSION(Status.Code.INVALID_ARGUMENT, "manage all content in space"),
-    /** Putting a label on the space. */
-    ADD_SPACE_LABELS(Status.Code.INVALID_ARGUMENT, "Confluence 400"),
+    /** Putting a label on the space that is not a personal one. */
+    ADD_SPACE_LABELS(Status.Code.INVALID_ARGUMENT, "only.personal.labels.permitted"),
     /** Reading the content state settings of the space. */
     CONTENT_STATE_SETTINGS(Status.Code.PERMISSION_DENIED, "Confluence 403"),
     /** Making a property of the space. */

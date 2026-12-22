@@ -163,6 +163,13 @@ class AdminOnlyTest {
         assertThat(new ActionProofSteps.Acted(List.of(), "PERMISSION_DENIED",
                 "Confluence 401: scope does not match").refused(AdminOnly.CREATE_SPACE))
                         .isEqualTo("FAILED_PERMISSION_DENIED");
+        // What the live site answered, and a malformed request.
+        assertThat(new ActionProofSteps.Acted(List.of(), "INVALID_ARGUMENT", "Confluence 400: {\"errors\":[{"
+                + "\"message\":{\"key\":\"only.personal.labels.permitted\"}}]}").refused(AdminOnly.ADD_SPACE_LABELS))
+                        .isEqualTo("OK");
+        assertThat(new ActionProofSteps.Acted(List.of(), "INVALID_ARGUMENT",
+                "Confluence 400: Unrecognized field prefx").refused(AdminOnly.ADD_SPACE_LABELS))
+                        .isEqualTo("FAILED_INVALID_ARGUMENT");
         assertThat(new ActionProofSteps.Acted(List.of(), null, "").refused(version)).isEqualTo("NOT_REFUSED");
         assertThat(new ActionProofSteps.Acted(List.of(InvokeActionResponse.getDefaultInstance()),
                 "INVALID_ARGUMENT", answer).refused(version)).isEqualTo("FRAMES_1");

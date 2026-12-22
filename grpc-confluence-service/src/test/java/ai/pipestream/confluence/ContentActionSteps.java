@@ -351,8 +351,6 @@ final class ContentActionSteps extends ActionProofSteps {
         if (fixture.nonAdmin) {
             outcomes.put("add_space_labels answers its result and no receipt",
                     labelling.refused(AdminOnly.ADD_SPACE_LABELS));
-            notes.add("add_space_labels was answered: " + labelling.message()
-                    .substring(0, Math.min(400, labelling.message().length())));
         }
     }
 
