@@ -8,10 +8,13 @@ import ai.pipestream.integration.host.IntegrationHost;
 import ai.pipestream.integration.sinks.SinkServer;
 import ai.pipestream.integration.sinks.v1.FilesystemSinkSettings;
 import ai.pipestream.integration.sinks.v1.OkfSinkSettings;
+import ai.pipestream.integration.v1.AssetStatus;
 import ai.pipestream.integration.v1.CatalogServiceGrpc;
 import ai.pipestream.integration.v1.Connection;
 import ai.pipestream.integration.v1.CreateConnectionRequest;
 import ai.pipestream.integration.v1.EntityServiceGrpc;
+import ai.pipestream.integration.v1.LedgerServiceGrpc;
+import ai.pipestream.integration.v1.ListAssetsRequest;
 import ai.pipestream.integration.v1.PutSinkBindingRequest;
 import ai.pipestream.integration.v1.RegisterConnectorRequest;
 import ai.pipestream.integration.v1.RegisterSinkRequest;
@@ -73,12 +76,15 @@ class ConfluenceThroughCoreTest {
         connector = ConfluenceServer.startNetty(TRANSPORT, 0, service);
         byte[] key = new byte[32];
         new SecureRandom().nextBytes(key);
+        String secretKey = Base64.getEncoder().encodeToString(key);
         core = IntegrationHost.start(HostSettings.from(Map.of(HostSettings.ENV_GRPC_PORT, "0",
-                HostSettings.ENV_SECRET_KEY, Base64.getEncoder().encodeToString(key))));
+                HostSettings.ENV_SECRET_KEY, secretKey)));
         Path plugins = Files.createDirectories(root.resolve("plugins"));
         OkfPluginWriter.write(RULES, ConfluenceEntity.getDescriptor().getFile(), plugins);
         sink = SinkServer.start(Map.of(SinkServer.ENV_SINK_ID, "okf", SinkServer.ENV_GRPC_PORT, "0",
                 SinkServer.ENV_PLUGIN_DIR, plugins.toString(),
+                SinkServer.ENV_STATE_JDBC_URL, "jdbc:sqlite:" + root.resolve("okf.db"),
+                SinkServer.ENV_SECRET_KEY, secretKey,
                 SinkServer.ENV_INTEGRATION_TARGET, "localhost:" + core.port()));
         channel = TRANSPORT.channel("localhost:" + core.port()).build();
     }
@@ -94,7 +100,7 @@ class ConfluenceThroughCoreTest {
     }
 
     @Test
-    void aPassPutsThePagesAndTheBytesOfAnAttachmentIntoTheBundle() throws Exception {
+    void aPassPutsEveryEntityAndTheBytesOfAnAttachmentIntoTheBundle() throws Exception {
         byte[] bytes = new byte[12_345];
         for (int i = 0; i < bytes.length; i++) {
             bytes[i] = (byte) (i * 31 + i / 251);
@@ -103,15 +109,25 @@ class ConfluenceThroughCoreTest {
         fake.stub("/wiki/api/v2/attachments/a1", ConfluenceFixtures.attachmentJson("a1", "200"));
         fake.stub(EngSite.PAGES + "/200",
                 ConfluenceFixtures.pageJson("200", "100", "Design Doc", EngSite.T2.toString()));
+        // The label of the first page is on the second one too.
+        fake.stub(EngSite.PAGES + "/201/labels", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.labelJson("l1", "design")));
         Path bundles = Files.createDirectories(root.resolve("bundles"));
         connect(bundles);
 
         assertThat(extract().getCompleted().getState()).isEqualTo(RunState.RUN_STATE_COMPLETED);
 
+        LedgerServiceGrpc.LedgerServiceBlockingStub ledger = LedgerServiceGrpc.newBlockingStub(channel);
+        eventually(() -> assertThat(ledger.listAssets(ListAssetsRequest.newBuilder().setConnectionId("conn-1").build())
+                .getAssetsList()).hasSizeGreaterThan(30).allSatisfy(row -> assertThat(row.getStatus())
+                        .as("delivery of %s: %s", row.getAssetId(), row.getErrorMessage())
+                        .isEqualTo(AssetStatus.ASSET_STATUS_SYNCED)));
         String download = fake.baseUrl() + "/download/attachments/a1/diagram.png";
         Path bundle = bundles.resolve("confluence/conn-1");
         eventually(() -> {
             assertThat(bundle.resolve("okf/pages/200.md")).content().contains("Hello Design Doc");
+            assertThat(bundle.resolve("okf/labels/page_200_label_l1.md")).exists();
+            assertThat(bundle.resolve("okf/labels/page_201_label_l1.md")).exists();
             assertThat(bundle.resolve("okf/attachments/a1.md")).content().contains("title: diagram.png")
                     .doesNotContain("capture:");
             try (GZIPInputStream warc = new GZIPInputStream(
@@ -144,7 +160,8 @@ class ConfluenceThroughCoreTest {
     /** Runs one pass and returns the last entry of its log. */
     private WatchRunResponse extract() {
         EntityServiceGrpc.EntityServiceBlockingStub entities = EntityServiceGrpc.newBlockingStub(channel);
-        String runId = entities.startExtract(StartExtractRequest.newBuilder().setConnectionId("conn-1").build())
+        String runId = entities.startExtract(StartExtractRequest.newBuilder().setConnectionId("conn-1")
+                .setIncludeSecurity(true).build())
                 .getRun().getRunId();
         List<WatchRunResponse> log = new ArrayList<>();
         entities.withDeadlineAfter(60, TimeUnit.SECONDS)

@@ -10,8 +10,7 @@ import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.Page;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.okf.CatalogEntry;
-import ai.pipestream.okf.KnowledgeBundle;
-import ai.pipestream.okf.OkfConformance;
+import ai.pipestream.okf.WrittenBundle;
 import ai.pipestream.okf.warc.WarcParse;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Timestamp;
@@ -19,7 +18,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -80,30 +78,24 @@ class ConfluenceOkfWarcPresentationTest {
                         .setDownloadUrl("https://example.atlassian.net/wiki/download/a1"))),
                 ByteString.copyFrom(png)));
 
-        KnowledgeBundle bundle = KnowledgeBundle.assemble(
-                "Engineering space",
-                "OKF v0.2 capture of a Confluence connection.",
-                ConfluenceOkfTestRules.rules().mapping().getActor(),
-                Instant.parse("2026-08-23T12:00:00Z"),
-                "grpc-confluence/okf-producer",
-                entries);
-        Map<String, byte[]> written = new HashMap<>();
-        bundle.write(object -> written.put(object.key(), object.content()), "eng");
+        WrittenBundle bundle = WrittenBundle.of(ConfluenceOkfTestRules.rules().mapping().getBundle(),
+                ConfluenceOkfTestRules.rules().mapping().getActor(), Instant.parse("2026-08-23T12:00:00Z"), entries);
+        Map<String, byte[]> written = bundle.files();
 
-        assertThat(OkfConformance.check(bundle.okf())).isEmpty();
-        assertThat(text(written, "eng/okf/index.md")).contains("okf_version: \"0.2\"");
-        assertThat(written).containsKeys("eng/okf/pages/200.md", "eng/okf/blogs/201.md", "eng/okf/comments/9.md",
-                "eng/okf/attachments/a1.md", "eng/okf/spaces/ENG.md", "eng/okf/attested-computations/run-okf-sink.md");
-        String collection = text(written, "eng/okf/collection.html");
+        assertThat(bundle.violations()).isEmpty();
+        assertThat(text(written, "okf/index.md")).contains("okf_version: \"0.2\"");
+        assertThat(written).containsKeys("okf/pages/200.md", "okf/blogs/201.md", "okf/comments/9.md",
+                "okf/attachments/a1.md", "okf/spaces/1.md", "okf/attested-computations/run-okf-sink.md");
+        String collection = text(written, "okf/collection.html");
         assertThat(collection).contains("href=\"https://example.atlassian.net/wiki/spaces/ENG/pages/200\"");
         assertThat(collection).contains("href=\"https://example.atlassian.net/wiki/download/a1\"");
         assertThat(collection).doesNotContain("href=\"pages/200.md\"");
 
-        byte[] zip = written.get("eng/bundle.zip");
+        byte[] zip = written.get("bundle.zip");
         assertThat(zipEntries(zip)).contains("pages/200.md", "collection.html");
 
         byte[] warcBytes;
-        byte[] warcGz = written.get("eng/bundle.warc.gz");
+        byte[] warcGz = written.get("bundle.warc.gz");
         try (GZIPInputStream in = new GZIPInputStream(new ByteArrayInputStream(warcGz))) {
             warcBytes = in.readAllBytes();
         }

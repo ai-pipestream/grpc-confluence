@@ -230,7 +230,9 @@ written by grpc-integration's OKF sink from what the ledger holds. This repo
 gives it the Confluence mapping as CEL rules,
 [`grpc-confluence-output/src/main/okf/confluence.okf.txtpb`](grpc-confluence-output/src/main/okf/confluence.okf.txtpb);
 `ConfluenceOkfRulesTest` keeps what the rules map equal to the golden files
-under `grpc-confluence-output/src/test/resources/okf-golden/`.
+under `grpc-confluence-output/src/test/resources/okf-golden/`, and
+`ConfluenceThroughCoreTest` runs a pass through the connector, the core and
+the OKF sink and checks that the sink took every entity.
 
 ## Connector platform
 

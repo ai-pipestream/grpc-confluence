@@ -208,8 +208,9 @@ on the test site and both receive its events, so run one change run at a time.
 - `ConfluenceExtract` and `ConfluenceEntities`: which kinds a scope marker
   lists in full (the platform deletes what a listed kind no longer holds),
   the scope and parents of each kind, what `Entity.access` names. `PassRecorder`
-  in the tests stands in for the platform core (the entity facade is not
-  built): it fingerprints each envelope and records it into the real ledger.
+  in the tests stands in for the platform core: it fingerprints each envelope
+  and records it into the real ledger. `ConfluenceThroughCoreTest` runs the
+  core process itself, with the OKF sink behind it.
 - `ConfluenceCrawler.readOne` and `ConfluenceFetch`: a fetched entity must
   be the envelope a pass sends (same payload, scope and parents), or the
   platform sees a new revision each time the two paths alternate. Discover's

@@ -1,4 +1,4 @@
-path: spaces/ENG.md
+path: spaces/S1.md
 target_uri: https://example.invalid/wiki/spaces/ENG
 media_type: text/plain
 kind: space

@@ -32,6 +32,8 @@ application {
 // The live smoke, coverage and write tests hit the real workspace, so they never run
 // in the default test task (and are assumption-gated on credentials as a second guard).
 tasks.named<Test>("test") {
+    // ConfluenceThroughCoreTest gives the OKF sink these rules.
+    inputs.dir(project(":grpc-confluence-output").file("src/main/okf"))
     exclude("**/ConfluenceLiveSmokeIT.class")
     exclude("**/ConfluenceLiveCoverageIT.class")
     exclude("**/ConfluenceLiveWriteIT.class")

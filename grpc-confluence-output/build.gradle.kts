@@ -31,5 +31,6 @@ val okfPlugin = tasks.register<JavaExec>("okfPlugin") {
     })
 }
 
+tasks.test { inputs.dir("src/main/okf") }
 tasks.assemble { dependsOn(okfPlugin) }
 tasks.check { dependsOn(okfPlugin) }
