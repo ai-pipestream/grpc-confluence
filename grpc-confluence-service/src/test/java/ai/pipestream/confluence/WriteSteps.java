@@ -144,11 +144,15 @@ abstract class WriteSteps {
         }
     }
 
-    /** Checks that a page a step has just trashed reads as trashed; the non-admin account may not read it. */
+    /**
+     * Checks that a page a step has just trashed reads as trashed. The non-admin account may not
+     * read the trash, so for it the page must no longer be served, in the trash or out of it.
+     */
     void checkTrashed(String pageId) {
         if (backend.nonAdmin()) {
             AdminOnly.READ_TRASHED.refusal(() -> stub().getPage(GetPageRequest.newBuilder().setId(pageId)
                     .addStatuses(ContentStatus.CONTENT_STATUS_TRASHED).build()));
+            expectNotFound(() -> stub().getPage(GetPageRequest.newBuilder().setId(pageId).build()));
             return;
         }
         ContentStatus status = trashedStatus(pageId);

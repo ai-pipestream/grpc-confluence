@@ -59,12 +59,14 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import ai.pipestream.integration.v1.FetchResponse;
@@ -83,6 +85,8 @@ final class LiveWriteProof {
     private static final String OK = "OK";
     /** The kinds whose delete for good is a purge from the trash. */
     private static final List<String> PURGED = List.of("page", "blog_post", "attachment");
+    /** What a refused purge says when the same write had moved the entity to the trash. */
+    private static final String IN_TRASH = "was moved to the trash, and deleting it from there failed";
 
     private final PlatformStack platform;
     private final String connectionId;
@@ -96,6 +100,8 @@ final class LiveWriteProof {
     private final Map<EntityRef, String> revisions = new LinkedHashMap<>();
     /** Whether the account is no admin, so that each {@link AdminOnly} write must be refused. */
     private boolean nonAdmin;
+    /** What a non-admin run has moved to the trash and may not delete from there. */
+    private final Set<EntityRef> trashed = new HashSet<>();
     private int writes;
 
     /**
@@ -434,7 +440,7 @@ final class LiveWriteProof {
                 WriteResponse answer = one(delete(ref, trashOnly ? DeleteMode.DELETE_MODE_RECYCLE
                         : DeleteMode.DELETE_MODE_PERMANENT));
                 if (nonAdmin && PURGED.contains(ref.getKind())) {
-                    String refused = refused(answer, AdminOnly.PURGE);
+                    String refused = refusedPurge(ref, answer);
                     if (!refused.equals(OK)) {
                         left.add(ref.getKind() + ":" + refused);
                     }
@@ -513,7 +519,7 @@ final class LiveWriteProof {
         WriteResponse answer = one(delete(ref, mode));
         if (nonAdmin && mode == DeleteMode.DELETE_MODE_PERMANENT && PURGED.contains(ref.getKind())) {
             revisions.remove(ref);
-            outcomes.put(label, refused(answer, AdminOnly.PURGE));
+            outcomes.put(label, refusedPurge(ref, answer));
             return;
         }
         if (!answer.hasAck()) {
@@ -525,6 +531,9 @@ final class LiveWriteProof {
         if (forGood) {
             made.remove(ref);
         }
+        if (!forGood) {
+            trashed.add(ref);
+        }
         revisions.remove(ref);
         outcomes.put(label, answer.getAck().getUnchanged() ? "UNCHANGED" : OK);
     }
@@ -534,6 +543,26 @@ final class LiveWriteProof {
         return answer == null ? "UNANSWERED" : answer.hasAck() ? AdminOnly.NOT_REFUSED
                 : expected.isRefusal(Status.fromCodeValue(answer.getError().getCode()).getCode(),
                         answer.getError().getMessage()) ? OK : code(answer);
+    }
+
+    /**
+     * The outcome of a delete for good by the non-admin account. An entity this delete moved to
+     * the trash must be refused there; one that was in the trash before is not served to the
+     * account. A refusal that leaves the entity out of the trash is neither.
+     */
+    private String refusedPurge(EntityRef ref, WriteResponse answer) {
+        if (trashed.contains(ref)) {
+            return refused(answer, Status.Code.NOT_FOUND, "WRITE_TARGET_MISSING");
+        }
+        String refused = refused(answer, AdminOnly.PURGE);
+        if (!refused.equals(OK)) {
+            return refused;
+        }
+        if (!answer.getError().getMessage().contains(IN_TRASH)) {
+            return code(answer);
+        }
+        trashed.add(ref);
+        return OK;
     }
 
     /** The outcome of a write that must be refused with a code and a reason. */

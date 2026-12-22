@@ -1,5 +1,7 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.ConnectorSettings;
+import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.InvokeActionResponse;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
@@ -14,11 +16,15 @@ import org.junit.jupiter.api.io.TempDir;
 import java.net.http.HttpClient;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.InstantSource;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
@@ -46,6 +52,8 @@ class AdminOnlyTest {
     @TempDir
     private Path recordings;
     private FakeConfluenceServer fake;
+    /** Whether the site answers a delete of a page well and keeps the page. */
+    private boolean keepsPages;
 
     @BeforeEach
     void startSite() throws Exception {
@@ -91,6 +99,61 @@ class AdminOnlyTest {
     }
 
     @Test
+    void aPurgeThatSucceedsAfterARefusedReadOfTheTrashFails() throws Exception {
+        site(NO_CONTENT, NOT_FOUND, FORBIDDEN);
+
+        assertThat(run(true)).containsEntry("DeletePage", "FAIL").containsEntry("CreateSpaceProperty", "PASS");
+        assertThat(fake.requestsTo(V2 + "pages/100")).anyMatch(request -> request.method().equals("DELETE")
+                && String.valueOf(request.query()).contains("purge=true"));
+    }
+
+    @Test
+    void aDeletedPageTheSiteStillServesFails() throws Exception {
+        keepsPages = true;
+        site(NOT_FOUND, NOT_FOUND, FORBIDDEN);
+
+        assertThat(run(true)).containsEntry("DeletePage", "FAIL");
+    }
+
+    @Test
+    void theWriteProofTellsARefusedPurgeFromAPageThatNeverReachedTheTrash() throws Exception {
+        String cleanUp = "everything the run made is deleted through Write";
+        // The page goes to the trash and its purge is refused.
+        assertThat(platformRun(true, true, true)).containsEntry(cleanUp, "OK");
+        assertThat(platformRun(true, false, true).get(cleanUp)).startsWith("LEFT_BEHIND [page:NOT_FOUND");
+        // The move to the trash is refused: the page is still on the site.
+        assertThat(platformRun(true, true, false).get(cleanUp)).startsWith("LEFT_BEHIND [page:NOT_FOUND");
+    }
+
+    @Test
+    void theActionProofExpectsTheRefusedPurgeAndNoOtherRefusal() throws Exception {
+        String deleted = "delete_page deletes the page";
+        assertThat(platformRun(false, true, true)).containsEntry(deleted, "OK");
+        assertThat(platformRun(false, false, true)).containsEntry(deleted, "FAILED_NOT_FOUND");
+        assertThat(platformRun(false, true, false)).containsEntry(deleted, "FAILED_NOT_FOUND");
+    }
+
+    @Test
+    void theAclRunAsksForTheDeleteOfASpaceOnlyWhenNoneHasTheKeyOfTheRun() throws Exception {
+        AclScenarios none = aclRun(true, false, NOT_FOUND);
+        assertThat(deleteSpace(none)).containsExactly("PASS");
+        assertThat(none.leftBehind()).isEmpty();
+        assertThat(spaceDeletes()).hasSize(1);
+
+        fake.clearRequests();
+        assertThat(deleteSpace(aclRun(true, true, NOT_FOUND))).containsExactly("FAIL");
+        assertThat(spaceDeletes()).isEmpty();
+
+        fake.clearRequests();
+        assertThat(aclRun(true, false, NO_CONTENT).leftBehind()).hasSize(2)
+                .allSatisfy(left -> assertThat(left).contains("NOT_REFUSED"));
+
+        fake.clearRequests();
+        aclRun(false, false, NOT_FOUND);
+        assertThat(spaceDeletes()).isEmpty();
+    }
+
+    @Test
     void anActionIsRefusedOnlyWithTheExpectedCodeAndAnswerAndNoFrame() {
         AdminOnly version = AdminOnly.DELETE_CONTENT_VERSION;
         String answer = "Confluence 400: You must be able to manage all content in space to delete content versions.";
@@ -125,21 +188,26 @@ class AdminOnlyTest {
         assertThat(AdminOnly.CREATE_SPACE.isRefusal(Status.Code.PERMISSION_DENIED, null)).isFalse();
     }
 
-    /** The site's answers to a purge and the read of a trashed page, a new space property and the state settings. */
+    /** The site's answers to a purge, a new space property and the state settings; a trashed page is not served. */
     private void site(FakeConfluenceServer.Stub purge, FakeConfluenceServer.Stub property,
             FakeConfluenceServer.Stub settings) {
+        AtomicBoolean trashed = new AtomicBoolean();
         fake.intercept(request -> {
             boolean page = request.path().equals(V2 + "pages/100");
             String query = String.valueOf(request.query());
             if (page && request.method().equals("DELETE")) {
-                return query.contains("purge=true") ? purge : NO_CONTENT;
-            }
-            if (page && query.contains("trashed")) {
-                return purge == NO_CONTENT ? FakeConfluenceServer.Stub.json(
-                        PAGE.replace("\"current\"", "\"trashed\"")) : purge;
+                if (query.contains("purge=true")) {
+                    return purge;
+                }
+                trashed.set(!keepsPages);
+                return NO_CONTENT;
             }
             if (page) {
-                return FakeConfluenceServer.Stub.json(PAGE);
+                return trashed.get() || query.contains("trashed") ? NOT_FOUND : FakeConfluenceServer.Stub.json(PAGE);
+            }
+            if (request.path().equals(V2 + "pages") && request.method().equals("POST")) {
+                trashed.set(false);
+                return null;
             }
             if (request.path().equals(V2 + "spaces/7/properties") && request.method().equals("POST")) {
                 return property;
@@ -150,18 +218,12 @@ class AdminOnlyTest {
 
     /** Runs the scenarios that hold the steps and the clean-up; the outcome of each admin-only step. */
     private Map<String, String> run(boolean nonAdmin) throws Exception {
-        ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder().baseUrl(fake.baseUrl())
-                .email("bot@pipestream.ai").apiToken("token-123").pageSize(25).build();
+        ConfluenceConnectorConfig config = config();
         ExchangeTape tape = new RecordingTape(HttpClient.newHttpClient(), recordings, new RecordingScrubber());
         WriteScenarios.Backend backend = new WriteScenarios.Backend("DEMO", "pipestream-live-write-test", false,
                 null, null, List.of("token-123"), tape, 0, nonAdmin);
-        String name = InProcessServerBuilder.generateName();
-        Server server = InProcessServerBuilder.forName(name).executor(Executors.newVirtualThreadPerTaskExecutor())
-                .addService(ConfluenceGrpcService.builder().defaultConnection(config, new ConfluenceClient(
-                        config.baseUrl(), config.email(), config.apiToken(), Duration.ZERO, tape)).build())
-                .build().start();
-        ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
-        try {
+        return serve(config, new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
+                Duration.ZERO, tape), channel -> {
             WriteScenarios scenarios = new WriteScenarios(channel, backend);
             for (WriteScenarios.Scenario scenario : scenarios.scenarios()) {
                 if (Set.of("setup", "space-properties", "delete-purge", "content-states", WriteScenarios.CLEANUP)
@@ -174,6 +236,96 @@ class AdminOnlyTest {
             scenarios.rows().stream().filter(row -> STEPS.contains(row.rpc()))
                     .forEach(row -> outcomes.put(row.rpc(), row.outcome()));
             return outcomes;
+        });
+    }
+
+    /**
+     * Runs the write proof, or the action proof, against a site that makes one page.
+     *
+     * @param write whether the write proof runs
+     * @param trashes whether the site moves the page to the trash; its purge is always refused
+     * @return the outcome of each step
+     */
+    private Map<String, String> platformRun(boolean write, boolean nonAdmin, boolean trashes) throws Exception {
+        try (FakeConfluenceServer site = FakeConfluenceServer.start();
+                ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(
+                        ConfluenceLimits.DEFAULTS.withRequestGap(Duration.ZERO), InstantSource.system(),
+                        new RereadRetry(Duration.ofSeconds(1), Duration.ofSeconds(1), 2));
+                PlatformStack platform = PlatformStack.start(service)) {
+            EngSite.stub(site, new CopyOnWriteArrayList<>());
+            site.stub(V2 + "spaces/100", ConfluenceFixtures.spaceJson("100", "ENG", "Engineering"));
+            String page = ConfluenceFixtures.pageJson("200", "100", "run page", EngSite.T2.toString());
+            site.stub("POST", V2 + "pages", FakeConfluenceServer.Stub.json(page));
+            site.stub(V2 + "pages/200", page);
+            site.intercept(request -> request.path().equals(V2 + "pages/200") && request.method().equals("DELETE")
+                    ? trashes && !String.valueOf(request.query()).contains("purge=true") ? NO_CONTENT : NOT_FOUND
+                    : null);
+            String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(site.baseUrl())
+                    .setEmail("bot@pipestream.ai").build(), "token-123").getConnectionId();
+            EntityRef space = EntityRef.newBuilder().setConnectorId(ConfluenceKinds.CONNECTOR_ID)
+                    .setConnectionId(connectionId).setKind("space").setNativeId("100").build();
+            return write
+                    ? new LiveWriteProof(platform, connectionId, space, "run-abcdef", false)
+                            .withNonAdmin(nonAdmin).run()
+                    : new LiveActionProof(platform, connectionId, space, "run-abcdef").withNonAdmin(nonAdmin).run();
+        }
+    }
+
+    /** Runs the setup and the clean-up of the ACL scenarios. */
+    private AclScenarios aclRun(boolean nonAdmin, boolean spaceExists, FakeConfluenceServer.Stub purge)
+            throws Exception {
+        fake.intercept(request -> {
+            String query = String.valueOf(request.query());
+            if (request.path().equals(V2 + "spaces") && query.contains("ACLP") && !spaceExists) {
+                return FakeConfluenceServer.Stub.json("{\"results\":[]}");
+            }
+            if (request.path().equals(V2 + "pages/100") && request.method().equals("DELETE")) {
+                return query.contains("purge=true") ? purge : NO_CONTENT;
+            }
+            return request.path().startsWith("/wiki/rest/api/space") ? NOT_FOUND : null;
+        });
+        ConfluenceConnectorConfig config = config();
+        ExchangeTape tape = new RecordingTape(HttpClient.newHttpClient(), recordings, new RecordingScrubber());
+        ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
+                Duration.ZERO, tape);
+        return serve(config, client, channel -> {
+            AclScenarios scenarios = new AclScenarios(channel, new AclScenarios.Backend("DEMO", "run",
+                    List.of("token-123"), tape, "", config, client, nonAdmin));
+            for (AclScenarios.Scenario scenario : scenarios.scenarios()) {
+                if (Set.of("setup", AclScenarios.CLEANUP).contains(scenario.name())) {
+                    tape.scenario(scenario.name());
+                    scenario.body().run();
+                }
+            }
+            return scenarios;
+        });
+    }
+
+    private static List<String> deleteSpace(AclScenarios scenarios) {
+        return scenarios.rows().stream().filter(row -> row.rpc().equals("DeleteSpace"))
+                .map(AclScenarios.Row::outcome).toList();
+    }
+
+    private List<FakeConfluenceServer.RecordedRequest> spaceDeletes() {
+        return fake.requests().stream().filter(request -> request.method().equals("DELETE")
+                && request.path().startsWith("/wiki/rest/api/space")).toList();
+    }
+
+    private ConfluenceConnectorConfig config() {
+        return ConfluenceConnectorConfig.builder().baseUrl(fake.baseUrl()).email("bot@pipestream.ai")
+                .apiToken("token-123").pageSize(25).build();
+    }
+
+    /** Runs {@code body} against the service over {@code client}. */
+    private static <T> T serve(ConfluenceConnectorConfig config, ConfluenceClient client,
+            Function<ManagedChannel, T> body) throws Exception {
+        String name = InProcessServerBuilder.generateName();
+        Server server = InProcessServerBuilder.forName(name).executor(Executors.newVirtualThreadPerTaskExecutor())
+                .addService(ConfluenceGrpcService.builder().defaultConnection(config, client).build())
+                .build().start();
+        ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
+        try {
+            return body.apply(channel);
         } finally {
             channel.shutdownNow();
             server.shutdownNow();
