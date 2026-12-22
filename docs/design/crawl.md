@@ -7,7 +7,8 @@ The javadoc of those classes says what they do; this page says why.
 
 A pass lists the spaces in scope (every space, or the configured allowlist),
 then sweeps each space's pages and blog posts, bodies in the configured
-format, with each item's footer and inline comments, attachments (metadata;
+format, with each item's footer and inline comments (inline ones with every
+resolution status, and the replies under each comment), attachments (metadata;
 the bytes come from `ConfluenceClient.openAttachmentStream` on demand),
 labels and properties. Every entity leaves as a `ConfluenceChange{UPSERT}`,
 and each completed space leaves one `ConfluenceSnapshot` with per-kind counts

@@ -155,7 +155,7 @@ final class ContentCrawl extends CrawlerBase {
             emit(entity(page.getId()).setPage(page).setSecurityCompleteness(security).build(), source,
                     changeCursor);
             count(counts, "page");
-            crawlComments("/api/v2/pages/" + page.getId(), source, changeCursor, counts);
+            crawlComments(false, page.getId(), source, changeCursor, counts);
             crawlSubEntities("/api/v2/pages/" + page.getId(),
                     "page:" + page.getId(), source, changeCursor, counts);
             crawlTreeChildren("pages", page.getId(), page.getSpaceId(), source, changeCursor, counts,
@@ -172,24 +172,32 @@ final class ContentCrawl extends CrawlerBase {
             emit(entity(blogPost.getId()).setBlogPost(blogPost).setSecurityCompleteness(security)
                     .build(), source, changeCursor);
             count(counts, "blogpost");
-            crawlComments("/api/v2/blogposts/" + blogPost.getId(), source, changeCursor, counts);
+            crawlComments(true, blogPost.getId(), source, changeCursor, counts);
             crawlSubEntities("/api/v2/blogposts/" + blogPost.getId(),
                     "blogpost:" + blogPost.getId(), source, changeCursor, counts);
         });
     }
 
-    /** Footer plus inline comments of one page or blog post. */
-    void crawlComments(String contentPath, ChangeSource source,
+    /**
+     * Every footer and inline comment of one page or blog post, replies
+     * included. A reply is listed without the id of the page or blog post,
+     * which is set from {@code containerId}.
+     */
+    void crawlComments(boolean blogPost, String containerId, ChangeSource source,
             String changeCursor, Map<String, Long> counts)
             throws IOException, InterruptedException {
-        for (CommentKind commentKind : List.of(CommentKind.COMMENT_KIND_FOOTER,
-                CommentKind.COMMENT_KIND_INLINE)) {
-            String route = commentKind == CommentKind.COMMENT_KIND_FOOTER
-                    ? "footer-comments" : "inline-comments";
-            for (JsonNode node : listAll(contentPath + "/" + route,
-                    Map.of("body-format", config.bodyFormat(),
-                            "limit", String.valueOf(config.pageSize())))) {
-                Comment comment = mapper.toComment(node, commentKind);
+        String contentPath = "/api/v2/" + (blogPost ? "blogposts/" : "pages/") + containerId;
+        Map<String, String> query = Map.of("body-format", config.bodyFormat(),
+                "limit", String.valueOf(config.pageSize()));
+        for (boolean footer : new boolean[] {true, false}) {
+            CommentKind kind = footer ? CommentKind.COMMENT_KIND_FOOTER : CommentKind.COMMENT_KIND_INLINE;
+            for (JsonNode node : listComments(contentPath, footer, query)) {
+                Comment.Builder comment = mapper.toComment(node, kind).toBuilder();
+                if (blogPost) {
+                    comment.setBlogPostId(containerId);
+                } else {
+                    comment.setPageId(containerId);
+                }
                 emit(entity(comment.getId()).setComment(comment).build(), source, changeCursor);
                 count(counts, "comment");
             }

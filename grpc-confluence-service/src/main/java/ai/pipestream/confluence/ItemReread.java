@@ -65,7 +65,7 @@ final class ItemReread extends CrawlerBase {
                         page.getSpaceId(), source, cursor, counts);
                 emit(entity(page.getId()).setPage(page).setSecurityCompleteness(security).build(),
                         source, cursor);
-                contentCrawl.crawlComments("/api/v2/pages/" + page.getId(), source, cursor, counts);
+                contentCrawl.crawlComments(false, page.getId(), source, cursor, counts);
                 contentCrawl.crawlSubEntities("/api/v2/pages/" + page.getId(),
                         "page:" + page.getId(), source, cursor, counts);
             });

@@ -310,7 +310,9 @@ revision than the full envelope of the same state.
   `UNAVAILABLE`. Without it no permission, restriction or ancestor route is
   read.
 - Scope markers: a full sweep of a space lists in full `page`, `blog_post`,
-  `attachment`, `label`, `content_property` and `space_property`; the tree
+  `comment` (every comment, replies included, inline ones with every
+  resolution status), `attachment`, `label`, `content_property` and
+  `space_property`; the tree
   kinds when every tree route answered; the database records when every
   database route answered too; the access controls when security was read,
   nothing was refused and the tree is whole. A pass from a cursor lists no
@@ -330,11 +332,10 @@ revision than the full envelope of the same state.
 - `metadata_only` leaves page, blog post and comment bodies out and marks
   every entity partial. `ExtractOptions.body_format` other than the
   connection's marks the entities with a body partial.
-- Not there yet: `comment` is never listed in full (a sweep reads root
-  comments; replies come with `cql_change_step`), nor are `user`, `group`
-  and `group_member`, so the platform does not delete those by absence. A
-  failed read of a space, a principal or a listing fails the pass; only a
-  page or blog post is an `EntityError`.
+- Not there yet: `user`, `group` and `group_member` are never listed in
+  full, so the platform does not delete those by absence. A failed read of
+  a space, a principal or a listing fails the pass; only a page or blog
+  post is an `EntityError`.
 
 ### Fetch
 
