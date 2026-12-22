@@ -25,47 +25,47 @@
     "body" : {
       "json" : {
         "events" : [ {
-          "key" : "evt:001797532159204:1fac31b8-11e2-4106-998f-1892077dc788",
+          "key" : "evt:001797972987642:371c1997-7098-4b3f-a600-97ca8b90db70",
           "event" : {
             "atlassianId" : "account-1",
             "content" : {
-              "id" : "62488578",
+              "id" : "65372333",
               "space" : {
                 "id" : 7798786,
                 "key" : "CLAUDEGRPC"
               },
-              "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9",
+              "title" : "pipestream-live-change-20261222T204555Z-6aa59834",
               "type" : "blogpost",
               "version" : {
                 "number" : 2
               }
             },
-            "eventCreatedDate" : "2026-12-17T18:29:15.384Z",
-            "eventType" : "avi:confluence:deleted:blogpost",
-            "selfGenerated" : false
-          },
-          "expireTime" : "2026-12-24T18:29:19.000Z"
-        }, {
-          "key" : "evt:001797532159259:8486b397-7f8f-44e8-9d7b-cc7532e570c5",
-          "event" : {
-            "atlassianId" : "account-1",
-            "content" : {
-              "id" : "62488578",
-              "space" : {
-                "id" : 7798786,
-                "key" : "CLAUDEGRPC"
-              },
-              "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9",
-              "type" : "blogpost",
-              "version" : {
-                "number" : 2
-              }
-            },
-            "eventCreatedDate" : "2026-12-17T18:29:15.045Z",
+            "eventCreatedDate" : "2026-12-22T20:56:26.898Z",
             "eventType" : "avi:confluence:trashed:blogpost",
             "selfGenerated" : false
           },
-          "expireTime" : "2026-12-24T18:29:19.000Z"
+          "expireTime" : "2026-12-29T20:56:27.000Z"
+        }, {
+          "key" : "evt:001797972988148:2f233a79-9aa0-4b06-8da6-aa42dade3c0c",
+          "event" : {
+            "atlassianId" : "account-1",
+            "content" : {
+              "id" : "65372333",
+              "space" : {
+                "id" : 7798786,
+                "key" : "CLAUDEGRPC"
+              },
+              "title" : "pipestream-live-change-20261222T204555Z-6aa59834",
+              "type" : "blogpost",
+              "version" : {
+                "number" : 2
+              }
+            },
+            "eventCreatedDate" : "2026-12-22T20:56:27.162Z",
+            "eventType" : "avi:confluence:deleted:blogpost",
+            "selfGenerated" : false
+          },
+          "expireTime" : "2026-12-29T20:56:28.000Z"
         } ]
       }
     }

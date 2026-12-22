@@ -1,0 +1,51 @@
+{
+  "scenario" : "45d-cql-pass",
+  "sequence" : 88,
+  "unordered" : 2,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/footer-comments/65274399",
+    "query" : [ {
+      "name" : "body-format",
+      "value" : "storage"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "id" : "65274399",
+        "status" : "current",
+        "title" : "Re: pipestream-live-change-20261222T204555Z-6aa59834 kept",
+        "pageId" : "65208589",
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-22T21:05:16.293Z",
+          "contributorIds" : [ ]
+        },
+        "resolutionStatus" : "open",
+        "body" : {
+          "storage" : {
+            "representation" : "storage",
+            "value" : "<p>added comment pipestream-live-change-20261222T204555Z-6aa59834</p>"
+          }
+        },
+        "_links" : {
+          "webui" : "/spaces/LC6AA59834/pages/65208589/pipestream-live-change-20261222T204555Z-6aa59834+kept?focusedCommentId=65274399",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}
