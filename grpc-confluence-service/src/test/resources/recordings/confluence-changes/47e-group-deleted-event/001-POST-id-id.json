@@ -25,18 +25,18 @@
     "body" : {
       "json" : {
         "events" : [ {
-          "key" : "evt:001797533133598:6c0cbd2d-8f3c-4fff-b467-6838a3d4ab7d",
+          "key" : "evt:001797973573867:04c8bbdf-389f-41b7-b091-61272d92f064",
           "event" : {
-            "eventCreatedDate" : "2026-12-17T18:45:31.653Z",
+            "eventCreatedDate" : "2026-12-22T21:06:13.156Z",
             "eventType" : "avi:confluence:deleted:group",
             "group" : {
-              "id" : "aaaf602d-3011-4573-bebb-dbe84c763291",
-              "name" : "pipestream-live-change-20261217T181722Z-dcf5a4e9-group",
+              "id" : "e23bdd0f-44a9-474a-90a7-b4d241a67554",
+              "name" : "pipestream-live-change-20261222T204555Z-6aa59834-group",
               "type" : "group"
             },
             "selfGenerated" : false
           },
-          "expireTime" : "2026-12-24T18:45:33.000Z"
+          "expireTime" : "2026-12-29T21:06:13.000Z"
         } ]
       }
     }

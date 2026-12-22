@@ -6,8 +6,9 @@ import java.util.Objects;
 
 /**
  * The request budget one {@link ConfluenceClient} keeps to, the number of
- * content items one crawl walks at a time, and how long and how often an
- * action reads a background task of Confluence.
+ * content items one crawl walks at a time, how long and how often an
+ * action reads a background task of Confluence, and when a pass reads an item
+ * Confluence refused again.
  *
  * @param maxInFlight the most requests a client has in flight at a time
  *        ({@code CONFLUENCE_MAX_IN_FLIGHT}, default 8); at least 1
@@ -26,9 +27,13 @@ import java.util.Objects;
  * @param taskPollMax the longest wait between two reads of a background task
  *        ({@code CONFLUENCE_TASK_POLL_MAX_MILLIS}, default 2000); at least
  *        {@code taskPollFirst}
+ * @param refusedRetry how long after a pass could not read an item for a reason another attempt
+ *        soon would not change (no scope, 403, 404, content the connector cannot read) a later
+ *        pass reads it again ({@code CONFLUENCE_REFUSED_RETRY_SECONDS}, default 86400); zero
+ *        reads it again in the next pass
  */
 public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int crawlWorkers,
-        Duration actionTaskWait, Duration taskPollFirst, Duration taskPollMax) {
+        Duration actionTaskWait, Duration taskPollFirst, Duration taskPollMax, Duration refusedRetry) {
 
     /** Environment variable for the most requests in flight per client. */
     public static final String ENV_MAX_IN_FLIGHT = "CONFLUENCE_MAX_IN_FLIGHT";
@@ -42,6 +47,8 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
     public static final String ENV_TASK_POLL_FIRST_MILLIS = "CONFLUENCE_TASK_POLL_FIRST_MILLIS";
     /** Environment variable for {@link #taskPollMax}, in milliseconds. */
     public static final String ENV_TASK_POLL_MAX_MILLIS = "CONFLUENCE_TASK_POLL_MAX_MILLIS";
+    /** Environment variable for {@link #refusedRetry}, in seconds. */
+    public static final String ENV_REFUSED_RETRY_SECONDS = "CONFLUENCE_REFUSED_RETRY_SECONDS";
 
     /** Default for {@link #ENV_MAX_IN_FLIGHT}. */
     public static final int DEFAULT_MAX_IN_FLIGHT = 8;
@@ -55,11 +62,13 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
     public static final Duration DEFAULT_TASK_POLL_FIRST = Duration.ofMillis(500);
     /** Default for {@link #ENV_TASK_POLL_MAX_MILLIS}: 2 s. */
     public static final Duration DEFAULT_TASK_POLL_MAX = Duration.ofSeconds(2);
+    /** Default for {@link #ENV_REFUSED_RETRY_SECONDS}: a day. */
+    public static final Duration DEFAULT_REFUSED_RETRY = Duration.ofDays(1);
 
     /** The limits used when the environment sets none. */
     public static final ConfluenceLimits DEFAULTS = new ConfluenceLimits(DEFAULT_MAX_IN_FLIGHT,
             DEFAULT_REQUESTS_PER_SECOND, DEFAULT_CRAWL_WORKERS, DEFAULT_ACTION_TASK_WAIT,
-            DEFAULT_TASK_POLL_FIRST, DEFAULT_TASK_POLL_MAX);
+            DEFAULT_TASK_POLL_FIRST, DEFAULT_TASK_POLL_MAX, DEFAULT_REFUSED_RETRY);
 
     /** Validates the fields. */
     public ConfluenceLimits {
@@ -86,10 +95,14 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
             throw new IllegalArgumentException(ENV_TASK_POLL_MAX_MILLIS + " must be at least "
                     + ENV_TASK_POLL_FIRST_MILLIS);
         }
+        Objects.requireNonNull(refusedRetry, "refusedRetry");
+        if (refusedRetry.isNegative()) {
+            throw new IllegalArgumentException(ENV_REFUSED_RETRY_SECONDS + " must not be negative");
+        }
     }
 
     /**
-     * Limits with the default wait for a background task and the default reads of it.
+     * Limits with the defaults for everything but the requests and the crawl workers.
      *
      * @param maxInFlight the most requests a client has in flight at a time
      * @param requestsPerSecond the most requests a client starts per second; 0 = no rate limit
@@ -97,7 +110,7 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
      */
     public ConfluenceLimits(int maxInFlight, double requestsPerSecond, int crawlWorkers) {
         this(maxInFlight, requestsPerSecond, crawlWorkers, DEFAULT_ACTION_TASK_WAIT, DEFAULT_TASK_POLL_FIRST,
-                DEFAULT_TASK_POLL_MAX);
+                DEFAULT_TASK_POLL_MAX, DEFAULT_REFUSED_RETRY);
     }
 
     /**
@@ -118,7 +131,9 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
                 Duration.ofMillis(parseLong(env, ENV_TASK_POLL_FIRST_MILLIS,
                         DEFAULT_TASK_POLL_FIRST.toMillis())),
                 Duration.ofMillis(parseLong(env, ENV_TASK_POLL_MAX_MILLIS,
-                        DEFAULT_TASK_POLL_MAX.toMillis())));
+                        DEFAULT_TASK_POLL_MAX.toMillis())),
+                Duration.ofSeconds(parseLong(env, ENV_REFUSED_RETRY_SECONDS,
+                        DEFAULT_REFUSED_RETRY.toSeconds())));
     }
 
     /**
@@ -130,7 +145,7 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
     public ConfluenceLimits withRequestGap(Duration gap) {
         double rate = gap.isZero() || gap.isNegative() ? 0.0 : 1e9 / gap.toNanos();
         return new ConfluenceLimits(maxInFlight, rate, crawlWorkers, actionTaskWait,
-                taskPollFirst, taskPollMax);
+                taskPollFirst, taskPollMax, refusedRetry);
     }
 
     /**
@@ -141,7 +156,7 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
      */
     public ConfluenceLimits withActionTaskWait(Duration wait) {
         return new ConfluenceLimits(maxInFlight, requestsPerSecond, crawlWorkers, wait,
-                taskPollFirst, taskPollMax);
+                taskPollFirst, taskPollMax, refusedRetry);
     }
 
     /**
@@ -153,7 +168,18 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
      */
     public ConfluenceLimits withTaskPolls(Duration first, Duration max) {
         return new ConfluenceLimits(maxInFlight, requestsPerSecond, crawlWorkers,
-                actionTaskWait, first, max);
+                actionTaskWait, first, max, refusedRetry);
+    }
+
+    /**
+     * These limits with another wait before a refused item is read again.
+     *
+     * @param wait how long after the refusal a pass reads the item again; zero for the next pass
+     * @return the limits with that wait
+     */
+    public ConfluenceLimits withRefusedRetry(Duration wait) {
+        return new ConfluenceLimits(maxInFlight, requestsPerSecond, crawlWorkers,
+                actionTaskWait, taskPollFirst, taskPollMax, wait);
     }
 
     private static int parseInt(Map<String, String> env, String name, int fallback) {

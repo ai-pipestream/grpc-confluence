@@ -28,13 +28,20 @@ final class WriteScenarios extends WriteSteps {
     /** The scenario of the app property rpcs, which needs a Forge app. */
     static final String APP_PROPERTIES = "app-properties";
 
+    /** The scenario that reads and writes back pages as the Confluence editor saves them. */
+    static final String EDITOR_PAGES = "editor-pages";
+
+    /** Which scenarios run. */
+    private enum Suite { WRITES, APP_PROPERTIES, EDITOR_PAGES }
+
     /** One named group of steps. */
     record Scenario(String name, Runnable body) {
     }
 
-    private final boolean appProperties;
+    private final Suite suite;
     private final SpaceWriteSteps spaces;
     private final PageWriteSteps pages;
+    private final EditorPageSteps editorPages;
     private final CommentWriteSteps comments;
     private final AttachmentWriteSteps attachments;
     private final ContentTreeWriteSteps contentTree;
@@ -48,14 +55,15 @@ final class WriteScenarios extends WriteSteps {
     private Page page;
 
     WriteScenarios(Channel channel, Backend backend) {
-        this(channel, backend, false);
+        this(channel, backend, Suite.WRITES);
     }
 
-    private WriteScenarios(Channel channel, Backend backend, boolean appProperties) {
+    private WriteScenarios(Channel channel, Backend backend, Suite suite) {
         super(channel, backend);
-        this.appProperties = appProperties;
+        this.suite = suite;
         this.spaces = new SpaceWriteSteps(this);
         this.pages = new PageWriteSteps(this);
+        this.editorPages = new EditorPageSteps(this);
         this.comments = new CommentWriteSteps(this);
         this.attachments = new AttachmentWriteSteps(this);
         this.contentTree = new ContentTreeWriteSteps(this);
@@ -67,12 +75,22 @@ final class WriteScenarios extends WriteSteps {
 
     /** The suite of the app property rpcs alone; its service must reach a Forge app. */
     static WriteScenarios appProperties(Channel channel, Backend backend) {
-        return new WriteScenarios(channel, backend, true);
+        return new WriteScenarios(channel, backend, Suite.APP_PROPERTIES);
     }
 
     /** The scenario names of {@link #appProperties}, in the order they run. */
     static List<String> appPropertyNames() {
         return List.of(APP_PROPERTIES, CLEANUP);
+    }
+
+    /** The suite of the pages as the Confluence editor saves them. */
+    static WriteScenarios editorPages(Channel channel, Backend backend) {
+        return new WriteScenarios(channel, backend, Suite.EDITOR_PAGES);
+    }
+
+    /** The scenario names of {@link #editorPages}, in the order they run. */
+    static List<String> editorPageNames() {
+        return List.of("setup", EDITOR_PAGES, CLEANUP);
     }
 
     /** The scenario names, in the order they run; {@link #CLEANUP} is last. */
@@ -86,8 +104,13 @@ final class WriteScenarios extends WriteSteps {
 
     /** The scenarios in the order of {@link #names()}; each one needs those before it. */
     List<Scenario> scenarios() {
-        if (appProperties) {
+        if (suite == Suite.APP_PROPERTIES) {
             return List.of(new Scenario(APP_PROPERTIES, site::appProperties),
+                    new Scenario(CLEANUP, this::cleanUp));
+        }
+        if (suite == Suite.EDITOR_PAGES) {
+            return List.of(new Scenario("setup", this::setup),
+                    new Scenario(EDITOR_PAGES, () -> inRun(() -> editorPages.editorPages(space, parent))),
                     new Scenario(CLEANUP, this::cleanUp));
         }
         return List.of(
@@ -192,7 +215,7 @@ final class WriteScenarios extends WriteSteps {
             goneOrInTrash.stream().filter(inTrash::add).forEach(what -> leftBehind.add(what
                     + " (in the trash if a step trashed it: this account's purges are refused)"));
         }
-        if (appProperties) {
+        if (suite != Suite.WRITES) {
             return;
         }
         Set<String> seen = new LinkedHashSet<>();

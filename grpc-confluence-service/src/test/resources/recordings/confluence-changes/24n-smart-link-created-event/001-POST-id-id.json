@@ -25,26 +25,26 @@
     "body" : {
       "json" : {
         "events" : [ {
-          "key" : "evt:001797531995339:b30651d5-8d62-49f7-8868-1e17bd68c28f",
+          "key" : "evt:001797972839413:66b267b2-85fb-4655-a297-b9710ce6478a",
           "event" : {
             "atlassianId" : "account-1",
             "content" : {
-              "id" : "62259207",
+              "id" : "65110212",
               "space" : {
                 "id" : 7798786,
                 "key" : "CLAUDEGRPC"
               },
-              "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 Smart Link",
+              "title" : "pipestream-live-change-20261222T204555Z-6aa59834 Smart Link",
               "type" : "embed",
               "version" : {
                 "number" : 1
               }
             },
-            "eventCreatedDate" : "2026-12-17T18:26:30.109Z",
+            "eventCreatedDate" : "2026-12-22T20:53:53.762Z",
             "eventType" : "avi:confluence:created:embed",
             "selfGenerated" : false
           },
-          "expireTime" : "2026-12-24T18:26:35.000Z"
+          "expireTime" : "2026-12-29T20:53:59.000Z"
         } ]
       }
     }

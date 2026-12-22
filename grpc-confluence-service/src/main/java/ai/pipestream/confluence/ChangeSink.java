@@ -1,9 +1,9 @@
 package ai.pipestream.confluence;
 
-import java.io.IOException;
-
 import ai.pipestream.confluence.v1.ConfluenceChange;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
+
+import java.time.Instant;
 
 /**
  * Where the crawler's output goes: an Extract or watch pass, a fetch, or
@@ -97,11 +97,31 @@ public interface ChangeSink {
      * @param kind the platform kind: {@code page}, {@code blog_post}, {@code comment}, {@code attachment},
      *        {@code whiteboard}, {@code database}, {@code folder} or {@code smart_link}
      * @param id the item's id
-     * @param cause what Confluence answered, or the response the connector could not read
+     * @param cause what Confluence answered, or why the connector could not read the answer
      * @return whether the sink took the failure and the pass goes on
      */
-    default boolean failed(Origin origin, String kind, String id, IOException cause) {
+    default boolean failed(Origin origin, String kind, String id, Exception cause) {
         return false;
+    }
+
+    /**
+     * The groups of the site were read, after the spaces of a crawl. The default ignores it.
+     *
+     * @param groups whether the group directory was listed to its end, so every group was emitted
+     * @param members whether the members of every group were read in full too
+     */
+    default void groupsRead(boolean groups, boolean members) {
+    }
+
+    /**
+     * A pass from a cursor sent all it sends of one space. The default ignores it.
+     *
+     * @param spaceId the id of the space
+     * @param cursor the time the next pass of the space reads from, as RFC3339
+     * @param started when the pass began to read the space
+     * @param completed when it ended
+     */
+    default void spaceRead(String spaceId, String cursor, Instant started, Instant completed) {
     }
 
     /**

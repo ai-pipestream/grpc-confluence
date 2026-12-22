@@ -23,13 +23,17 @@ A running proxy. From the repo root:
 export CONFLUENCE_BASE_URL=https://example.atlassian.net/wiki
 export CONFLUENCE_EMAIL=bot@example.com
 export CONFLUENCE_API_TOKEN=...
+export GRPC_SECURITY=plaintext               # both on this machine: no TLS and no tokens
 ./gradlew :grpc-confluence-service:run       # gRPC on :9095
 ./gradlew :grpc-confluence-mcp:run           # MCP on :8090 (optional)
 ```
 
 Every example takes the target from `CONFLUENCE_GRPC_TARGET`
 (default `localhost:9095`); the MCP example uses `MCP_URL`
-(default `http://localhost:8090/mcp`). The examples are read-only.
+(default `http://localhost:8090/mcp`). The examples are read-only and call
+without TLS or a token. A proxy anywhere else runs under TLS: use the TLS
+credentials of your gRPC library with the deployment's authority, and send
+`authorization: Bearer <token>` on each call.
 
 The server exposes gRPC reflection, so `grpcurl` works without any
 codegen at all:

@@ -15,6 +15,7 @@ import ai.pipestream.confluence.v1.StreamSpacesResponse;
 import ai.pipestream.integration.catalog.AesGcmSeal;
 import ai.pipestream.integration.catalog.Catalog;
 import ai.pipestream.integration.catalog.LedgerPositions;
+import ai.pipestream.integration.entity.CelTransformCompiler;
 import ai.pipestream.integration.ledger.Ledger;
 import ai.pipestream.integration.ledger.LedgerWriteGrpcService;
 import ai.pipestream.integration.v1.Connection;
@@ -175,6 +176,7 @@ class ConfluenceLiveSmokeIT {
                     .seal(AesGcmSeal.fromBase64(Base64.getEncoder().encodeToString(key)))
                     .ledger(LedgerPositions.over(ledgerChannel))
                     .endpoints(target -> InProcessChannelBuilder.forName(prefix + target).build())
+                    .transformCompiler(new CelTransformCompiler())
                     .build()) {
                 ConnectorRegistration registration = catalog.registerConnector(
                         RegisterConnectorRequest.newBuilder().setEndpoint("confluence").build()).getRegistration();

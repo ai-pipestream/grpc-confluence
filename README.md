@@ -88,6 +88,8 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # CONFLUENCE_MAX_IN_FLIGHT=8          # requests in flight per connection
 # CONFLUENCE_REQUESTS_PER_SECOND=10   # requests started per second per connection; 0 = no rate limit
 # CONFLUENCE_CRAWL_WORKERS=16         # content items walked at a time per pass
+# optional: seconds until a pass reads an item again that Confluence refused or whose content cannot be read
+# CONFLUENCE_REFUSED_RETRY_SECONDS=86400
 # optional: seconds an action of the connector platform waits for a background task of Confluence to end
 # CONFLUENCE_ACTION_TASK_WAIT_SECONDS=600
 # optional: milliseconds between two reads of that task; the wait doubles from FIRST up to MAX
@@ -102,6 +104,17 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # CONFLUENCE_CHANGE_RETRY_MAX_DELAY_SECONDS=900
 # CONFLUENCE_CHANGE_RETRY_MAX_ATTEMPTS=10
 CONFLUENCE_GRPC_PORT=9095
+# optional: the largest gRPC message in bytes the server accepts, unset = no limit of its own; a pass sends an entity
+# larger than this, or than the caller says it accepts, as an EntityError with reason ENTITY_TOO_LARGE
+# GRPC_MAX_MESSAGE_BYTES=
+# the certificate and key of the server and the bearer tokens it accepts; GRPC_SECURITY=plaintext takes their place
+# for a run on one machine (grpc-integration's README, "Transport security")
+GRPC_TLS_CERT_FILE=tls/connector.pem
+GRPC_TLS_KEY_FILE=tls/connector.key
+GRPC_AUTH_TOKENS=<the token of the core>,<the token of another caller>
+# optional: accept only callers with a certificate that an authority in the trust file signed
+# GRPC_TLS_CLIENT_AUTH=require
+# GRPC_TLS_TRUST_FILE=tls/ca.pem
 # optional: the most bytes in one message of a download stream; a larger chunk_bytes is lowered to it
 # CONFLUENCE_DOWNLOAD_MAX_CHUNK_BYTES=4194299
 ```
@@ -135,8 +148,14 @@ connection of the platform's catalog is reached through `ConnectorService`
 carries. Without `CONFLUENCE_BASE_URL` the process serves `ConnectorService`
 alone.
 
+The calls carry the site's secrets, so the server speaks TLS and does not
+start without a certificate and without a way to tell its callers. A call
+without an accepted token is `UNAUTHENTICATED` with the reason
+`CALLER_UNAUTHENTICATED`; only the health service answers without one. On one
+machine:
+
 ```
-./gradlew :grpc-confluence-service:run
+GRPC_SECURITY=plaintext ./gradlew :grpc-confluence-service:run
 ```
 
 The service user needs Confluence product access and view on each space to
@@ -225,7 +244,12 @@ written by grpc-integration's OKF sink from what the ledger holds. This repo
 gives it the Confluence mapping as CEL rules,
 [`grpc-confluence-output/src/main/okf/confluence.okf.txtpb`](grpc-confluence-output/src/main/okf/confluence.okf.txtpb);
 `ConfluenceOkfRulesTest` keeps what the rules map equal to the golden files
-under `grpc-confluence-output/src/test/resources/okf-golden/`.
+under `grpc-confluence-output/src/test/resources/okf-golden/`, and
+`ConfluenceThroughCoreTest` runs a pass through the connector, the core and
+the OKF sink, under TLS and with a token for each, and checks that the sink
+took every entity and that a second pass from the stored cursors changes
+nothing. `scripts/live-core.sh` does it with the three containers and the test
+space (see "Build and tests").
 
 ## Connector platform
 
@@ -282,9 +306,11 @@ revision than the full envelope of the same state.
   `NOT_FOUND` before anything is sent.
 - Cursors: a space with a cursor in `since` (its own, or the one with no
   scope) is read from that cursor; a space with none is
-  swept in full. The pass marker carries one cursor for each space.
-  Cursors are times and do not expire, so `on_expired_cursor` changes
-  nothing.
+  swept in full. The marker of a space carries its next cursor, which the
+  platform keeps also when the pass fails later; `PassCompleted` carries none.
+  A cursor is a `SpaceCursor`: the time the next pass reads from, and the
+  items that could not be read (see "Unread items"). It does not expire, so
+  `on_expired_cursor` changes nothing.
 - Kinds: `space`, `page`, `blog_post`, `comment`, `attachment`, `label`,
   `whiteboard`, `database`, `folder`, `smart_link`, `content_property`,
   `space_property`, `database_entry`, `database_field_definition`, the
@@ -310,31 +336,43 @@ revision than the full envelope of the same state.
   `UNAVAILABLE`. Without it no permission, restriction or ancestor route is
   read.
 - Scope markers: a full sweep of a space lists in full `page`, `blog_post`,
-  `attachment`, `label`, `content_property` and `space_property`; the tree
+  `comment` (every comment, replies included, inline ones with every
+  resolution status), `attachment`, `label`, `content_property` and
+  `space_property`; the tree
   kinds when every tree route answered; the database records when every
   database route answered too; the access controls when security was read,
   nothing was refused and the tree is whole. A pass from a cursor lists no
-  content kind in full.
-- `EntityError`: a page or blog post the walk cannot read (an answer of
-  Confluence other than 401 and 429, or a response the connector cannot
-  read, on any route of the item), or a comment or attachment of the CQL
-  change step, is sent as an `EntityError` with the item's ref and the
-  mapped status, and the pass goes on. Its space then lists in full only
-  `page`, `blog_post` and `space_property`, since what hangs on the item
-  may be missing. After a full sweep the space's cursor is empty, so the
-  next pass sweeps it in full again; after a pass from a cursor the pass
-  sends no cursor for the space, so the next pass reads from the cursor it
-  had. `PassCompleted.errors` counts the errors sent. A 401 or 429, and a failed listing
-  of the space's pages or blog posts, fail the pass. The connection-level marker lists `space` unless
-  the request named spaces.
+  content kind in full. The connection-level marker of a pass that names no
+  space lists `space`, after a second listing of the site confirms that the
+  pass sent every space: a space that only one listing leaves out is not
+  deleted. With `include_security` it also lists `group` when the group
+  directory was read to its end, and `group_member` when the members of every
+  group were read too, in a full sweep and in a pass from cursors.
+- `EntityError`: a page, blog post, whiteboard, database, folder or Smart
+  Link the walk cannot read (an answer of Confluence other than 401 and 429,
+  a scope the token was not granted, no answer in time, or a response or an
+  ADF body the connector cannot read, on any route of the item), or a comment
+  or attachment of the CQL change step, is sent as an `EntityError` with the
+  item's ref and the mapped status, and the pass goes on. Its space then
+  lists in full only `page`, `blog_post` and `space_property`, since what
+  hangs on the item may be missing. `PassCompleted.errors` counts the errors
+  sent. A 401 or 429, and a failed listing of the space's pages or blog
+  posts, fail the pass.
+- Unread items: the space's cursor moves on past an item that could not be
+  read and holds its id, and a later pass from the cursor reads that item
+  again by id, with what hangs on it. After a failure that may pass (5xx, no
+  answer in time) that is the next pass. After a refusal (no scope, 403, 404,
+  content the connector cannot read) it is the first pass
+  `CONFLUENCE_REFUSED_RETRY_SECONDS` later (a day when unset), or the pass
+  that finds the item changed; until then no pass reads its content or sends
+  its error again. A full sweep reads every item.
 - `metadata_only` leaves page, blog post and comment bodies out and marks
   every entity partial. `ExtractOptions.body_format` other than the
   connection's marks the entities with a body partial.
-- Not there yet: `comment` is never listed in full (a sweep reads root
-  comments; replies come with `cql_change_step`), nor are `user`, `group`
-  and `group_member`, so the platform does not delete those by absence. A
-  failed read of a space, a principal or a listing fails the pass; only a
-  page or blog post is an `EntityError`.
+- Not there yet: a pass reads the users that permissions name and the
+  members of the groups, not every user of the site, so `user` is never
+  listed in full and the platform does not delete one by absence. A failed
+  read of a space, a principal or a listing fails the pass.
 
 ### Fetch
 
@@ -486,7 +524,7 @@ revision than the full envelope of the same state.
 - Passes: each pass is an `Extract` pass, with the CQL step. The first pass
   sweeps in full when `since` has no cursor, and reads from the cursors
   otherwise; the next pass starts `poll_interval` after the last one ended
-  (15 minutes when unset) from the cursors of the last. A pass sweeps in
+  (15 minutes when unset) from the cursor each space got last. A pass sweeps in
   full when `full_pass_interval` has passed since the last full pass
   (`last_full_pass_at` counts for the first). `PassCompleted.pass` numbers
   the passes of the stream, and `detail` is a `WatchPassDetail`: what
@@ -523,7 +561,7 @@ revision than the full envelope of the same state.
   the full pass; the failed reads of an event are counted for one
   stream, and a new stream starts the count again; at most 100 events wait
   for their ack at a time, and the queue is not read further until an ack
-  arrives; a pass sends an `EntityError` for a page or blog post it cannot
+  arrives; a pass sends an `EntityError` for an item it cannot
   read, as Extract does, and any other failure ends the stream.
 
 ### InvokeAction
@@ -725,8 +763,17 @@ that server with the Confluence tools from this repo:
 MCP_PORT=8090
 CONFLUENCE_GRPC_TARGET=localhost:9095
 INTEGRATION_GRPC_TARGET=localhost:9098
+GRPC_TLS_CERT_FILE=tls/mcp.pem         # of the HTTPS endpoint
+GRPC_TLS_KEY_FILE=tls/mcp.key
+GRPC_TLS_TRUST_FILE=tls/ca.pem         # signs the certificates of the two targets
+GRPC_CALL_TOKEN=<the MCP server's token, which both targets accept>
+MCP_AUTH_TOKENS=<token>,<token>        # required: who may use the endpoint
+# MCP_HTTP_HOST=127.0.0.1              # the address the endpoint binds
 ./gradlew :grpc-confluence-mcp:run
 ```
+
+With `GRPC_SECURITY=plaintext` it needs no certificate and no token, and
+neither may its targets use TLS.
 
 For the Docker image from grpc-integration, put the
 `grpc-confluence-mcp` and `grpc-confluence-api` jars in `/opt/mcp/ext`.
@@ -806,6 +853,21 @@ recording. See the
 [recordings README](grpc-confluence-service/src/test/resources/recordings/README.md).
 In CI the run is manual only: start the `ci` workflow with `run_live_write`.
 
+The live core run proves the whole path, read-only against the site: this
+connector, the core and its OKF sink run as three containers from the core's
+`compose/compose.yml`, under TLS with a token for each caller. Two `Extract`
+passes go over `CLAUDEGRPC`. After the first, every row is delivered, and the
+bundle holds every page and attachment the site returns, with the same bytes.
+The second starts from the stored cursors and changes no row and no file.
+
+```
+CORE_IMAGE=grpc-integration SINKS_IMAGE=grpc-integration-sinks CONNECTOR_IMAGE=grpc-confluence \
+  scripts/live-core.sh ../grpc-integration
+```
+
+It needs Docker and the same credentials, and prints counts only. In CI:
+start the `ci` workflow with `run_live_core`, which builds the three images.
+
 ### GitHub Actions secrets
 
 Repo secrets help **CI**, not a local agent checkout. After they are
@@ -838,4 +900,7 @@ docker build -t grpc-confluence -f Dockerfile .
 docker build --build-context integration=../grpc-integration -t grpc-confluence -f Dockerfile .
 ```
 
-The core and MCP images build from grpc-integration.
+The container needs the settings of "Confluence proxy": the certificate, the
+key and `GRPC_AUTH_TOKENS`, with the two files mounted and readable by user
+65532. The core and MCP images build from grpc-integration, whose
+`compose/compose.yml` runs the core, the OKF sink and this connector together.

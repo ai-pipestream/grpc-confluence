@@ -1,7 +1,7 @@
 {
   "baseUrl" : "https://site-1.example.invalid/wiki",
   "spaceKey" : "CLAUDEGRPC",
-  "run" : "pipestream-live-acl-20261201T020641Z-05599a86",
+  "run" : "pipestream-live-acl-20261222T194306Z-309cf2d3",
   "outcomes" : [ {
     "rpc" : "CreatePage",
     "step" : "parent page restricted to the caller, open child page",

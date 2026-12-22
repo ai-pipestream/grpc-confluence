@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/blogposts/62488578",
+    "path" : "/wiki/api/v2/blogposts/65372333",
     "query" : [ {
       "name" : "body-format",
       "value" : "storage"
@@ -22,30 +22,30 @@
     "body" : {
       "json" : {
         "authorId" : "account-1",
-        "createdAt" : "2026-12-17T18:27:09.095Z",
+        "createdAt" : "2026-12-22T20:54:28.426Z",
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-17T18:27:09.095Z",
+          "createdAt" : "2026-12-22T20:54:28.426Z",
           "ncsStepVersion" : "1"
         },
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
             "representation" : "storage",
-            "value" : "<p>Change feed blog pipestream-live-change-20261217T181722Z-dcf5a4e9.</p>"
+            "value" : "<p>Change feed blog pipestream-live-change-20261222T204555Z-6aa59834.</p>"
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9",
-        "id" : "62488578",
+        "title" : "pipestream-live-change-20261222T204555Z-6aa59834",
+        "id" : "65372333",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/blog/edit-v2/62488578",
-          "webui" : "/spaces/CLAUDEGRPC/blog/2026/12/17/62488578/pipestream-live-change-20261217T181722Z-dcf5a4e9",
-          "edituiv2" : "/spaces/CLAUDEGRPC/blog/edit-v2/62488578",
-          "tinyui" : "/x/AoC5Aw",
+          "editui" : "/spaces/CLAUDEGRPC/blog/edit-v2/65372333",
+          "webui" : "/spaces/CLAUDEGRPC/blog/2026/12/22/65372333/pipestream-live-change-20261222T204555Z-6aa59834",
+          "edituiv2" : "/spaces/CLAUDEGRPC/blog/edit-v2/65372333",
+          "tinyui" : "/x/rYDlAw",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

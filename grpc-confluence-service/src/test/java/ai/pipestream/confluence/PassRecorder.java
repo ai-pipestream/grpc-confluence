@@ -20,6 +20,7 @@ import ai.pipestream.integration.v1.ReconcileScopeRequest;
 import ai.pipestream.integration.v1.RecordAssetRequest;
 import ai.pipestream.integration.v1.RecordAssetResponse;
 import ai.pipestream.integration.v1.ScopeCompleted;
+import ai.pipestream.integration.v1.ScopeCursor;
 import com.google.protobuf.CodedOutputStream;
 
 import java.io.ByteArrayOutputStream;
@@ -33,12 +34,14 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 /**
  * Stands in for the platform core on one Extract pass: begins the pass in
  * the ledger, records every change as an asset whose revision is the
  * fingerprint of its envelope, marks the row of each entity error as seen,
- * deletes what a marker's enumerated kinds no longer hold, and stores the
- * pass's cursors as the checkpoint.
+ * deletes what a marker's enumerated kinds no longer hold, and merges the
+ * marker's cursor into the checkpoint.
  */
 final class PassRecorder {
 
@@ -53,7 +56,7 @@ final class PassRecorder {
      * @param replayed the upserts the ledger already held unchanged
      * @param accessWritten the replays whose access changed
      * @param deleted the rows deleted by a delete change or by a marker's reconcile
-     * @param checkpoint the checkpoint stored at the end; null without a pass marker
+     * @param checkpoint the checkpoint after the last cursor; null when no marker carried one
      * @param errors the entity errors, in order; each entity's row was marked as seen
      */
     record Pass(String runId, List<Change> changes, List<ScopeCompleted> scopes, PassCompleted completed,
@@ -63,6 +66,12 @@ final class PassRecorder {
         /** How many changes wrote a new revision. */
         int written() {
             return wrote.size();
+        }
+
+        /** The cursor of each scope whose marker carried one, in order. */
+        List<ScopeCursor> cursors() {
+            return scopes.stream().filter(marker -> !marker.getCursor().isEmpty())
+                    .map(PassRecorder::cursor).toList();
         }
 
         /** The entities of the upserts, in order. */
@@ -136,35 +145,40 @@ final class PassRecorder {
                 case SCOPE_COMPLETED -> {
                     ScopeCompleted scope = event.getScopeCompleted();
                     scopes.add(scope);
-                    if (scope.getEnumeratedKindsCount() == 0) {
-                        break;
-                    }
-                    if (scope.hasScope()) {
+                    if (scope.getEnumeratedKindsCount() > 0 && scope.hasScope()) {
                         ledger.reconcileScope(ReconcileScopeRequest.newBuilder()
                                 .setConnectionId(connectionId).setRunId(runId).setScope(scope.getScope())
                                 .addAllKinds(scope.getEnumeratedKindsList()).setBeginPosition(begin)
                                 .setObservedAt(scope.getCompletedAt()).build())
                                 .forEachRemaining(row -> deleted.add(row.getAsset().getRef()));
-                    } else {
+                    } else if (scope.getEnumeratedKindsCount() > 0) {
                         ledger.reconcile(ReconcileRequest.newBuilder()
                                 .setConnectionId(connectionId).setRunId(runId)
                                 .addAllKinds(scope.getEnumeratedKindsList()).setBeginPosition(begin)
                                 .setObservedAt(scope.getCompletedAt()).build())
                                 .forEachRemaining(row -> deleted.add(row.getAsset().getRef()));
                     }
+                    if (!scope.getCursor().isEmpty()) {
+                        checkpoint = ledger.putCheckpoint(PutCheckpointRequest.newBuilder()
+                                .setCheckpoint(Checkpoint.newBuilder().setConnectionId(connectionId).setRunId(runId)
+                                        .addCursors(cursor(scope)))
+                                .setBeginPosition(begin).build()).getCheckpoint();
+                    }
                 }
                 case PASS_COMPLETED -> {
                     completed = event.getPassCompleted();
-                    checkpoint = ledger.putCheckpoint(PutCheckpointRequest.newBuilder()
-                            .setCheckpoint(Checkpoint.newBuilder().setConnectionId(connectionId).setRunId(runId)
-                                    .addAllCursors(completed.getCursorsList()))
-                            .setBeginPosition(begin).build()).getCheckpoint();
+                    assertThat(completed.getCursorsList()).as("the cursors come with the markers").isEmpty();
                 }
                 default -> throw new AssertionError("an event the pass was not expected to send: " + event);
             }
         }
         return new Pass(runId, List.copyOf(changes), List.copyOf(scopes), completed, List.copyOf(wrote), replayed,
                 accessWritten, List.copyOf(deleted), checkpoint, List.copyOf(errors));
+    }
+
+    /** The cursor a marker carries, as the platform hands it to the next pass. */
+    static ScopeCursor cursor(ScopeCompleted marker) {
+        return ScopeCursor.newBuilder().setScope(marker.getScope()).setCursor(marker.getCursor()).build();
     }
 
     /**

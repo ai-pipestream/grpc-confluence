@@ -1,11 +1,10 @@
 {
   "scenario" : "private-space",
   "sequence" : 12,
-  "unordered" : 4,
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/39452768/permission/check",
+    "path" : "/wiki/rest/api/content/64913415/permission/check",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -16,7 +15,7 @@
       "json" : {
         "subject" : {
           "type" : "user",
-          "identifier" : "account-2"
+          "identifier" : "account-1"
         },
         "operation" : "read"
       }

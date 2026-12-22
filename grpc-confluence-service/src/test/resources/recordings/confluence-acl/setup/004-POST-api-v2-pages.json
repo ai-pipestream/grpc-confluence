@@ -14,8 +14,8 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-acl-20261201T020641Z-05599a86 child",
-        "parentId" : "39124993",
+        "title" : "pipestream-live-acl-20261222T194306Z-309cf2d3 child",
+        "parentId" : "64684033",
         "body" : {
           "representation" : "storage",
           "value" : "<p>Child of the ACL run.</p>"
@@ -30,22 +30,21 @@
     },
     "body" : {
       "json" : {
-        "parentType" : "page",
         "authorId" : "account-1",
-        "parentId" : "39124993",
+        "parentType" : "page",
+        "parentId" : "64684033",
         "ownerId" : "account-1",
         "lastOwnerId" : null,
-        "createdAt" : "2026-12-01T02:06:45.319Z",
-        "position" : 496,
+        "createdAt" : "2026-12-22T19:43:08.920Z",
+        "position" : 869,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-01T02:06:45.319Z",
+          "createdAt" : "2026-12-22T19:43:08.920Z",
           "ncsStepVersion" : "1"
         },
-        "id" : "39157761",
         "spaceId" : "7798786",
         "body" : {
           "storage" : {
@@ -54,12 +53,13 @@
           }
         },
         "status" : "current",
-        "title" : "pipestream-live-acl-20261201T020641Z-05599a86 child",
+        "title" : "pipestream-live-acl-20261222T194306Z-309cf2d3 child",
+        "id" : "64716801",
         "_links" : {
-          "editui" : "/pages/resumedraft.action?draftId=39157761",
-          "webui" : "/spaces/CLAUDEGRPC/pages/39157761/pipestream-live-acl-20261201T020641Z-05599a86+child",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/39157761",
-          "tinyui" : "/x/AYBVAg",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/64716801",
+          "webui" : "/spaces/CLAUDEGRPC/pages/64716801/pipestream-live-acl-20261222T194306Z-309cf2d3+child",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/64716801",
+          "tinyui" : "/x/AYDbAw",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

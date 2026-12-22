@@ -99,14 +99,14 @@ class ConfluenceMapperTest {
     }
 
     @Test
-    void anAdfBodyTheModelDoesNotHoldFailsTheRead() throws Exception {
+    void anAdfBodyThatIsNoDocumentFailsTheRead() throws Exception {
         assertThatThrownBy(() -> ContentMetadataMapper.toVersion(tree("""
                 {"number": 2, "page": {"id": "42", "body": {"atlas_doc_format": {
                   "representation": "atlas_doc_format",
-                  "value": "{\\"type\\":\\"doc\\",\\"version\\":1,\\"content\\":[{\\"type\\":\\"hologram\\"}]}"}}}}
+                  "value": "{\\"type\\":\\"doc\\",\\"version\\":1,\\"content\\":[{\\"text\\":\\"no type\\"}]}"}}}}
                 """)))
                 .isInstanceOf(AdfCodec.UnreadableAdfException.class)
-                .hasMessageContaining("hologram");
+                .hasMessageContaining("names its type");
     }
 
     @Test

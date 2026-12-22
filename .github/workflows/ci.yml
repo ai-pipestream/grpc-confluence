@@ -59,6 +59,10 @@ on:
         description: Call every read rpc against the test site and print each call's outcome (read-only)
         type: boolean
         default: false
+      run_live_core:
+        description: Run two Extract passes of the test space through this connector, the core and its OKF sink in containers and compare the bundle with the site (read-only)
+        type: boolean
+        default: false
       live_minimal_account:
         description: Use the non-admin test account (secrets GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY, or CONFLUENCE_MIN_EMAIL and CONFLUENCE_MIN_API_TOKEN) for the coverage run, the write run and the account probe
         type: boolean
@@ -450,11 +454,16 @@ jobs:
           else
             echo "No live write report was written." >> "$GITHUB_STEP_SUMMARY"
           fi
+          if [ -f grpc-confluence-service/build/live-editor-pages.md ]; then
+            cat grpc-confluence-service/build/live-editor-pages.md >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: live-write-report
-          path: grpc-confluence/grpc-confluence-service/build/live-write.md
+          path: |
+            grpc-confluence/grpc-confluence-service/build/live-write.md
+            grpc-confluence/grpc-confluence-service/build/live-editor-pages.md
           if-no-files-found: warn
       # A run as the non-admin account has refused steps: it is no replay data.
       - uses: actions/upload-artifact@v7
@@ -1055,6 +1064,60 @@ jobs:
             grep -E '^(BUILD|FAILURE|> Task|e: |.*error:)' "$RUNNER_TEMP/coverage.log" | tail -n 30 || true
           fi
           exit "$status"
+
+  # The connector, the core and its OKF sink run as three containers under TLS
+  # (scripts/live-core.sh). Read-only against the site. The images are built
+  # without the live credentials.
+  live-confluence-core:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_live_core
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: grpc-confluence
+      - id: core
+        name: Pick the grpc-integration ref (same branch if it exists, else main)
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
+      - uses: actions/checkout@v7
+        with:
+          repository: ai-pipestream/grpc-integration
+          ref: ${{ steps.core.outputs.ref }}
+          path: grpc-integration
+          token: ${{ secrets.CICD_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the core image
+        working-directory: grpc-integration
+        run: docker buildx build --load --progress plain -f Dockerfile.integration -t local/core:ci .
+      - name: Build the sinks image
+        working-directory: grpc-integration
+        run: docker buildx build --load --progress plain -f Dockerfile.sinks -t local/sinks:ci .
+      - name: Build the connector image
+        working-directory: grpc-confluence
+        run: >-
+          docker buildx build --load --progress plain --build-context integration=../grpc-integration
+          -f Dockerfile -t local/connector:ci .
+      - name: Live Confluence core run
+        working-directory: grpc-confluence
+        env:
+          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
+          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          CORE_IMAGE: local/core:ci
+          SINKS_IMAGE: local/sinks:ci
+          CONNECTOR_IMAGE: local/connector:ci
+        run: scripts/live-core.sh ../grpc-integration
 
   probe-confluence-account:
     if: github.event_name == 'workflow_dispatch' && inputs.probe_confluence_account

@@ -1,0 +1,59 @@
+{
+  "scenario" : "editor-pages",
+  "sequence" : 3,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages/65470594",
+    "query" : [ {
+      "name" : "body-format",
+      "value" : "atlas_doc_format"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "parentType" : "page",
+        "authorId" : "account-1",
+        "parentId" : "65044614",
+        "ownerId" : "account-1",
+        "lastOwnerId" : null,
+        "createdAt" : "2026-12-22T20:03:34.511Z",
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-22T20:03:34.511Z",
+          "ncsStepVersion" : "1"
+        },
+        "position" : 693,
+        "id" : "65470594",
+        "spaceId" : "7798786",
+        "body" : {
+          "atlas_doc_format" : {
+            "representation" : "atlas_doc_format",
+            "value" : "{\"type\":\"doc\",\"content\":[{\"type\":\"panel\",\"attrs\":{\"panelColor\":\"#E3FCEF\",\"panelType\":\"custom\",\"localId\":\"caa35729-424f-3702-b526-fd12908d3fb6\"},\"content\":[{\"type\":\"heading\",\"attrs\":{\"level\":2,\"localId\":\"a702e152-9048-3724-bb09-ed62cb5dc0d1\"},\"content\":[{\"text\":\"Welcome to your new space!\",\"type\":\"text\",\"marks\":[{\"type\":\"strong\"}]}]},{\"type\":\"paragraph\",\"attrs\":{\"localId\":\"4cef5056-cdfd-31c3-b134-cefe9c9b7ce1\"},\"content\":[{\"text\":\"Spaces help your team structure, organize, and share work, so every team member has visibility into institutional knowledge and access to the information they need to do their best work.\",\"type\":\"text\"}]}]},{\"type\":\"paragraph\",\"attrs\":{\"localId\":\"68358d66-b08c-3927-9133-3a086aeb59f7\"}},{\"type\":\"heading\",\"attrs\":{\"level\":2,\"localId\":\"74af9292-5b14-3e8c-818e-321a9ba25d6a\"},\"content\":[{\"text\":\"Get started with the basics\",\"type\":\"text\",\"marks\":[{\"type\":\"strong\"}]}]},{\"type\":\"paragraph\",\"attrs\":{\"localId\":\"14b2d653-6d9a-3b9a-b052-558be16d5acb\"},\"content\":[{\"text\":\"Start editing this content:\",\"type\":\"text\",\"marks\":[{\"type\":\"strong\"}]}]},{\"type\":\"taskList\",\"attrs\":{\"localId\":\"039d03ba-f306-38c9-8e50-9979249c8f67\"},\"content\":[{\"type\":\"taskItem\",\"attrs\":{\"state\":\"TODO\",\"localId\":\"11\"},\"content\":[{\"text\":\"Click the pencil icon ✏️ or \",\"type\":\"text\"},{\"text\":\"e\",\"type\":\"text\",\"marks\":[{\"type\":\"code\"}]},{\"text\":\" on your keyboard to edit and start typing. You can edit anywhere.\",\"type\":\"text\"}]},{\"type\":\"taskItem\",\"attrs\":{\"state\":\"TODO\",\"localId\":\"13\"},\"content\":[{\"text\":\"Hit \",\"type\":\"text\"},{\"text\":\"/\",\"type\":\"text\",\"marks\":[{\"type\":\"code\"}]},{\"text\":\" to see all the types of content you can add to your page. Try \",\"type\":\"text\"},{\"text\":\"/image\",\"type\":\"text\",\"marks\":[{\"type\":\"code\"}]},{\"text\":\" or \",\"type\":\"text\"},{\"text\":\"/table\",\"type\":\"text\",\"marks\":[{\"type\":\"code\"}]}]},{\"type\":\"taskItem\",\"attrs\":{\"state\":\"TODO\",\"localId\":\"14\"},\"content\":[{\"text\":\"Use the toolbar at the top to play around with \",\"type\":\"text\"},{\"text\":\"font\",\"type\":\"text\",\"marks\":[{\"type\":\"underline\"},{\"type\":\"em\"}]},{\"text\":\", \",\"type\":\"text\"},{\"text\":\"c\",\"type\":\"text\",\"marks\":[{\"type\":\"textColor\",\"attrs\":{\"color\":\"#36b37e\"}},{\"type\":\"strong\"}]},{\"text\":\"o\",\"type\":\"text\",\"marks\":[{\"type\":\"textColor\",\"attrs\":{\"color\":\"#ffc400\"}},{\"type\":\"strong\"}]},{\"text\":\"l\",\"type\":\"text\",\"marks\":[{\"type\":\"textColor\",\"attrs\":{\"color\":\"#6554c0\"}},{\"type\":\"strong\"}]},{\"text\":\"o\",\"type\":\"text\",\"marks\":[{\"type\":\"textColor\",\"attrs\":{\"color\":\"#bf2600\"}},{\"type\":\"strong\"}]},{\"text\":\"r\",\"type\":\"text\",\"marks\":[{\"type\":\"textColor\",\"attrs\":{\"color\":\"#4c9aff\"}},{\"type\":\"strong\"}]},{\"text\":\"s\",\"type\":\"text\",\"marks\":[{\"type\":\"textColor\",\"attrs\":{\"color\":\"#6554c0\"}},{\"type\":\"strong\"}]},{\"text\":\", \",\"type\":\"text\"},{\"text\":\"formatt\",\"type\":\"text\",\"marks\":[{\"type\":\"subsup\",\"attrs\":{\"type\":\"sup\"}}]},{\"text\":\"ing\",\"type\":\"text\",\"marks\":[{\"type\":\"subsup\",\"attrs\":{\"type\":\"sub\"}}]},{\"text\":\", and more\",\"type\":\"text\"}]},{\"type\":\"taskItem\",\"attrs\":{\"state\":\"TODO\",\"localId\":\"15\"},\"content\":[{\"text\":\"Click \",\"type\":\"text\"},{\"text\":\"close\",\"type\":\"text\",\"marks\":[{\"type\":\"code\"}]},{\"text\":\" to save your draft or \",\"type\":\"text\"},{\"text\":\"publish\",\"type\":\"text\",\"marks\":[{\"type\":\"code\"}]},{\"text\":\" when your page is ready to be shared\",\"type\":\"text\"}]}]},{\"type\":\"heading\",\"attrs\":{\"level\":3,\"localId\":\"0ef36ad0-f02d-3e27-9599-a1481dc50095\"},\"content\":[{\"text\":\"\\n    🪄 Need some inspiration?\\n\",\"type\":\"text\"}]},{\"type\":\"bulletList\",\"attrs\":{\"localId\":\"4b41a643-575e-3b11-8f16-330f41cbf0e4\"},\"content\":[{\"type\":\"listItem\",\"attrs\":{\"localId\":\"3e3b7a2e-a2e2-3882-9e48-0fab02128f2a\"},\"content\":[{\"type\":\"paragraph\",\"attrs\":{\"localId\":\"4c8cd79f-168c-3921-81d9-2e259431478c\"},\"content\":[{\"text\":\"Check out our \",\"type\":\"text\"},{\"text\":\"Confluence best practices guide\",\"type\":\"text\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://www.atlassian.com/software/confluence/guides/get-started/best-practices\"}}]},{\"text\":\".\",\"type\":\"text\"}]}]},{\"type\":\"listItem\",\"attrs\":{\"localId\":\"81a011a8-1f4e-3173-b256-2ba69732229a\"},\"content\":[{\"type\":\"paragraph\",\"attrs\":{\"localId\":\"108c0d33-fd1b-36a6-bee2-e38f76d423ce\"},\"content\":[{\"text\":\"Get a quick intro into what spaces are and how to best use them at \",\"type\":\"text\"},{\"text\":\"Set up your site and spaces\",\"type\":\"text\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://www.atlassian.com/software/confluence/guides/get-started/set-up\"}}]},{\"text\":\".\",\"type\":\"text\"}]}]},{\"type\":\"listItem\",\"attrs\":{\"localId\":\"4fd2e2cd-c465-3adf-9cfd-09cade441945\"},\"content\":[{\"type\":\"paragraph\",\"attrs\":{\"localId\":\"513fc7e7-1ab9-34b5-9f0f-01aec4157572\"},\"content\":[{\"text\":\"Check out our guide for ideas on how to \",\"type\":\"text\"},{\"text\":\"set up your space overview\",\"type\":\"text\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://confluence.atlassian.com/confcloud/set-up-your-space-homepage-827106219.html\"}}]},{\"text\":\".\",\"type\":\"text\"}]}]},{\"type\":\"listItem\",\"attrs\":{\"localId\":\"9206de9f-8bad-3977-b58c-1e5e8545fee9\"},\"content\":[{\"type\":\"paragraph\",\"attrs\":{\"localId\":\"469d14cd-470a-3fb6-8f5d-d02cdde43d2e\"},\"content\":[{\"text\":\"If starting from a blank space is daunting, try using one of the \",\"type\":\"text\"},{\"text\":\"space templates\",\"type\":\"text\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://confluence.atlassian.com/display/ConfCloud/Create+a+Space+From+a+Template\"}}]},{\"text\":\" instead.\",\"type\":\"text\"}]}]}]}],\"version\":1}"
+          }
+        },
+        "status" : "current",
+        "title" : "pipestream-live-editor-20261222T200331Z-dae50bb3 home copy",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/65470594",
+          "webui" : "/spaces/CLAUDEGRPC/pages/65470594/pipestream-live-editor-20261222T200331Z-dae50bb3+home+copy",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/65470594",
+          "tinyui" : "/x/ggDnAw",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

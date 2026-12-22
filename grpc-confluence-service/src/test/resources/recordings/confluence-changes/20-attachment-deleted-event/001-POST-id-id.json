@@ -25,30 +25,30 @@
     "body" : {
       "json" : {
         "events" : [ {
-          "key" : "evt:001797531772312:b748cae0-242e-4c12-859b-6ef60ad33d00",
+          "key" : "evt:001797972629391:6ff43a74-5e46-4922-afb1-60ff55f14c68",
           "event" : {
             "atlassianId" : "account-1",
             "attachment" : {
               "container" : {
-                "id" : "61800495",
+                "id" : "64749685",
                 "type" : "page"
               },
-              "id" : "att62160905",
+              "id" : "att64848284",
               "space" : {
                 "id" : 7798786,
                 "key" : "CLAUDEGRPC"
               },
-              "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9.txt",
+              "title" : "pipestream-live-change-20261222T204555Z-6aa59834.txt",
               "type" : "attachment",
               "version" : {
                 "number" : 2
               }
             },
-            "eventCreatedDate" : "2026-12-17T18:22:46.768Z",
+            "eventCreatedDate" : "2026-12-22T20:50:28.668Z",
             "eventType" : "avi:confluence:deleted:attachment",
             "selfGenerated" : false
           },
-          "expireTime" : "2026-12-24T18:22:52.000Z"
+          "expireTime" : "2026-12-29T20:50:29.000Z"
         } ]
       }
     }

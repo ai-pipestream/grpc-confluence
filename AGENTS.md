@@ -94,12 +94,14 @@ build. Do not change how tests are run.
 | `ConnectorService` `Write`: `LiveWriteProof` makes, changes and deletes one entity of each written kind through the Write stream alone (a space and a group only with `CONFLUENCE_LIVE_WRITE_ADMIN=1`) | `liveWriteTest` (the third test of `ConfluenceLiveWriteIT`) | `ConfluenceWriteTest` (fake server, not a replay) | none; one row for each step on stdout |
 | `ConnectorService` `WatchChanges`: `LiveWatchProof` watches the test space over two streams while it makes, changes and deletes one page through `Write` | `liveChangesTest` (the second test of `ConfluenceLiveChangeIT`, after the change steps) | `ConfluenceWatchTest`, and `LiveWatchProofTest` for the proof itself (fake server and fake queue, not a replay) | none; one row for each step on stdout |
 | `ConnectorService` `InvokeAction` of the actions that change Confluence: `LiveActionProof` makes, changes and deletes one item of each kind through the actions alone and checks each receipt against `Fetch` and one `Extract` pass | `liveWriteTest` (the fourth test of `ConfluenceLiveWriteIT`) | `ConfluenceActionTest` (fake server, not a replay) | none; one row for each step on stdout |
+| pages as the Confluence editor saves them: the space's home page and a page with each element of the editor's insert menu, read in ADF and written back, and one `Extract` pass of the space with ADF bodies | `liveWriteTest` | `ConfluenceWriteReplayTest` | `recordings/confluence-editor-pages/`; the pass is one row on stdout |
 | app properties | `liveAppPropertiesTest` | `ConfluenceWriteReplayTest` | `recordings/confluence-app-properties/` |
 | `ConnectorService` `InvokeAction` of the app property actions, for a connection that names the Forge app and for one that does not | `liveAppPropertiesTest` (the second test of `ConfluenceLiveAppPropertyIT`) | `ConfluenceActionTest` (fake server, not a replay) | none; one row for each step on stdout |
 | custom content | `liveWriteTest` with `CONFLUENCE_LIVE_WRITE_CUSTOM_CONTENT_TYPE` (a Forge custom content type) | `ConfluenceWriteReplayTest` | `recordings/confluence-custom-content/` |
 | `AclScenarios` | `liveAclTest` | `ConfluenceAclReplayTest` | `recordings/confluence-acl/` |
 | `ChangeScenarios` | `liveChangesTest` | `ConfluenceChangeReplayTest` | `recordings/confluence-changes/` |
 | read coverage, three `Extract` passes of one space recorded into the platform's ledger, a `Fetch` of one entity of each kind against what the passes sent, and every read of the run made again through `InvokeAction` (`ActionShadow`: one row for each custom action) | `liveCoverageTest` | `ConfluenceExtractTest` for `Extract`, `ConfluenceFetchTest` for `Fetch` and `ConfluenceActionTest` for `InvokeAction` (fake server, not a replay) | report only |
+| two `Extract` passes of the test space through this connector, the core and its OKF sink in three containers, and the bundle compared with the site | `liveCoreTest`, started by `scripts/live-core.sh` (read-only) | `ConfluenceThroughCoreTest` (fake server, not a replay) | report only |
 | smoke, and `ConnectorService` through the platform's catalog | `liveSmokeTest` (read-only; runs in each CI run that has the credentials) | `ConfluenceConnectorServiceTest` (fake server, not a replay) | none |
 
 `WriteScenarios` and `ChangeScenarios` list the steps in run order; the
@@ -116,7 +118,8 @@ Recording and scrubbing rules:
 Live runs go through `.github/workflows/ci.yml` `workflow_dispatch` inputs
 (`run_live_write`, `live_write_custom_content`, `import_recordings_run_id`,
 `run_live_acl`, `import_acl_recordings_run_id`, `run_live_changes` with
-`live_changes_group_member` and `forge_environment`, `run_live_coverage`;
+`live_changes_group_member` and `forge_environment`, `run_live_coverage`,
+`run_live_core`;
 `live_minimal_account` runs the coverage and the account probe as the
 non-admin test account; `live_non_admin_token` runs the smoke, coverage, write
 and ACL runs as the non-admin account, through `CONFLUENCE_API_BASE_URL` on
@@ -209,8 +212,9 @@ on the test site and both receive its events, so run one change run at a time.
 - `ConfluenceExtract` and `ConfluenceEntities`: which kinds a scope marker
   lists in full (the platform deletes what a listed kind no longer holds),
   the scope and parents of each kind, what `Entity.access` names. `PassRecorder`
-  in the tests stands in for the platform core (the entity facade is not
-  built): it fingerprints each envelope and records it into the real ledger.
+  in the tests stands in for the platform core: it fingerprints each envelope
+  and records it into the real ledger. `ConfluenceThroughCoreTest` runs the
+  core process itself, with the OKF sink behind it.
 - `ConfluenceCrawler.readOne` and `ConfluenceFetch`: a fetched entity must
   be the envelope a pass sends (same payload, scope and parents), or the
   platform sees a new revision each time the two paths alternate. Discover's

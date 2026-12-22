@@ -4,7 +4,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/61243417/attachments",
+    "path" : "/wiki/api/v2/pages/64782602/attachments",
     "query" : [ {
       "name" : "limit",
       "value" : "100"

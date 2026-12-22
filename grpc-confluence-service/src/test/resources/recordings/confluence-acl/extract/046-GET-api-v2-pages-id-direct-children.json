@@ -5,7 +5,7 @@
   "request" : {
     "method" : "GET",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/api/v2/pages/39157761/direct-children",
+    "path" : "/wiki/api/v2/pages/7798963/direct-children",
     "query" : [ {
       "name" : "limit",
       "value" : "25"
@@ -22,7 +22,31 @@
     },
     "body" : {
       "json" : {
-        "results" : [ ],
+        "results" : [ {
+          "id" : "7864321",
+          "status" : "current",
+          "title" : "Sync Probe Page",
+          "childPosition" : 158469574,
+          "type" : "page"
+        }, {
+          "id" : "28409901",
+          "status" : "current",
+          "title" : "Document Analytics probe 2026-11-15T21:13:47Z",
+          "childPosition" : 337426544,
+          "type" : "page"
+        }, {
+          "id" : "37814273",
+          "status" : "current",
+          "title" : "pipestream-coverage-database",
+          "childPosition" : 516383514,
+          "type" : "database"
+        }, {
+          "id" : "64684033",
+          "status" : "current",
+          "title" : "pipestream-live-acl-20261222T194306Z-309cf2d3",
+          "childPosition" : 516383876,
+          "type" : "page"
+        } ],
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki"
         }
