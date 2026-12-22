@@ -1,0 +1,68 @@
+{
+  "scenario" : "editor-pages",
+  "sequence" : 2,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "spaceId" : "7798786",
+        "title" : "pipestream-live-editor-20261222T200331Z-dae50bb3 home copy",
+        "parentId" : "65044614",
+        "body" : {
+          "representation" : "atlas_doc_format",
+          "value" : "{\"version\":1,\"type\":\"doc\",\"content\":[{\"type\":\"panel\",\"attrs\":{\"panelType\":\"custom\",\"panelColor\":\"#E3FCEF\",\"localId\":\"caa35729-424f-3702-b526-fd12908d3fb6\"},\"content\":[{\"type\":\"heading\",\"attrs\":{\"level\":2,\"localId\":\"a702e152-9048-3724-bb09-ed62cb5dc0d1\"},\"content\":[{\"type\":\"text\",\"text\":\"Welcome to your new space!\",\"marks\":[{\"type\":\"strong\"}]}]},{\"type\":\"paragraph\",\"attrs\":{\"localId\":\"4cef5056-cdfd-31c3-b134-cefe9c9b7ce1\"},\"content\":[{\"type\":\"text\",\"text\":\"Spaces help your team structure, organize, and share work, so every team member has visibility into institutional knowledge and access to the information they need to do their best work.\"}]}]},{\"type\":\"paragraph\",\"attrs\":{\"localId\":\"68358d66-b08c-3927-9133-3a086aeb59f7\"}},{\"type\":\"heading\",\"attrs\":{\"level\":2,\"localId\":\"74af9292-5b14-3e8c-818e-321a9ba25d6a\"},\"content\":[{\"type\":\"text\",\"text\":\"Get started with the basics\",\"marks\":[{\"type\":\"strong\"}]}]},{\"type\":\"paragraph\",\"attrs\":{\"localId\":\"14b2d653-6d9a-3b9a-b052-558be16d5acb\"},\"content\":[{\"type\":\"text\",\"text\":\"Start editing this content:\",\"marks\":[{\"type\":\"strong\"}]}]},{\"type\":\"taskList\",\"attrs\":{\"localId\":\"039d03ba-f306-38c9-8e50-9979249c8f67\"},\"content\":[{\"type\":\"taskItem\",\"attrs\":{\"localId\":\"11\",\"state\":\"TODO\"},\"content\":[{\"type\":\"text\",\"text\":\"Click the pencil icon ✏️ or \"},{\"type\":\"text\",\"text\":\"e\",\"marks\":[{\"type\":\"code\"}]},{\"type\":\"text\",\"text\":\" on your keyboard to edit and start typing. You can edit anywhere.\"}]},{\"type\":\"taskItem\",\"attrs\":{\"localId\":\"13\",\"state\":\"TODO\"},\"content\":[{\"type\":\"text\",\"text\":\"Hit \"},{\"type\":\"text\",\"text\":\"/\",\"marks\":[{\"type\":\"code\"}]},{\"type\":\"text\",\"text\":\" to see all the types of content you can add to your page. Try \"},{\"type\":\"text\",\"text\":\"/image\",\"marks\":[{\"type\":\"code\"}]},{\"type\":\"text\",\"text\":\" or \"},{\"type\":\"text\",\"text\":\"/table\",\"marks\":[{\"type\":\"code\"}]}]},{\"type\":\"taskItem\",\"attrs\":{\"localId\":\"14\",\"state\":\"TODO\"},\"content\":[{\"type\":\"text\",\"text\":\"Use the toolbar at the top to play around with \"},{\"type\":\"text\",\"text\":\"font\",\"marks\":[{\"type\":\"em\"},{\"type\":\"underline\"}]},{\"type\":\"text\",\"text\":\", \"},{\"type\":\"text\",\"text\":\"c\",\"marks\":[{\"type\":\"strong\"},{\"type\":\"textColor\",\"attrs\":{\"color\":\"#36b37e\"}}]},{\"type\":\"text\",\"text\":\"o\",\"marks\":[{\"type\":\"strong\"},{\"type\":\"textColor\",\"attrs\":{\"color\":\"#ffc400\"}}]},{\"type\":\"text\",\"text\":\"l\",\"marks\":[{\"type\":\"strong\"},{\"type\":\"textColor\",\"attrs\":{\"color\":\"#6554c0\"}}]},{\"type\":\"text\",\"text\":\"o\",\"marks\":[{\"type\":\"strong\"},{\"type\":\"textColor\",\"attrs\":{\"color\":\"#bf2600\"}}]},{\"type\":\"text\",\"text\":\"r\",\"marks\":[{\"type\":\"strong\"},{\"type\":\"textColor\",\"attrs\":{\"color\":\"#4c9aff\"}}]},{\"type\":\"text\",\"text\":\"s\",\"marks\":[{\"type\":\"strong\"},{\"type\":\"textColor\",\"attrs\":{\"color\":\"#6554c0\"}}]},{\"type\":\"text\",\"text\":\", \"},{\"type\":\"text\",\"text\":\"formatt\",\"marks\":[{\"type\":\"subsup\",\"attrs\":{\"type\":\"sup\"}}]},{\"type\":\"text\",\"text\":\"ing\",\"marks\":[{\"type\":\"subsup\",\"attrs\":{\"type\":\"sub\"}}]},{\"type\":\"text\",\"text\":\", and more\"}]},{\"type\":\"taskItem\",\"attrs\":{\"localId\":\"15\",\"state\":\"TODO\"},\"content\":[{\"type\":\"text\",\"text\":\"Click \"},{\"type\":\"text\",\"text\":\"close\",\"marks\":[{\"type\":\"code\"}]},{\"type\":\"text\",\"text\":\" to save your draft or \"},{\"type\":\"text\",\"text\":\"publish\",\"marks\":[{\"type\":\"code\"}]},{\"type\":\"text\",\"text\":\" when your page is ready to be shared\"}]}]},{\"type\":\"heading\",\"attrs\":{\"level\":3,\"localId\":\"0ef36ad0-f02d-3e27-9599-a1481dc50095\"},\"content\":[{\"type\":\"text\",\"text\":\"\\n    🪄 Need some inspiration?\\n\"}]},{\"type\":\"bulletList\",\"attrs\":{\"localId\":\"4b41a643-575e-3b11-8f16-330f41cbf0e4\"},\"content\":[{\"type\":\"listItem\",\"attrs\":{\"localId\":\"3e3b7a2e-a2e2-3882-9e48-0fab02128f2a\"},\"content\":[{\"type\":\"paragraph\",\"attrs\":{\"localId\":\"4c8cd79f-168c-3921-81d9-2e259431478c\"},\"content\":[{\"type\":\"text\",\"text\":\"Check out our \"},{\"type\":\"text\",\"text\":\"Confluence best practices guide\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://www.atlassian.com/software/confluence/guides/get-started/best-practices\"}}]},{\"type\":\"text\",\"text\":\".\"}]}]},{\"type\":\"listItem\",\"attrs\":{\"localId\":\"81a011a8-1f4e-3173-b256-2ba69732229a\"},\"content\":[{\"type\":\"paragraph\",\"attrs\":{\"localId\":\"108c0d33-fd1b-36a6-bee2-e38f76d423ce\"},\"content\":[{\"type\":\"text\",\"text\":\"Get a quick intro into what spaces are and how to best use them at \"},{\"type\":\"text\",\"text\":\"Set up your site and spaces\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://www.atlassian.com/software/confluence/guides/get-started/set-up\"}}]},{\"type\":\"text\",\"text\":\".\"}]}]},{\"type\":\"listItem\",\"attrs\":{\"localId\":\"4fd2e2cd-c465-3adf-9cfd-09cade441945\"},\"content\":[{\"type\":\"paragraph\",\"attrs\":{\"localId\":\"513fc7e7-1ab9-34b5-9f0f-01aec4157572\"},\"content\":[{\"type\":\"text\",\"text\":\"Check out our guide for ideas on how to \"},{\"type\":\"text\",\"text\":\"set up your space overview\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://confluence.atlassian.com/confcloud/set-up-your-space-homepage-827106219.html\"}}]},{\"type\":\"text\",\"text\":\".\"}]}]},{\"type\":\"listItem\",\"attrs\":{\"localId\":\"9206de9f-8bad-3977-b58c-1e5e8545fee9\"},\"content\":[{\"type\":\"paragraph\",\"attrs\":{\"localId\":\"469d14cd-470a-3fb6-8f5d-d02cdde43d2e\"},\"content\":[{\"type\":\"text\",\"text\":\"If starting from a blank space is daunting, try using one of the \"},{\"type\":\"text\",\"text\":\"space templates\",\"marks\":[{\"type\":\"link\",\"attrs\":{\"href\":\"https://confluence.atlassian.com/display/ConfCloud/Create+a+Space+From+a+Template\"}}]},{\"type\":\"text\",\"text\":\" instead.\"}]}]}]}]}"
+        }
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "authorId" : "account-1",
+        "parentType" : "page",
+        "parentId" : "65044614",
+        "ownerId" : "account-1",
+        "lastOwnerId" : null,
+        "createdAt" : "2026-12-22T20:03:34.511Z",
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-22T20:03:34.511Z",
+          "ncsStepVersion" : "1"
+        },
+        "position" : 693,
+        "id" : "65470594",
+        "spaceId" : "7798786",
+        "body" : {
+          "storage" : {
+            "representation" : "storage",
+            "value" : "<ac:structured-macro ac:name=\"panel\" ac:schema-version=\"1\" ac:local-id=\"caa35729-424f-3702-b526-fd12908d3fb6\" ac:macro-id=\"d9c2397a-0c33-4542-a0ea-753cf7b96670\"><ac:parameter ac:name=\"containerLevel\">panel_c1</ac:parameter><ac:parameter ac:name=\"bgColor\">#E3FCEF</ac:parameter><ac:rich-text-body><h2 local-id=\"a702e152-9048-3724-bb09-ed62cb5dc0d1\"><strong>Welcome to your new space!</strong></h2><p local-id=\"4cef5056-cdfd-31c3-b134-cefe9c9b7ce1\">Spaces help your team structure, organize, and share work, so every team member has visibility into institutional knowledge and access to the information they need to do their best work.</p></ac:rich-text-body></ac:structured-macro><p local-id=\"68358d66-b08c-3927-9133-3a086aeb59f7\" /><h2 local-id=\"74af9292-5b14-3e8c-818e-321a9ba25d6a\"><strong>Get started with the basics</strong></h2><p local-id=\"14b2d653-6d9a-3b9a-b052-558be16d5acb\"><strong>Start editing this content:</strong></p><ac:task-list ac:task-list-id=\"039d03ba-f306-38c9-8e50-9979249c8f67\">\n<ac:task>\n<ac:task-id>11</ac:task-id>\n<ac:task-uuid>11</ac:task-uuid>\n<ac:task-status>incomplete</ac:task-status>\n<ac:task-body><span class=\"placeholder-inline-tasks\">Click the pencil icon ✏️ or <code>e</code> on your keyboard to edit and start typing. You can edit anywhere.</span></ac:task-body>\n</ac:task>\n<ac:task>\n<ac:task-id>13</ac:task-id>\n<ac:task-uuid>13</ac:task-uuid>\n<ac:task-status>incomplete</ac:task-status>\n<ac:task-body><span class=\"placeholder-inline-tasks\">Hit <code>/</code> to see all the types of content you can add to your page. Try <code>/image</code> or <code>/table</code></span></ac:task-body>\n</ac:task>\n<ac:task>\n<ac:task-id>14</ac:task-id>\n<ac:task-uuid>14</ac:task-uuid>\n<ac:task-status>incomplete</ac:task-status>\n<ac:task-body><span class=\"placeholder-inline-tasks\">Use the toolbar at the top to play around with <em><u>font</u></em>, <strong><span style=\"color: rgb(54,179,126);\">c</span></strong><strong><span style=\"color: rgb(255,196,0);\">o</span></strong><strong><span style=\"color: rgb(101,84,192);\">l</span></strong><strong><span style=\"color: rgb(191,38,0);\">o</span></strong><strong><span style=\"color: rgb(76,154,255);\">r</span></strong><strong><span style=\"color: rgb(101,84,192);\">s</span></strong>, <sup>formatt</sup><sub>ing</sub>, and more</span></ac:task-body>\n</ac:task>\n<ac:task>\n<ac:task-id>15</ac:task-id>\n<ac:task-uuid>15</ac:task-uuid>\n<ac:task-status>incomplete</ac:task-status>\n<ac:task-body><span class=\"placeholder-inline-tasks\">Click <code>close</code> to save your draft or <code>publish</code> when your page is ready to be shared</span></ac:task-body>\n</ac:task>\n</ac:task-list><h3 local-id=\"0ef36ad0-f02d-3e27-9599-a1481dc50095\">\n    🪄 Need some inspiration?\n</h3><ul local-id=\"4b41a643-575e-3b11-8f16-330f41cbf0e4\"><li local-id=\"3e3b7a2e-a2e2-3882-9e48-0fab02128f2a\"><p local-id=\"4c8cd79f-168c-3921-81d9-2e259431478c\">Check out our <a href=\"https://www.atlassian.com/software/confluence/guides/get-started/best-practices\">Confluence best practices guide</a>.</p></li><li local-id=\"81a011a8-1f4e-3173-b256-2ba69732229a\"><p local-id=\"108c0d33-fd1b-36a6-bee2-e38f76d423ce\">Get a quick intro into what spaces are and how to best use them at <a href=\"https://www.atlassian.com/software/confluence/guides/get-started/set-up\">Set up your site and spaces</a>.</p></li><li local-id=\"4fd2e2cd-c465-3adf-9cfd-09cade441945\"><p local-id=\"513fc7e7-1ab9-34b5-9f0f-01aec4157572\">Check out our guide for ideas on how to <a href=\"https://confluence.atlassian.com/confcloud/set-up-your-space-homepage-827106219.html\">set up your space overview</a>.</p></li><li local-id=\"9206de9f-8bad-3977-b58c-1e5e8545fee9\"><p local-id=\"469d14cd-470a-3fb6-8f5d-d02cdde43d2e\">If starting from a blank space is daunting, try using one of the <a href=\"https://confluence.atlassian.com/display/ConfCloud/Create+a+Space+From+a+Template\">space templates</a> instead.</p></li></ul>"
+          }
+        },
+        "status" : "current",
+        "title" : "pipestream-live-editor-20261222T200331Z-dae50bb3 home copy",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/65470594",
+          "webui" : "/spaces/CLAUDEGRPC/pages/65470594/pipestream-live-editor-20261222T200331Z-dae50bb3+home+copy",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/65470594",
+          "tinyui" : "/x/ggDnAw",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}
