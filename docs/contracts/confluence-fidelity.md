@@ -253,6 +253,10 @@ contract models them anyway, and the mapper fills them through the shared
    `AdfCodec.fromJson`. What the model does not name (a new node or mark type,
    attribute or member) is kept in the `other_*` fields and written back as it
    is; a value that is not an ADF document fails the read.
+   Seen live (runs 51152535657 and 51154852812): Confluence answers the ADF of
+   a page with a macro with or without the `_parentId` parameter, the id of the
+   page, from one read to the next, so the revision of such an envelope can
+   change with no edit.
 3. **Label prefix.** The spec types it as a free string. Common values are
    `global`, `my` and `team`. Should we add a `LabelPrefix` enum next to the
    string (wire-compatible, keeping the raw string for unknown values), or

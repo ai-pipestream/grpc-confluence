@@ -64,15 +64,13 @@ final class EditorPageSteps extends WriteSteps {
             if (home.get() == null) {
                 throw new Skip("the home page was not read");
             }
-            return writeAndRead(space, parent, "home copy", space.getHomepageId(), home.get()).toString();
+            return writeAndRead(space, parent, "home copy", home.get()).toString();
         });
         AtomicReference<AdfDocument> elements = new AtomicReference<>();
-        AtomicReference<String> elementsId = new AtomicReference<>();
         step("CreatePage", "CreatePage (each element of the editor's insert menu, storage body)", () -> {
             Page page = create(space, parent, "elements", storage(elements(parent.getAuthorId())));
             AdfDocument document = readAdf(page.getId());
             elements.set(document);
-            elementsId.set(page.getId());
             Seen seen = new Seen();
             seen.nodes(document.getContentList());
             Set<AdfNodeType> missing = EnumSet.copyOf(ELEMENTS);
@@ -84,19 +82,16 @@ final class EditorPageSteps extends WriteSteps {
             if (elements.get() == null) {
                 throw new Skip("the elements were not read");
             }
-            return writeAndRead(space, parent, "elements copy", elementsId.get(), elements.get()).toString();
+            return writeAndRead(space, parent, "elements copy", elements.get()).toString();
         });
     }
 
-    /**
-     * Creates a page with the document read from the page {@code sourceId}, reads it back in ADF and checks
-     * that nothing was lost or added.
-     */
-    private Seen writeAndRead(Space space, Page parent, String title, String sourceId, AdfDocument source) {
-        String id = create(space, parent, title, ContentBody.newBuilder().setAdf(source).build()).getId();
-        AdfDocument back = readAdf(id);
+    /** Creates a page with {@code source}, reads it back in ADF and checks that nothing was lost or added. */
+    private Seen writeAndRead(Space space, Page parent, String title, AdfDocument source) {
+        AdfDocument back = readAdf(
+                create(space, parent, title, ContentBody.newBuilder().setAdf(source).build()).getId());
         List<String> differences = new ArrayList<>();
-        new Comparison(sourceId, id, differences).messages("doc", source, back);
+        new Comparison(differences).messages("doc", source, back);
         check(differences.isEmpty(), "the ADF read back differs: "
                 + String.join("; ", differences.subList(0, Math.min(10, differences.size()))));
         Seen seen = new Seen();
@@ -118,14 +113,15 @@ final class EditorPageSteps extends WriteSteps {
     }
 
     /**
-     * The paths at which a document differs from the one it was written from. What Confluence makes anew is
-     * left out: the local ids, the order of the marks of a node, and the id of the page in a macro's metadata.
+     * The paths at which a document differs from the one it was written from. What Confluence sets itself is
+     * left out: the local ids, the order of the marks of a node, and the {@code _parentId} of a macro, the id
+     * of its page, which some reads answer and others do not.
      *
-     * @param sourceId the page the document was read from
-     * @param backId the page it was written to
      * @param found the paths found so far
      */
-    private record Comparison(String sourceId, String backId, List<String> found) {
+    private record Comparison(List<String> found) {
+
+        private static final String MACRO_PAGE = "_parentId";
 
         private void messages(String path, Message source, Message back) {
             for (FieldDescriptor field : source.getDescriptorForType().getFields()) {
@@ -144,32 +140,31 @@ final class EditorPageSteps extends WriteSteps {
         }
 
         private void lists(String path, FieldDescriptor field, Message source, Message back) {
-            int count = source.getRepeatedFieldCount(field);
-            if (count != back.getRepeatedFieldCount(field)) {
-                found.add(path + " holds " + back.getRepeatedFieldCount(field) + ", not " + count);
-            } else if (source instanceof AdfNode node && field.getNumber() == AdfNode.MARKS_FIELD_NUMBER) {
-                List<AdfMark> marks = byType(node.getMarksList());
-                List<AdfMark> marksBack = byType(((AdfNode) back).getMarksList());
-                for (int i = 0; i < count; i++) {
-                    messages(path + "[" + i + "]", marks.get(i), marksBack.get(i));
-                }
-            } else {
-                for (int i = 0; i < count; i++) {
-                    values(path + "[" + i + "]", field, source.getRepeatedField(field, i),
-                            back.getRepeatedField(field, i));
-                }
+            List<?> values = comparable(source, field);
+            List<?> valuesBack = comparable(back, field);
+            if (values.size() != valuesBack.size()) {
+                found.add(path + " holds " + valuesBack.size() + ", not " + values.size());
+                return;
+            }
+            for (int i = 0; i < values.size(); i++) {
+                values(path + "[" + i + "]", field, values.get(i), valuesBack.get(i));
             }
         }
 
-        private static List<AdfMark> byType(List<AdfMark> marks) {
-            return marks.stream().sorted(Comparator.comparing(AdfMark::getType)
-                    .thenComparing(AdfMark::getOtherType)).toList();
+        private static List<?> comparable(Message message, FieldDescriptor field) {
+            if (message instanceof AdfNode node && field.getNumber() == AdfNode.MARKS_FIELD_NUMBER) {
+                return node.getMarksList().stream().sorted(Comparator.comparing(AdfMark::getType)
+                        .thenComparing(AdfMark::getOtherType)).toList();
+            }
+            return ((List<?>) message.getField(field)).stream()
+                    .filter(value -> !(value instanceof PropertyEntry entry && entry.getKey().equals(MACRO_PAGE)))
+                    .toList();
         }
 
         private void values(String path, FieldDescriptor field, Object source, Object back) {
             if (field.getJavaType() == FieldDescriptor.JavaType.MESSAGE) {
                 messages(path, (Message) source, (Message) back);
-            } else if (!source.equals(back) && !(source.equals(sourceId) && back.equals(backId))) {
+            } else if (!source.equals(back)) {
                 found.add(path + " is \"" + back + "\", not \"" + source + "\"");
             }
         }
