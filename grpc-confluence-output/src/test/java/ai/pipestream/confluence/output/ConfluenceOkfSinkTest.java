@@ -15,7 +15,6 @@ import ai.pipestream.integration.v1.DeliverRequest;
 import ai.pipestream.integration.v1.DeliverResponse;
 import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityRef;
-import ai.pipestream.integration.v1.EntityRevision;
 import ai.pipestream.integration.v1.EntityServiceGrpc;
 import ai.pipestream.integration.v1.ReadContentRequest;
 import ai.pipestream.integration.v1.ReadContentResponse;
@@ -49,12 +48,13 @@ import org.junit.jupiter.api.io.TempDir;
 class ConfluenceOkfSinkTest {
 
     private static final byte[] PNG = {(byte) 0x89, 0x50, 0x4e, 0x47};
-    private static final GrpcTransport TRANSPORT = GrpcTransport.from(Map.of());
+    private static final String PLAINTEXT = "plaintext";
+    private static final GrpcTransport TRANSPORT = GrpcTransport.from(Map.of(GrpcTransport.ENV_SECURITY, PLAINTEXT));
 
     @TempDir
     Path root;
 
-    private final List<EntityRevision> contentReads = new CopyOnWriteArrayList<>();
+    private final List<String> contentReads = new CopyOnWriteArrayList<>();
     private Server core;
 
     /** Starts the part of the core the sink reads content from: every entity's bytes are {@link #PNG}. */
@@ -63,7 +63,7 @@ class ConfluenceOkfSinkTest {
         core = TRANSPORT.server(0).addService(new EntityServiceGrpc.EntityServiceImplBase() {
             @Override
             public void readContent(ReadContentRequest request, StreamObserver<ReadContentResponse> out) {
-                contentReads.add(request.getRevision());
+                contentReads.add(request.getReference());
                 out.onNext(ReadContentResponse.newBuilder().setHeader(Content.newBuilder().setSizeBytes(PNG.length))
                         .build());
                 out.onNext(ReadContentResponse.newBuilder().setChunk(ByteString.copyFrom(PNG)).build());
@@ -91,18 +91,18 @@ class ConfluenceOkfSinkTest {
     @Test
     void aCrawledAttachmentIsWrittenWithTheBytesItRefersTo() throws Exception {
         String download = "https://example.invalid/wiki/download/a1";
-        // As a pass sends it: the bytes are a reference on the envelope, and the payload holds none.
+        String claimCheck = "claim-check-of-a1";
+        // As the core delivers it: its claim check is on the envelope, and the payload holds no bytes.
         Entity attachment = entity("attachment", "a1", Attachment.newBuilder().setId("a1").setTitle("diagram.png")
                 .setPageId("200").setMediaType("image/png").setFileSize(PNG.length).setDownloadUrl(download).build())
                 .setRevisionId("r7")
                 .setContent(Content.newBuilder().setMediaType("image/png").setSizeBytes(PNG.length)
-                        .setReference(download))
+                        .setReference(claimCheck))
                 .build();
 
         Path bundle = deliver(attachment);
 
-        assertThat(contentReads).containsExactly(EntityRevision.newBuilder().setRef(attachment.getRef())
-                .setRevisionId("r7").build());
+        assertThat(contentReads).containsExactly(claimCheck);
         assertThat(Files.readString(bundle.resolve("okf/attachments/a1.md"), StandardCharsets.UTF_8))
                 .contains("title: diagram.png", "sha256: \"sha256:"
                         + "0f4636c78f65d3639ece5a064b5ae753e3408614a14fb18ab4d7540d2c248543\"")
@@ -135,7 +135,8 @@ class ConfluenceOkfSinkTest {
                 .setChange(Change.newBuilder().setChangeId("c1").setOperation(ChangeOperation.CHANGE_OPERATION_UPSERT)
                         .setRowVersion(1).setEntity(entity))
                 .build();
-        try (SinkServer server = SinkServer.start(Map.of(SinkServer.ENV_SINK_ID, "okf",
+        try (SinkServer server = SinkServer.start(Map.of(GrpcTransport.ENV_SECURITY, PLAINTEXT,
+                SinkServer.ENV_SINK_ID, "okf",
                 SinkServer.ENV_GRPC_PORT, "0", SinkServer.ENV_PLUGIN_DIR, plugins.toString(),
                 SinkServer.ENV_STATE_JDBC_URL, "jdbc:sqlite:" + root.resolve("okf.db"),
                 SinkServer.ENV_SECRET_KEY, Base64.getEncoder().encodeToString(new byte[32]),

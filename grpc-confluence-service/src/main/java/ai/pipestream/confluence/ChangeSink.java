@@ -3,6 +3,8 @@ package ai.pipestream.confluence;
 import ai.pipestream.confluence.v1.ConfluenceChange;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 
+import java.time.Instant;
+
 /**
  * Where the crawler's output goes: an Extract or watch pass, a fetch, or
  * {@link InMemoryChangeSink}. Implementations must be thread-safe: the
@@ -109,6 +111,17 @@ public interface ChangeSink {
      * @param members whether the members of every group were read in full too
      */
     default void groupsRead(boolean groups, boolean members) {
+    }
+
+    /**
+     * A pass from a cursor sent all it sends of one space. The default ignores it.
+     *
+     * @param spaceId the id of the space
+     * @param cursor the time the next pass of the space reads from, as RFC3339
+     * @param started when the pass began to read the space
+     * @param completed when it ended
+     */
+    default void spaceRead(String spaceId, String cursor, Instant started, Instant completed) {
     }
 
     /**

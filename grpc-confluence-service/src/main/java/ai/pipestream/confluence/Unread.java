@@ -88,11 +88,14 @@ final class Unread {
     }
 
     /**
-     * The items the pass did not take, with the time each is read again.
+     * The items of one space the pass did not take, with the time each is read again.
      *
+     * @param spaceId the space of the items
      * @return a copy
      */
-    Map<Item, Instant> left() {
-        return new HashMap<>(items);
+    Map<Item, Instant> left(String spaceId) {
+        Map<Item, Instant> left = new HashMap<>(items);
+        left.keySet().removeIf(item -> !item.spaceId().equals(spaceId));
+        return left;
     }
 }

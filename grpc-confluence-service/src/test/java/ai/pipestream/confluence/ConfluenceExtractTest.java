@@ -351,7 +351,8 @@ class ConfluenceExtractTest {
 
         var completed = events.getLast().getPassCompleted();
         assertThat(completed.getFull()).isTrue();
-        assertThat(completed.getCursorsList()).containsExactly(cursor("100", PASS_CURSOR));
+        assertThat(completed.getCursorsList()).as("the cursor comes with the space's marker").isEmpty();
+        assertThat(space.getCursor()).isEqualTo(PASS_CURSOR);
         assertThat(completed.getStartedAt()).isEqualTo(timestamp(PASS_START));
         assertThat(completed.getCompletedAt()).isEqualTo(timestamp(PASS_START));
         Map<String, Long> totals = new LinkedHashMap<>(space.getEntityCountsMap());
@@ -422,7 +423,7 @@ class ConfluenceExtractTest {
         assertThat(connection.getEntityCountsMap()).containsOnly(Map.entry("user", 2L));
         assertThat(pass.completed().getEntityCountsMap()).containsOnly(Map.entry("page", 2L),
                 Map.entry("comment", 2L), Map.entry("user", 2L));
-        assertThat(pass.completed().getCursorsList()).containsExactly(cursor("100", PASS_CURSOR));
+        assertThat(pass.cursors()).containsExactly(cursor("100", PASS_CURSOR));
     }
 
     // ======================================================================
@@ -437,7 +438,7 @@ class ConfluenceExtractTest {
         assertThat(all.scopes()).extracting(marker -> marker.getScope().getNativeId())
                 .containsExactly("100", "101", "");
         assertThat(connectionMarker(all).getEnumeratedKindsList()).containsExactly("space");
-        assertThat(all.completed().getCursorsList())
+        assertThat(all.cursors())
                 .containsExactly(cursor("100", PASS_CURSOR), cursor("101", PASS_CURSOR));
 
         PassRecorder.Pass byRef = pass(request().addScope(ref("space", "101")));
@@ -445,7 +446,7 @@ class ConfluenceExtractTest {
         assertThat(connectionMarker(byRef).getEnumeratedKindsList()).isEmpty();
         assertThat(byRef.entities()).filteredOn(entity -> entity.getRef().getKind().equals("space"))
                 .extracting(entity -> entity.getRef().getNativeId()).containsExactly("101");
-        assertThat(byRef.completed().getCursorsList()).containsExactly(cursor("101", PASS_CURSOR));
+        assertThat(byRef.cursors()).containsExactly(cursor("101", PASS_CURSOR));
 
         PassRecorder.Pass byKey = pass(request()
                 .setOptions(Any.pack(ExtractOptions.newBuilder().addSpaceKeys("ENG").build())));
@@ -493,7 +494,7 @@ class ConfluenceExtractTest {
         Instant later = PASS_START.plus(Duration.ofHours(1));
         now.set(later);
         addPage("202", "New", PASS_START.plus(Duration.ofMinutes(30)));
-        PassRecorder.Pass second = pass(request().addAllSince(first.completed().getCursorsList()));
+        PassRecorder.Pass second = pass(request().addAllSince(first.cursors()));
 
         assertThat(second.completed().getFull()).isFalse();
         assertThat(second.changes()).isNotEmpty().allSatisfy(change -> {
@@ -509,7 +510,7 @@ class ConfluenceExtractTest {
         assertThat(spaceMarker(second, "100").getEntityCountsMap()).containsEntry("page", 1L);
         assertThat(connectionMarker(second).getEnumeratedKindsList()).containsExactly("space");
         String resumed = resume(later, Map.of());
-        assertThat(second.completed().getCursorsList())
+        assertThat(second.cursors())
                 .containsExactly(cursor("100", resumed), cursor("101", resumed));
         assertThat(second.written()).as("the new page is the one new row").isEqualTo(1);
         assertThat(second.deleted()).isEmpty();
@@ -523,7 +524,7 @@ class ConfluenceExtractTest {
         Instant later = PASS_START.plus(Duration.ofHours(1));
         now.set(later);
 
-        PassRecorder.Pass second = pass(request().addAllSince(first.completed().getCursorsList()));
+        PassRecorder.Pass second = pass(request().addAllSince(first.cursors()));
 
         assertThat(second.completed().getFull()).isFalse();
         assertThat(spaceMarker(second, "100").getEnumeratedKindsList()).isEmpty();
@@ -531,7 +532,7 @@ class ConfluenceExtractTest {
                 .containsExactlyInAnyOrderElementsOf(join(SWEPT_CONTENT, SWEPT_TREE, SWEPT_DATABASE_DATA));
         assertThat(connectionMarker(second).getEnumeratedKindsList()).containsExactly("space");
         String resumed = resume(later, Map.of());
-        assertThat(second.completed().getCursorsList())
+        assertThat(second.cursors())
                 .containsExactlyInAnyOrder(cursor("100", resumed), cursor("101", resumed));
         assertThat(second.changes()).filteredOn(change -> change.getEntity().getRef().getNativeId().equals("101"))
                 .singleElement().satisfies(change ->
@@ -539,6 +540,36 @@ class ConfluenceExtractTest {
         assertThat(second.changes()).filteredOn(change -> change.getEntity().getRef().getNativeId().equals("100"))
                 .singleElement().satisfies(change ->
                         assertThat(change.getSource()).isEqualTo(ChangeSource.CHANGE_SOURCE_INCREMENTAL));
+    }
+
+    @Test
+    void aPassThatFailsKeepsTheCursorsOfTheSpacesItFinished() {
+        spaces.add(new String[] {"101", "OPS", "Operations"});
+        String permissions = SPACES + "/101/permissions";
+        fake.stub(permissions, new FakeConfluenceServer.Stub(503, "{}", Map.of()));
+
+        assertThatThrownBy(() -> pass(request().setIncludeSecurity(true)))
+                .isInstanceOf(StatusRuntimeException.class);
+        assertThat(checkpoint()).as("only the space the full pass finished").containsExactly(cursor("100", PASS_CURSOR));
+
+        fake.stub(permissions, ConfluenceFixtures.emptyListJson());
+        Instant later = PASS_START.plus(Duration.ofHours(1));
+        now.set(later);
+        PassRecorder.Pass resumed = pass(request().setIncludeSecurity(true).addAllSince(checkpoint()));
+        assertThat(spaceMarker(resumed, "100").getEnumeratedKindsList()).as("read from its cursor").isEmpty();
+        assertThat(spaceMarker(resumed, "101").getEnumeratedKindsList()).as("swept in full").contains("page");
+        assertThat(resumed.completed().getFull()).isFalse();
+        assertThat(checkpoint()).containsExactlyInAnyOrder(cursor("100", resume(later, Map.of())),
+                cursor("101", resume(later, Map.of())));
+
+        fake.stub(permissions, new FakeConfluenceServer.Stub(503, "{}", Map.of()));
+        now.set(later.plus(Duration.ofHours(1)));
+        List<ScopeCursor> before = checkpoint();
+        assertThatThrownBy(() -> pass(request().setIncludeSecurity(true).addAllSince(before)))
+                .isInstanceOf(StatusRuntimeException.class);
+        assertThat(checkpoint()).as("the space the pass from cursors finished moves on, the other stays")
+                .containsExactlyInAnyOrder(cursor("100", resume(now.get(), Map.of())),
+                        cursor("101", resume(later, Map.of())));
     }
 
     @Test
@@ -552,7 +583,7 @@ class ConfluenceExtractTest {
                 assertThat(change.getSource()).isEqualTo(ChangeSource.CHANGE_SOURCE_INCREMENTAL));
         assertThat(pass.scopes()).filteredOn(ScopeCompleted::hasScope)
                 .allSatisfy(marker -> assertThat(marker.getEnumeratedKindsList()).isEmpty());
-        assertThat(pass.completed().getCursorsList()).extracting(one -> one.getScope().getNativeId())
+        assertThat(pass.cursors()).extracting(one -> one.getScope().getNativeId())
                 .containsExactly("100", "101");
     }
 
@@ -666,7 +697,7 @@ class ConfluenceExtractTest {
         assertThat(pass.completed().getErrors()).isEqualTo(1);
         ScopeCursor cursor = cursor("100", resume(PASS_START, Map.of(new Unread.Item("100", "page", "200"),
                 PASS_START.plus(ConfluenceLimits.DEFAULT_REFUSED_RETRY))));
-        assertThat(pass.completed().getCursorsList()).containsExactly(cursor);
+        assertThat(pass.cursors()).containsExactly(cursor);
         assertThat(pass.checkpoint().getCursorsList()).containsExactly(cursor);
 
         // A pass of other kinds counts no error it did not send.
@@ -680,8 +711,9 @@ class ConfluenceExtractTest {
         fake.stub(PAGES, ConfluenceFixtures.pageListJson(null,
                 ConfluenceFixtures.pageJson("200", "100", "Design Doc", T2.toString()),
                 EngSite.childPage().replace("Hello Child", "x".repeat(100_000))));
-        Server server = ConfluenceServer.startNetty(GrpcTransport.from(Map.of()), 0, service);
-        ManagedChannel caller = GrpcTransport.from(Map.of(GrpcTransport.ENV_MAX_MESSAGE_BYTES, "65536"))
+        Server server = ConfluenceServer.startNetty(Transports.PLAINTEXT, 0, service);
+        ManagedChannel caller = GrpcTransport.from(Map.of(GrpcTransport.ENV_SECURITY, "plaintext",
+                GrpcTransport.ENV_MAX_MESSAGE_BYTES, "65536"))
                 .channel("localhost:" + server.getPort()).build();
         try {
             PassRecorder.Pass pass = recorder.record(connectionId,
@@ -710,7 +742,7 @@ class ConfluenceExtractTest {
                 "200", "page", PASS_START.plus(Duration.ofMinutes(10)).toString(), "footer")));
         fake.stub("/wiki/api/v2/footer-comments/c9", new FakeConfluenceServer.Stub(403, "{}", Map.of()));
 
-        PassRecorder.Pass second = pass(request().addAllSince(first.completed().getCursorsList())
+        PassRecorder.Pass second = pass(request().addAllSince(first.cursors())
                 .setOptions(Any.pack(ExtractOptions.newBuilder().setCqlChangeStep(true).build())));
 
         assertThat(second.errors()).singleElement().satisfies(error -> {

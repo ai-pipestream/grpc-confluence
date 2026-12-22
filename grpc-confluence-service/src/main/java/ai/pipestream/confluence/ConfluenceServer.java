@@ -63,7 +63,7 @@ public final class ConfluenceServer {
         closeOnShutdown(server, closables);
         LOG.log(System.Logger.Level.INFO,
                 "grpc-confluence listening on port {0} (process connection {1}, spaces {2})",
-                server.getPort(),
+                Integer.toString(server.getPort()),
                 config == null ? "none" : config.baseUrl(),
                 config == null ? "none" : (config.hasSpaceAllowlist() ? config.spaces() : "all"));
         server.awaitTermination();

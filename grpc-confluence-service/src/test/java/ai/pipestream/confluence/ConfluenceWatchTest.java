@@ -135,7 +135,7 @@ class ConfluenceWatchTest {
         PassCompleted completed = pass.getLast().getEvent().getPassCompleted();
         assertThat(completed.getPass()).isEqualTo(1);
         assertThat(completed.getFull()).isTrue();
-        assertThat(completed.getCursorsList()).extracting(ScopeCursor::getScope).containsExactly(ref("space", "100"));
+        assertThat(WatchCall.cursors(pass)).extracting(ScopeCursor::getScope).containsExactly(ref("space", "100"));
         assertThat(completed.getDetail().unpack(WatchPassDetail.class).getTrigger())
                 .isEqualTo(PassTrigger.PASS_TRIGGER_START);
         assertThat(pass).filteredOn(frame -> frame.getEvent().hasChange())
@@ -156,7 +156,7 @@ class ConfluenceWatchTest {
         WatchCall call = open(watch().setPollInterval(com.google.protobuf.Duration.newBuilder()
                 .setNanos(200_000_000)));
 
-        PassCompleted first = call.awaitPass(1).getLast().getEvent().getPassCompleted();
+        List<WatchChangesResponse> first = call.awaitPass(1);
         List<WatchChangesResponse> pass = call.awaitPass(2);
 
         PassCompleted second = pass.getLast().getEvent().getPassCompleted();
@@ -168,8 +168,9 @@ class ConfluenceWatchTest {
                 .extracting(frame -> frame.getEvent().getChange().getEntity().getRef().getKind())
                 .contains("space").doesNotContain("page", "blog_post", "comment", "attachment", "label");
         assertThat(fake.requestsTo("/wiki/rest/api/search")).as("a pass from a cursor runs the CQL step").isNotEmpty();
-        assertThat(ProtoTime.instant(SpaceCursors.decode(second.getCursors(0).getCursor()).getSince()))
-                .isAfter(ProtoTime.instant(SpaceCursors.decode(first.getCursors(0).getCursor()).getSince()));
+        assertThat(ProtoTime.instant(SpaceCursors.decode(WatchCall.cursors(pass).getFirst().getCursor()).getSince()))
+                .isAfter(ProtoTime.instant(
+                        SpaceCursors.decode(WatchCall.cursors(first).getFirst().getCursor()).getSince()));
         assertThat(pass.getFirst().getSequence()).as("sequences go on across passes")
                 .isGreaterThan(call.awaitPass(1).getLast().getSequence());
     }

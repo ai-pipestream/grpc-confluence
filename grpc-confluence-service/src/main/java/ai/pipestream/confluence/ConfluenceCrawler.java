@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -245,18 +246,30 @@ public final class ConfluenceCrawler extends CrawlerBase {
         accountIds.clear();
         ownerReads.clear();
         fullyCrawled.clear();
+        Map<String, Instant> started = new HashMap<>();
         for (Space space : spaces) {
+            started.put(space.getId(), clock.instant());
             crawlSpace(space, UUID.randomUUID().toString(),
                     ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, since, sinceRfc3339, resume);
+            if (!cqlChangeStep) {
+                endSpace(space, sinceRfc3339, started.get(space.getId()), resume);
+            }
         }
         if (cqlChangeStep) {
             cqlCrawl.crawlCqlChanges(spaces, since, sinceRfc3339);
-        }
-        for (Space space : spaces) {
-            itemReread.readUnread(space.getId(), ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, sinceRfc3339);
+            for (Space space : spaces) {
+                endSpace(space, sinceRfc3339, started.get(space.getId()), resume);
+            }
         }
         principalCrawl.crawlPrincipals(ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, sinceRfc3339);
         return rfc3339(resume);
+    }
+
+    /** Reads the due comments and attachments no pass could read, the last an incremental pass reads of a space. */
+    private void endSpace(Space space, String changeCursor, Instant started, Timestamp resume)
+            throws IOException, InterruptedException {
+        itemReread.readUnread(space.getId(), ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, changeCursor);
+        sink.spaceRead(space.getId(), rfc3339(resume), started, clock.instant());
     }
 
     /**

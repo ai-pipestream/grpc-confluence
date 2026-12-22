@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # Boot a built release image without host ports or real upstream credentials.
+# The service runs as in a deployment, under TLS and with a bearer token: a
+# throwaway certificate, made with the openssl of the image itself in a volume
+# of this run, and a random token.
 # Requires Docker and GNU timeout. Helper images may be overridden with digests.
 # Usage: scripts/container-smoke.sh MODE IMAGE
 set -euo pipefail
@@ -16,7 +19,10 @@ prefix="split-smoke-${mode}-$(date +%s)-$$-${RANDOM}"
 network="$prefix"
 server="$prefix-server"
 probe="$prefix-probe"
+certificate="$prefix-certificate"
+tls="$prefix-tls"
 created_network=false
+created_volume=false
 containers=()
 # Bound every Docker operation as well as each RPC; no published host ports.
 d() { timeout --kill-after=5s 30s docker "$@"; }
@@ -38,6 +44,10 @@ cleanup() {
     echo "Cleanup failed for owned network $network" >&2
     result=1
   fi
+  if $created_volume && ! d volume rm "$tls" >/dev/null; then
+    echo "Cleanup failed for owned volume $tls" >&2
+    result=1
+  fi
   printf 'container-smoke mode=%s exit=%s\n' "$mode" "$result"
   exit "$result"
 }
@@ -52,14 +62,28 @@ d image inspect --format 'image={{.Id}} repoDigests={{json .RepoDigests}}' "$ima
 ensure_image "$probe_image"
 created_network=true
 d network create --internal "$network" >/dev/null
+created_volume=true
+d volume create "$tls" >/dev/null
+containers+=("$certificate")
+d run --name "$certificate" --network none --read-only --cap-drop ALL --cap-add CHOWN \
+  --security-opt no-new-privileges --cpus 1 --memory 128m --user 0 -v "$tls:/tls" --entrypoint sh "$image" -c '
+set -e
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 -subj /CN=service \
+  -addext subjectAltName=DNS:service -addext keyUsage=critical,digitalSignature,keyCertSign \
+  -keyout /tls/service.key -out /tls/service.pem
+chmod 444 /tls/service.pem
+chmod 400 /tls/service.key
+chown 65532:65532 /tls/service.key'
+token=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
 runtime=(--network "$network" --read-only --tmpfs /tmp:rw,exec,nosuid,size=128m
          --cap-drop ALL --security-opt no-new-privileges --cpus 2 --memory 768m
-         -e JAVA_TOOL_OPTIONS=-XX:ActiveProcessorCount=2)
+         -e JAVA_TOOL_OPTIONS=-XX:ActiveProcessorCount=2
+         -v "$tls:/tls:ro" -e GRPC_TLS_CERT_FILE=/tls/service.pem -e GRPC_TLS_KEY_FILE=/tls/service.key)
 env_args=()
 case "$mode" in
   confluence)
     port=9095
-    env_args=(-e CONFLUENCE_BASE_URL=http://unused.invalid/wiki
+    env_args=(-e "GRPC_AUTH_TOKENS=$token" -e CONFLUENCE_BASE_URL=http://unused.invalid/wiki
               -e CONFLUENCE_EMAIL=smoke@example.invalid -e CONFLUENCE_API_TOKEN=smoke-only)
     ;;
 esac
@@ -71,8 +95,8 @@ for attempt in {1..30}; do
     echo 'Service exited before readiness' >&2; exit 1;
   }
   if response=$(d run --name "$probe" --network "$network" --read-only --cap-drop ALL \
-      --security-opt no-new-privileges --cpus 1 --memory 128m "$probe_image" \
-      -plaintext -connect-timeout 2 -max-time 4 -d '{}' "service:$port" grpc.health.v1.Health/Check 2>&1) \
+      --security-opt no-new-privileges --cpus 1 --memory 128m -v "$tls:/tls:ro" "$probe_image" \
+      -cacert /tls/service.pem -H "authorization: Bearer $token" -connect-timeout 2 -max-time 4 -d '{}' "service:$port" grpc.health.v1.Health/Check 2>&1) \
       && [[ "$response" == *'"SERVING"'* ]]; then
     printf '%s\n' "$response"
     ready=true; break

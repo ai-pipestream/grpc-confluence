@@ -15,6 +15,7 @@ import ai.pipestream.confluence.v1.User;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.StreamSpacesRequest;
 import ai.pipestream.confluence.v1.StreamSpacesResponse;
+import ai.pipestream.server.GrpcTransport;
 import io.grpc.Server;
 import io.grpc.inprocess.InProcessChannelBuilder;
 import io.grpc.inprocess.InProcessServerBuilder;
@@ -153,7 +154,8 @@ class ConfluenceMcpToolsTest {
         List<McpServerFeatures.SyncToolSpecification> tools =
                 new ArrayList<>();
         tools.addAll(ConfluenceMcpTools.of(confluence));
-        mcp = McpHttpServer.start(0, "test-mcp", tools);
+        Map<String, String> env = Map.of(GrpcTransport.ENV_SECURITY, "plaintext", McpHttpSettings.ENV_PORT, "0");
+        mcp = McpHttpServer.start(McpHttpSettings.from(env, GrpcTransport.from(env)), "test-mcp", tools);
 
         HttpClientStreamableHttpTransport transport = HttpClientStreamableHttpTransport
                 .builder("http://127.0.0.1:" + mcp.port())

@@ -1,11 +1,13 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
+import ai.pipestream.confluence.v1.GetPageRequest;
 import ai.pipestream.server.GrpcTransport;
 import com.google.protobuf.DescriptorProtos;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import io.grpc.Server;
+import io.grpc.StatusRuntimeException;
 import io.grpc.health.v1.HealthCheckRequest;
 import io.grpc.health.v1.HealthCheckResponse;
 import io.grpc.health.v1.HealthGrpc;
@@ -48,7 +50,7 @@ class ConfluenceServerTest {
     }
 
     private void startOnEphemeralPort() throws Exception {
-        server = ConfluenceServer.startNetty(GrpcTransport.from(Map.of()), 0,
+        server = ConfluenceServer.startNetty(Transports.PLAINTEXT, 0,
                 new ConfluenceServiceGrpc.ConfluenceServiceImplBase() {
                 });
         channel = ManagedChannelBuilder.forAddress("127.0.0.1", server.getPort())
@@ -65,6 +67,22 @@ class ConfluenceServerTest {
                 .check(HealthCheckRequest.getDefaultInstance());
         assertThat(response.getStatus())
                 .isEqualTo(HealthCheckResponse.ServingStatus.SERVING);
+    }
+
+    @Test
+    void aCallWithoutAnAcceptedTokenIsRefused() throws Exception {
+        server = ConfluenceServer.startNetty(GrpcTransport.from(Map.of(GrpcTransport.ENV_SECURITY, "plaintext",
+                GrpcTransport.ENV_AUTH_TOKENS, "core-token")), 0,
+                new ConfluenceServiceGrpc.ConfluenceServiceImplBase() {
+                });
+        channel = Transports.PLAINTEXT.channel("127.0.0.1:" + server.getPort()).build();
+
+        assertThatThrownBy(() -> ConfluenceServiceGrpc.newBlockingStub(channel)
+                .getPage(GetPageRequest.getDefaultInstance()))
+                .isInstanceOfSatisfying(StatusRuntimeException.class, refused ->
+                        assertThat(GrpcTransport.callerRefused(refused)).as(refused.getMessage()).isTrue());
+        assertThat(HealthGrpc.newBlockingStub(channel).check(HealthCheckRequest.getDefaultInstance()).getStatus())
+                .as("health is served to every caller").isEqualTo(HealthCheckResponse.ServingStatus.SERVING);
     }
 
     @Test

@@ -33,6 +33,9 @@ overlap also covers the difference between this host's clock and
 Confluence's, and an edit that a list call does not show yet although its
 timestamp has passed.
 
+Each space hands its cursor on with its own marker, when all of it was read, so
+a pass that fails in a later space keeps the spaces it finished.
+
 An item that could not be read does not hold the cursor back. The cursor a
 space hands on (`SpaceCursor`) is that time with the ids of the items the pass
 could not read (`Unread`), and the next incremental pass reads those by id: a

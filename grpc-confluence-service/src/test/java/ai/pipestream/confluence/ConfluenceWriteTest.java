@@ -53,7 +53,6 @@ import ai.pipestream.integration.v1.WriteOperation;
 import ai.pipestream.integration.v1.WriteReceipt;
 import ai.pipestream.integration.v1.WriteRequest;
 import ai.pipestream.integration.v1.WriteResponse;
-import ai.pipestream.server.GrpcTransport;
 import com.google.protobuf.Any;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Message;
@@ -217,7 +216,7 @@ class ConfluenceWriteTest {
         fake.stub(V2 + "pages/900", page("900", "Runbook"));
         String body = "<p>" + "x".repeat(5 * 1024 * 1024) + "</p>";
 
-        Server server = ConfluenceServer.startNetty(GrpcTransport.from(Map.of()), 0, service);
+        Server server = ConfluenceServer.startNetty(Transports.PLAINTEXT, 0, service);
         ManagedChannel channel = ManagedChannelBuilder.forAddress("127.0.0.1", server.getPort()).usePlaintext()
                 .build();
         try {

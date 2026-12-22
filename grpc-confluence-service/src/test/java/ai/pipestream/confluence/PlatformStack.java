@@ -5,6 +5,7 @@ import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.integration.catalog.AesGcmSeal;
 import ai.pipestream.integration.catalog.Catalog;
 import ai.pipestream.integration.catalog.LedgerPositions;
+import ai.pipestream.integration.entity.CelTransformCompiler;
 import ai.pipestream.integration.ledger.Ledger;
 import ai.pipestream.integration.ledger.LedgerGrpcService;
 import ai.pipestream.integration.ledger.LedgerWriteGrpcService;
@@ -58,6 +59,7 @@ final class PlatformStack implements AutoCloseable {
                 .seal(AesGcmSeal.fromBase64(Base64.getEncoder().encodeToString(key)))
                 .ledger(LedgerPositions.over(ledgerChannel))
                 .endpoints(target -> InProcessChannelBuilder.forName(prefix + target).build())
+                .transformCompiler(new CelTransformCompiler())
                 .build();
         connector = ConnectorServiceGrpc.newBlockingStub(channel(ENDPOINT));
         ledger = LedgerServiceGrpc.newBlockingStub(ledgerChannel);

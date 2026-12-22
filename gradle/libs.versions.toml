@@ -21,6 +21,7 @@ reactor = "2026.0.0"
 integration-api = { module = "ai.pipestream.integration:grpc-integration-api", version.ref = "integration" }
 integration-ledger = { module = "ai.pipestream.integration:grpc-integration-ledger", version.ref = "integration" }
 integration-catalog = { module = "ai.pipestream.integration:grpc-integration-catalog", version.ref = "integration" }
+integration-entity = { module = "ai.pipestream.integration:grpc-integration-entity", version.ref = "integration" }
 integration-okf = { module = "ai.pipestream.integration:grpc-okf", version.ref = "integration" }
 integration-mcp = { module = "ai.pipestream.integration:grpc-mcp", version.ref = "integration" }
 integration-server-support = { module = "ai.pipestream.integration:grpc-server-support", version.ref = "integration" }
