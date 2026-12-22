@@ -5,7 +5,7 @@
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/39321608/permission/check",
+    "path" : "/wiki/rest/api/content/64847909/permission/check",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
