@@ -109,6 +109,18 @@ children, the experimental database routes) are logged at WARN and skipped.
 
 The crawler finds no deletes by absence. A full pass sends a scope marker
 for each space it listed in full, and the platform's ledger deletes what an
-earlier pass sent under that scope and this one did not. Between full
-passes, deletes reach the platform through the Forge delete and trash
-events, and through a CQL hit whose REST v2 read answers 404.
+earlier pass sent under that scope and this one did not. The marker of the
+connection does the same for the spaces, the groups and their members.
+
+A deleted space takes everything in it along, and one listing of the spaces
+can leave a space out for a moment. A pass of every space therefore reads a
+space that has a cursor and is not listed by its id, and lists the spaces again
+when it ends: when that listing holds a space older than the pass that the
+pass did not send, the marker does not list `space`.
+
+A group that the complete directory does not list and that only a permission of
+an unread item names is deleted, which takes access away and never gives any;
+the pass that reads the item sends it again.
+
+Between full passes, deletes of content reach the platform through the Forge
+delete and trash events, and through a CQL hit whose REST v2 read answers 404.

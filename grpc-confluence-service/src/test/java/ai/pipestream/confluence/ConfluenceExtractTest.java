@@ -75,6 +75,11 @@ class ConfluenceExtractTest {
     /** The resume cursor of a pass that began at {@link #PASS_START}. */
     private static final String PASS_CURSOR = resume(PASS_START, Map.of());
 
+    /** The group directory, to be formatted with its groups. */
+    private static final String GROUPS = "{\"results\":[%s],\"start\":0,\"limit\":25,\"size\":1}";
+    /** The members of a group, to be formatted with them. */
+    private static final String MEMBERS = "{\"results\":[%s]}";
+
     private static final List<String> SWEPT_CONTENT = List.of("page", "blog_post", "comment", "attachment", "label",
             "content_property", "space_property");
     private static final List<String> SWEPT_TREE = List.of("whiteboard", "database", "folder", "smart_link");
@@ -330,7 +335,7 @@ class ConfluenceExtractTest {
 
         ScopeCompleted connection = markers.get(1);
         assertThat(connection.hasScope()).isFalse();
-        assertThat(connection.getEnumeratedKindsList()).containsExactly("space");
+        assertThat(connection.getEnumeratedKindsList()).containsExactly("space", "group", "group_member");
         assertThat(connection.getEntityCountsMap()).containsOnly(Map.entry("space", 1L), Map.entry("group", 1L),
                 Map.entry("group_member", 1L), Map.entry("user", 2L));
         // Everything of a scope is sent before its marker.
@@ -940,6 +945,151 @@ class ConfluenceExtractTest {
         assertThat(live("space")).containsExactly("100");
     }
 
+    @Test
+    void aFullPassDeletesACommentThatIsGone() {
+        pass(request());
+        assertThat(live("comment")).containsExactlyInAnyOrder("c1", "c2");
+
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        fake.stub(PAGES + "/200/footer-comments", ConfluenceFixtures.emptyListJson());
+        PassRecorder.Pass second = pass(request());
+
+        assertThat(second.deleted()).containsExactly(ref("comment", "c1"));
+        assertThat(live("comment")).containsExactly("c2");
+    }
+
+    @Test
+    void aPassThatReadsEveryGroupDeletesAGroupAndAMemberThatAreGone() {
+        fake.stub("/wiki/rest/api/group", GROUPS.formatted("{\"type\":\"group\",\"name\":\"staff\",\"id\":\"g1\"},"
+                + "{\"type\":\"group\",\"name\":\"guests\",\"id\":\"g2\"}"));
+        fake.stub("/wiki/rest/api/group/g1/membersByGroupId", MEMBERS.formatted(member("m1") + "," + member("m2")));
+        fake.stub("/wiki/rest/api/group/g2/membersByGroupId", MEMBERS.formatted(member("m2")));
+        pass(request().setIncludeSecurity(true));
+        assertThat(live("group")).containsExactlyInAnyOrder("g1", "g2");
+        assertThat(live("group_member")).containsExactlyInAnyOrder("group:g1/member/m1", "group:g1/member/m2",
+                "group:g2/member/m2");
+
+        // One member left the first group and the second group is gone; a pass from a cursor finds both.
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        fake.stub("/wiki/rest/api/group", GROUPS.formatted("{\"type\":\"group\",\"name\":\"staff\",\"id\":\"g1\"}"));
+        fake.stub("/wiki/rest/api/group/g1/membersByGroupId", MEMBERS.formatted(member("m1")));
+        PassRecorder.Pass second = pass(request().setIncludeSecurity(true).addAllSince(checkpoint()));
+
+        assertThat(second.completed().getFull()).isFalse();
+        assertThat(connectionMarker(second).getEnumeratedKindsList()).containsExactly("space", "group", "group_member");
+        assertThat(second.deleted()).containsExactlyInAnyOrder(ref("group", "g2"),
+                ref("group_member", "group:g1/member/m2"), ref("group_member", "group:g2/member/m2"));
+    }
+
+    @Test
+    void aGroupThatCouldNotBeReadLeavesTheMembersOrTheGroupsNotListed() {
+        fake.stub(SPACES + "/100/permissions", ConfluenceFixtures.listJson(null, "",
+                "{\"id\":\"sp-1\",\"principal\":{\"type\":\"group\",\"id\":\"g1\"},"
+                        + "\"operation\":{\"key\":\"read\",\"targetType\":\"space\"}}",
+                "{\"id\":\"sp-2\",\"principal\":{\"type\":\"group\",\"id\":\"g9\"},"
+                        + "\"operation\":{\"key\":\"read\",\"targetType\":\"space\"}}"));
+        FakeConfluenceServer.Stub refused = new FakeConfluenceServer.Stub(403, "{}", Map.of());
+
+        // A permission can name a group that is gone.
+        fake.stub("/wiki/rest/api/group/by-id", new FakeConfluenceServer.Stub(404, "{}", Map.of()));
+        assertThat(connectionMarker(pass(request().setIncludeSecurity(true))).getEnumeratedKindsList())
+                .containsExactly("space", "group", "group_member");
+        fake.stub("/wiki/rest/api/group/by-id", refused);
+        assertThat(connectionMarker(pass(request().setIncludeSecurity(true))).getEnumeratedKindsList())
+                .containsExactly("space", "group");
+        fake.stub("/wiki/rest/api/group/by-id", new FakeConfluenceServer.Stub(404, "{}", Map.of()));
+        fake.stub("/wiki/rest/api/group/g1/membersByGroupId", refused);
+        PassRecorder.Pass members = pass(request().setIncludeSecurity(true));
+        assertThat(connectionMarker(members).getEnumeratedKindsList()).containsExactly("space", "group");
+        assertThat(members.deleted()).isEmpty();
+        fake.stub("/wiki/rest/api/group", refused);
+        assertThat(connectionMarker(pass(request().setIncludeSecurity(true))).getEnumeratedKindsList())
+                .containsExactly("space");
+
+        // Without the permissions of every space, a group only a permission names may be missing.
+        EngSite.stub(fake, spaces);
+        spaces.removeLast();
+        assertThat(connectionMarker(pass(request())).getEnumeratedKindsList()).containsExactly("space");
+        assertThat(connectionMarker(pass(request().setIncludeSecurity(true).addScope(ref("space", "100"))))
+                .getEnumeratedKindsList()).isEmpty();
+        assertThat(connectionMarker(pass(request().setIncludeSecurity(true).addKinds("group_member")))
+                .getEnumeratedKindsList()).containsExactly("group_member");
+    }
+
+    @Test
+    void aSpaceOneListingLeavesOutIsNotDeletedUntilTheSiteConfirmsIt() {
+        String[] operations = {"101", "OPS", "Operations"};
+        spaces.add(operations);
+        pass(request());
+        assertThat(live("space")).containsExactlyInAnyOrder("100", "101");
+
+        // The space is missing from the listing the pass starts with and is back while the pass runs.
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        spaces.remove(operations);
+        fake.when("GET", PAGES, () -> {
+            if (!spaces.contains(operations)) {
+                spaces.add(operations);
+            }
+        });
+        PassRecorder.Pass second = pass(request());
+        assertThat(connectionMarker(second).getEnumeratedKindsList()).isEmpty();
+        assertThat(second.deleted()).isEmpty();
+
+        // A listing that cannot be repeated confirms nothing.
+        spaces.remove(operations);
+        fake.when("GET", PAGES, () -> fake.intercept(request -> request.path().equals(SPACES)
+                ? new FakeConfluenceServer.Stub(500, "{}", Map.of()) : null));
+        PassRecorder.Pass third = pass(request().setOptions(Any.pack(ExtractOptions.getDefaultInstance())));
+        assertThat(connectionMarker(third).getEnumeratedKindsList()).isEmpty();
+        assertThat(third.deleted()).isEmpty();
+
+        // Both listings leave it out: it is gone, with what is in it.
+        fake.when("GET", PAGES, () -> {
+        });
+        spaces.clear();
+        EngSite.stub(fake, spaces);
+        PassRecorder.Pass fourth = pass(request());
+        assertThat(connectionMarker(fourth).getEnumeratedKindsList()).containsExactly("space");
+        assertThat(fourth.deleted()).containsExactly(ref("space", "101"));
+    }
+
+    @Test
+    void aSpaceCreatedWhileThePassRunsDoesNotKeepAGoneSpace() {
+        String[] operations = {"101", "OPS", "Operations"};
+        spaces.add(operations);
+        now.set(Instant.parse("2024-01-01T00:00:00Z")); // before the spaces of the fixtures were created
+        pass(request());
+
+        now.set(Instant.parse("2024-01-01T01:00:00Z"));
+        spaces.remove(operations);
+        fake.when("GET", PAGES, () -> {
+            if (spaces.size() == 1) {
+                spaces.add(new String[] {"102", "NEW", "New"});
+            }
+        });
+        PassRecorder.Pass second = pass(request());
+
+        assertThat(connectionMarker(second).getEnumeratedKindsList()).containsExactly("space");
+        assertThat(second.deleted()).containsExactly(ref("space", "101"));
+    }
+
+    @Test
+    void aSpaceWithACursorThatTheListingLeavesOutIsReadById() {
+        spaces.add(new String[] {"101", "OPS", "Operations"});
+        pass(request());
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        spaces.removeLast();
+        spaces.add(new String[] {"101", "OPS", "Operations", "not listed"});
+
+        PassRecorder.Pass second = pass(request().addAllSince(checkpoint()));
+
+        assertThat(second.scopes()).extracting(marker -> marker.getScope().getNativeId())
+                .containsExactly("100", "101", "");
+        assertThat(connectionMarker(second).getEnumeratedKindsList()).containsExactly("space");
+        assertThat(second.deleted()).isEmpty();
+        assertThat(live("space")).containsExactlyInAnyOrder("100", "101");
+    }
+
     // ======================================================================
     // HELPERS
     // ======================================================================
@@ -987,6 +1137,12 @@ class ConfluenceExtractTest {
     private EntityRef ref(String kind, String nativeId) {
         return EntityRef.newBuilder().setConnectorId("confluence").setConnectionId(connectionId)
                 .setKind(kind).setNativeId(nativeId).build();
+    }
+
+    /** One member of a group as {@code membersByGroupId} lists it. */
+    private static String member(String accountId) {
+        return "{\"accountId\":\"" + accountId + "\",\"accountType\":\"atlassian\",\"displayName\":\"" + accountId
+                + "\"}";
     }
 
     /** Gives the tree below the first page versions, so that a pass from a cursor leaves it out unless it must not. */

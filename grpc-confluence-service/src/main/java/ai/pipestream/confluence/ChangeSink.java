@@ -103,6 +103,15 @@ public interface ChangeSink {
     }
 
     /**
+     * The groups of the site were read, after the spaces of a crawl. The default ignores it.
+     *
+     * @param groups whether the group directory was listed to its end, so every group was emitted
+     * @param members whether the members of every group were read in full too
+     */
+    default void groupsRead(boolean groups, boolean members) {
+    }
+
+    /**
      * The full-pass marker for one completed space crawl.
      *
      * @param snapshot the snapshot to emit

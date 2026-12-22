@@ -319,7 +319,12 @@ revision than the full envelope of the same state.
   kinds when every tree route answered; the database records when every
   database route answered too; the access controls when security was read,
   nothing was refused and the tree is whole. A pass from a cursor lists no
-  content kind in full.
+  content kind in full. The connection-level marker of a pass that names no
+  space lists `space`, after a second listing of the site confirms that the
+  pass sent every space: a space that only one listing leaves out is not
+  deleted. With `include_security` it also lists `group` when the group
+  directory was read to its end, and `group_member` when the members of every
+  group were read too, in a full sweep and in a pass from cursors.
 - `EntityError`: a page, blog post, whiteboard, database, folder or Smart
   Link the walk cannot read (an answer of Confluence other than 401 and 429,
   a scope the token was not granted, no answer in time, or a response or an
@@ -329,8 +334,7 @@ revision than the full envelope of the same state.
   lists in full only `page`, `blog_post` and `space_property`, since what
   hangs on the item may be missing. `PassCompleted.errors` counts the errors
   sent. A 401 or 429, and a failed listing of the space's pages or blog
-  posts, fail the pass. The connection-level marker lists `space` unless the
-  request named spaces.
+  posts, fail the pass.
 - Unread items: the space's cursor moves on past an item that could not be
   read and holds its id, and a later pass from the cursor reads that item
   again by id, with what hangs on it. After a failure that may pass (5xx, no
@@ -342,9 +346,10 @@ revision than the full envelope of the same state.
 - `metadata_only` leaves page, blog post and comment bodies out and marks
   every entity partial. `ExtractOptions.body_format` other than the
   connection's marks the entities with a body partial.
-- Not there yet: `user`, `group` and `group_member` are never listed in
-  full, so the platform does not delete those by absence. A failed read of
-  a space, a principal or a listing fails the pass.
+- Not there yet: a pass reads the users that permissions name and the
+  members of the groups, not every user of the site, so `user` is never
+  listed in full and the platform does not delete one by absence. A failed
+  read of a space, a principal or a listing fails the pass.
 
 ### Fetch
 
