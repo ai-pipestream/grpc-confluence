@@ -53,6 +53,8 @@ final class RecordingScrubber {
     static final Finder EMAIL = RecordingScrubber::findEmail;
     /** Thirty-two or more word characters and up to two {@code =} after them. */
     static final Finder OPAQUE = RecordingScrubber::findOpaque;
+    /** The text member of an ADF mention in serialized JSON, up to the end of the name after its {@code @}. */
+    static final Finder MENTION = eachStart(RecordingScrubber::mentionEnd);
 
     private static final Set<String> NAME_KEYS = Set.of("displayname", "publicname");
     private static final Set<String> ACCOUNT_KEYS = Set.of("accountid");
@@ -158,6 +160,12 @@ final class RecordingScrubber {
             String id = text.substring(found.end() - UUID_LENGTH, found.end());
             literal(id, cloud(id));
         }
+        for (Span found = MENTION.find(text, 0); found != null; found = MENTION.find(text, found.end())) {
+            String name = mentioned(text.substring(found.start(), found.end()));
+            if (!issued.contains(name)) {
+                literal(name, placeholder("name", name, n -> "User " + n));
+            }
+        }
         String out = literals(text);
         out = replace(out, AUTHORIZATION, match -> credential(match) ? token(match) : match);
         out = replace(out, JWT, this::token);
@@ -201,6 +209,9 @@ final class RecordingScrubber {
         if (matches(text, ACCOUNT_ID, match -> true)
                 || matches(text, ENCODED_ACCOUNT_ID, match -> true)) {
             found.add("account id");
+        }
+        if (matches(text, MENTION, match -> !mentioned(match).startsWith("User "))) {
+            found.add("name of a mentioned user");
         }
         return found;
     }
@@ -386,6 +397,29 @@ final class RecordingScrubber {
             return -1;
         }
         return uuidAt(text, at) ? at + UUID_LENGTH : -1;
+    }
+
+    /** The name a match of {@link #MENTION} ends with. */
+    private static String mentioned(String match) {
+        return match.substring(match.indexOf('@') + 1);
+    }
+
+    private static int mentionEnd(String text, int start) {
+        if (!text.startsWith("text", start)) {
+            return -1;
+        }
+        int at = start + "text".length();
+        for (String part : new String[] {"\"", ":", "\"", "@"}) {
+            if (part.equals("\"") && text.startsWith("\\", at)) {
+                at++; // JSON inside a JSON string.
+            }
+            if (!text.startsWith(part, at)) {
+                return -1;
+            }
+            at++;
+        }
+        int name = TextScan.runLength(text, at, c -> c != '"' && c != '\\');
+        return name > 0 ? at + name : -1;
     }
 
     private static int accountIdEnd(String text, int start) {

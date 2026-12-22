@@ -69,7 +69,7 @@ a response still matches the requests that use it:
 | cloud id | `00000000-0000-0000-0000-00000000000N` |
 | account id | `account-N` |
 | email address | `user-N@example.invalid` |
-| `displayName`, `publicName` | `User N` |
+| `displayName`, `publicName`, the name in an ADF mention | `User N` |
 | `profilePicture`, `avatarUrls` values | `/avatars/avatar-N.png` |
 | API token, JWT, Basic or Bearer credential | `token-N` |
 | any other long opaque token (cursors included) | `opaque-N` |

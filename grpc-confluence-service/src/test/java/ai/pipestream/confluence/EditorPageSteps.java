@@ -15,6 +15,7 @@ import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.Message;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -63,14 +64,15 @@ final class EditorPageSteps extends WriteSteps {
             if (home.get() == null) {
                 throw new Skip("the home page was not read");
             }
-            return writeAndRead(space, parent, "home copy", ContentBody.newBuilder().setAdf(home.get()).build(),
-                    home.get()).toString();
+            return writeAndRead(space, parent, "home copy", space.getHomepageId(), home.get()).toString();
         });
         AtomicReference<AdfDocument> elements = new AtomicReference<>();
+        AtomicReference<String> elementsId = new AtomicReference<>();
         step("CreatePage", "CreatePage (each element of the editor's insert menu, storage body)", () -> {
             Page page = create(space, parent, "elements", storage(elements(parent.getAuthorId())));
             AdfDocument document = readAdf(page.getId());
             elements.set(document);
+            elementsId.set(page.getId());
             Seen seen = new Seen();
             seen.nodes(document.getContentList());
             Set<AdfNodeType> missing = EnumSet.copyOf(ELEMENTS);
@@ -82,16 +84,19 @@ final class EditorPageSteps extends WriteSteps {
             if (elements.get() == null) {
                 throw new Skip("the elements were not read");
             }
-            return writeAndRead(space, parent, "elements copy",
-                    ContentBody.newBuilder().setAdf(elements.get()).build(), elements.get()).toString();
+            return writeAndRead(space, parent, "elements copy", elementsId.get(), elements.get()).toString();
         });
     }
 
-    /** Creates a page with {@code body}, reads it in ADF and checks that it holds {@code expected}. */
-    private Seen writeAndRead(Space space, Page parent, String title, ContentBody body, AdfDocument expected) {
-        AdfDocument back = readAdf(create(space, parent, title, body).getId());
+    /**
+     * Creates a page with the document read from the page {@code sourceId}, reads it back in ADF and checks
+     * that nothing was lost or added.
+     */
+    private Seen writeAndRead(Space space, Page parent, String title, String sourceId, AdfDocument source) {
+        String id = create(space, parent, title, ContentBody.newBuilder().setAdf(source).build()).getId();
+        AdfDocument back = readAdf(id);
         List<String> differences = new ArrayList<>();
-        differences("doc", expected, back, differences);
+        new Comparison(sourceId, id, differences).messages("doc", source, back);
         check(differences.isEmpty(), "the ADF read back differs: "
                 + String.join("; ", differences.subList(0, Math.min(10, differences.size()))));
         Seen seen = new Seen();
@@ -112,37 +117,61 @@ final class EditorPageSteps extends WriteSteps {
                 .getBody().getAtlasDocFormat();
     }
 
-    /** Adds the paths at which two messages differ; the local ids, which Confluence may make anew, are left out. */
-    private static void differences(String path, Message expected, Message back, List<String> found) {
-        for (FieldDescriptor field : expected.getDescriptorForType().getFields()) {
-            String here = path + "." + field.getName();
-            if (field.getName().equals("local_id")) {
-                continue;
-            }
-            if (field.isRepeated()) {
-                int count = expected.getRepeatedFieldCount(field);
-                if (count != back.getRepeatedFieldCount(field)) {
-                    found.add(here + " holds " + back.getRepeatedFieldCount(field) + ", not " + count);
+    /**
+     * The paths at which a document differs from the one it was written from. What Confluence makes anew is
+     * left out: the local ids, the order of the marks of a node, and the id of the page in a macro's metadata.
+     *
+     * @param sourceId the page the document was read from
+     * @param backId the page it was written to
+     * @param found the paths found so far
+     */
+    private record Comparison(String sourceId, String backId, List<String> found) {
+
+        private void messages(String path, Message source, Message back) {
+            for (FieldDescriptor field : source.getDescriptorForType().getFields()) {
+                String here = path + "." + field.getName();
+                if (field.getName().equals("local_id")) {
                     continue;
                 }
-                for (int i = 0; i < count; i++) {
-                    values(here + "[" + i + "]", field, expected.getRepeatedField(field, i),
-                            back.getRepeatedField(field, i), found);
+                if (field.isRepeated()) {
+                    lists(here, field, source, back);
+                } else if (field.hasPresence() && source.hasField(field) != back.hasField(field)) {
+                    found.add(here + (back.hasField(field) ? " was not written" : " is gone"));
+                } else {
+                    values(here, field, source.getField(field), back.getField(field));
                 }
-            } else if (field.hasPresence() && expected.hasField(field) != back.hasField(field)) {
-                found.add(here + (back.hasField(field) ? " was not written" : " is gone"));
-            } else {
-                values(here, field, expected.getField(field), back.getField(field), found);
             }
         }
-    }
 
-    private static void values(String path, FieldDescriptor field, Object expected, Object back,
-            List<String> found) {
-        if (field.getJavaType() == FieldDescriptor.JavaType.MESSAGE) {
-            differences(path, (Message) expected, (Message) back, found);
-        } else if (!expected.equals(back)) {
-            found.add(path + " is \"" + back + "\", not \"" + expected + "\"");
+        private void lists(String path, FieldDescriptor field, Message source, Message back) {
+            int count = source.getRepeatedFieldCount(field);
+            if (count != back.getRepeatedFieldCount(field)) {
+                found.add(path + " holds " + back.getRepeatedFieldCount(field) + ", not " + count);
+            } else if (source instanceof AdfNode node && field.getNumber() == AdfNode.MARKS_FIELD_NUMBER) {
+                List<AdfMark> marks = byType(node.getMarksList());
+                List<AdfMark> marksBack = byType(((AdfNode) back).getMarksList());
+                for (int i = 0; i < count; i++) {
+                    messages(path + "[" + i + "]", marks.get(i), marksBack.get(i));
+                }
+            } else {
+                for (int i = 0; i < count; i++) {
+                    values(path + "[" + i + "]", field, source.getRepeatedField(field, i),
+                            back.getRepeatedField(field, i));
+                }
+            }
+        }
+
+        private static List<AdfMark> byType(List<AdfMark> marks) {
+            return marks.stream().sorted(Comparator.comparing(AdfMark::getType)
+                    .thenComparing(AdfMark::getOtherType)).toList();
+        }
+
+        private void values(String path, FieldDescriptor field, Object source, Object back) {
+            if (field.getJavaType() == FieldDescriptor.JavaType.MESSAGE) {
+                messages(path, (Message) source, (Message) back);
+            } else if (!source.equals(back) && !(source.equals(sourceId) && back.equals(backId))) {
+                found.add(path + " is \"" + back + "\", not \"" + source + "\"");
+            }
         }
     }
 

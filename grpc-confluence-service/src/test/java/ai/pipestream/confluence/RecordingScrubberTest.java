@@ -1,6 +1,7 @@
 package ai.pipestream.confluence;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.StringNode;
 import org.junit.jupiter.api.Test;
 
 import java.util.Locale;
@@ -75,6 +76,18 @@ class RecordingScrubberTest {
                         + "00000000-0000-0000-0000-000000000001");
         assertThat(scrubber.scrub("first " + ACCOUNT + " then " + LEGACY_ACCOUNT + " then " + ACCOUNT))
                 .isEqualTo("first account-2 then account-3 then account-2");
+    }
+
+    @Test
+    void theNameInAnAdfMentionIsADisplayName() throws Exception {
+        String adf = "{\"type\":\"mention\",\"attrs\":{\"id\":\"" + ACCOUNT + "\",\"text\":\"@Ada Lovelace\"}},"
+                + "{\"type\":\"text\",\"text\":\"by Ada Lovelace, mail @ noon\"}";
+        String file = "{\"value\":" + StringNode.valueOf(adf) + "}";
+        assertThat(RecordingScrubber.leaks(file)).contains("name of a mentioned user");
+
+        String scrubbed = new RecordingScrubber().scrub(json(file)).toString();
+        assertThat(scrubbed).contains("@User 1", "by User 1, mail @ noon").doesNotContain("Lovelace");
+        assertThat(RecordingScrubber.leaks(scrubbed)).isEmpty();
     }
 
     @Test
