@@ -1,7 +1,5 @@
 package ai.pipestream.confluence;
 
-import java.io.IOException;
-
 import ai.pipestream.confluence.v1.ConfluenceChange;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 
@@ -97,10 +95,10 @@ public interface ChangeSink {
      * @param kind the platform kind: {@code page}, {@code blog_post}, {@code comment}, {@code attachment},
      *        {@code whiteboard}, {@code database}, {@code folder} or {@code smart_link}
      * @param id the item's id
-     * @param cause what Confluence answered, or the response the connector could not read
+     * @param cause what Confluence answered, or why the connector could not read the answer
      * @return whether the sink took the failure and the pass goes on
      */
-    default boolean failed(Origin origin, String kind, String id, IOException cause) {
+    default boolean failed(Origin origin, String kind, String id, Exception cause) {
         return false;
     }
 

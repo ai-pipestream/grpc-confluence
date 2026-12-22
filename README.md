@@ -318,8 +318,8 @@ revision than the full envelope of the same state.
   nothing was refused and the tree is whole. A pass from a cursor lists no
   content kind in full.
 - `EntityError`: a page or blog post the walk cannot read (an answer of
-  Confluence other than 401 and 429, or a response the connector cannot
-  read, on any route of the item), or a comment or attachment of the CQL
+  Confluence other than 401 and 429, or a response or an ADF body the
+  connector cannot read, on any route of the item), or a comment or attachment of the CQL
   change step, is sent as an `EntityError` with the item's ref and the
   mapped status, and the pass goes on. Its space then lists in full only
   `page`, `blog_post` and `space_property`, since what hangs on the item

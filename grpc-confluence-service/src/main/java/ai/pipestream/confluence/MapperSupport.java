@@ -133,7 +133,7 @@ final class MapperSupport {
      *
      * @param value the {@code value} of an {@code atlas_doc_format} body, or a rich text document
      * @return the typed document; empty when the value is missing or empty
-     * @throws AdfCodec.UnreadableAdfException when the value is not ADF the typed model holds
+     * @throws AdfCodec.UnreadableAdfException when the value is not an ADF document
      */
     static AdfDocument adfDocument(JsonNode value) {
         if (value.isMissingNode() || value.isNull() || value.isString() && value.asString().isEmpty()) {

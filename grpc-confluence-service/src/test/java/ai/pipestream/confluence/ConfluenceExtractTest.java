@@ -1,5 +1,6 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.AdfNode;
 import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.BodyFormat;
 import ai.pipestream.confluence.v1.Comment;
@@ -31,7 +32,10 @@ import io.grpc.StatusRuntimeException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -58,6 +62,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * recorded into it.
  */
 class ConfluenceExtractTest {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private static final String SPACES = EngSite.SPACES;
     private static final String PAGES = EngSite.PAGES;
@@ -708,6 +714,28 @@ class ConfluenceExtractTest {
     }
 
     @Test
+    void anAdfNodeTheModelDoesNotNameIsSentAndOnlyABodyThatIsNoAdfIsAnEntityError() throws Exception {
+        fake.stub(PAGES, ConfluenceFixtures.pageListJson(null,
+                adfPage("200", "{\"type\":\"doc\",\"version\":1,\"content\":[{\"type\":\"hologram\","
+                        + "\"attrs\":{\"depth\":3}}]}"),
+                adfPage("201", "{\"type\":\"doc\",\"version\":1,\"content\":[7]}")));
+
+        PassRecorder.Pass pass = pass(request().setOptions(Any.pack(ExtractOptions.newBuilder()
+                .setBodyFormat(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT).build())));
+
+        AdfNode node = byLabel(pass).get("page 200").getPayload().unpack(Page.class).getBody().getAtlasDocFormat()
+                .getContent(0);
+        assertThat(node.getOtherType()).isEqualTo("hologram");
+        assertThat(node.getOtherAttrs(0).getKey()).isEqualTo("depth");
+        assertThat(byLabel(pass)).containsKeys("blog_post 300", "label page:200/label/l1");
+        assertThat(pass.errors()).singleElement().satisfies(error -> {
+            assertThat(error.getRef()).isEqualTo(ref("page", "201"));
+            assertThat(Status.fromCodeValue(error.getStatus().getCode()).getCode()).isEqualTo(Status.Code.INTERNAL);
+            assertThat(error.getStatus().getMessage()).contains("ADF body this connector cannot read");
+        });
+    }
+
+    @Test
     void aSignInThatIsRefusedOnOneItemStillFailsThePass() {
         fake.stub(PAGES + "/200/labels", new FakeConfluenceServer.Stub(401, "{\"message\":\"expired\"}", Map.of()));
 
@@ -788,6 +816,14 @@ class ConfluenceExtractTest {
                 ConfluenceFixtures.pageJson(id, "100", title, modified.toString()),
                 ConfluenceFixtures.pageJson("200", "100", "Design Doc", T2.toString()), EngSite.childPage()));
         EngSite.stubEmptyChildren(fake, "pages/" + id);
+    }
+
+    /** A page of the ENG space whose body is an ADF text. */
+    private static String adfPage(String id, String adf) throws IOException {
+        ObjectNode page = (ObjectNode) JSON.readTree(ConfluenceFixtures.pageJson(id, "100", "Page " + id, T2.toString()));
+        page.putObject("body").putObject("atlas_doc_format").put("representation", "atlas_doc_format")
+                .put("value", adf);
+        return JSON.writeValueAsString(page);
     }
 
     private ConnectorSettings.Builder settings() {

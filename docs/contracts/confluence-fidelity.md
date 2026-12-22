@@ -250,7 +250,9 @@ contract models them anyway, and the mapper fills them through the shared
 2. **ADF documents.** Resolved (#107): bodies in `atlas_doc_format`, the
    database `rich` text and AI-summary values, and a body converted to
    `ATLAS_DOC_FORMAT` are typed `AdfDocument` trees (`adf.proto`), parsed by
-   `AdfCodec.fromJson`. ADF the model does not hold fails the read.
+   `AdfCodec.fromJson`. What the model does not name (a new node or mark type,
+   attribute or member) is kept in the `other_*` fields and written back as it
+   is; a value that is not an ADF document fails the read.
 3. **Label prefix.** The spec types it as a free string. Common values are
    `global`, `my` and `team`. Should we add a `LabelPrefix` enum next to the
    string (wire-compatible, keeping the raw string for unknown values), or
@@ -371,7 +373,7 @@ Routes: GET /pages, GET /spaces/{id}/pages, GET /labels/{id}/pages, GET /pages/{
 | `body.storage.value` | `BodyType.value` | yes |
 | `body.atlas_doc_format` | `Body.atlas_doc_format` | yes |
 | `body.atlas_doc_format.representation` | none | the slot is the format |
-| `body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - ADF the typed model does not hold fails the read with `INTERNAL` |
+| `body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - a node, mark, attribute or member the model does not name is kept in the `other_*` fields; a value that is not an ADF document fails the read with `INTERNAL` |
 | `_links.webui` | `Page.web_url` | yes |
 | `_links.editui` | - | dropped: hypermedia (`_links`) |
 | `_links.tinyui` | - | dropped: hypermedia (`_links`) |
@@ -445,7 +447,7 @@ Routes: GET /blogposts, GET /spaces/{id}/blogposts, GET /labels/{id}/blogposts, 
 | `body.storage.value` | `BodyType.value` | yes |
 | `body.atlas_doc_format` | `Body.atlas_doc_format` | yes |
 | `body.atlas_doc_format.representation` | none | the slot is the format |
-| `body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - ADF the typed model does not hold fails the read with `INTERNAL` |
+| `body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - a node, mark, attribute or member the model does not name is kept in the `other_*` fields; a value that is not an ADF document fails the read with `INTERNAL` |
 | `_links.webui` | `BlogPost.web_url` | yes |
 | `_links.editui` | - | dropped: hypermedia (`_links`) |
 | `_links.tinyui` | - | dropped: hypermedia (`_links`) |
@@ -582,7 +584,7 @@ Routes: GET /pages/{id}/footer-comments, GET /blogposts/{id}/footer-comments, GE
 | `body.storage.value` | `BodyType.value` | yes |
 | `body.atlas_doc_format` | `Body.atlas_doc_format` | yes |
 | `body.atlas_doc_format.representation` | none | the slot is the format |
-| `body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - ADF the typed model does not hold fails the read with `INTERNAL` |
+| `body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - a node, mark, attribute or member the model does not name is kept in the `other_*` fields; a value that is not an ADF document fails the read with `INTERNAL` |
 | `_links.webui` | `Comment.web_url` | yes |
 | `blogPostId` | `Comment.blog_post_id` | yes |
 | `attachmentId` | `Comment.attachment_id` | yes |
@@ -663,7 +665,7 @@ Routes: GET /custom-content, GET /spaces/{id}/custom-content, GET /pages/{id}/cu
 | `body.storage.value` | `BodyType.value` | yes |
 | `body.atlas_doc_format` | `Body.atlas_doc_format` | yes |
 | `body.atlas_doc_format.representation` | none | the slot is the format |
-| `body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - ADF the typed model does not hold fails the read with `INTERNAL` |
+| `body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - a node, mark, attribute or member the model does not name is kept in the `other_*` fields; a value that is not an ADF document fails the read with `INTERNAL` |
 | `_links.webui` | `CustomContent.web_url` | yes |
 | `labels.results[]` | `CustomContent.labels` | yes |
 | `labels.results[].id` | `Label.id` | yes |
@@ -860,7 +862,7 @@ Routes: GET /pages/{id}/versions, GET /blogposts/{id}/versions, GET /attachments
 | `page.body.storage.value` | `BodyType.value` | added (mapper) |
 | `page.body.atlas_doc_format` | `Body.atlas_doc_format` | added (mapper) |
 | `page.body.atlas_doc_format.representation` | none | the slot is the format |
-| `page.body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - ADF the typed model does not hold fails the read with `INTERNAL` |
+| `page.body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - a node, mark, attribute or member the model does not name is kept in the `other_*` fields; a value that is not an ADF document fails the read with `INTERNAL` |
 | `blogpost` | `Version.entity` | added (mapper) |
 | `blogpost.title` | `VersionedEntity.title` | added (mapper) |
 | `blogpost.id` | `VersionedEntity.id` | added (mapper) |
@@ -870,7 +872,7 @@ Routes: GET /pages/{id}/versions, GET /blogposts/{id}/versions, GET /attachments
 | `blogpost.body.storage.value` | `BodyType.value` | added (mapper) |
 | `blogpost.body.atlas_doc_format` | `Body.atlas_doc_format` | added (mapper) |
 | `blogpost.body.atlas_doc_format.representation` | none | the slot is the format |
-| `blogpost.body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - ADF the typed model does not hold fails the read with `INTERNAL` |
+| `blogpost.body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - a node, mark, attribute or member the model does not name is kept in the `other_*` fields; a value that is not an ADF document fails the read with `INTERNAL` |
 | `attachment` | `Version.entity` | added (mapper) |
 | `attachment.title` | `VersionedEntity.title` | added (mapper) |
 | `attachment.id` | `VersionedEntity.id` | added (mapper) |
@@ -880,7 +882,7 @@ Routes: GET /pages/{id}/versions, GET /blogposts/{id}/versions, GET /attachments
 | `attachment.body.storage.value` | `BodyType.value` | added (mapper) |
 | `attachment.body.atlas_doc_format` | `Body.atlas_doc_format` | added (mapper) |
 | `attachment.body.atlas_doc_format.representation` | none | the slot is the format |
-| `attachment.body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - ADF the typed model does not hold fails the read with `INTERNAL` |
+| `attachment.body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - a node, mark, attribute or member the model does not name is kept in the `other_*` fields; a value that is not an ADF document fails the read with `INTERNAL` |
 | `comment` | `Version.entity` | added (mapper) |
 | `comment.title` | `VersionedEntity.title` | added (mapper) |
 | `comment.id` | `VersionedEntity.id` | added (mapper) |
@@ -890,7 +892,7 @@ Routes: GET /pages/{id}/versions, GET /blogposts/{id}/versions, GET /attachments
 | `comment.body.storage.value` | `BodyType.value` | added (mapper) |
 | `comment.body.atlas_doc_format` | `Body.atlas_doc_format` | added (mapper) |
 | `comment.body.atlas_doc_format.representation` | none | the slot is the format |
-| `comment.body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - ADF the typed model does not hold fails the read with `INTERNAL` |
+| `comment.body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - a node, mark, attribute or member the model does not name is kept in the `other_*` fields; a value that is not an ADF document fails the read with `INTERNAL` |
 | `custom` | `Version.entity` | added (mapper) |
 | `custom.title` | `VersionedEntity.title` | added (mapper) |
 | `custom.id` | `VersionedEntity.id` | added (mapper) |
@@ -900,7 +902,7 @@ Routes: GET /pages/{id}/versions, GET /blogposts/{id}/versions, GET /attachments
 | `custom.body.storage.value` | `BodyType.value` | added (mapper) |
 | `custom.body.atlas_doc_format` | `Body.atlas_doc_format` | added (mapper) |
 | `custom.body.atlas_doc_format.representation` | none | the slot is the format |
-| `custom.body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - ADF the typed model does not hold fails the read with `INTERNAL` |
+| `custom.body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - a node, mark, attribute or member the model does not name is kept in the `other_*` fields; a value that is not an ADF document fails the read with `INTERNAL` |
 
 ### ContentProperty
 
@@ -953,7 +955,7 @@ Routes: GET /tasks, GET /tasks/{id}
 | `body.storage.value` | `BodyType.value` | yes |
 | `body.atlas_doc_format` | `Body.atlas_doc_format` | yes |
 | `body.atlas_doc_format.representation` | none | the slot is the format |
-| `body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - ADF the typed model does not hold fails the read with `INTERNAL` |
+| `body.atlas_doc_format.value` | `AdfDocument` (`AdfCodec.fromJson`) | yes - a node, mark, attribute or member the model does not name is kept in the `other_*` fields; a value that is not an ADF document fails the read with `INTERNAL` |
 | `createdBy` | `Task.created_by` | yes |
 | `assignedTo` | `Task.assigned_to` | yes |
 | `completedBy` | `Task.completed_by` | yes |
@@ -1377,9 +1379,9 @@ Routes: GET /databases/{id}/entries, GET /databases/{id}/entries/{entryId}
 | `values{}` | `DatabaseEntry.values (map<field id, DatabaseFieldValue>)` | yes |
 | `type` | `DatabaseFieldValue.type` | yes |
 | `plain (type=text)` | `DatabaseFieldValue.text.plain` | yes |
-| `rich (type=text)` | `DatabaseFieldValue.text.rich.value` | yes - the ADF document (version/type/content) is kept whole as serialized JSON in format ATLAS_DOC_FORMAT |
+| `rich (type=text)` | `DatabaseFieldValue.text.rich` | yes - a typed `AdfDocument` (`AdfCodec.fromJson`) |
 | `plain (type=aiSummary)` | `DatabaseFieldValue.ai_summary.plain` | yes |
-| `rich (type=aiSummary)` | `DatabaseFieldValue.ai_summary.rich.value` | yes - the ADF document (version/type/content) is kept whole as serialized JSON in format ATLAS_DOC_FORMAT |
+| `rich (type=aiSummary)` | `DatabaseFieldValue.ai_summary.rich` | yes - a typed `AdfDocument` (`AdfCodec.fromJson`) |
 | `metadata (type=aiSummary)` | `DatabaseFieldValue.ai_summary.summary_metadata` | yes |
 | `metadata (type=aiSummary)[].lastUpdatedAt` | `DatabaseAiSummaryValueMetadata.last_updated_at` | yes |
 | `metadata (type=aiSummary)[].lastUpdatedBy` | `DatabaseAiSummaryValueMetadata.last_updated_by` | yes |

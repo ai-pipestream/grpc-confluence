@@ -468,7 +468,7 @@ final class ConfluenceExtract {
         }
 
         @Override
-        public boolean failed(Origin origin, String kind, String id, IOException cause) {
+        public boolean failed(Origin origin, String kind, String id, Exception cause) {
             if (cancelled.getAsBoolean()) {
                 throw Status.CANCELLED.withDescription("the caller cancelled").asRuntimeException();
             }
