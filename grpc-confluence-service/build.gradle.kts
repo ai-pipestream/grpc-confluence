@@ -13,6 +13,10 @@ dependencies {
 
     testImplementation(libs.integration.catalog)
     testImplementation(libs.integration.ledger)
+    testImplementation(libs.integration.host)
+    testImplementation(libs.integration.sinks)
+    testImplementation(project(":grpc-confluence-output"))
+    testImplementation(testFixtures(libs.integration.okf))
     testImplementation(project(":grpc-confluence-mcp"))
     testImplementation(libs.mcp.core)
     testImplementation(libs.grpc.inprocess)
