@@ -38,6 +38,12 @@ holds the exchanges with the trigger. `ConfluenceLiveAppPropertyIT`
 host and path are stored as `forge-app.example.invalid/x1/forge-trigger`, and the secret
 header is never stored.
 
+## Pages of the editor
+
+`confluence-editor-pages/` holds the run that reads the space's home page and a page with each
+element of the editor's insert menu in ADF and writes both back. `ConfluenceLiveWriteIT`
+records it in the same `liveWriteTest` run as `confluence/`; `ConfluenceWriteReplayTest` replays it.
+
 ## Record
 
 ```

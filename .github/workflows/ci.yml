@@ -448,11 +448,16 @@ jobs:
           else
             echo "No live write report was written." >> "$GITHUB_STEP_SUMMARY"
           fi
+          if [ -f grpc-confluence-service/build/live-editor-pages.md ]; then
+            cat grpc-confluence-service/build/live-editor-pages.md >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: live-write-report
-          path: grpc-confluence/grpc-confluence-service/build/live-write.md
+          path: |
+            grpc-confluence/grpc-confluence-service/build/live-write.md
+            grpc-confluence/grpc-confluence-service/build/live-editor-pages.md
           if-no-files-found: warn
       # A run as the non-admin account has refused steps: it is no replay data.
       - uses: actions/upload-artifact@v7

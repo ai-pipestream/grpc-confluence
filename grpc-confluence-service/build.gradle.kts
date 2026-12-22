@@ -89,6 +89,8 @@ tasks.register<Test>("liveWriteTest") {
     }
     systemProperty("liveWrite.report", layout.buildDirectory.file("live-write.md").get().asFile.path)
     systemProperty("liveWrite.recordings", layout.projectDirectory.dir("src/test/resources/recordings/confluence").asFile.path)
+    systemProperty("liveEditorPages.report", layout.buildDirectory.file("live-editor-pages.md").get().asFile.path)
+    systemProperty("liveEditorPages.recordings", layout.projectDirectory.dir("src/test/resources/recordings/confluence-editor-pages").asFile.path)
     // A live run is never up to date, and the report goes to stdout too.
     outputs.upToDateWhen { false }
     testLogging {

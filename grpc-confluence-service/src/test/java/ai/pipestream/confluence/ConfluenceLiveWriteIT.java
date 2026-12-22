@@ -1,5 +1,6 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.BodyFormat;
 import ai.pipestream.confluence.v1.ConfluenceServiceGrpc;
 import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.confluence.v1.ContentBody;
@@ -26,6 +27,7 @@ import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.ExtractRequest;
 import tools.jackson.databind.node.ObjectNode;
+import io.grpc.Channel;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
 import io.grpc.Status;
@@ -54,6 +56,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -99,6 +102,7 @@ class ConfluenceLiveWriteIT {
     private static final String DEFAULT_BASE_URL = "https://pipestreamai.atlassian.net/wiki";
     private static final String DEFAULT_SPACE_KEY = "CLAUDEGRPC";
     private static final String TAG = "[ConfluenceLiveWriteIT] ";
+    private static final String EDITOR_RUN = "pipestream-live-editor-";
 
     private static String env(String name) {
         String value = System.getenv(name);
@@ -107,6 +111,67 @@ class ConfluenceLiveWriteIT {
 
     @Test
     void everyWriteRpcAgainstTheLiveWorkspace() throws Exception {
+        record("pipestream-live-write-", Path.of(System.getProperty("liveWrite.report", "build/live-write.md")),
+                Path.of(System.getProperty("liveWrite.recordings", ConfluenceWriteReplayTest.DEFAULT_RECORDINGS)),
+                WriteScenarios::new, () -> { });
+    }
+
+    /**
+     * Reads the space's home page, which Confluence made from an editor template, and a page with each
+     * element of the editor's insert menu, writes both back, and records it for
+     * {@link ConfluenceWriteReplayTest}. While the pages are there, one Extract pass of the space with
+     * ADF bodies must send every page with no entity error; the pass is not recorded.
+     */
+    @Test
+    void pagesAsTheConfluenceEditorSavesThem() throws Exception {
+        record(EDITOR_RUN, Path.of(System.getProperty("liveEditorPages.report",
+                        "build/live-editor-pages.md")),
+                Path.of(System.getProperty("liveEditorPages.recordings",
+                        ConfluenceWriteReplayTest.EDITOR_PAGE_RECORDINGS)),
+                WriteScenarios::editorPages, ConfluenceLiveWriteIT::extractsEveryPageWithAdf);
+    }
+
+    /** Runs one Extract pass of the pages and blog posts of the space with ADF bodies. */
+    private static void extractsEveryPageWithAdf() throws Exception {
+        String baseUrl = env(ConfluenceConnectorConfig.ENV_BASE_URL) == null ? DEFAULT_BASE_URL
+                : env(ConfluenceConnectorConfig.ENV_BASE_URL);
+        String spaceKey = env("CONFLUENCE_SPACE_KEY") == null ? DEFAULT_SPACE_KEY : env("CONFLUENCE_SPACE_KEY");
+        try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
+                PlatformStack platform = PlatformStack.start(service)) {
+            String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(baseUrl)
+                    .setApiBaseUrl(API_BASE_URL).setBodyFormat(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT)
+                    .setEmail(LiveCredentials.email()).addSpaceKeys(spaceKey).build(), LiveCredentials.token())
+                    .getConnectionId();
+            PassRecorder recorder = new PassRecorder(platform.ledgerWrite());
+            ExtractRequest request = ExtractRequest.newBuilder().setConnection(platform.context(connectionId))
+                    .addKinds("page").addKinds("blog_post").build();
+            long ofTheRun = 0;
+            // A listing can lag a create by a few seconds: up to three passes.
+            for (int attempt = 1; attempt <= 3 && ofTheRun < 4; attempt++) {
+                if (attempt > 1) {
+                    TimeUnit.SECONDS.sleep(10);
+                }
+                PassRecorder.Pass pass = recorder.record(connectionId,
+                        platform.connector().withDeadlineAfter(30, TimeUnit.MINUTES).extract(request));
+                ofTheRun = pass.entities().stream().filter(entity -> entity.getTitle().startsWith(EDITOR_RUN)).count();
+                System.out.println(TAG + "| ConnectorService.Extract [the space with ADF bodies] | "
+                        + pass.entities().size() + " pages and blog posts, " + pass.errors().size()
+                        + " entity errors");
+                assertThat(pass.errors()).as("pages and blog posts the pass could not read").isEmpty();
+            }
+            assertThat(ofTheRun).as("the pages of the run that the pass sent").isGreaterThanOrEqualTo(4);
+        }
+    }
+
+    /** What runs while the pages of a suite are there. */
+    @FunctionalInterface
+    private interface Meanwhile {
+        void run() throws Exception;
+    }
+
+    /** Runs a suite against the site, writes its report and records its exchanges; a FAIL row fails the test. */
+    private static void record(String prefix, Path out, Path recordings,
+            BiFunction<Channel, WriteScenarios.Backend, WriteScenarios> suite, Meanwhile meanwhile) throws Exception {
         String email = LiveCredentials.email();
         String token = LiveCredentials.token();
         assumeTrue(email != null && token != null,
@@ -121,13 +186,10 @@ class ConfluenceLiveWriteIT {
         if (spaceKey == null) {
             spaceKey = DEFAULT_SPACE_KEY;
         }
-        String run = "pipestream-live-write-"
+        String run = prefix
                 + DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
                         .format(Instant.now())
                 + "-" + UUID.randomUUID().toString().substring(0, 8);
-        Path out = Path.of(System.getProperty("liveWrite.report", "build/live-write.md"));
-        Path recordings = Path.of(System.getProperty("liveWrite.recordings",
-                ConfluenceWriteReplayTest.DEFAULT_RECORDINGS));
 
         RecordingScrubber scrubber = new RecordingScrubber();
         scrubber.site(URI.create(baseUrl).getAuthority());
@@ -155,7 +217,7 @@ class ConfluenceLiveWriteIT {
                         .build())
                 .build().start();
         ManagedChannel channel = InProcessChannelBuilder.forName(name).build();
-        WriteScenarios scenarios = new WriteScenarios(channel, backend);
+        WriteScenarios scenarios = suite.apply(channel, backend);
         Instant started = Instant.now();
         try {
             for (WriteScenarios.Scenario scenario : scenarios.scenarios()) {
@@ -164,6 +226,7 @@ class ConfluenceLiveWriteIT {
                     scenario.body().run();
                 }
             }
+            meanwhile.run();
         } finally {
             try {
                 tape.scenario(WriteScenarios.CLEANUP);
