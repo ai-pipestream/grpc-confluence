@@ -77,8 +77,8 @@ class ConfluenceOkfWarcPresentationTest {
                         .setMediaType("image/png")
                         .setFileSize(png.length)
                         .setWebUrl("https://example.atlassian.net/wiki/spaces/ENG/pages/200")
-                        .setDownloadUrl("https://example.atlassian.net/wiki/download/a1")
-                        .setContent(ByteString.copyFrom(png))))));
+                        .setDownloadUrl("https://example.atlassian.net/wiki/download/a1"))),
+                ByteString.copyFrom(png)));
 
         KnowledgeBundle bundle = KnowledgeBundle.assemble(
                 "Engineering space",

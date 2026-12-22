@@ -8,6 +8,7 @@ import ai.pipestream.okf.OkfEntries;
 import ai.pipestream.okf.OkfPluginWriter;
 import ai.pipestream.okf.OkfRules;
 import com.google.protobuf.Any;
+import com.google.protobuf.ByteString;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
@@ -41,14 +42,19 @@ final class ConfluenceOkfTestRules {
         return rules;
     }
 
-    /** The entry the rules map {@code record} to, as a kind of its set variant. */
+    /** The entry the rules map {@code record} to, as a kind of its set variant, without content. */
     static CatalogEntry entry(ConfluenceEntity record) {
+        return entry(record, ByteString.EMPTY);
+    }
+
+    /** The entry the rules map {@code record} with its content bytes to, as a kind of its set variant. */
+    static CatalogEntry entry(ConfluenceEntity record, ByteString content) {
         FieldDescriptor variant = record.getOneofFieldDescriptor(
                 ConfluenceEntity.getDescriptor().getOneofs().getFirst());
         Entity entity = Entity.newBuilder().setRef(EntityRef.newBuilder().setConnectorId("confluence")
                         .setConnectionId("conn-1").setKind(variant.getName()).setNativeId(record.getEntityId()))
                 .setObservedAt(record.getIngestedAt())
                 .setPayload(Any.pack((Message) record.getField(variant))).build();
-        return OkfEntries.catalogEntry(rules().entry(entity, NOW).orElseThrow());
+        return OkfEntries.catalogEntry(rules().entry(entity, content, NOW).orElseThrow());
     }
 }

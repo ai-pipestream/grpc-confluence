@@ -73,8 +73,7 @@ class NotFetchedContentTest {
                 .setEntityId("a1")
                 .setAttachment(Attachment.newBuilder().setId("a1").setTitle("report.pdf")
                         .setMediaType("application/pdf")
-                        .setDownloadUrl(DOWNLOAD)
-                        .setContent(ByteString.copyFrom(pdf))));
+                        .setDownloadUrl(DOWNLOAD)), ByteString.copyFrom(pdf));
 
         List<WarcParse.Record> records = warc(entry);
 
@@ -143,8 +142,12 @@ class NotFetchedContentTest {
     }
 
     private static CatalogEntry entry(ConfluenceEntity.Builder entity) {
+        return entry(entity, ByteString.EMPTY);
+    }
+
+    private static CatalogEntry entry(ConfluenceEntity.Builder entity, ByteString content) {
         return ConfluenceOkfTestRules.entry(entity.setIngestedAt(Timestamp.newBuilder().setSeconds(1_700_000_000))
-                .build());
+                .build(), content);
     }
 
     private static List<WarcParse.Record> warc(CatalogEntry... entries) {

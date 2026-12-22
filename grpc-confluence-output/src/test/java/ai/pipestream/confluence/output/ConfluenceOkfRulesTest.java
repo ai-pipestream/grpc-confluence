@@ -101,12 +101,13 @@ class ConfluenceOkfRulesTest {
                 .setWebUrl("https://example.invalid/wiki/att1").setComment("Architecture").addAllLabels(labels())
                 .build();
         same("attachment-not-fetched", "att1", ConfluenceEntity.newBuilder().setAttachment(attachment));
-        same("attachment-fetched", "att1", ConfluenceEntity.newBuilder().setAttachment(attachment.toBuilder()
-                .setContent(ByteString.copyFromUtf8("png bytes"))));
+        same("attachment-fetched", "att1", ConfluenceEntity.newBuilder().setAttachment(attachment),
+                ByteString.copyFromUtf8("png bytes"));
         same("attachment-fetched-plain", "att1", ConfluenceEntity.newBuilder().setAttachment(attachment.toBuilder().clearMediaType()
-                .clearDownloadUrl().clearComment().setContent(ByteString.copyFromUtf8("bytes"))));
-        same("attachment-empty-content", "att2", ConfluenceEntity.newBuilder().setAttachment(Attachment.newBuilder().setId("att2")
-                .setContent(ByteString.EMPTY)));
+                .clearDownloadUrl().clearComment()), ByteString.copyFromUtf8("bytes"));
+        same("attachment-empty-content", "att2", ConfluenceEntity.newBuilder().setAttachment(Attachment.newBuilder().setId("att2")));
+        assertThat(rules.readsContent("attachment")).as("the sink reads the bytes a crawl only refers to").isTrue();
+        assertThat(rules.readsContent("page")).isFalse();
     }
 
     @Test
@@ -145,12 +146,17 @@ class ConfluenceOkfRulesTest {
      * {@code okf-golden/<name>.okf.txt}.
      */
     private static void same(String name, String nativeId, ConfluenceEntity.Builder record) {
+        same(name, nativeId, record, ByteString.EMPTY);
+    }
+
+    /** {@link #same(String, String, ConfluenceEntity.Builder)} with the content bytes the sink read. */
+    private static void same(String name, String nativeId, ConfluenceEntity.Builder record, ByteString content) {
         record.setEntityId(nativeId).setIngestedAt(READ_AT);
         FieldDescriptor variant = record.getOneofFieldDescriptor(
                 ConfluenceEntity.getDescriptor().getOneofs().getFirst());
         Entity entity = entity(variant.getName(), nativeId, (Message) record.getField(variant));
 
-        CatalogEntry mapped = OkfEntries.catalogEntry(rules.entry(entity, NOW).orElseThrow());
+        CatalogEntry mapped = OkfEntries.catalogEntry(rules.entry(entity, content, NOW).orElseThrow());
         Path golden = GOLDEN.resolve(name + ".okf.txt");
         assertThat(render(mapped)).as("entry of %s", name).isEqualTo(read(golden));
     }
