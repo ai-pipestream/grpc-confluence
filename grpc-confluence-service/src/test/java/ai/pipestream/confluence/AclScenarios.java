@@ -275,15 +275,21 @@ final class AclScenarios {
             String since = Instant.ofEpochSecond(created.getSeconds() - 120).toString();
             Map<String, ConfluenceEntity> byId = new HashMap<>();
             String cursor = null;
+            List<CrawlPass.Unread> unread = List.of();
             backend.tape().unordered(true);
             try {
                 CrawlPass.Result pass = CrawlPass.since(backend.config(), backend.client(),
                         List.of(backend.spaceKey()), since, false);
                 pass.changes().forEach(change -> byId.put(change.getEntity().getEntityId(), change.getEntity()));
                 cursor = pass.resumeCursor();
+                unread = pass.unread();
             } finally {
                 backend.tape().unordered(false);
             }
+            check(unread.stream().allMatch(CrawlPass.Unread::scopeRefused), "items the pass could not read: "
+                    + unread.stream().map(u -> u.kind() + " " + u.status().getCode()).toList());
+            String skipped = unread.isEmpty() ? "" : ", " + unread.size() + " item(s) left out for a scope the "
+                    + "token lacks (" + unread.stream().map(CrawlPass.Unread::kind).sorted().distinct().toList() + ")";
             extractRecords.clear();
             byId.values().stream().filter(e -> e.hasSpaceAccess() || e.hasAccessChain() || e.hasUser()
                     || e.hasGroup() || e.hasGroupMember())
@@ -358,7 +364,7 @@ final class AclScenarios {
                     .forEach(e -> domains.merge(domainClass(e), 1, Integer::sum));
             return "chain of " + owners.size() + " owners, parent VIEW_RESTRICTED, " + groups + ", "
                     + users.size() + " users of which " + withEmail + " with an email (domains " + domains + ") and "
-                    + licensed + " may use Confluence" + login;
+                    + licensed + " may use Confluence" + login + skipped;
         });
     }
 
@@ -614,7 +620,8 @@ final class AclScenarios {
         try {
             rows.add(new Row(rpc, label, "PASS", scrub(body.run())));
         } catch (StatusRuntimeException e) {
-            rows.add(new Row(rpc, label, "FAIL", describe(e)));
+            rows.add(new Row(rpc, label, ScopeLeftOut.rpc(rpc) && ScopeLeftOut.refused(e.getStatus())
+                    ? ScopeLeftOut.OUTCOME : "FAIL", describe(e)));
         } catch (Throwable t) {
             if (t instanceof InterruptedException) {
                 Thread.currentThread().interrupt();

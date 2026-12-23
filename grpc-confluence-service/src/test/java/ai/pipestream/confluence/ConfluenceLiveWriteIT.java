@@ -422,7 +422,14 @@ class ConfluenceLiveWriteIT {
             System.out.println(tag + "left in the trash, the purge refused: " + inTrash);
         }
         assertThat(outcomes).as("one outcome for each kind made").hasSize(5);
-        assertThat(outcomes.values()).as("outcomes by kind: %s", outcomes).containsOnly("OK");
+        Map<String, String> notMade = new LinkedHashMap<>();
+        outcomes.forEach((kind, outcome) -> {
+            if (!outcome.equals("OK") && !(ScopeLeftOut.kind(kind)
+                    && outcome.equals("CREATE_" + ScopeLeftOut.OUTCOME))) {
+                notMade.put(kind, outcome);
+            }
+        });
+        assertThat(notMade).as("outcomes by kind: %s", outcomes).isEmpty();
         assertThat(leftBehind).as("cleanups that were refused").isEmpty();
     }
 
@@ -486,7 +493,8 @@ class ConfluenceLiveWriteIT {
                 "the account may not create a page in the space; skipping");
         Map<String, String> failed = new LinkedHashMap<>();
         outcomes.forEach((step, outcome) -> {
-            if (!outcome.equals("OK") && !outcome.startsWith("OK NOTES")) {
+            if (!outcome.equals("OK") && !outcome.startsWith("OK NOTES")
+                    && !(ScopeLeftOut.writeStep(step) && outcome.equals(ScopeLeftOut.OUTCOME))) {
                 failed.put(step, outcome);
             }
         });
@@ -584,7 +592,8 @@ class ConfluenceLiveWriteIT {
                 "the account may not create a page in the space; skipping");
         Map<String, String> failed = new LinkedHashMap<>();
         outcomes.forEach((step, outcome) -> {
-            if (!outcome.equals("OK")) {
+            if (!outcome.equals("OK") && !(ScopeLeftOut.actionStep(step)
+                    && outcome.equals("FAILED_" + ScopeLeftOut.OUTCOME))) {
                 failed.put(step, outcome);
             }
         });
@@ -632,7 +641,8 @@ class ConfluenceLiveWriteIT {
         try {
             made.put(kind, create.get());
         } catch (StatusRuntimeException e) {
-            outcomes.put(kind, "CREATE_" + e.getStatus().getCode().name());
+            outcomes.put(kind, "CREATE_" + (ScopeLeftOut.refused(e.getStatus()) ? ScopeLeftOut.OUTCOME
+                    : e.getStatus().getCode().name()));
             String description = String.valueOf(e.getStatus().getDescription());
             System.out.println("[ConfluenceLiveWriteIT platform] the " + kind + " was not made: "
                     + description.substring(0, Math.min(300, description.length())));

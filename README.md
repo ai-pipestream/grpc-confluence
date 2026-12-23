@@ -353,9 +353,11 @@ revision than the full envelope of the same state.
   a scope the token was not granted, no answer in time, or a response or an
   ADF body the connector cannot read, on any route of the item), or a comment
   or attachment of the CQL change step, is sent as an `EntityError` with the
-  item's ref and the mapped status, and the pass goes on. Its space then
-  lists in full only `page`, `blog_post` and `space_property`, since what
-  hangs on the item may be missing. `PassCompleted.errors` counts the errors
+  item's ref and the mapped status, and the pass goes on. After a page or
+  blog post, its space lists in full only `page`, `blog_post` and
+  `space_property`, since what hangs on the item may be missing; after a
+  whiteboard, database, folder or Smart Link it lists the content kinds and
+  leaves out the tree, the database records and the access controls. `PassCompleted.errors` counts the errors
   sent. A 401 or 429, and a failed listing of the space's pages or blog
   posts, fail the pass.
 - Unread items: the space's cursor moves on past an item that could not be

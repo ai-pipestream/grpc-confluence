@@ -94,11 +94,29 @@ class AdminOnlyTest {
     }
 
     @Test
-    void aRefusedScopeOfTheTokenFailsEachStepOfANonAdminRun() throws Exception {
+    void aRefusedScopeOfTheTokenFailsEachStepOfANonAdminRunThatScopeLeftOutDoesNotName() throws Exception {
         site(NO_SCOPE, NO_SCOPE, NO_SCOPE);
 
-        assertThat(run(true)).containsOnly(Map.entry("DeletePage", "FAIL"), Map.entry("CreateSpaceProperty", "FAIL"),
-                Map.entry("GetContentStateSettings", "FAIL"));
+        assertThat(run(true)).containsOnly(Map.entry("DeletePage", "FAIL"),
+                Map.entry("CreateSpaceProperty", ScopeLeftOut.OUTCOME), Map.entry("GetContentStateSettings", "FAIL"));
+    }
+
+    @Test
+    void scopeLeftOutNamesRpcsKindsAndTheStepsOfTheProofs() {
+        assertThat(ScopeLeftOut.refused(Status.Code.PERMISSION_DENIED,
+                "Confluence 401: {\"code\":401,\"message\":\"Unauthorized; scope does not match\"}")).isTrue();
+        assertThat(ScopeLeftOut.refused(Status.Code.PERMISSION_DENIED, "Confluence 403: no")).isFalse();
+        assertThat(ScopeLeftOut.refused(Status.Code.UNAUTHENTICATED, "scope does not match")).isFalse();
+        assertThat(ScopeLeftOut.rpc("CreateDatabase")).isTrue();
+        assertThat(ScopeLeftOut.rpc("CreatePage")).isFalse();
+        assertThat(ScopeLeftOut.actionStep("create_database makes a database under the page")).isTrue();
+        assertThat(ScopeLeftOut.actionStep("create_page makes a page")).isFalse();
+        assertThat(ScopeLeftOut.kind("smart_link")).isTrue();
+        assertThat(ScopeLeftOut.kind("page")).isFalse();
+        assertThat(ScopeLeftOut.writeStep("create a property of the space")).isTrue();
+        assertThat(ScopeLeftOut.writeStep("create a page under the space")).isFalse();
+        assertThat(new ActionProofSteps.Acted(List.of(), ScopeLeftOut.OUTCOME, "Confluence 401: scope does not match")
+                .refused(AdminOnly.CREATE_SPACE)).isEqualTo("FAILED_" + ScopeLeftOut.OUTCOME);
     }
 
     @Test

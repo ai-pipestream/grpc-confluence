@@ -249,6 +249,10 @@ abstract class WriteSteps {
             rows.add(new Row(rpc, label, "SKIPPED", scrub(e.getMessage())));
         } catch (StatusRuntimeException e) {
             Status.Code code = e.getStatus().getCode();
+            if (ScopeLeftOut.rpc(rpc) && ScopeLeftOut.refused(e.getStatus())) {
+                rows.add(new Row(rpc, label, ScopeLeftOut.OUTCOME, describe(e)));
+                return false;
+            }
             boolean rejected = tenantMayReject && code != Status.Code.INTERNAL
                     && code != Status.Code.UNKNOWN;
             rows.add(new Row(rpc, label, rejected ? "SKIPPED" : "FAIL",

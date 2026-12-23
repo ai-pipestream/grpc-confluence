@@ -65,6 +65,7 @@ import ai.pipestream.confluence.v1.DeleteSpaceRoleResponse;
 import ai.pipestream.confluence.v1.GenerateSpacePermissionTransitionCombinationsRequest;
 import ai.pipestream.confluence.v1.GenerateSpacePermissionTransitionCombinationsResponse;
 import ai.pipestream.confluence.v1.GetAppPropertyRequest;
+import ai.pipestream.confluence.v1.GetBlogPostRequest;
 import ai.pipestream.confluence.v1.GetPageRequest;
 import ai.pipestream.confluence.v1.GetPageResponse;
 import ai.pipestream.confluence.v1.GetSpaceRequest;
@@ -310,6 +311,11 @@ class ConfluenceActionTest {
             fake.stub(V2 + "pages/401", new FakeConfluenceServer.Stub(401, "{\"message\":\"no\"}", Map.of()));
             assertThat(code(() -> stub.getPage(GetPageRequest.newBuilder().setId("401").build())))
                     .isEqualTo(Status.Code.PERMISSION_DENIED);
+            // A 401 for a scope the token lacks is PERMISSION_DENIED for both.
+            fake.stub(V2 + "blogposts/402", new FakeConfluenceServer.Stub(401,
+                    "{\"code\":401,\"message\":\"Unauthorized; scope does not match\"}", Map.of()));
+            assertThat(code(() -> stub.getBlogPost(GetBlogPostRequest.newBuilder().setId("402").build())))
+                    .isEqualTo(Status.Code.PERMISSION_DENIED);
             // The connection names no Forge app: the action is refused, the rpc asks Confluence.
             fake.stub(V2 + "app/properties", new FakeConfluenceServer.Stub(401, "{\"message\":\"no\"}", Map.of()));
             assertThat(code(() -> stub.listAppProperties(ListAppPropertiesRequest.getDefaultInstance())
@@ -319,7 +325,7 @@ class ConfluenceActionTest {
                     ConfluenceFixtures.pageJson("900", "100", "New", EngSite.T2.toString())));
             stub.createPage(CreatePageRequest.newBuilder().setSpaceId("100").setTitle("New").build());
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-            while (shadow.calls().size() < 8 && System.nanoTime() < deadline) {
+            while (shadow.calls().size() < 9 && System.nanoTime() < deadline) {
                 Thread.sleep(10);
             }
             fake.clearRequests();
@@ -327,7 +333,8 @@ class ConfluenceActionTest {
             Map<String, String> outcomes = shadow.replay(platform.connector(), platform.context(connectionId),
                     Map.of("list_app_properties", Status.Code.FAILED_PRECONDITION));
 
-            assertThat(outcomes).containsOnlyKeys("get_page", "get_space", "list_pages", "list_app_properties");
+            assertThat(outcomes).containsOnlyKeys("get_page", "get_space", "list_pages", "get_blog_post",
+                    "list_app_properties");
             assertThat(outcomes).containsEntry("list_app_properties", "REFUSED_FAILED_PRECONDITION");
             assertThat(outcomes.values()).allMatch(ActionShadow::passed);
             outcomes.remove("list_app_properties");

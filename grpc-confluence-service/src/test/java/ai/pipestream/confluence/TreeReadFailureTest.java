@@ -2,7 +2,6 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ConfluenceEntity;
 import io.grpc.Status;
-import io.grpc.StatusRuntimeException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -128,19 +127,23 @@ class TreeReadFailureTest {
     }
 
     @Test
-    void aPassAnswersTheRefusalInsteadOfAResumeCursor() {
+    void aPassLeavesOutAPageWhoseSubtreeCouldNotBeReadAndGoesOn() {
         fake.stub("/wiki/api/v2/pages/200/direct-children", refusal(403));
         ConfluenceConnectorConfig config = config();
         ConfluenceClient client = new ConfluenceClient(config.baseUrl(), config.email(), config.apiToken(),
                 Duration.ZERO);
 
-        StatusRuntimeException failure = catchThrowableOfType(StatusRuntimeException.class,
-                () -> CrawlPass.full(config, client, List.of()));
+        CrawlPass.Result pass = CrawlPass.full(config, client, List.of());
 
-        assertThat(failure).as("a pass over a subtree that could not be read").isNotNull();
-        assertThat(failure.getStatus().getCode()).isEqualTo(Status.Code.PERMISSION_DENIED);
-        assertThat(failure.getStatus().getDescription())
-                .contains("/api/v2/pages/200/direct-children");
+        assertThat(pass.unread()).as("the page whose subtree could not be read").singleElement()
+                .satisfies(unread -> {
+                    assertThat(unread.kind()).isEqualTo("page");
+                    assertThat(unread.id()).isEqualTo("200");
+                    assertThat(unread.status().getCode()).isEqualTo(Status.Code.PERMISSION_DENIED);
+                    assertThat(unread.status().getDescription()).contains("/api/v2/pages/200/direct-children");
+                    assertThat(unread.scopeRefused()).isFalse();
+                });
+        assertThat(pass.resumeCursor()).isNotEmpty();
     }
 
     @Test
