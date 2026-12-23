@@ -794,9 +794,16 @@ final class LiveWriteProof {
                 .setConnection(platform.context(connectionId)).setRef(ref).build()).next().getFrame().getEntity();
     }
 
-    /** A failed write as its status code and, when it carries one, the contract's reason. */
+    /**
+     * A failed write as its status code and, when it carries one, the contract's reason;
+     * {@value ScopeLeftOut#OUTCOME} for a scope the token was not granted.
+     */
     private static String code(WriteResponse answer) {
-        String code = Status.fromCodeValue(answer.getError().getCode()).getCode().name();
+        Status.Code failed = Status.fromCodeValue(answer.getError().getCode()).getCode();
+        if (ScopeLeftOut.refused(failed, answer.getError().getMessage())) {
+            return ScopeLeftOut.OUTCOME;
+        }
+        String code = failed.name();
         for (Any detail : answer.getError().getDetailsList()) {
             if (detail.is(ErrorInfo.class)) {
                 try {

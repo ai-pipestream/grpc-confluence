@@ -143,7 +143,8 @@ abstract class ActionProofSteps {
          */
         String refused(AdminOnly expected) {
             return failure == null ? AdminOnly.NOT_REFUSED
-                    : !expected.isRefusal(Status.Code.valueOf(failure), message) ? "FAILED_" + failure
+                    : failure.equals(ScopeLeftOut.OUTCOME)
+                            || !expected.isRefusal(Status.Code.valueOf(failure), message) ? "FAILED_" + failure
                     : frames.isEmpty() ? OK : "FRAMES_" + frames.size();
         }
 
@@ -585,8 +586,8 @@ abstract class ActionProofSteps {
             fixture.last = request.getCustomActionId();
             return new Acted(frames, null, "");
         } catch (StatusRuntimeException e) {
-            return new Acted(frames, e.getStatus().getCode().name(),
-                    String.valueOf(e.getStatus().getDescription()));
+            return new Acted(frames, ScopeLeftOut.refused(e.getStatus()) ? ScopeLeftOut.OUTCOME
+                    : e.getStatus().getCode().name(), String.valueOf(e.getStatus().getDescription()));
         }
     }
 

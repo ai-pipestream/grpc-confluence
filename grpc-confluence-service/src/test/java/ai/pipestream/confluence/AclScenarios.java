@@ -620,7 +620,8 @@ final class AclScenarios {
         try {
             rows.add(new Row(rpc, label, "PASS", scrub(body.run())));
         } catch (StatusRuntimeException e) {
-            rows.add(new Row(rpc, label, "FAIL", describe(e)));
+            rows.add(new Row(rpc, label, ScopeLeftOut.rpc(rpc) && ScopeLeftOut.refused(e.getStatus())
+                    ? ScopeLeftOut.OUTCOME : "FAIL", describe(e)));
         } catch (Throwable t) {
             if (t instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
