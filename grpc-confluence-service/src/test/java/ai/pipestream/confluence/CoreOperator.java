@@ -174,6 +174,13 @@ final class CoreOperator {
         return rows;
     }
 
+    /** How many rows the ledger returns when a request names no page size, when it has more. */
+    int page() {
+        return LedgerServiceGrpc.newBlockingStub(core).withWaitForReady()
+                .withDeadlineAfter(CALL_SECONDS, TimeUnit.SECONDS)
+                .listAssets(ListAssetsRequest.newBuilder().setConnectionId(CONNECTION).build()).getAssetsCount();
+    }
+
     /** The row of an entity; empty when the core has none. */
     Optional<Asset> row(EntityRef ref) {
         return rows().stream().filter(row -> row.getRef().equals(ref)).findFirst();

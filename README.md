@@ -877,7 +877,9 @@ With no limit set they reach the bundle and a second sink. That sink is then
 frozen (`docker compose pause`), once with a connection open and once before the
 core reaches it; the sinks get a message limit of 1 MiB; and then the core gets
 one. The page fails on the small sink alone, and is an `ENTITY_TOO_LARGE` error
-of the pass of the small core, which keeps its row.
+of the pass of the small core, which keeps its row. The core's ledger works
+through 7 rows at a time on this stack (`LEDGER_BATCH_SIZE`), so every list,
+delivery and delete crosses the end of a batch.
 
 ### GitHub Actions secrets
 

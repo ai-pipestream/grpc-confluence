@@ -4,9 +4,10 @@
 # compose stack), and runs liveCoreTest, which makes two Extract passes over
 # the test space and compares the bundle with what the site returns, read-only
 # against the site. With --limits it runs liveCoreLimitsTest instead, on a
-# stack with a second sink: that test freezes the sink, gives the containers
-# small message limits, and writes a page over 4 MiB to the test space, which
-# it removes again. Prints the report of the test; the containers, their
+# stack with a second sink and a ledger that works through 7 rows at a time
+# (LEDGER_BATCH_SIZE): that test freezes the sink, gives the containers small
+# message limits, and writes a page over 4 MiB to the test space, which it
+# removes again. Prints the report of the test; the containers, their
 # volumes and the bundle are removed at the end.
 # Requires Docker with compose, the live credentials (CONFLUENCE_EMAIL,
 # CONFLUENCE_API_TOKEN) and the images named by CORE_IMAGE, SINKS_IMAGE and
@@ -23,6 +24,7 @@ if [[ "${1:-}" == --limits ]]; then
   test_class=ConfluenceLiveCoreLimitsIT
   report=grpc-confluence-service/build/live-core-limits.md
   export COMPOSE_PROFILES=stuck-sink
+  export LEDGER_BATCH_SIZE=${LEDGER_BATCH_SIZE:-7}
 fi
 [[ $# -le 1 ]] || { echo 'Usage: scripts/live-core.sh [--limits] [INTEGRATION_DIR]' >&2; exit 2; }
 integration=$(cd "${1:-../grpc-integration}" && pwd)
@@ -37,7 +39,7 @@ stack="$work/stack"
 # The stack every docker compose call is about, those of the test included.
 export COMPOSE_PROJECT_NAME="live-core-$$"
 export COMPOSE_ENV_FILES="$stack/stack.env"
-export COMPOSE_FILE="$integration/compose/compose.yml"
+export COMPOSE_FILE="$integration/compose/compose.yml:$PWD/scripts/live-core.yml"
 # The log of a public run names no person: email addresses and account ids are cut out.
 scrub() {
   sed -E -e 's/[^[:space:]"<>]+@[^[:space:]"<>]+/(email)/g' \

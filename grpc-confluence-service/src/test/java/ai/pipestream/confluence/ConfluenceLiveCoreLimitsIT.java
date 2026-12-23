@@ -72,6 +72,8 @@ class ConfluenceLiveCoreLimitsIT {
     private static final String OKF_SMALL = "okf-small";
 
     private final ComposeStack compose = new ComposeStack();
+    /** The rows the core's ledger works through at a time, as the stack was started. */
+    private final String batch = System.getenv("LEDGER_BATCH_SIZE");
     private final String run = "pipestream-live-core-" + Instant.now().getEpochSecond();
     /** Every title the test asked the site to use. */
     private final Set<String> titles = new LinkedHashSet<>();
@@ -113,6 +115,8 @@ class ConfluenceLiveCoreLimitsIT {
 
         writeALargePageWithAnAttachment();
         everythingArrivesWithNoLimitSet();
+        assertThat(core.page()).as("rows of a page of the ledger").hasToString(batch);
+        stack.report("The ledger works through " + batch + " rows at a time");
         aFrozenSinkTimesOutAndHoldsUpNoOther();
         aDeliveryOverTheSinksLimitFailsAlone();
         anEntityOverTheCoresLimitIsReportedAndKept();
@@ -129,9 +133,8 @@ class ConfluenceLiveCoreLimitsIT {
                 stack.report("The site takes a page with a body of " + size + " bytes, written through the core");
                 break;
             } catch (StatusRuntimeException e) {
-                String why = String.valueOf(e.getStatus().getDescription());
                 stack.report("The site takes no page with a body of " + size + " bytes: " + e.getStatus().getCode()
-                        + ": " + why.substring(0, Math.min(300, why.length())));
+                        + ": " + brief(String.valueOf(e.getStatus().getDescription())));
             }
         }
         assertThat(largeRef).as("a page over 4 MiB on the site").isNotNull();
@@ -244,13 +247,15 @@ class ConfluenceLiveCoreLimitsIT {
         Thread.sleep(Math.max(0, 30_000 - Duration.ofNanos(System.nanoTime() - frozen).toMillis()));
         assertThat(core.rows()).as("rows the unreached sink acknowledged")
                 .noneMatch(row -> CoreOperator.delivery(row, FILES_UNREACHED).getDeliveredRowVersion() > 0);
-        long logged = compose.logs("core").stream().filter(line -> line.contains(FILES_UNREACHED)).count();
+        List<String> pauses = pauses(FILES_UNREACHED);
+        assertThat(pauses).as("lines of the core's log that say the unreached sink's binding is paused").isNotEmpty();
         compose.unpause(STUCK_SINK);
         long thawed = System.nanoTime();
         delivered(FILES, FILES_FROZEN, FILES_UNREACHED);
         assertThat(record("unreached", largeRef)).as("the record of the page").exists();
         stack.report("A sink frozen before the core reached it held up nothing and had every row "
-                + seconds(thawed) + " s after it went on; lines of the core's log that name its binding: " + logged);
+                + seconds(thawed) + " s after it went on; the core logged " + pauses.size()
+                + " pauses of its binding, the first: " + brief(pauses.getFirst()));
     }
 
     /** A full pass deletes the rows of the pages that are gone, and every store follows; a bundle deprecates. */
@@ -308,9 +313,14 @@ class ConfluenceLiveCoreLimitsIT {
 
     /** The lines in which the core says that a binding's sink did not answer in time. */
     private List<String> timeouts(String binding) throws IOException {
+        return pauses(binding).stream().filter(line -> line.contains("did not answer")).toList();
+    }
+
+    /** The lines in which the core says that it waits before it delivers to a binding again, and why. */
+    private List<String> pauses(String binding) throws IOException {
         try {
-            return compose.logs("core").stream().filter(line -> line.contains("binding " + binding + " failed")
-                    && line.contains("did not answer")).toList();
+            return compose.logs("core").stream().filter(line -> line.contains("binding " + binding + " is paused for "))
+                    .toList();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException(e);
@@ -384,6 +394,10 @@ class ConfluenceLiveCoreLimitsIT {
             text.append('x');
         }
         return text.append("</p>").toString();
+    }
+
+    private static String brief(String text) {
+        return text.substring(0, Math.min(300, text.length()));
     }
 
     private static long seconds(long since) {

@@ -1,0 +1,8 @@
+# What scripts/live-core.sh adds to the core's compose stack.
+#
+# LEDGER_BATCH_SIZE sets INTEGRATION_LEDGER_BATCH_SIZE of the core; unset, the
+# core's default holds.
+services:
+  core:
+    environment:
+      INTEGRATION_LEDGER_BATCH_SIZE: ${LEDGER_BATCH_SIZE:-}
