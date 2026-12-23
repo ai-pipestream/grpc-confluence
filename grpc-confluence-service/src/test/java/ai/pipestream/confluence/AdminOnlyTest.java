@@ -61,6 +61,10 @@ class AdminOnlyTest {
     private String deletedAttachment = "";
     /** Whether the platform site stops serving the space once a page is made, which ends the action proof. */
     private boolean abortsActions;
+    /** Whether the action proof runs its custom content steps alone. */
+    private boolean customContentAlone;
+    /** What the last platform run said it left in the trash. */
+    private List<String> inTrash = List.of();
     /** Whether the platform site purges what is in the trash. */
     private boolean purges;
 
@@ -160,6 +164,38 @@ class AdminOnlyTest {
         assertThat(platformRun(false, false, true).get(cleanUp)).startsWith("LEFT_BEHIND [page:NOT_FOUND");
         purges = true;
         assertThat(platformRun(false, true, true).get(cleanUp)).startsWith("LEFT_BEHIND [page:NOT_REFUSED");
+    }
+
+    @Test
+    void theCustomContentActionNeedsTheRefusedPurge() throws Exception {
+        String deleted = "delete_custom_content answers its result and no receipt";
+        customContentAlone = true;
+        assertThat(platformRun(false, true, true)).containsEntry(deleted, "OK");
+        assertThat(platformRun(false, false, true)).containsEntry(deleted, "FAILED_NOT_FOUND");
+        purges = true;
+        assertThat(platformRun(false, true, true)).containsEntry(deleted, "NOT_REFUSED");
+        assertThat(platformRun(false, false, true)).containsEntry(deleted, "OK");
+    }
+
+    @Test
+    void aCleanUpPurgeThatIsNotRefusedFailsANonAdminRun() throws Exception {
+        site(NOT_FOUND, NOT_FOUND, FORBIDDEN);
+        assertThat(scenarioRun(true, Set.of("setup", WriteScenarios.CLEANUP))).doesNotContainKey("Purge");
+        site(NO_CONTENT, NOT_FOUND, FORBIDDEN);
+        assertThat(scenarioRun(true, Set.of("setup", WriteScenarios.CLEANUP))).containsEntry("Purge", "FAIL");
+        assertThat(scenarioRun(false, Set.of("setup", WriteScenarios.CLEANUP))).doesNotContainKey("Purge");
+        site(NO_SCOPE, NOT_FOUND, FORBIDDEN);
+        assertThat(scenarioRun(true, Set.of("setup", WriteScenarios.CLEANUP))).containsEntry("Purge", "FAIL");
+    }
+
+    @Test
+    void whatStaysInTheTrashIsReported() throws Exception {
+        assertThat(aclRun(true, false, NOT_FOUND).report("site")).contains("page 100 (in the trash, not purged)");
+        assertThat(aclRun(false, false, NO_CONTENT).report("site")).contains("Nothing.");
+        platformRun(true, true, true);
+        assertThat(inTrash).containsExactly("page");
+        platformRun(false, true, true);
+        assertThat(inTrash).containsExactly("left in the trash, the purge refused: page");
     }
 
     @Test
@@ -337,7 +373,12 @@ class AdminOnlyTest {
                 if (request.path().equals(V2 + "spaces/100") && abortsActions && made.get()) {
                     return NOT_FOUND;
                 }
-                if (request.path().equals(V2 + "pages/200") && delete) {
+                if (request.path().startsWith(V2 + "custom-content") && !delete) {
+                    return FakeConfluenceServer.Stub.json("{\"id\":\"c1\",\"type\":\"ac:demo:thing\","
+                            + "\"title\":\"run-abcdef custom edited\",\"version\":{\"number\":1}}");
+                }
+                if ((request.path().equals(V2 + "pages/200") || request.path().equals(V2 + "custom-content/c1"))
+                        && delete) {
                     return trashes && (purges || !String.valueOf(request.query()).contains("purge=true"))
                             ? NO_CONTENT : NOT_FOUND;
                 }
@@ -356,13 +397,20 @@ class AdminOnlyTest {
             EntityRef space = EntityRef.newBuilder().setConnectorId(ConfluenceKinds.CONNECTOR_ID)
                     .setConnectionId(connectionId).setKind("space").setNativeId("100").build();
             if (write) {
-                return new LiveWriteProof(platform, connectionId, space, "run-abcdef", false)
-                        .withNonAdmin(nonAdmin).run();
+                LiveWriteProof proof = new LiveWriteProof(platform, connectionId, space, "run-abcdef", false)
+                        .withNonAdmin(nonAdmin);
+                Map<String, String> outcomes = proof.run();
+                inTrash = proof.inTrash();
+                return outcomes;
             }
             LiveActionProof proof = new LiveActionProof(platform, connectionId, space, "run-abcdef")
                     .withNonAdmin(nonAdmin);
             if (abortsActions) {
                 return proof.run();
+            }
+            if (customContentAlone) {
+                new TreeActionSteps(proof.withCustomContent("ac:demo:thing")).customContent("200");
+                return proof.outcomes;
             }
             // The delete steps alone: the steps before them wait for what this site never serves.
             proof.remember(space.toBuilder().setKind("page").setNativeId("200").build(),
@@ -370,6 +418,7 @@ class AdminOnlyTest {
                     ActionProofSteps.del("delete_page",
                             DeletePageRequest.newBuilder().setId("200").setPurge(true).build()));
             proof.deleteSteps();
+            inTrash = proof.notes();
             return proof.outcomes;
         }
     }

@@ -479,6 +479,15 @@ abstract class ActionProofSteps {
         }
     }
 
+    /** The outcome of a purge the non-admin account must be refused; what stays in the trash is a note. */
+    String purgeRefused(Acted acted, String what) {
+        String outcome = acted.refused(AdminOnly.PURGE);
+        if (outcome.equals(OK)) {
+            notes.add("left in the trash, the purge refused: " + what);
+        }
+        return outcome;
+    }
+
     static String resultOnly(Acted acted) {
         return acted.failure() != null ? "FAILED_" + acted.failure()
                 : acted.frames().size() == 1 && acted.frames().getFirst().hasResult() ? OK

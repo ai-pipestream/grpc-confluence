@@ -120,7 +120,8 @@ abstract class WriteSteps {
     /**
      * Trashes and purges. Confluence answers a refused purge with NOT_FOUND, so a NOT_FOUND to
      * the purge of what was just trashed is a refusal, and a NOT_FOUND to both is decided at the
-     * end of the clean-up: gone, unless the run saw a purge refused.
+     * end of the clean-up: gone, unless the run saw a purge refused. The non-admin account must be
+     * refused the purge; any other answer is a FAIL row.
      */
     void purge(String what, Runnable trash, Runnable purge) {
         boolean trashed = true;
@@ -135,7 +136,14 @@ abstract class WriteSteps {
         }
         try {
             purge.run();
+            if (backend.nonAdmin()) {
+                rows.add(new Row("Purge", "clean-up of " + what, "FAIL", AdminOnly.NOT_REFUSED));
+            }
         } catch (StatusRuntimeException e) {
+            if (backend.nonAdmin()
+                    && !AdminOnly.PURGE.isRefusal(e.getStatus().getCode(), e.getStatus().getDescription())) {
+                rows.add(new Row("Purge", "clean-up of " + what, "FAIL", describe(e)));
+            }
             if (trashed || e.getStatus().getCode() != Status.Code.NOT_FOUND) {
                 leftInTrash(what, e);
             } else {

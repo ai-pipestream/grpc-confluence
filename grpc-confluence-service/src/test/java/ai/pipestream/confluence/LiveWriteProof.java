@@ -809,6 +809,15 @@ final class LiveWriteProof {
         return code;
     }
 
+    /**
+     * What a non-admin run left in the trash of the site, as its purge is refused.
+     *
+     * @return the kind of each item
+     */
+    List<String> inTrash() {
+        return !nonAdmin ? List.of() : trashed.stream().map(EntityRef::getKind).sorted().toList();
+    }
+
     /** How many write headers the run sent. */
     int writes() {
         return writes;

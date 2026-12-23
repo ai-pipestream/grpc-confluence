@@ -74,6 +74,8 @@ final class AclScenarios {
 
     private final List<Row> rows = new ArrayList<>();
     private final List<String> leftBehind = new ArrayList<>();
+    /** What a non-admin run leaves in the trash, as its purge is refused. */
+    private final List<String> inTrash = new ArrayList<>();
     private final List<String> created = new ArrayList<>();
     private final Channel channel;
     private final Backend backend;
@@ -584,6 +586,9 @@ final class AclScenarios {
                 stub().deletePage(DeletePageRequest.newBuilder().setId(id).build());
                 AdminOnly.PURGE.call(backend.nonAdmin(), () -> stub().deletePage(
                         DeletePageRequest.newBuilder().setId(id).setPurge(true).build()));
+                if (backend.nonAdmin()) {
+                    inTrash.add("page " + id + " (in the trash, not purged)");
+                }
             } catch (AssertionError e) {
                 leftBehind.add("page " + id + ": " + e.getMessage());
             } catch (StatusRuntimeException e) {
@@ -649,8 +654,9 @@ final class AclScenarios {
         md.append("| rpc | step | outcome | detail |\n|---|---|---|---|\n");
         rows.forEach(row -> md.append("| ").append(row.rpc()).append(" | ").append(row.label()).append(" | ")
                 .append(row.outcome()).append(" | ").append(row.detail().replace("|", "\\|")).append(" |\n"));
-        md.append("\n## Left behind\n\n").append(leftBehind.isEmpty() ? "Nothing.\n"
-                : String.join("\n", leftBehind) + "\n");
+        List<String> left = new ArrayList<>(leftBehind);
+        left.addAll(inTrash);
+        md.append("\n## Left behind\n\n").append(left.isEmpty() ? "Nothing.\n" : String.join("\n", left) + "\n");
         return md.toString();
     }
 

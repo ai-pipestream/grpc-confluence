@@ -238,7 +238,7 @@ final class LiveActionProof extends ActionProofSteps {    private final AccessAc
             for (Delete delete : deletes) {
                 Acted deleted = act(delete.actionId(), delete.request(), "");
                 WriteReceipt receipt = deleted.receipt();
-                String got = fixture.nonAdmin && delete.purges() ? deleted.refused(AdminOnly.PURGE)
+                String got = fixture.nonAdmin && delete.purges() ? purgeRefused(deleted, what(ref))
                         : deleted.failure() != null ? "FAILED_" + deleted.failure()
                         : receipt == null ? "FRAMES_" + deleted.frames().size()
                         : !receipt.getEntity().equals(ref) ? "OTHER_ENTITY"
@@ -271,7 +271,7 @@ final class LiveActionProof extends ActionProofSteps {    private final AccessAc
             for (Delete delete : item.getValue()) {
                 Acted deleted = act(delete.actionId(), delete.request(), "");
                 if (fixture.nonAdmin && delete.purges()) {
-                    String refused = deleted.refused(AdminOnly.PURGE);
+                    String refused = purgeRefused(deleted, what(item.getKey()));
                     if (!refused.equals(OK)) {
                         left.add(item.getKey().getKind() + ":" + refused);
                     }

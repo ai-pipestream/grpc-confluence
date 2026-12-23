@@ -443,6 +443,7 @@ class ConfluenceLiveWriteIT {
                 + "-" + UUID.randomUUID().toString().substring(0, 6);
 
         Map<String, String> outcomes;
+        List<String> inTrash;
         int writes;
         try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
                 PlatformStack platform = PlatformStack.start(service)) {
@@ -464,10 +465,14 @@ class ConfluenceLiveWriteIT {
                             .withNonAdmin(AdminOnly.nonAdmin(System::getenv));
             outcomes = proof.run();
             writes = proof.writes();
+            inTrash = proof.inTrash();
         }
         String tag = "[ConfluenceLiveWriteIT write] ";
         outcomes.forEach((step, outcome) -> System.out.println(tag + "| ConnectorService.Write [" + step + "] | "
                 + outcome));
+        if (!inTrash.isEmpty()) {
+            System.out.println(tag + "left in the trash, the purge refused: " + inTrash);
+        }
         System.out.println(tag + writes + " writes sent, " + outcomes.size() + " steps");
         assumeTrue(!outcomes.getOrDefault("create a page under the space", "").startsWith("PERMISSION_DENIED"),
                 "the account may not create a page in the space; skipping");
