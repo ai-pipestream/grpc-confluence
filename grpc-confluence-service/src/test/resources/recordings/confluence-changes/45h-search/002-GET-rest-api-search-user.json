@@ -49,7 +49,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-17T18:39:03.419Z",
+          "lastModified" : "2026-12-22T21:05:37.461Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -79,7 +79,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-17T18:39:03.419Z",
+          "lastModified" : "2026-12-22T21:05:37.461Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -111,7 +111,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-17T18:39:03.419Z",
+          "lastModified" : "2026-12-22T21:05:37.461Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -141,7 +141,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-17T18:39:03.419Z",
+          "lastModified" : "2026-12-22T21:05:37.461Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -171,7 +171,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-17T18:39:03.419Z",
+          "lastModified" : "2026-12-22T21:05:37.461Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -201,7 +201,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-17T18:39:03.419Z",
+          "lastModified" : "2026-12-22T21:05:37.461Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -231,7 +231,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-17T18:39:03.419Z",
+          "lastModified" : "2026-12-22T21:05:37.461Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -261,7 +261,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-17T18:39:03.419Z",
+          "lastModified" : "2026-12-22T21:05:37.461Z",
           "score" : 0.0
         }, {
           "user" : {
@@ -291,7 +291,7 @@
           "breadcrumbs" : [ ],
           "entityType" : "user",
           "iconCssClass" : "aui-icon content-type-profile",
-          "lastModified" : "2026-12-17T18:39:03.419Z",
+          "lastModified" : "2026-12-22T21:05:37.461Z",
           "score" : 0.0
         } ],
         "start" : 0,
@@ -299,7 +299,7 @@
         "size" : 9,
         "totalSize" : 9,
         "cqlQuery" : "type = user",
-        "searchDuration" : 72,
+        "searchDuration" : 83,
         "archivedResultCount" : 0,
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki",

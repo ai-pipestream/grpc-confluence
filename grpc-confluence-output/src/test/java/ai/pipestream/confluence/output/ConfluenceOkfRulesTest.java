@@ -1,6 +1,7 @@
 package ai.pipestream.confluence.output;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import ai.pipestream.confluence.v1.AdfDocument;
 import ai.pipestream.confluence.v1.Attachment;
@@ -18,15 +19,18 @@ import ai.pipestream.confluence.v1.SpaceProperty;
 import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.okf.CatalogEntry;
+import ai.pipestream.okf.MeasuredContent;
 import ai.pipestream.okf.OkfEntries;
 import ai.pipestream.okf.OkfPluginWriter;
 import ai.pipestream.okf.OkfRules;
 import ai.pipestream.okf.OkfYaml;
+import ai.pipestream.okf.v1.OkfEntry;
 import com.google.protobuf.Any;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import com.google.protobuf.Message;
 import com.google.protobuf.Timestamp;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -101,12 +105,13 @@ class ConfluenceOkfRulesTest {
                 .setWebUrl("https://example.invalid/wiki/att1").setComment("Architecture").addAllLabels(labels())
                 .build();
         same("attachment-not-fetched", "att1", ConfluenceEntity.newBuilder().setAttachment(attachment));
-        same("attachment-fetched", "att1", ConfluenceEntity.newBuilder().setAttachment(attachment.toBuilder()
-                .setContent(ByteString.copyFromUtf8("png bytes"))));
+        same("attachment-fetched", "att1", ConfluenceEntity.newBuilder().setAttachment(attachment),
+                ByteString.copyFromUtf8("png bytes"));
         same("attachment-fetched-plain", "att1", ConfluenceEntity.newBuilder().setAttachment(attachment.toBuilder().clearMediaType()
-                .clearDownloadUrl().clearComment().setContent(ByteString.copyFromUtf8("bytes"))));
-        same("attachment-empty-content", "att2", ConfluenceEntity.newBuilder().setAttachment(Attachment.newBuilder().setId("att2")
-                .setContent(ByteString.EMPTY)));
+                .clearDownloadUrl().clearComment()), ByteString.copyFromUtf8("bytes"));
+        same("attachment-empty-content", "att2", ConfluenceEntity.newBuilder().setAttachment(Attachment.newBuilder().setId("att2")));
+        assertThat(rules.readsContent("attachment")).as("the sink reads the bytes a crawl only refers to").isTrue();
+        assertThat(rules.readsContent("page")).isFalse();
     }
 
     @Test
@@ -123,6 +128,18 @@ class ConfluenceOkfRulesTest {
         same("content-property-editor", "P2", ConfluenceEntity.newBuilder().setContentProperty(ContentProperty.newBuilder().setId("P2")
                 .setKey(PropertyKey.PROPERTY_KEY_EDITOR)));
         same("space-property", "SP1", ConfluenceEntity.newBuilder().setSpaceProperty(SpaceProperty.newBuilder().setId("SP1")));
+    }
+
+    @Test
+    void aLabelOnTwoPagesIsTwoEntriesAndASpaceMayHaveAReservedKey() {
+        Label label = Label.newBuilder().setId("L1").setName("release").build();
+        assertThat(List.of("page:200/label/L1", "page:201/label/L1"))
+                .extracting(id -> rules.entry(entity("label", id, label), NOW).orElseThrow().getPath())
+                .containsExactly("labels/page_200_label_L1.md", "labels/page_201_label_L1.md");
+
+        Space space = Space.newBuilder().setId("77").setKey("index").setName("Index").build();
+        OkfEntry entry = rules.entry(entity("space", "77", space), NOW).orElseThrow();
+        assertThatCode(() -> OkfEntries.require(entry)).doesNotThrowAnyException();
     }
 
     @Test
@@ -145,12 +162,17 @@ class ConfluenceOkfRulesTest {
      * {@code okf-golden/<name>.okf.txt}.
      */
     private static void same(String name, String nativeId, ConfluenceEntity.Builder record) {
+        same(name, nativeId, record, ByteString.EMPTY);
+    }
+
+    /** {@link #same(String, String, ConfluenceEntity.Builder)} with the content bytes the sink read. */
+    private static void same(String name, String nativeId, ConfluenceEntity.Builder record, ByteString content) {
         record.setEntityId(nativeId).setIngestedAt(READ_AT);
         FieldDescriptor variant = record.getOneofFieldDescriptor(
                 ConfluenceEntity.getDescriptor().getOneofs().getFirst());
         Entity entity = entity(variant.getName(), nativeId, (Message) record.getField(variant));
 
-        CatalogEntry mapped = OkfEntries.catalogEntry(rules.entry(entity, NOW).orElseThrow());
+        CatalogEntry mapped = ConfluenceOkfTestRules.entry(rules, entity, content, NOW);
         Path golden = GOLDEN.resolve(name + ".okf.txt");
         assertThat(render(mapped)).as("entry of %s", name).isEqualTo(read(golden));
     }
@@ -162,9 +184,19 @@ class ConfluenceOkfRulesTest {
                 + "media_type: " + entry.mediaType() + "\n"
                 + "kind: " + entry.kind() + "\n"
                 + "capture: " + entry.capture() + "\n"
-                + "resource_body: " + new String(entry.resourceBody(), StandardCharsets.UTF_8) + "\n"
+                + "resource_body: " + text(entry.resourceBody()) + "\n"
                 + "---\n"
                 + OkfYaml.render(entry.concept());
+    }
+
+    private static String text(MeasuredContent content) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try {
+            content.writeTo(out);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return out.toString(StandardCharsets.UTF_8);
     }
 
     private static String read(Path file) {

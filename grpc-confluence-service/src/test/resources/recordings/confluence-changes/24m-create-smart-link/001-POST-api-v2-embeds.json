@@ -14,8 +14,8 @@
     "body" : {
       "json" : {
         "spaceId" : "7798786",
-        "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 Smart Link",
-        "parentId" : "62324737",
+        "title" : "pipestream-live-change-20261222T204555Z-6aa59834 Smart Link",
+        "parentId" : "65077487",
         "embedUrl" : "https://www.atlassian.com/"
       }
     }
@@ -27,30 +27,30 @@
     },
     "body" : {
       "json" : {
-        "id" : "62259207",
+        "id" : "65110212",
         "type" : "embed",
-        "parentId" : "62324737",
-        "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 Smart Link",
+        "parentId" : "65077487",
+        "title" : "pipestream-live-change-20261222T204555Z-6aa59834 Smart Link",
         "parentType" : "page",
-        "position" : 784848007,
+        "position" : 865791950,
         "authorId" : "account-1",
         "ownerId" : "account-1",
-        "createdAt" : 1797531990082,
+        "createdAt" : 1797972833744,
         "version" : {
           "number" : 1,
           "message" : "",
           "minorEdit" : false,
           "authorId" : "account-1",
-          "createdAt" : "2026-12-17T18:26:30.082Z"
+          "createdAt" : "2026-12-22T20:53:53.744Z"
         },
         "status" : "current",
         "spaceId" : "7798786",
         "embedUrl" : "https://www.atlassian.com/",
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/embed/62259207",
-          "webui" : "/spaces/CLAUDEGRPC/embed/62259207",
-          "edituiv2" : "/spaces/CLAUDEGRPC/embed/62259207",
-          "tinyui" : "/x/BwC2Aw",
+          "editui" : "/spaces/CLAUDEGRPC/embed/65110212",
+          "webui" : "/spaces/CLAUDEGRPC/embed/65110212",
+          "edituiv2" : "/spaces/CLAUDEGRPC/embed/65110212",
+          "tinyui" : "/x/xIDhAw",
           "base" : "https://site-1.example.invalid/wiki"
         }
       }

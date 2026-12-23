@@ -35,6 +35,9 @@ import static ai.pipestream.confluence.ProtoTime.timestamp;
  */
 final class ContentCrawl extends CrawlerBase {
 
+    /** The platform kinds of the non-page items of the tree. */
+    static final Set<String> TREE_KINDS = Set.of("whiteboard", "database", "folder", "smart_link");
+
     private final SecurityCrawl securityCrawl;
 
     ContentCrawl(Shared shared, SecurityCrawl securityCrawl) {
@@ -44,9 +47,9 @@ final class ContentCrawl extends CrawlerBase {
 
     /**
      * Pages or blog posts of one space, newest-first when incremental, with
-     * all sub-entities; when incremental, then the security re-read (and,
-     * for pages, the tree revisit) of every item the first walk did not
-     * crawl in full.
+     * all sub-entities; when incremental, then the due unread items, and
+     * the security re-read (and, for pages, the tree revisit) of every item
+     * neither crawled in full.
      */
     void crawlContent(Space space, String kind, ChangeSource source, Timestamp stopAt,
             String changeCursor, Map<String, Long> counts, Set<String> seenTree)
@@ -80,19 +83,26 @@ final class ContentCrawl extends CrawlerBase {
                         reachedCursor = true;
                         break;
                     }
-                    crawled.add(node.path("id").asString(""));
-                    fullyCrawled.add(node.path("id").asString(""));
-                    submitWorker(executor, failure, () -> walkItem(space.getId(), platformKind(kind),
-                            node.path("id").asString(""), () -> {
-                                if ("page".equals(kind)) {
-                                    crawlPage(node, source, changeCursor, counts, seenTree, stopAt);
-                                } else {
-                                    crawlBlogPost(node, source, changeCursor, counts);
-                                }
-                            }));
+                    String id = node.path("id").asString("");
+                    crawled.add(id);
+                    fullyCrawled.add(id);
+                    // The tree below an item that could not be read may never have been walked.
+                    boolean unread = passState.unread.take(
+                            new Unread.Item(space.getId(), platformKind(kind), id));
+                    submitWorker(executor, failure, () -> walkItem(space.getId(), platformKind(kind), id,
+                            () -> crawlItem(kind, node, source, changeCursor, counts, seenTree,
+                                    unread ? null : stopAt)));
                 }
             }
             if (stopAt != null && failure.get() == null) {
+                for (Unread.Item item : passState.unread.takeDue(space.getId(), Set.of(platformKind(kind)))) {
+                    crawled.add(item.id());
+                    fullyCrawled.add(item.id());
+                    submitWorker(executor, failure, () -> walkItem(space.getId(), item.kind(), item.id(),
+                            () -> crawlItem(kind, client.get(path + "/" + item.id(),
+                                    Map.of("body-format", config.bodyFormat())), source, changeCursor, counts,
+                                    seenTree, null)));
+                }
                 revisit(space, kind, segment, source, changeCursor, counts, seenTree, stopAt,
                         crawled, executor, failure);
             }
@@ -145,6 +155,17 @@ final class ContentCrawl extends CrawlerBase {
         return "page".equals(kind) ? "page" : "blog_post";
     }
 
+    /** Reads one page or blog post of a listing, or of a read by id, with all that hangs on it. */
+    private void crawlItem(String kind, JsonNode node, ChangeSource source, String changeCursor,
+            Map<String, Long> counts, Set<String> seenTree, Timestamp stopAt)
+            throws IOException, InterruptedException {
+        if ("page".equals(kind)) {
+            crawlPage(node, source, changeCursor, counts, seenTree, stopAt);
+        } else {
+            crawlBlogPost(node, source, changeCursor, counts);
+        }
+    }
+
     private void crawlPage(JsonNode node, ChangeSource source, String changeCursor,
             Map<String, Long> counts, Set<String> seenTree, Timestamp stopAt)
             throws IOException, InterruptedException {
@@ -155,7 +176,7 @@ final class ContentCrawl extends CrawlerBase {
             emit(entity(page.getId()).setPage(page).setSecurityCompleteness(security).build(), source,
                     changeCursor);
             count(counts, "page");
-            crawlComments("/api/v2/pages/" + page.getId(), source, changeCursor, counts);
+            crawlComments(false, page.getId(), source, changeCursor, counts);
             crawlSubEntities("/api/v2/pages/" + page.getId(),
                     "page:" + page.getId(), source, changeCursor, counts);
             crawlTreeChildren("pages", page.getId(), page.getSpaceId(), source, changeCursor, counts,
@@ -172,24 +193,32 @@ final class ContentCrawl extends CrawlerBase {
             emit(entity(blogPost.getId()).setBlogPost(blogPost).setSecurityCompleteness(security)
                     .build(), source, changeCursor);
             count(counts, "blogpost");
-            crawlComments("/api/v2/blogposts/" + blogPost.getId(), source, changeCursor, counts);
+            crawlComments(true, blogPost.getId(), source, changeCursor, counts);
             crawlSubEntities("/api/v2/blogposts/" + blogPost.getId(),
                     "blogpost:" + blogPost.getId(), source, changeCursor, counts);
         });
     }
 
-    /** Footer plus inline comments of one page or blog post. */
-    void crawlComments(String contentPath, ChangeSource source,
+    /**
+     * Every footer and inline comment of one page or blog post, replies
+     * included. A reply is listed without the id of the page or blog post,
+     * which is set from {@code containerId}.
+     */
+    void crawlComments(boolean blogPost, String containerId, ChangeSource source,
             String changeCursor, Map<String, Long> counts)
             throws IOException, InterruptedException {
-        for (CommentKind commentKind : List.of(CommentKind.COMMENT_KIND_FOOTER,
-                CommentKind.COMMENT_KIND_INLINE)) {
-            String route = commentKind == CommentKind.COMMENT_KIND_FOOTER
-                    ? "footer-comments" : "inline-comments";
-            for (JsonNode node : listAll(contentPath + "/" + route,
-                    Map.of("body-format", config.bodyFormat(),
-                            "limit", String.valueOf(config.pageSize())))) {
-                Comment comment = mapper.toComment(node, commentKind);
+        String contentPath = "/api/v2/" + (blogPost ? "blogposts/" : "pages/") + containerId;
+        Map<String, String> query = Map.of("body-format", config.bodyFormat(),
+                "limit", String.valueOf(config.pageSize()));
+        for (boolean footer : new boolean[] {true, false}) {
+            CommentKind kind = footer ? CommentKind.COMMENT_KIND_FOOTER : CommentKind.COMMENT_KIND_INLINE;
+            for (JsonNode node : listComments(contentPath, footer, query)) {
+                Comment.Builder comment = mapper.toComment(node, kind).toBuilder();
+                if (blogPost) {
+                    comment.setBlogPostId(containerId);
+                } else {
+                    comment.setPageId(containerId);
+                }
                 emit(entity(comment.getId()).setComment(comment).build(), source, changeCursor);
                 count(counts, "comment");
             }
@@ -265,12 +294,53 @@ final class ContentCrawl extends CrawlerBase {
             // Pages are crawled from the space list.
             String childSegment = ContentKind.ofWire(type).filter(ContentKind::tree).map(ContentKind::segment)
                     .orElse(null);
-            if (childSegment == null || childId.isEmpty() || !seenTree.add(type + ":" + childId)) {
+            if (childSegment == null || childId.isEmpty() || !seenTree.add(treeKey(type, childId))) {
                 continue;
             }
             walkItem(spaceId, "embed".equals(type) ? "smart_link" : type, childId,
                     () -> readTreeChild(type, childSegment, childId, spaceId, source, changeCursor, counts,
                             seenTree, stopAt));
+        }
+    }
+
+    /** What {@code seenTree} holds for an item of the tree. */
+    private static String treeKey(String type, String id) {
+        return type + ":" + id;
+    }
+
+    /** What {@code seenTree} holds for an unread item of the tree. */
+    static String treeKey(Unread.Item item) {
+        return treeKey(treeType(item.kind()), item.id());
+    }
+
+    /** The type of an item of the tree as the API names it. */
+    private static String treeType(String platformKind) {
+        return "smart_link".equals(platformKind) ? "embed" : platformKind;
+    }
+
+    /**
+     * Reads the due unread whiteboards, databases, folders and Smart Links of a space by id, each
+     * with the whole tree below it.
+     */
+    void readUnreadTree(String spaceId, ChangeSource source, String changeCursor, Map<String, Long> counts,
+            Set<String> seenTree) throws IOException, InterruptedException {
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (Unread.Item item : passState.unread.takeDue(spaceId, TREE_KINDS)) {
+                String type = treeType(item.kind());
+                String segment = ContentKind.ofWire(type).orElseThrow().segment();
+                submitWorker(executor, failure, () -> walkItem(spaceId, item.kind(), item.id(), () -> {
+                    JsonNode node = client.get("/api/v2/" + segment + "/" + item.id());
+                    String now = node.path("spaceId").asString(spaceId);
+                    within(ChangeSink.Origin.ofSpace(now), () -> crawlTreeItem(type, segment, item.id(), node, now,
+                            source, changeCursor, counts, seenTree, null));
+                }));
+            }
+            executor.shutdown();
+            awaitTermination(executor);
+        }
+        if (failure.get() != null) {
+            rethrow(failure.get());
         }
     }
 
@@ -288,15 +358,22 @@ final class ContentCrawl extends CrawlerBase {
             treeIncomplete();
             return;
         }
+        crawlTreeItem(type, childSegment, childId, node, spaceId, source, changeCursor, counts, seenTree, stopAt);
+    }
+
+    /** Emits one item of the tree with its security data, and descends into it. */
+    private void crawlTreeItem(String type, String segment, String id, JsonNode node, String spaceId,
+            ChangeSource source, String changeCursor, Map<String, Long> counts, Set<String> seenTree,
+            Timestamp stopAt) throws IOException, InterruptedException {
         Timestamp modified = MapperSupport.timestamp(
                 node.path("version").path("createdAt").asString(""));
         boolean changed = stopAt == null || modified == null || compare(modified, stopAt) > 0;
         // Smart Links have no restriction or permission routes.
         AclCompleteness security = "embed".equals(type)
                 ? AclCompleteness.ACL_COMPLETENESS_UNSPECIFIED
-                : securityCrawl.crawlSecurity(childSegment, type, childId, spaceId, source, changeCursor, counts);
+                : securityCrawl.crawlSecurity(segment, type, id, spaceId, source, changeCursor, counts);
         if (changed) {
-            ConfluenceEntity.Builder entity = entity(childId).setSecurityCompleteness(security);
+            ConfluenceEntity.Builder entity = entity(id).setSecurityCompleteness(security);
             switch (type) {
                 case "whiteboard" -> entity.setWhiteboard(mapper.toWhiteboard(node));
                 case "database" -> entity.setDatabase(mapper.toDatabase(node));
@@ -306,10 +383,10 @@ final class ContentCrawl extends CrawlerBase {
             emit(entity.build(), source, changeCursor);
             count(counts, "embed".equals(type) ? "smart_link" : type);
             if ("database".equals(type)) {
-                crawlDatabaseData(childId, source, changeCursor, counts);
+                crawlDatabaseData(id, source, changeCursor, counts);
             }
         }
-        crawlTreeChildren(childSegment, childId, spaceId, source, changeCursor, counts, seenTree,
+        crawlTreeChildren(segment, id, spaceId, source, changeCursor, counts, seenTree,
                 stopAt);
     }
 

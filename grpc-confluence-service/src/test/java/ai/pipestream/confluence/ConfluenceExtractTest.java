@@ -1,5 +1,6 @@
 package ai.pipestream.confluence;
 
+import ai.pipestream.confluence.v1.AdfNode;
 import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.BodyFormat;
 import ai.pipestream.confluence.v1.Comment;
@@ -12,6 +13,7 @@ import ai.pipestream.integration.v1.AssetStatus;
 import ai.pipestream.integration.v1.ChangeOperation;
 import ai.pipestream.integration.v1.ChangeSource;
 import ai.pipestream.integration.v1.ConnectionContext;
+import ai.pipestream.integration.v1.ConnectorServiceGrpc;
 import ai.pipestream.integration.v1.DescribeRequest;
 import ai.pipestream.integration.v1.Entity;
 import ai.pipestream.integration.v1.EntityKind;
@@ -24,14 +26,22 @@ import ai.pipestream.integration.v1.KindRole;
 import ai.pipestream.integration.v1.ListAssetsRequest;
 import ai.pipestream.integration.v1.ScopeCompleted;
 import ai.pipestream.integration.v1.ScopeCursor;
+import ai.pipestream.server.EntitySizeGuard;
+import ai.pipestream.server.GrpcTransport;
 import com.google.protobuf.Any;
 import com.google.protobuf.Timestamp;
+import com.google.rpc.ErrorInfo;
+import io.grpc.ManagedChannel;
+import io.grpc.Server;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -59,6 +69,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class ConfluenceExtractTest {
 
+    private static final ObjectMapper JSON = new ObjectMapper();
+
     private static final String SPACES = EngSite.SPACES;
     private static final String PAGES = EngSite.PAGES;
     private static final String BLOG_POSTS = EngSite.BLOG_POSTS;
@@ -67,9 +79,14 @@ class ConfluenceExtractTest {
     /** When the first pass of a test begins. */
     private static final Instant PASS_START = Instant.parse("2024-03-10T12:00:00Z");
     /** The resume cursor of a pass that began at {@link #PASS_START}. */
-    private static final String PASS_CURSOR = PASS_START.minus(ConfluenceCrawler.CURSOR_OVERLAP).toString();
+    private static final String PASS_CURSOR = resume(PASS_START, Map.of());
 
-    private static final List<String> SWEPT_CONTENT = List.of("page", "blog_post", "attachment", "label",
+    /** The group directory, to be formatted with its groups. */
+    private static final String GROUPS = "{\"results\":[%s],\"start\":0,\"limit\":25,\"size\":1}";
+    /** The members of a group, to be formatted with them. */
+    private static final String MEMBERS = "{\"results\":[%s]}";
+
+    private static final List<String> SWEPT_CONTENT = List.of("page", "blog_post", "comment", "attachment", "label",
             "content_property", "space_property");
     private static final List<String> SWEPT_TREE = List.of("whiteboard", "database", "folder", "smart_link");
     private static final List<String> SWEPT_DATABASE_DATA = List.of("database_entry", "database_field_definition");
@@ -311,7 +328,6 @@ class ConfluenceExtractTest {
         assertThat(space.getSnapshotId()).isNotBlank();
         assertThat(space.getEnumeratedKindsList()).containsExactlyInAnyOrderElementsOf(
                 join(SWEPT_CONTENT, SWEPT_TREE, SWEPT_DATABASE_DATA, SWEPT_SECURITY));
-        assertThat(space.getEnumeratedKindsList()).as("a sweep lists root comments only").doesNotContain("comment");
         assertThat(space.getEntityCountsMap()).containsOnly(
                 Map.entry("page", 2L), Map.entry("blog_post", 1L), Map.entry("comment", 2L),
                 Map.entry("attachment", 1L), Map.entry("label", 1L), Map.entry("content_property", 1L),
@@ -325,7 +341,7 @@ class ConfluenceExtractTest {
 
         ScopeCompleted connection = markers.get(1);
         assertThat(connection.hasScope()).isFalse();
-        assertThat(connection.getEnumeratedKindsList()).containsExactly("space");
+        assertThat(connection.getEnumeratedKindsList()).containsExactly("space", "group", "group_member");
         assertThat(connection.getEntityCountsMap()).containsOnly(Map.entry("space", 1L), Map.entry("group", 1L),
                 Map.entry("group_member", 1L), Map.entry("user", 2L));
         // Everything of a scope is sent before its marker.
@@ -335,7 +351,8 @@ class ConfluenceExtractTest {
 
         var completed = events.getLast().getPassCompleted();
         assertThat(completed.getFull()).isTrue();
-        assertThat(completed.getCursorsList()).containsExactly(cursor("100", PASS_CURSOR));
+        assertThat(completed.getCursorsList()).as("the cursor comes with the space's marker").isEmpty();
+        assertThat(space.getCursor()).isEqualTo(PASS_CURSOR);
         assertThat(completed.getStartedAt()).isEqualTo(timestamp(PASS_START));
         assertThat(completed.getCompletedAt()).isEqualTo(timestamp(PASS_START));
         Map<String, Long> totals = new LinkedHashMap<>(space.getEntityCountsMap());
@@ -368,6 +385,30 @@ class ConfluenceExtractTest {
     }
 
     @Test
+    void aPassListsEveryCommentWithItsRepliesAndInlineCommentsOfEveryResolutionStatus() throws Exception {
+        fake.stub("/wiki/api/v2/footer-comments/c1/children", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.footerCommentJson("c3", "200").replace("\"pageId\": \"200\",",
+                        "\"parentCommentId\": \"c1\",")));
+        fake.stub("/wiki/api/v2/footer-comments/c3/children", ConfluenceFixtures.emptyListJson());
+        fake.stub("/wiki/api/v2/inline-comments/c2/children", ConfluenceFixtures.emptyListJson());
+
+        PassRecorder.Pass pass = pass(request());
+
+        assertThat(pass.entities()).extracting(ConfluenceExtractTest::withParents)
+                .contains("comment c1 <- [page 200]", "comment c2 <- [page 200]", "comment c3 <- [comment c1]");
+        Comment reply = byLabel(pass).get("comment c3").getPayload().unpack(Comment.class);
+        assertThat(reply.getPageId()).as("set from the page the reply was listed under").isEqualTo("200");
+        assertThat(reply.getParentCommentId()).isEqualTo("c1");
+        assertThat(spaceMarker(pass, "100").getEnumeratedKindsList()).contains("comment");
+        assertThat(spaceMarker(pass, "100").getEntityCountsMap()).containsEntry("comment", 3L);
+        assertThat(fake.lastTo(PAGES + "/200/inline-comments").query())
+                .contains("resolution-status=resolved%2Copen%2Cdangling%2Creopened");
+        assertThat(fake.lastTo(PAGES + "/200/footer-comments").query()).doesNotContain("resolution-status");
+        assertThat(fake.lastTo("/wiki/api/v2/footer-comments/c3/children").query())
+                .doesNotContain("resolution-status");
+    }
+
+    @Test
     void aPassOfSomeKindsSendsCountsAndListsOnlyThose() {
         PassRecorder.Pass pass = pass(request().setIncludeSecurity(true)
                 .addKinds("page").addKinds("comment").addKinds("user"));
@@ -375,14 +416,14 @@ class ConfluenceExtractTest {
         assertThat(pass.entities()).extracting(ConfluenceExtractTest::label).containsExactlyInAnyOrder(
                 "page 200", "page 201", "comment c1", "comment c2", "user abc", "user m1");
         ScopeCompleted space = spaceMarker(pass, "100");
-        assertThat(space.getEnumeratedKindsList()).containsExactly("page");
+        assertThat(space.getEnumeratedKindsList()).containsExactly("page", "comment");
         assertThat(space.getEntityCountsMap()).containsOnly(Map.entry("page", 2L), Map.entry("comment", 2L));
         ScopeCompleted connection = connectionMarker(pass);
         assertThat(connection.getEnumeratedKindsList()).as("the spaces were not sent").isEmpty();
         assertThat(connection.getEntityCountsMap()).containsOnly(Map.entry("user", 2L));
         assertThat(pass.completed().getEntityCountsMap()).containsOnly(Map.entry("page", 2L),
                 Map.entry("comment", 2L), Map.entry("user", 2L));
-        assertThat(pass.completed().getCursorsList()).containsExactly(cursor("100", PASS_CURSOR));
+        assertThat(pass.cursors()).containsExactly(cursor("100", PASS_CURSOR));
     }
 
     // ======================================================================
@@ -397,7 +438,7 @@ class ConfluenceExtractTest {
         assertThat(all.scopes()).extracting(marker -> marker.getScope().getNativeId())
                 .containsExactly("100", "101", "");
         assertThat(connectionMarker(all).getEnumeratedKindsList()).containsExactly("space");
-        assertThat(all.completed().getCursorsList())
+        assertThat(all.cursors())
                 .containsExactly(cursor("100", PASS_CURSOR), cursor("101", PASS_CURSOR));
 
         PassRecorder.Pass byRef = pass(request().addScope(ref("space", "101")));
@@ -405,7 +446,7 @@ class ConfluenceExtractTest {
         assertThat(connectionMarker(byRef).getEnumeratedKindsList()).isEmpty();
         assertThat(byRef.entities()).filteredOn(entity -> entity.getRef().getKind().equals("space"))
                 .extracting(entity -> entity.getRef().getNativeId()).containsExactly("101");
-        assertThat(byRef.completed().getCursorsList()).containsExactly(cursor("101", PASS_CURSOR));
+        assertThat(byRef.cursors()).containsExactly(cursor("101", PASS_CURSOR));
 
         PassRecorder.Pass byKey = pass(request()
                 .setOptions(Any.pack(ExtractOptions.newBuilder().addSpaceKeys("ENG").build())));
@@ -453,12 +494,12 @@ class ConfluenceExtractTest {
         Instant later = PASS_START.plus(Duration.ofHours(1));
         now.set(later);
         addPage("202", "New", PASS_START.plus(Duration.ofMinutes(30)));
-        PassRecorder.Pass second = pass(request().addAllSince(first.completed().getCursorsList()));
+        PassRecorder.Pass second = pass(request().addAllSince(first.cursors()));
 
         assertThat(second.completed().getFull()).isFalse();
         assertThat(second.changes()).isNotEmpty().allSatisfy(change -> {
             assertThat(change.getSource()).isEqualTo(ChangeSource.CHANGE_SOURCE_INCREMENTAL);
-            assertThat(change.getCursor()).isEqualTo(PASS_CURSOR);
+            assertThat(change.getCursor()).isEqualTo(PASS_START.minus(ConfluenceCrawler.CURSOR_OVERLAP).toString());
         });
         assertThat(second.entities()).extracting(ConfluenceExtractTest::label)
                 .contains("page 202", "space 100", "space 101").doesNotContain("page 200", "page 201", "comment c1");
@@ -468,8 +509,8 @@ class ConfluenceExtractTest {
         assertThat(spaceMarker(second, "101").getEnumeratedKindsList()).isEmpty();
         assertThat(spaceMarker(second, "100").getEntityCountsMap()).containsEntry("page", 1L);
         assertThat(connectionMarker(second).getEnumeratedKindsList()).containsExactly("space");
-        String resumed = later.minus(ConfluenceCrawler.CURSOR_OVERLAP).toString();
-        assertThat(second.completed().getCursorsList())
+        String resumed = resume(later, Map.of());
+        assertThat(second.cursors())
                 .containsExactly(cursor("100", resumed), cursor("101", resumed));
         assertThat(second.written()).as("the new page is the one new row").isEqualTo(1);
         assertThat(second.deleted()).isEmpty();
@@ -483,15 +524,15 @@ class ConfluenceExtractTest {
         Instant later = PASS_START.plus(Duration.ofHours(1));
         now.set(later);
 
-        PassRecorder.Pass second = pass(request().addAllSince(first.completed().getCursorsList()));
+        PassRecorder.Pass second = pass(request().addAllSince(first.cursors()));
 
         assertThat(second.completed().getFull()).isFalse();
         assertThat(spaceMarker(second, "100").getEnumeratedKindsList()).isEmpty();
         assertThat(spaceMarker(second, "101").getEnumeratedKindsList())
                 .containsExactlyInAnyOrderElementsOf(join(SWEPT_CONTENT, SWEPT_TREE, SWEPT_DATABASE_DATA));
         assertThat(connectionMarker(second).getEnumeratedKindsList()).containsExactly("space");
-        String resumed = later.minus(ConfluenceCrawler.CURSOR_OVERLAP).toString();
-        assertThat(second.completed().getCursorsList())
+        String resumed = resume(later, Map.of());
+        assertThat(second.cursors())
                 .containsExactlyInAnyOrder(cursor("100", resumed), cursor("101", resumed));
         assertThat(second.changes()).filteredOn(change -> change.getEntity().getRef().getNativeId().equals("101"))
                 .singleElement().satisfies(change ->
@@ -499,6 +540,36 @@ class ConfluenceExtractTest {
         assertThat(second.changes()).filteredOn(change -> change.getEntity().getRef().getNativeId().equals("100"))
                 .singleElement().satisfies(change ->
                         assertThat(change.getSource()).isEqualTo(ChangeSource.CHANGE_SOURCE_INCREMENTAL));
+    }
+
+    @Test
+    void aPassThatFailsKeepsTheCursorsOfTheSpacesItFinished() {
+        spaces.add(new String[] {"101", "OPS", "Operations"});
+        String permissions = SPACES + "/101/permissions";
+        fake.stub(permissions, new FakeConfluenceServer.Stub(503, "{}", Map.of()));
+
+        assertThatThrownBy(() -> pass(request().setIncludeSecurity(true)))
+                .isInstanceOf(StatusRuntimeException.class);
+        assertThat(checkpoint()).as("only the space the full pass finished").containsExactly(cursor("100", PASS_CURSOR));
+
+        fake.stub(permissions, ConfluenceFixtures.emptyListJson());
+        Instant later = PASS_START.plus(Duration.ofHours(1));
+        now.set(later);
+        PassRecorder.Pass resumed = pass(request().setIncludeSecurity(true).addAllSince(checkpoint()));
+        assertThat(spaceMarker(resumed, "100").getEnumeratedKindsList()).as("read from its cursor").isEmpty();
+        assertThat(spaceMarker(resumed, "101").getEnumeratedKindsList()).as("swept in full").contains("page");
+        assertThat(resumed.completed().getFull()).isFalse();
+        assertThat(checkpoint()).containsExactlyInAnyOrder(cursor("100", resume(later, Map.of())),
+                cursor("101", resume(later, Map.of())));
+
+        fake.stub(permissions, new FakeConfluenceServer.Stub(503, "{}", Map.of()));
+        now.set(later.plus(Duration.ofHours(1)));
+        List<ScopeCursor> before = checkpoint();
+        assertThatThrownBy(() -> pass(request().setIncludeSecurity(true).addAllSince(before)))
+                .isInstanceOf(StatusRuntimeException.class);
+        assertThat(checkpoint()).as("the space the pass from cursors finished moves on, the other stays")
+                .containsExactlyInAnyOrder(cursor("100", resume(now.get(), Map.of())),
+                        cursor("101", resume(later, Map.of())));
     }
 
     @Test
@@ -512,8 +583,36 @@ class ConfluenceExtractTest {
                 assertThat(change.getSource()).isEqualTo(ChangeSource.CHANGE_SOURCE_INCREMENTAL));
         assertThat(pass.scopes()).filteredOn(ScopeCompleted::hasScope)
                 .allSatisfy(marker -> assertThat(marker.getEnumeratedKindsList()).isEmpty());
-        assertThat(pass.completed().getCursorsList()).extracting(one -> one.getScope().getNativeId())
+        assertThat(pass.cursors()).extracting(one -> one.getScope().getNativeId())
                 .containsExactly("100", "101");
+    }
+
+    /** The platform sends every stored cursor of the connection, whatever spaces the pass covers. */
+    @Test
+    void aPassOfOneSpaceLeavesTheCursorsOfTheOthersAlone() {
+        spaces.add(new String[] {"101", "OPS", "Operations"});
+        ScopeCursor other = cursor("101", resume(PASS_START.minus(Duration.ofDays(1)),
+                Map.of(new Unread.Item("101", "page", "900"), Instant.MIN)));
+        ScopeCursor everySpace = ScopeCursor.newBuilder()
+                .setCursor(resume(PASS_START.minus(Duration.ofDays(2)), Map.of())).build();
+        EntityRef space = ref("space", "100");
+
+        PassRecorder.Pass pass = pass(request().addScope(space)
+                .addSince(everySpace).addSince(other).addSince(cursor("100", PASS_CURSOR)));
+        assertThat(pass.changes()).isNotEmpty().allSatisfy(change -> {
+            assertThat(change.getSource()).isEqualTo(ChangeSource.CHANGE_SOURCE_INCREMENTAL);
+            assertThat(change.getCursor()).isEqualTo(PASS_START.minus(ConfluenceCrawler.CURSOR_OVERLAP).toString());
+        });
+        assertThat(pass.entities()).filteredOn(Entity::hasScope).isNotEmpty()
+                .allSatisfy(entity -> assertThat(entity.getScope()).isEqualTo(space));
+        assertThat(pass.cursors()).extracting(ScopeCursor::getScope).containsExactly(space);
+        assertThat(fake.requests()).as("nothing of the other space is read").allSatisfy(request ->
+                assertThat(request.path() + "?" + request.query()).doesNotContain("101").doesNotContain("900"));
+
+        PassRecorder.Pass swept = pass(request().addScope(space).addSince(other));
+        assertThat(swept.completed().getFull()).as("no cursor covers the space").isTrue();
+        assertThat(spaceMarker(swept, "100").getEnumeratedKindsList()).contains("page");
+        assertThat(swept.cursors()).extracting(ScopeCursor::getScope).containsExactly(space);
     }
 
     // ======================================================================
@@ -561,7 +660,13 @@ class ConfluenceExtractTest {
         List<ExtractRequest.Builder> invalid = List.of(
                 request().addKinds("task"),
                 request().addKinds("no_such_kind"),
-                request().addSince(ScopeCursor.newBuilder().setScope(space).setCursor("not-a-time")),
+                request().addSince(ScopeCursor.newBuilder().setScope(space).setCursor("not-a-cursor")),
+                request().addSince(ScopeCursor.newBuilder().setScope(space).setCursor(PASS_START.toString())),
+                request().addSince(ScopeCursor.newBuilder().setScope(space).setCursor(resume(PASS_START,
+                        Map.of(new Unread.Item("100", "task", "1"), Instant.MIN)))),
+                // Unread items are those of one space, which the cursor must name.
+                request().addSince(ScopeCursor.newBuilder().setCursor(resume(PASS_START,
+                        Map.of(new Unread.Item("100", "page", "200"), Instant.MIN)))),
                 request().addSince(ScopeCursor.newBuilder().setScope(ref("page", "200")).setCursor(PASS_CURSOR)),
                 request().addScope(ref("page", "200")),
                 request().addScope(space.toBuilder().setConnectionId("another-connection")),
@@ -616,27 +721,48 @@ class ConfluenceExtractTest {
         assertThat(pass.deleted()).isEmpty();
         assertThat(status("label", "page:200/label/l1")).isNotEqualTo(AssetStatus.ASSET_STATUS_DELETED);
         assertThat(status("content_property", "page:200/property/p1")).isNotEqualTo(AssetStatus.ASSET_STATUS_DELETED);
-        // An empty cursor: the next pass sweeps the space in full again and reads the page.
+        // The cursor moves on and holds the page, to be read again a day later.
         assertThat(pass.completed().getErrors()).isEqualTo(1);
-        assertThat(pass.completed().getCursorsList()).containsExactly(cursor("100", ""));
-        assertThat(pass.checkpoint().getCursorsList()).containsExactly(cursor("100", ""));
-        fake.stub(PAGES + "/200/labels", ConfluenceFixtures.listJson(null, "",
-                ConfluenceFixtures.labelJson("l1", "design")));
-        PassRecorder.Pass again = pass(request().setIncludeSecurity(true).addAllSince(pass.checkpoint()
-                .getCursorsList()));
-        assertThat(again.completed().getFull()).isTrue();
-        assertThat(again.errors()).isEmpty();
-        assertThat(again.completed().getCursorsList()).containsExactly(cursor("100", PASS_CURSOR));
+        ScopeCursor cursor = cursor("100", resume(PASS_START, Map.of(new Unread.Item("100", "page", "200"),
+                PASS_START.plus(ConfluenceLimits.DEFAULT_REFUSED_RETRY))));
+        assertThat(pass.cursors()).containsExactly(cursor);
+        assertThat(pass.checkpoint().getCursorsList()).containsExactly(cursor);
 
         // A pass of other kinds counts no error it did not send.
-        fake.stub(PAGES + "/200/labels", new FakeConfluenceServer.Stub(403, "{}", Map.of()));
         PassRecorder.Pass attachments = pass(request().addKinds("attachment"));
         assertThat(attachments.errors()).isEmpty();
         assertThat(attachments.completed().getErrors()).isZero();
     }
 
     @Test
-    void aCommentTheChangeStepCannotReadIsAnEntityErrorAndTheSpaceKeepsItsCursor() {
+    void aPageLargerThanTheCallerAcceptsIsAnEntityErrorAndThePassGoesOn() throws Exception {
+        fake.stub(PAGES, ConfluenceFixtures.pageListJson(null,
+                ConfluenceFixtures.pageJson("200", "100", "Design Doc", T2.toString()),
+                EngSite.childPage().replace("Hello Child", "x".repeat(100_000))));
+        Server server = ConfluenceServer.startNetty(Transports.PLAINTEXT, 0, service);
+        ManagedChannel caller = GrpcTransport.from(Map.of(GrpcTransport.ENV_SECURITY, "plaintext",
+                GrpcTransport.ENV_MAX_MESSAGE_BYTES, "65536"))
+                .channel("localhost:" + server.getPort()).build();
+        try {
+            PassRecorder.Pass pass = recorder.record(connectionId,
+                    ConnectorServiceGrpc.newBlockingStub(caller).extract(request().build()));
+
+            assertThat(pass.errors()).singleElement().satisfies(error -> {
+                assertThat(error.getRef()).isEqualTo(ref("page", "201"));
+                assertThat(error.getStatus().getDetails(0).unpack(ErrorInfo.class).getReason())
+                        .isEqualTo(EntitySizeGuard.ENTITY_TOO_LARGE);
+            });
+            assertThat(byLabel(pass)).containsKeys("page 200", "blog_post 300").doesNotContainKey("page 201");
+            assertThat(pass.completed().getErrors()).isEqualTo(1);
+        } finally {
+            caller.shutdownNow();
+            server.shutdownNow();
+        }
+    }
+
+    @Test
+    void aCommentTheChangeStepCannotReadIsAnEntityErrorAndIsReadAgainById() {
+        versionTheTree();
         PassRecorder.Pass first = pass(request());
         now.set(PASS_START.plus(Duration.ofHours(1)));
         fake.stub("/wiki/rest/api/user/current", "{\"type\":\"known\",\"timeZone\":\"UTC\"}");
@@ -644,7 +770,7 @@ class ConfluenceExtractTest {
                 "200", "page", PASS_START.plus(Duration.ofMinutes(10)).toString(), "footer")));
         fake.stub("/wiki/api/v2/footer-comments/c9", new FakeConfluenceServer.Stub(403, "{}", Map.of()));
 
-        PassRecorder.Pass second = pass(request().addAllSince(first.completed().getCursorsList())
+        PassRecorder.Pass second = pass(request().addAllSince(first.cursors())
                 .setOptions(Any.pack(ExtractOptions.newBuilder().setCqlChangeStep(true).build())));
 
         assertThat(second.errors()).singleElement().satisfies(error -> {
@@ -652,15 +778,122 @@ class ConfluenceExtractTest {
             assertThat(Status.fromCodeValue(error.getStatus().getCode()).getCode())
                     .isEqualTo(Status.Code.PERMISSION_DENIED);
         });
-        // The space keeps the cursor it had, so the next pass finds the comment again.
-        assertThat(second.completed().getCursorsList()).isEmpty();
-        assertThat(checkpoint()).containsExactly(cursor("100", PASS_CURSOR));
+        Unread.Item comment = new Unread.Item("100", "comment", "c9");
+        assertThat(checkpoint()).containsExactly(cursor("100", resume(now.get(),
+                Map.of(comment, now.get().plus(Duration.ofDays(1))))));
+
+        // A day later the change step no longer finds the comment, and the pass reads it by id.
+        now.set(now.get().plus(Duration.ofDays(1)));
+        fake.stub("/wiki/rest/api/search", CqlSearchFixtures.page(null));
+        fake.stub("/wiki/api/v2/footer-comments/c9", ConfluenceFixtures.footerCommentJson("c9", "200"));
+        PassRecorder.Pass third = pass(request().addAllSince(checkpoint())
+                .setOptions(Any.pack(ExtractOptions.newBuilder().setCqlChangeStep(true).build())));
+
+        assertThat(third.errors()).isEmpty();
+        assertThat(byLabel(third)).containsOnlyKeys("space 100", "comment c9", "space_property space:100/property/sp1",
+                "group g1", "group_member group:g1/member/m1", "user m1");
+        assertThat(checkpoint()).containsExactly(cursor("100", resume(now.get(), Map.of())));
+    }
+
+    @Test
+    void aSpaceWithAnItemThatAlwaysFailsEndsItsSecondPassFromItsCursorAndReadsOnlyThatItemAgain() {
+        versionTheTree();
+        fake.stub(PAGES + "/200/labels", new FakeConfluenceServer.Stub(500, "{}", Map.of()));
+        fake.stub(PAGES + "/200", ConfluenceFixtures.pageJson("200", "100", "Design Doc", T2.toString()));
+        Unread.Item page = new Unread.Item("100", "page", "200");
+        PassRecorder.Pass first = pass(request());
+        assertThat(first.completed().getFull()).isTrue();
+        assertThat(first.errors()).hasSize(1);
+        // A failure that may pass: the next pass reads the page again.
+        assertThat(checkpoint()).containsExactly(cursor("100", resume(PASS_START, Map.of(page, Instant.MIN))));
+
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        PassRecorder.Pass second = pass(request().addAllSince(checkpoint()));
+
+        assertThat(second.completed().getFull()).isFalse();
+        assertThat(second.errors()).singleElement().satisfies(error ->
+                assertThat(error.getRef()).isEqualTo(ref("page", "200")));
+        assertThat(byLabel(second)).as("the one page is read again and nothing else of the space")
+                .containsKeys("page 200", "comment c1").doesNotContainKeys("page 201", "blog_post 300");
+        assertThat(checkpoint()).containsExactly(cursor("100", resume(now.get(), Map.of(page, Instant.MIN))));
+
+        now.set(PASS_START.plus(Duration.ofHours(2)));
+        fake.stub(PAGES + "/200/labels", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.labelJson("l1", "design")));
+        PassRecorder.Pass third = pass(request().addAllSince(checkpoint()));
+
+        assertThat(third.errors()).isEmpty();
+        assertThat(byLabel(third)).as("the page with all that hangs on it, the tree below it included")
+                .containsKeys("page 200", "label page:200/label/l1", "folder f1", "whiteboard w1", "database d1")
+                .doesNotContainKeys("page 201", "blog_post 300");
+        assertThat(checkpoint()).containsExactly(cursor("100", resume(now.get(), Map.of())));
+
+        now.set(PASS_START.plus(Duration.ofHours(3)));
+        assertThat(byLabel(pass(request().addAllSince(checkpoint())))).as("read once, the page is not read again")
+                .doesNotContainKeys("page 200", "folder f1");
+    }
+
+    @Test
+    void aBlogPostThatCouldNotBeReadIsReadAgainById() {
+        fake.stub(BLOG_POSTS + "/300/labels", new FakeConfluenceServer.Stub(502, "{}", Map.of()));
+        pass(request());
+        assertThat(checkpoint()).containsExactly(cursor("100", resume(PASS_START,
+                Map.of(new Unread.Item("100", "blog_post", "300"), Instant.MIN))));
+
+        fake.stub(BLOG_POSTS + "/300/labels", ConfluenceFixtures.listJson(null, "",
+                ConfluenceFixtures.labelJson("l7", "news")));
+        fake.stub(BLOG_POSTS + "/300", ConfluenceFixtures.blogPostJson("300", "100", "Release notes", T1.toString()));
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        PassRecorder.Pass second = pass(request().addAllSince(checkpoint()));
+
+        assertThat(second.completed().getFull()).isFalse();
+        assertThat(byLabel(second)).containsKeys("blog_post 300", "label blogpost:300/label/l7")
+                .doesNotContainKey("page 200");
+        assertThat(checkpoint()).containsExactly(cursor("100", resume(now.get(), Map.of())));
+    }
+
+    @Test
+    void aRefusedItemIsLeftAloneUntilItsRetryIsDueUnlessItChanges() {
+        versionTheTree();
+        fake.stub(PAGES + "/200/labels", new FakeConfluenceServer.Stub(403, "{}", Map.of()));
+        fake.stub(PAGES + "/200", ConfluenceFixtures.pageJson("200", "100", "Design Doc", T2.toString()));
+        Instant retryAt = PASS_START.plus(Duration.ofDays(1));
+        Unread.Item page = new Unread.Item("100", "page", "200");
+        pass(request());
+        assertThat(checkpoint()).containsExactly(cursor("100", resume(PASS_START, Map.of(page, retryAt))));
+
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        fake.clearRequests();
+        PassRecorder.Pass early = pass(request().addAllSince(checkpoint()));
+        assertThat(early.errors()).isEmpty();
+        assertThat(byLabel(early)).doesNotContainKeys("page 200", "folder f1");
+        assertThat(fake.requestsTo(PAGES + "/200")).isEmpty();
+        assertThat(fake.requestsTo(PAGES + "/200/labels")).isEmpty();
+        assertThat(checkpoint()).as("the retry keeps its time")
+                .containsExactly(cursor("100", resume(now.get(), Map.of(page, retryAt))));
+
+        now.set(retryAt);
+        PassRecorder.Pass due = pass(request().addAllSince(checkpoint()));
+        assertThat(due.errors()).hasSize(1);
+        assertThat(checkpoint()).containsExactly(cursor("100", resume(now.get(),
+                Map.of(page, retryAt.plus(Duration.ofDays(1))))));
+
+        // An edit is a reason to read the page before its retry is due.
+        now.set(retryAt.plus(Duration.ofHours(1)));
+        fake.stub(PAGES, ConfluenceFixtures.pageListJson(null, ConfluenceFixtures.pageJson("200", "100",
+                "Design Doc v2", now.get().minus(Duration.ofMinutes(10)).toString()), EngSite.childPage()));
+        fake.stub(PAGES + "/200/labels", ConfluenceFixtures.emptyListJson());
+        PassRecorder.Pass edited = pass(request().addAllSince(checkpoint()));
+        assertThat(edited.errors()).isEmpty();
+        assertThat(byLabel(edited)).as("the tree below the page was never walked").containsKeys("page 200", "folder f1");
+        assertThat(checkpoint()).containsExactly(cursor("100", resume(now.get(), Map.of())));
     }
 
     @Test
     void aDatabaseTheTokenHasNoScopeForIsAnEntityErrorAndThePassGoesOn() {
         pass(request().setIncludeSecurity(true));
         assertThat(status("database", "d1")).isNotEqualTo(AssetStatus.ASSET_STATUS_DELETED);
+        versionTheTree();
         fake.stub("/wiki/api/v2/databases/d1", new FakeConfluenceServer.Stub(401,
                 "{\"code\":401,\"message\":\"Unauthorized; scope does not match\"}", Map.of()));
 
@@ -681,7 +914,55 @@ class ConfluenceExtractTest {
         assertThat(pass.deleted()).isEmpty();
         assertThat(status("database", "d1")).isNotEqualTo(AssetStatus.ASSET_STATUS_DELETED);
         assertThat(pass.completed().getErrors()).isEqualTo(1);
-        assertThat(pass.completed().getCursorsList()).containsExactly(cursor("100", ""));
+        Instant retryAt = PASS_START.plus(Duration.ofDays(1));
+        Unread.Item database = new Unread.Item("100", "database", "d1");
+        assertThat(checkpoint()).containsExactly(cursor("100", resume(PASS_START, Map.of(database, retryAt))));
+
+        // Until the retry is due no pass asks for the database.
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        fake.clearRequests();
+        PassRecorder.Pass early = pass(request().addAllSince(checkpoint()));
+        assertThat(early.completed().getFull()).isFalse();
+        assertThat(early.errors()).isEmpty();
+        assertThat(fake.requestsTo("/wiki/api/v2/databases/d1")).isEmpty();
+        assertThat(checkpoint()).containsExactly(cursor("100", resume(now.get(), Map.of(database, retryAt))));
+
+        // The token has the scope now: the database is read with its data and what is below it.
+        now.set(retryAt);
+        versionTheTree();
+        fake.stub("/wiki/api/v2/databases/d1/direct-children", ConfluenceFixtures.listJson(null, "",
+                "{\"id\":\"w2\",\"type\":\"whiteboard\",\"title\":\"Sketch\",\"status\":\"current\"}"));
+        fake.stub("/wiki/api/v2/whiteboards/w2", "{\"id\":\"w2\",\"type\":\"whiteboard\",\"title\":\"Sketch\","
+                + "\"spaceId\":\"100\",\"status\":\"current\",\"parentId\":\"d1\",\"parentType\":\"database\","
+                + "\"version\":{\"number\":1,\"createdAt\":\"" + T1 + "\"}}");
+        fake.stub("/wiki/api/v2/whiteboards/w2/direct-children", ConfluenceFixtures.emptyListJson());
+        PassRecorder.Pass due = pass(request().addAllSince(checkpoint()));
+        assertThat(due.errors()).isEmpty();
+        assertThat(byLabel(due)).containsKeys("database d1", "database_entry database:d1/entry/row1", "whiteboard w2")
+                .doesNotContainKeys("page 200", "folder f1", "whiteboard w1");
+        assertThat(checkpoint()).containsExactly(cursor("100", resume(now.get(), Map.of())));
+    }
+
+    @Test
+    void anAdfNodeTheModelDoesNotNameIsSentAndOnlyABodyThatIsNoAdfIsAnEntityError() throws Exception {
+        fake.stub(PAGES, ConfluenceFixtures.pageListJson(null,
+                adfPage("200", "{\"type\":\"doc\",\"version\":1,\"content\":[{\"type\":\"hologram\","
+                        + "\"attrs\":{\"depth\":3}}]}"),
+                adfPage("201", "{\"type\":\"doc\",\"version\":1,\"content\":[7]}")));
+
+        PassRecorder.Pass pass = pass(request().setOptions(Any.pack(ExtractOptions.newBuilder()
+                .setBodyFormat(BodyFormat.BODY_FORMAT_ATLAS_DOC_FORMAT).build())));
+
+        AdfNode node = byLabel(pass).get("page 200").getPayload().unpack(Page.class).getBody().getAtlasDocFormat()
+                .getContent(0);
+        assertThat(node.getOtherType()).isEqualTo("hologram");
+        assertThat(node.getOtherAttrs(0).getKey()).isEqualTo("depth");
+        assertThat(byLabel(pass)).containsKeys("blog_post 300", "label page:200/label/l1");
+        assertThat(pass.errors()).singleElement().satisfies(error -> {
+            assertThat(error.getRef()).isEqualTo(ref("page", "201"));
+            assertThat(Status.fromCodeValue(error.getStatus().getCode()).getCode()).isEqualTo(Status.Code.INTERNAL);
+            assertThat(error.getStatus().getMessage()).contains("ADF body this connector cannot read");
+        });
     }
 
     @Test
@@ -755,6 +1036,151 @@ class ConfluenceExtractTest {
         assertThat(live("space")).containsExactly("100");
     }
 
+    @Test
+    void aFullPassDeletesACommentThatIsGone() {
+        pass(request());
+        assertThat(live("comment")).containsExactlyInAnyOrder("c1", "c2");
+
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        fake.stub(PAGES + "/200/footer-comments", ConfluenceFixtures.emptyListJson());
+        PassRecorder.Pass second = pass(request());
+
+        assertThat(second.deleted()).containsExactly(ref("comment", "c1"));
+        assertThat(live("comment")).containsExactly("c2");
+    }
+
+    @Test
+    void aPassThatReadsEveryGroupDeletesAGroupAndAMemberThatAreGone() {
+        fake.stub("/wiki/rest/api/group", GROUPS.formatted("{\"type\":\"group\",\"name\":\"staff\",\"id\":\"g1\"},"
+                + "{\"type\":\"group\",\"name\":\"guests\",\"id\":\"g2\"}"));
+        fake.stub("/wiki/rest/api/group/g1/membersByGroupId", MEMBERS.formatted(member("m1") + "," + member("m2")));
+        fake.stub("/wiki/rest/api/group/g2/membersByGroupId", MEMBERS.formatted(member("m2")));
+        pass(request().setIncludeSecurity(true));
+        assertThat(live("group")).containsExactlyInAnyOrder("g1", "g2");
+        assertThat(live("group_member")).containsExactlyInAnyOrder("group:g1/member/m1", "group:g1/member/m2",
+                "group:g2/member/m2");
+
+        // One member left the first group and the second group is gone; a pass from a cursor finds both.
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        fake.stub("/wiki/rest/api/group", GROUPS.formatted("{\"type\":\"group\",\"name\":\"staff\",\"id\":\"g1\"}"));
+        fake.stub("/wiki/rest/api/group/g1/membersByGroupId", MEMBERS.formatted(member("m1")));
+        PassRecorder.Pass second = pass(request().setIncludeSecurity(true).addAllSince(checkpoint()));
+
+        assertThat(second.completed().getFull()).isFalse();
+        assertThat(connectionMarker(second).getEnumeratedKindsList()).containsExactly("space", "group", "group_member");
+        assertThat(second.deleted()).containsExactlyInAnyOrder(ref("group", "g2"),
+                ref("group_member", "group:g1/member/m2"), ref("group_member", "group:g2/member/m2"));
+    }
+
+    @Test
+    void aGroupThatCouldNotBeReadLeavesTheMembersOrTheGroupsNotListed() {
+        fake.stub(SPACES + "/100/permissions", ConfluenceFixtures.listJson(null, "",
+                "{\"id\":\"sp-1\",\"principal\":{\"type\":\"group\",\"id\":\"g1\"},"
+                        + "\"operation\":{\"key\":\"read\",\"targetType\":\"space\"}}",
+                "{\"id\":\"sp-2\",\"principal\":{\"type\":\"group\",\"id\":\"g9\"},"
+                        + "\"operation\":{\"key\":\"read\",\"targetType\":\"space\"}}"));
+        FakeConfluenceServer.Stub refused = new FakeConfluenceServer.Stub(403, "{}", Map.of());
+
+        // A permission can name a group that is gone.
+        fake.stub("/wiki/rest/api/group/by-id", new FakeConfluenceServer.Stub(404, "{}", Map.of()));
+        assertThat(connectionMarker(pass(request().setIncludeSecurity(true))).getEnumeratedKindsList())
+                .containsExactly("space", "group", "group_member");
+        fake.stub("/wiki/rest/api/group/by-id", refused);
+        assertThat(connectionMarker(pass(request().setIncludeSecurity(true))).getEnumeratedKindsList())
+                .containsExactly("space", "group");
+        fake.stub("/wiki/rest/api/group/by-id", new FakeConfluenceServer.Stub(404, "{}", Map.of()));
+        fake.stub("/wiki/rest/api/group/g1/membersByGroupId", refused);
+        PassRecorder.Pass members = pass(request().setIncludeSecurity(true));
+        assertThat(connectionMarker(members).getEnumeratedKindsList()).containsExactly("space", "group");
+        assertThat(members.deleted()).isEmpty();
+        fake.stub("/wiki/rest/api/group", refused);
+        assertThat(connectionMarker(pass(request().setIncludeSecurity(true))).getEnumeratedKindsList())
+                .containsExactly("space");
+
+        // Without the permissions of every space, a group only a permission names may be missing.
+        EngSite.stub(fake, spaces);
+        spaces.removeLast();
+        assertThat(connectionMarker(pass(request())).getEnumeratedKindsList()).containsExactly("space");
+        assertThat(connectionMarker(pass(request().setIncludeSecurity(true).addScope(ref("space", "100"))))
+                .getEnumeratedKindsList()).isEmpty();
+        assertThat(connectionMarker(pass(request().setIncludeSecurity(true).addKinds("group_member")))
+                .getEnumeratedKindsList()).containsExactly("group_member");
+    }
+
+    @Test
+    void aSpaceOneListingLeavesOutIsNotDeletedUntilTheSiteConfirmsIt() {
+        String[] operations = {"101", "OPS", "Operations"};
+        spaces.add(operations);
+        pass(request());
+        assertThat(live("space")).containsExactlyInAnyOrder("100", "101");
+
+        // The space is missing from the listing the pass starts with and is back while the pass runs.
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        spaces.remove(operations);
+        fake.when("GET", PAGES, () -> {
+            if (!spaces.contains(operations)) {
+                spaces.add(operations);
+            }
+        });
+        PassRecorder.Pass second = pass(request());
+        assertThat(connectionMarker(second).getEnumeratedKindsList()).isEmpty();
+        assertThat(second.deleted()).isEmpty();
+
+        // A listing that cannot be repeated confirms nothing.
+        spaces.remove(operations);
+        fake.when("GET", PAGES, () -> fake.intercept(request -> request.path().equals(SPACES)
+                ? new FakeConfluenceServer.Stub(500, "{}", Map.of()) : null));
+        PassRecorder.Pass third = pass(request().setOptions(Any.pack(ExtractOptions.getDefaultInstance())));
+        assertThat(connectionMarker(third).getEnumeratedKindsList()).isEmpty();
+        assertThat(third.deleted()).isEmpty();
+
+        // Both listings leave it out: it is gone, with what is in it.
+        fake.when("GET", PAGES, () -> {
+        });
+        spaces.clear();
+        EngSite.stub(fake, spaces);
+        PassRecorder.Pass fourth = pass(request());
+        assertThat(connectionMarker(fourth).getEnumeratedKindsList()).containsExactly("space");
+        assertThat(fourth.deleted()).containsExactly(ref("space", "101"));
+    }
+
+    @Test
+    void aSpaceCreatedWhileThePassRunsDoesNotKeepAGoneSpace() {
+        String[] operations = {"101", "OPS", "Operations"};
+        spaces.add(operations);
+        now.set(Instant.parse("2024-01-01T00:00:00Z")); // before the spaces of the fixtures were created
+        pass(request());
+
+        now.set(Instant.parse("2024-01-01T01:00:00Z"));
+        spaces.remove(operations);
+        fake.when("GET", PAGES, () -> {
+            if (spaces.size() == 1) {
+                spaces.add(new String[] {"102", "NEW", "New"});
+            }
+        });
+        PassRecorder.Pass second = pass(request());
+
+        assertThat(connectionMarker(second).getEnumeratedKindsList()).containsExactly("space");
+        assertThat(second.deleted()).containsExactly(ref("space", "101"));
+    }
+
+    @Test
+    void aSpaceWithACursorThatTheListingLeavesOutIsReadById() {
+        spaces.add(new String[] {"101", "OPS", "Operations"});
+        pass(request());
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        spaces.removeLast();
+        spaces.add(new String[] {"101", "OPS", "Operations", "not listed"});
+
+        PassRecorder.Pass second = pass(request().addAllSince(checkpoint()));
+
+        assertThat(second.scopes()).extracting(marker -> marker.getScope().getNativeId())
+                .containsExactly("100", "101", "");
+        assertThat(connectionMarker(second).getEnumeratedKindsList()).containsExactly("space");
+        assertThat(second.deleted()).isEmpty();
+        assertThat(live("space")).containsExactlyInAnyOrder("100", "101");
+    }
+
     // ======================================================================
     // HELPERS
     // ======================================================================
@@ -765,6 +1191,14 @@ class ConfluenceExtractTest {
                 ConfluenceFixtures.pageJson(id, "100", title, modified.toString()),
                 ConfluenceFixtures.pageJson("200", "100", "Design Doc", T2.toString()), EngSite.childPage()));
         EngSite.stubEmptyChildren(fake, "pages/" + id);
+    }
+
+    /** A page of the ENG space whose body is an ADF text. */
+    private static String adfPage(String id, String adf) throws IOException {
+        ObjectNode page = (ObjectNode) JSON.readTree(ConfluenceFixtures.pageJson(id, "100", "Page " + id, T2.toString()));
+        page.putObject("body").putObject("atlas_doc_format").put("representation", "atlas_doc_format")
+                .put("value", adf);
+        return JSON.writeValueAsString(page);
     }
 
     private ConnectorSettings.Builder settings() {
@@ -794,6 +1228,29 @@ class ConfluenceExtractTest {
     private EntityRef ref(String kind, String nativeId) {
         return EntityRef.newBuilder().setConnectorId("confluence").setConnectionId(connectionId)
                 .setKind(kind).setNativeId(nativeId).build();
+    }
+
+    /** One member of a group as {@code membersByGroupId} lists it. */
+    private static String member(String accountId) {
+        return "{\"accountId\":\"" + accountId + "\",\"accountType\":\"atlassian\",\"displayName\":\"" + accountId
+                + "\"}";
+    }
+
+    /** Gives the tree below the first page versions, so that a pass from a cursor leaves it out unless it must not. */
+    private void versionTheTree() {
+        String[][] items = {{"folders", "f1", "folder", "page", "200"}, {"whiteboards", "w1", "whiteboard", "folder", "f1"},
+                {"embeds", "e1", "embed", "folder", "f1"}, {"databases", "d1", "database", "page", "200"}};
+        for (String[] item : items) {
+            fake.stub("/wiki/api/v2/" + item[0] + "/" + item[1], "{\"id\":\"" + item[1] + "\",\"type\":\"" + item[2]
+                    + "\",\"title\":\"" + item[1] + "\",\"spaceId\":\"100\",\"status\":\"current\",\"parentId\":\""
+                    + item[4] + "\",\"parentType\":\"" + item[3] + "\",\"version\":{\"number\":1,\"createdAt\":\"" + T1
+                    + "\"}}");
+        }
+    }
+
+    /** The cursor of a space after a pass that began at {@code began} and left {@code unread}. */
+    private static String resume(Instant began, Map<Unread.Item, Instant> unread) {
+        return SpaceCursors.encode(ProtoTime.timestamp(began.minus(ConfluenceCrawler.CURSOR_OVERLAP)), unread);
     }
 
     private ScopeCursor cursor(String spaceId, String cursor) {

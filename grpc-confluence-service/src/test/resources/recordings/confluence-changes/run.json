@@ -2,7 +2,7 @@
   "baseUrl" : "https://site-1.example.invalid/wiki",
   "queueUrl" : "https://site-2.example.invalid/x1/token-1",
   "spaceKey" : "CLAUDEGRPC",
-  "run" : "pipestream-live-change-20261217T181722Z-dcf5a4e9",
+  "run" : "pipestream-live-change-20261222T204555Z-6aa59834",
   "groupMembers" : false,
   "outcomes" : [ {
     "step" : "01-watch-start",
@@ -306,7 +306,7 @@
     "outcome" : "PASS"
   }, {
     "step" : "47b-group-created-event",
-    "outcome" : "LOST"
+    "outcome" : "PASS"
   }, {
     "step" : "47c-group-members",
     "outcome" : "SKIPPED"

@@ -25,48 +25,48 @@
     "body" : {
       "json" : {
         "events" : [ {
-          "key" : "evt:001797531553089:fa468643-5370-4966-bf08-65174321fb0f",
+          "key" : "evt:001797972449629:159dd5a0-ab67-41a1-9939-c315daa79c8f",
           "event" : {
             "atlassianId" : "account-1",
             "content" : {
-              "id" : "61767686",
+              "id" : "64913684",
               "space" : {
                 "id" : 7798786,
                 "key" : "CLAUDEGRPC"
               },
-              "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 sibling",
+              "title" : "pipestream-live-change-20261222T204555Z-6aa59834 sibling",
               "type" : "page",
               "version" : {
                 "number" : 1
               }
             },
-            "eventCreatedDate" : "2026-12-17T18:19:09.188Z",
+            "eventCreatedDate" : "2026-12-22T20:47:28.705Z",
             "eventType" : "avi:confluence:created:page",
             "selfGenerated" : false
           },
-          "expireTime" : "2026-12-24T18:19:13.000Z"
+          "expireTime" : "2026-12-29T20:47:29.000Z"
         }, {
-          "key" : "evt:001797531553218:bd6716e2-e011-4e01-a860-64f3b2081834",
+          "key" : "evt:001797972453170:bc99ff87-094f-4941-8f9e-c456a8dd3703",
           "event" : {
             "atlassianId" : "account-1",
             "content" : {
-              "id" : "61767686",
+              "id" : "64913684",
               "space" : {
                 "id" : 7798786,
                 "key" : "CLAUDEGRPC"
               },
-              "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 sibling",
+              "title" : "pipestream-live-change-20261222T204555Z-6aa59834 sibling",
               "type" : "page",
               "version" : {
                 "number" : 1
               }
             },
-            "eventCreatedDate" : "2026-12-17T18:19:09.790Z",
+            "eventCreatedDate" : "2026-12-22T20:47:29.271Z",
             "eventType" : "avi:confluence:moved:page",
             "prevContent" : { },
             "selfGenerated" : false
           },
-          "expireTime" : "2026-12-24T18:19:13.000Z"
+          "expireTime" : "2026-12-29T20:47:33.000Z"
         } ]
       }
     }

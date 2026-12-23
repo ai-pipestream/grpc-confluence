@@ -7,7 +7,7 @@
     "path" : "/wiki/rest/api/group/by-id",
     "query" : [ {
       "name" : "id",
-      "value" : "aaaf602d-3011-4573-bebb-dbe84c763291"
+      "value" : "e23bdd0f-44a9-474a-90a7-b4d241a67554"
     } ],
     "headers" : {
       "accept" : "application/json"

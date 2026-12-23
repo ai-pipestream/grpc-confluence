@@ -272,7 +272,7 @@ public final class ConfluenceConnectorGrpcService
             Site site = site(request.getConnection());
             BooleanSupplier cancelled = observer instanceof ServerCallStreamObserver<ExtractResponse> call
                     ? call::isCancelled : () -> false;
-            new ConfluenceExtract(site.config, site.client, clock, limits.crawlWorkers()).run(request, options,
+            new ConfluenceExtract(site.config, site.client, clock, limits).run(request, options,
                     event -> observer.onNext(ExtractResponse.newBuilder().setEvent(event).build()), cancelled);
             observer.onCompleted();
         } catch (Throwable t) {
@@ -629,7 +629,7 @@ public final class ConfluenceConnectorGrpcService
         return new WatchStream(observer, open -> {
             Site site = site(open.getConnection());
             return new ConfluenceWatch(open, new ConfluenceWatch.Site(site.config, site.client, site.queue), clock,
-                    retry, limits.crawlWorkers(), queueListener);
+                    retry, limits, queueListener);
         }, ConnectorErrors::of, ConfluenceWatch.DEFAULT_POLL_INTERVAL, clock);
     }
 

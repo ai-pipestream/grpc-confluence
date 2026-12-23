@@ -101,7 +101,7 @@ final class ConfluenceWatch implements WatchSource {
     private final Site site;
     private final InstantSource clock;
     private final RereadRetry retry;
-    private final int crawlWorkers;
+    private final ConfluenceLimits limits;
     private final ExtractOptions passOptions;
     private final ExtractRequest pass;
     private final ConfluenceExtract extract;
@@ -119,16 +119,17 @@ final class ConfluenceWatch implements WatchSource {
      * @param site the site of the open's connection
      * @param clock the time source
      * @param retry when a failed read of a queued event is tried again, and how often
-     * @param crawlWorkers the most pages and blog posts a pass walks at a time
+     * @param limits the most pages and blog posts a pass walks at a time, and when an item
+     *        Confluence refused is read again
      * @param listener told of each read and acknowledgement of the queue
      */
-    ConfluenceWatch(WatchOpen open, Site site, InstantSource clock, RereadRetry retry, int crawlWorkers,
+    ConfluenceWatch(WatchOpen open, Site site, InstantSource clock, RereadRetry retry, ConfluenceLimits limits,
             QueueListener listener) {
         this.site = site;
         this.listener = listener;
         this.clock = clock;
         this.retry = retry;
-        this.crawlWorkers = crawlWorkers;
+        this.limits = limits;
         WatchOptions options = options(open);
         this.eventInterval = options.hasEventInterval() ? Duration.ofSeconds(options.getEventInterval().getSeconds(),
                 options.getEventInterval().getNanos()) : DEFAULT_EVENT_INTERVAL;
@@ -139,7 +140,7 @@ final class ConfluenceWatch implements WatchSource {
                 .setBodyFormat(options.getBodyFormat()).setCqlChangeStep(true).build();
         String bodyFormat = ConfluenceExtract.bodyFormat(options.getBodyFormat(), site.config().bodyFormat());
         this.pass = passRequest(open, passOptions);
-        this.extract = new ConfluenceExtract(site.config(), site.client(), clock, crawlWorkers);
+        this.extract = new ConfluenceExtract(site.config(), site.client(), clock, limits);
         extract.check(pass.toBuilder().addAllSince(open.getSinceList()).build(), passOptions);
         this.events = site.queue() == null ? null : new QueueEvents(open, bodyFormat);
     }
@@ -373,7 +374,8 @@ final class ConfluenceWatch implements WatchSource {
                 return;
             }
             EventSink output = new EventSink(event, sink);
-            ConfluenceCrawler crawler = new ConfluenceCrawler(config, site.client(), output, clock, crawlWorkers);
+            ConfluenceCrawler crawler = new ConfluenceCrawler(config, site.client(), output, clock,
+                    limits.crawlWorkers());
             if (!security) {
                 crawler.withoutSecurity();
             }

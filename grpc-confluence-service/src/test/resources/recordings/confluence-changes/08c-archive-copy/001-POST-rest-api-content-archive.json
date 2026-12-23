@@ -14,7 +14,7 @@
     "body" : {
       "json" : {
         "pages" : [ {
-          "id" : 62390281
+          "id" : 64782533
         } ]
       }
     }
@@ -26,9 +26,9 @@
     },
     "body" : {
       "json" : {
-        "id" : "62455809",
+        "id" : "65044782",
         "links" : {
-          "status" : "/rest/api/longtask/62455809"
+          "status" : "/rest/api/longtask/65044782"
         }
       }
     }

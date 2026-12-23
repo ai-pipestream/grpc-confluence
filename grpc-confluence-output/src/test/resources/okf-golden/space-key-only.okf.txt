@@ -1,4 +1,4 @@
-path: spaces/OPS.md
+path: spaces/S2.md
 target_uri: urn:okf:0.2:confluence:space:OPS
 media_type: text/plain
 kind: space

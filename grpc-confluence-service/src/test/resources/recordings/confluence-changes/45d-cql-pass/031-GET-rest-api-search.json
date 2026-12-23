@@ -8,7 +8,7 @@
     "path" : "/wiki/rest/api/search",
     "query" : [ {
       "name" : "cql",
-      "value" : "type in (comment, attachment) and lastmodified >= \"2026/12/17 13:38\" and space in (\"LCDCF5A4E9\") order by created asc"
+      "value" : "type in (comment, attachment) and lastmodified >= \"2026/12/22 16:05\" and space in (\"LC6AA59834\") order by created asc"
     }, {
       "name" : "expand",
       "value" : "content.space,content.container"
@@ -33,13 +33,13 @@
         "limit" : 25,
         "size" : 0,
         "totalSize" : 0,
-        "cqlQuery" : "type in ( comment , attachment ) and lastmodified >= \"2026/12/17 13:38\" and space in ( \"LCDCF5A4E9\" ) order by created asc",
-        "searchDuration" : 134,
-        "archivedResultCount" : 0,
+        "cqlQuery" : "type in ( comment , attachment ) and lastmodified >= \"2026/12/22 16:05\" and space in ( \"LC6AA59834\" ) order by created asc",
+        "searchDuration" : 88,
+        "archivedResultCount" : 1,
         "_links" : {
           "base" : "https://site-1.example.invalid/wiki",
           "context" : "/wiki",
-          "self" : "https://site-1.example.invalid/wiki/rest/api/search?expand=content.space%2Ccontent.container&cql=type+in+%28comment%2C+attachment%29+and+lastmodified+%3E%3D+%222026%2F12%2F17+13%3A38%22+and+space+in+%28%22LCDCF5A4E9%22%29+order+by+created+asc"
+          "self" : "https://site-1.example.invalid/wiki/rest/api/search?expand=content.space%2Ccontent.container&cql=type+in+%28comment%2C+attachment%29+and+lastmodified+%3E%3D+%222026%2F12%2F22+16%3A05%22+and+space+in+%28%22LC6AA59834%22%29+order+by+created+asc"
         }
       }
     }

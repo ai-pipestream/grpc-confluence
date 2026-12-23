@@ -4,7 +4,7 @@
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/61800495/label",
+    "path" : "/wiki/rest/api/content/64749685/label",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -14,7 +14,7 @@
     "body" : {
       "json" : [ {
         "prefix" : "global",
-        "name" : "lc-dcf5a4e9"
+        "name" : "lc-6aa59834"
       } ]
     }
   },
@@ -27,9 +27,9 @@
       "json" : {
         "results" : [ {
           "prefix" : "global",
-          "name" : "lc-dcf5a4e9",
-          "id" : "62357505",
-          "label" : "lc-dcf5a4e9"
+          "name" : "lc-6aa59834",
+          "id" : "64881027",
+          "label" : "lc-6aa59834"
         } ],
         "start" : 0,
         "limit" : 200,

@@ -3,6 +3,7 @@ package ai.pipestream.confluence;
 import ai.pipestream.integration.v1.ConnectorServiceGrpc;
 import ai.pipestream.integration.v1.ExtractEvent;
 import ai.pipestream.integration.v1.ExtractResponse;
+import ai.pipestream.integration.v1.ScopeCursor;
 import ai.pipestream.integration.v1.WatchAck;
 import ai.pipestream.integration.v1.WatchChangesRequest;
 import ai.pipestream.integration.v1.WatchChangesResponse;
@@ -171,6 +172,12 @@ final class WatchCall implements AutoCloseable {
     /** The frames of a pass as the responses of an Extract call. */
     static Iterator<ExtractResponse> asExtract(List<WatchChangesResponse> pass) {
         return pass.stream().map(frame -> ExtractResponse.newBuilder().setEvent(frame.getEvent()).build()).iterator();
+    }
+
+    /** The cursor of each space of a pass, from its markers. */
+    static List<ScopeCursor> cursors(List<WatchChangesResponse> pass) {
+        return pass.stream().map(frame -> frame.getEvent().getScopeCompleted())
+                .filter(marker -> !marker.getCursor().isEmpty()).map(PassRecorder::cursor).toList();
     }
 
     /**

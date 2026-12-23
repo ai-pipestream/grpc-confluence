@@ -12,8 +12,11 @@ import ai.pipestream.confluence.v1.AdfNode;
 import ai.pipestream.confluence.v1.AdfNodeType;
 import ai.pipestream.confluence.v1.AdfPanelAttrs;
 import ai.pipestream.confluence.v1.AdfPanelType;
+import ai.pipestream.confluence.v1.PropertyEntry;
+import ai.pipestream.confluence.v1.PropertyValue;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import com.google.protobuf.Descriptors.Descriptor;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import org.junit.jupiter.api.Test;
@@ -70,9 +73,11 @@ class AdfCodecTest {
             pending.addAll(node.getContentList());
         }
         Set<AdfNodeType> allNodes = EnumSet.allOf(AdfNodeType.class);
-        allNodes.removeAll(Set.of(AdfNodeType.ADF_NODE_TYPE_UNSPECIFIED, AdfNodeType.UNRECOGNIZED));
+        allNodes.removeAll(Set.of(AdfNodeType.ADF_NODE_TYPE_UNSPECIFIED, AdfNodeType.ADF_NODE_TYPE_OTHER,
+                AdfNodeType.UNRECOGNIZED));
         Set<AdfMarkType> allMarks = EnumSet.allOf(AdfMarkType.class);
-        allMarks.removeAll(Set.of(AdfMarkType.ADF_MARK_TYPE_UNSPECIFIED, AdfMarkType.UNRECOGNIZED));
+        allMarks.removeAll(Set.of(AdfMarkType.ADF_MARK_TYPE_UNSPECIFIED, AdfMarkType.ADF_MARK_TYPE_OTHER,
+                AdfMarkType.UNRECOGNIZED));
         assertThat(nodes).isEqualTo(allNodes);
         assertThat(marks).isEqualTo(allMarks);
     }
@@ -137,16 +142,77 @@ class AdfCodecTest {
     }
 
     @Test
-    void unknownJsonIsRefusedInsteadOfDropped() throws Exception {
-        assertThatThrownBy(() -> AdfCodec.fromJson(JSON.readTree(
-                "{\"type\":\"doc\",\"version\":1,\"content\":[{\"type\":\"hologram\"}]}")))
-                .isInstanceOf(AdfCodec.AdfException.class).hasMessageContaining("hologram");
-        assertThatThrownBy(() -> AdfCodec.fromJson(JSON.readTree(
-                "{\"type\":\"doc\",\"version\":1,\"content\":[{\"type\":\"heading\","
-                        + "\"attrs\":{\"level\":1,\"glow\":true}}]}")))
-                .isInstanceOf(AdfCodec.AdfException.class).hasMessageContaining("glow");
-        assertThatThrownBy(() -> AdfCodec.fromJson(JSON.readTree("{\"type\":\"paragraph\"}")))
-                .isInstanceOf(AdfCodec.AdfException.class);
+    void whatTheModelDoesNotNameIsKeptAndWrittenBack() throws Exception {
+        JsonNode original = JSON.readTree("""
+                {"version":1,"type":"doc","revision":{"by":"editor","n":3},"content":[
+                  {"type":"hologram","attrs":{"depth":2.5,"layers":["a",null,{"on":true}]},"text":"beam",
+                   "marks":[{"type":"glow","attrs":{"hue":7},"since":"2026"},{"type":"strong"}],
+                   "content":[{"type":"paragraph","content":[{"type":"text","text":"inside"}]}]},
+                  {"type":"rule","attrs":{}},
+                  {"type":"text","text":"plain","attrs":{"lang":"en"}},
+                  {"type":"mediaGroup","attrs":{},"content":[]},
+                  {"type":"heading","attrs":{"level":1,"glow":true},"pinned":true,"text":"loose"},
+                  {"type":"panel","attrs":{"panelType":"celebration","panelColor":"#fff"}},
+                  {"type":"tableCell","attrs":{"colspan":1,"colwidth":[10,"wide"]}},
+                  {"type":"blockCard","attrs":{"datasource":{"id":"d","views":[{"type":"table","zoom":2}]}}},
+                  {"type":"other"}]}
+                """);
+
+        AdfDocument typed = AdfCodec.fromJson(original);
+
+        assertThat(typed.getOtherMembersList()).extracting(PropertyEntry::getKey).containsExactly("revision");
+        AdfNode hologram = typed.getContent(0);
+        assertThat(hologram.getType()).isEqualTo(AdfNodeType.ADF_NODE_TYPE_OTHER);
+        assertThat(hologram.getOtherType()).isEqualTo("hologram");
+        assertThat(hologram.getText()).isEqualTo("beam");
+        assertThat(hologram.getOtherAttrsList()).extracting(PropertyEntry::getKey).containsExactly("depth", "layers");
+        assertThat(hologram.getMarks(0).getType()).isEqualTo(AdfMarkType.ADF_MARK_TYPE_OTHER);
+        assertThat(hologram.getMarks(0).getOtherType()).isEqualTo("glow");
+        assertThat(hologram.getMarks(0).getOtherAttrs(0).getValue().getIntegerValue()).isEqualTo(7);
+        assertThat(hologram.getMarks(0).getOtherMembers(0).getValue().getStringValue()).isEqualTo("2026");
+        assertThat(hologram.getMarks(1).getType()).isEqualTo(AdfMarkType.ADF_MARK_TYPE_STRONG);
+        assertThat(hologram.getContent(0).getContent(0).getText()).isEqualTo("inside");
+        AdfNode heading = typed.getContent(4);
+        assertThat(heading.getHeading().getLevel()).isEqualTo(1);
+        assertThat(heading.getOtherAttrsList()).extracting(PropertyEntry::getKey).containsExactly("glow");
+        assertThat(heading.getOtherMembersList()).extracting(PropertyEntry::getKey).containsExactly("pinned", "text");
+        AdfNode panel = typed.getContent(5);
+        assertThat(panel.getPanel()).isEqualTo(AdfPanelAttrs.newBuilder().setPanelColor("#fff").build());
+        assertThat(panel.getOtherAttrs(0).getValue().getStringValue()).isEqualTo("celebration");
+        assertThat(typed.getContent(6).getTableCell().getColwidthList()).as("a list is kept whole").isEmpty();
+
+        // An empty list and no list are the same in the typed form.
+        ((ObjectNode) original.path("content").path(3)).remove("content");
+        assertThat(JSON.readTree(AdfCodec.toJson(typed).toString())).isEqualTo(original);
+    }
+
+    @Test
+    void jsonThatIsNoAdfDocumentIsRefused() {
+        for (String json : List.of("{\"type\":\"paragraph\"}", "[]",
+                "{\"type\":\"doc\",\"content\":[\"text\"]}", "{\"type\":\"doc\",\"content\":[{\"text\":\"x\"}]}",
+                "{\"type\":\"doc\",\"content\":[{\"type\":\"text\",\"text\":\"x\",\"marks\":[{}]}]}")) {
+            assertThatThrownBy(() -> AdfCodec.fromJson(JSON.readTree(json))).as(json)
+                    .isInstanceOf(AdfCodec.AdfException.class);
+        }
+    }
+
+    @Test
+    void aWriteWhoseOtherFieldsContradictTheTypedOnesIsRefused() {
+        PropertyEntry level = PropertyEntry.newBuilder().setKey("level")
+                .setValue(PropertyValue.newBuilder().setIntegerValue(2)).build();
+        AdfNode heading = AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_HEADING)
+                .setHeading(AdfHeadingAttrs.newBuilder().setLevel(1)).build();
+        Map<AdfNode, String> refused = Map.of(
+                heading.toBuilder().addOtherAttrs(level).build(), "other_attrs repeats level",
+                heading.toBuilder().setOtherType("hologram").build(), "not OTHER",
+                AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_OTHER).build(), "other_type is required",
+                AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_OTHER).setOtherType("heading").build(),
+                "other_type heading is ADF_NODE_TYPE_HEADING",
+                heading.toBuilder().addOtherMembers(level.toBuilder().setKey("type")).build(),
+                "other_members repeats type");
+        refused.forEach((node, message) -> assertThatThrownBy(
+                () -> AdfCodec.toJson(AdfDocument.newBuilder().addContent(node).build()))
+                .isInstanceOf(AdfCodec.AdfException.class).hasMessageContaining(message));
     }
 
     /**
@@ -196,7 +262,7 @@ class AdfCodecTest {
     private static Set<String> wireNames(Descriptors.EnumDescriptor type) {
         Set<String> names = new TreeSet<>();
         String prefix = type.getValues().get(0).getName().replace("UNSPECIFIED", "");
-        type.getValues().stream().skip(1).forEach(value -> {
+        type.getValues().stream().skip(1).filter(value -> !value.getName().endsWith("_TYPE_OTHER")).forEach(value -> {
             String[] words = StringUtil.split(value.getName().substring(prefix.length()).toLowerCase(), '_');
             StringBuilder camel = new StringBuilder(words[0]);
             for (int i = 1; i < words.length; i++) {

@@ -23,7 +23,13 @@ final class EngSite {
     private EngSite() {
     }
 
-    /** Stubs one ENG space with two pages, a blog post, a tree under the first page, permissions and principals. */
+    /**
+     * Stubs one ENG space with two pages, a blog post, a tree under the first page, permissions and principals.
+     *
+     * @param fake the fake site
+     * @param spaces takes ENG; the site lists these spaces, as id, key and name, and one with a fourth
+     *        element only when a request names it
+     */
     static void stub(FakeConfluenceServer fake, List<String[]> spaces) {
         spaces.add(new String[] {"100", "ENG", "Engineering"});
         fake.intercept(request -> {
@@ -34,7 +40,7 @@ final class EngSite {
                 List<String> ids = named(request.params().get("ids"));
                 List<String> keys = named(request.params().get("keys"));
                 return FakeConfluenceServer.Stub.json(ConfluenceFixtures.spaceListJson(null, spaces.stream()
-                        .filter(space -> ids.isEmpty() && keys.isEmpty() || ids.contains(space[0])
+                        .filter(space -> ids.isEmpty() && keys.isEmpty() && space.length == 3 || ids.contains(space[0])
                                 || keys.contains(space[1]))
                         .map(space -> ConfluenceFixtures.spaceJson(space[0], space[1], space[2]))
                         .toArray(String[]::new)));

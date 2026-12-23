@@ -1,0 +1,68 @@
+{
+  "scenario" : "editor-pages",
+  "sequence" : 4,
+  "request" : {
+    "method" : "POST",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/pages",
+    "query" : [ ],
+    "headers" : {
+      "accept" : "application/json",
+      "content-type" : "application/json"
+    },
+    "authorized" : true,
+    "body" : {
+      "json" : {
+        "spaceId" : "7798786",
+        "title" : "pipestream-live-editor-20261222T200331Z-dae50bb3 elements",
+        "parentId" : "65044614",
+        "body" : {
+          "representation" : "storage",
+          "value" : "<ac:layout><ac:layout-section ac:type=\"two_equal\"><ac:layout-cell><h1>Heading one</h1><p>left <strong>bold</strong> <em>italic</em> <u>underline</u> <del>strike</del> <code>code</code> H<sub>2</sub>O x<sup>2</sup> <span style=\"color: rgb(191,38,0);\">red</span> <span style=\"background-color: rgb(253,208,236);\">highlighted</span> <a href=\"https://www.atlassian.com/\">link</a></p></ac:layout-cell><ac:layout-cell><p style=\"text-align: center;\">centered</p><p style=\"margin-left: 30.0px;\">indented</p><p>first<br />second</p></ac:layout-cell></ac:layout-section></ac:layout><ac:structured-macro ac:name=\"info\" ac:schema-version=\"1\"><ac:rich-text-body><p>info panel</p></ac:rich-text-body></ac:structured-macro><ac:structured-macro ac:name=\"panel\" ac:schema-version=\"1\"><ac:parameter ac:name=\"panelIcon\">:rocket:</ac:parameter><ac:parameter ac:name=\"panelIconId\">1f680</ac:parameter><ac:parameter ac:name=\"panelIconText\">🚀</ac:parameter><ac:parameter ac:name=\"bgColor\">#E6FCFF</ac:parameter><ac:rich-text-body><p>custom panel</p></ac:rich-text-body></ac:structured-macro><ac:structured-macro ac:name=\"expand\" ac:schema-version=\"1\"><ac:parameter ac:name=\"title\">More</ac:parameter><ac:rich-text-body><p>inside the expand</p></ac:rich-text-body></ac:structured-macro><p><ac:structured-macro ac:name=\"status\" ac:schema-version=\"1\"><ac:parameter ac:name=\"title\">In progress</ac:parameter><ac:parameter ac:name=\"colour\">Blue</ac:parameter></ac:structured-macro> <time datetime=\"2026-12-22\" /> <ac:emoticon ac:name=\"blue-star\" ac:emoji-shortname=\":rocket:\" ac:emoji-id=\"1f680\" ac:emoji-fallback=\"🚀\" /> <ac:link><ri:user ri:account-id=\"account-1\" /></ac:link> <a href=\"https://www.atlassian.com/software/confluence\" data-card-appearance=\"inline\">https://www.atlassian.com/software/confluence</a></p><a href=\"https://www.atlassian.com/software/jira\" data-card-appearance=\"block\">https://www.atlassian.com/software/jira</a><ac:structured-macro ac:name=\"code\" ac:schema-version=\"1\"><ac:parameter ac:name=\"language\">java</ac:parameter><ac:plain-text-body><![CDATA[int answer = 42;]]></ac:plain-text-body></ac:structured-macro><ac:task-list><ac:task><ac:task-id>1</ac:task-id><ac:task-status>incomplete</ac:task-status><ac:task-body>open task</ac:task-body></ac:task><ac:task><ac:task-id>2</ac:task-id><ac:task-status>complete</ac:task-status><ac:task-body>done task</ac:task-body></ac:task></ac:task-list><ac:adf-extension><ac:adf-node type=\"decision-list\"><ac:adf-attribute key=\"local-id\">36b171b0-d0f0-3041-9457-a376ea827139</ac:adf-attribute><ac:adf-node type=\"decision-item\"><ac:adf-attribute key=\"local-id\">35216fa9-1dfc-305a-ae71-fae2ca66c1da</ac:adf-attribute><ac:adf-attribute key=\"state\">DECIDED</ac:adf-attribute><ac:adf-content>decided</ac:adf-content></ac:adf-node></ac:adf-node></ac:adf-extension><table data-layout=\"default\"><colgroup><col style=\"width: 226.0px;\" /><col style=\"width: 226.0px;\" /></colgroup><tbody><tr><th><p>Name</p></th><th><p>Value</p></th></tr><tr><td data-highlight-colour=\"#e3fcef\"><p>merged</p></td><td><p>cell</p></td></tr><tr><td colspan=\"2\"><p>wide</p></td></tr></tbody></table><ul><li><p>bullet</p><ul><li><p>nested bullet</p></li></ul></li></ul><ol start=\"1\"><li><p>number</p></li></ol><blockquote><p>quoted</p></blockquote><hr /><ac:structured-macro ac:name=\"toc\" ac:schema-version=\"1\" /><ac:structured-macro ac:name=\"excerpt\" ac:schema-version=\"1\"><ac:rich-text-body><p>excerpt</p></ac:rich-text-body></ac:structured-macro><ac:image ac:align=\"center\" ac:layout=\"center\" ac:width=\"200\" ac:alt=\"logo\"><ri:url ri:value=\"https://www.atlassian.com/favicon.ico\" /></ac:image><p>pipestream-live-editor-20261222T200331Z-dae50bb3</p>"
+        }
+      }
+    }
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "authorId" : "account-1",
+        "parentType" : "page",
+        "parentId" : "65044614",
+        "ownerId" : "account-1",
+        "lastOwnerId" : null,
+        "createdAt" : "2026-12-22T20:03:35.263Z",
+        "position" : 1033,
+        "version" : {
+          "number" : 1,
+          "message" : "",
+          "minorEdit" : false,
+          "authorId" : "account-1",
+          "createdAt" : "2026-12-22T20:03:35.263Z",
+          "ncsStepVersion" : "1"
+        },
+        "spaceId" : "7798786",
+        "body" : {
+          "storage" : {
+            "representation" : "storage",
+            "value" : "<ac:layout><ac:layout-section ac:type=\"two_equal\"><ac:layout-cell><h1>Heading one</h1><p>left <strong>bold</strong> <em>italic</em> <u>underline</u> <del>strike</del> <code>code</code> H<sub>2</sub>O x<sup>2</sup> <span style=\"color: rgb(191,38,0);\">red</span> <span style=\"background-color: rgb(253,208,236);\">highlighted</span> <a href=\"https://www.atlassian.com/\">link</a></p></ac:layout-cell><ac:layout-cell><p style=\"text-align: center;\">centered</p><p style=\"margin-left: 30.0px;\">indented</p><p>first<br />second</p></ac:layout-cell></ac:layout-section></ac:layout><ac:structured-macro ac:name=\"info\" ac:schema-version=\"1\" ac:macro-id=\"fa73725d-7616-49a2-aaae-2d17c3285ba8\"><ac:rich-text-body><p>info panel</p></ac:rich-text-body></ac:structured-macro><ac:structured-macro ac:name=\"panel\" ac:schema-version=\"1\" ac:macro-id=\"b8885e18-21c8-48ab-81de-f713a21c6561\"><ac:parameter ac:name=\"panelIconId\">1f680</ac:parameter><ac:parameter ac:name=\"panelIcon\">:rocket:</ac:parameter><ac:parameter ac:name=\"panelIconText\">🚀</ac:parameter><ac:parameter ac:name=\"bgColor\">#E6FCFF</ac:parameter><ac:rich-text-body><p>custom panel</p></ac:rich-text-body></ac:structured-macro><ac:structured-macro ac:name=\"expand\" ac:schema-version=\"1\" ac:macro-id=\"9459b939-ae2a-4b89-86f6-e6b971ee0cba\"><ac:parameter ac:name=\"title\">More</ac:parameter><ac:rich-text-body><p>inside the expand</p></ac:rich-text-body></ac:structured-macro><p><ac:structured-macro ac:name=\"status\" ac:schema-version=\"1\" ac:macro-id=\"e6cb6f55-28e2-4c92-bf17-3d780a5bb3dc\"><ac:parameter ac:name=\"colour\">Blue</ac:parameter><ac:parameter ac:name=\"title\">In progress</ac:parameter></ac:structured-macro> <time datetime=\"2026-12-22\" /> <ac:emoticon ac:name=\"blue-star\" ac:emoji-shortname=\":rocket:\" ac:emoji-id=\"1f680\" ac:emoji-fallback=\"🚀\" /> <ac:link><ri:user ri:account-id=\"account-1\" /></ac:link> <a href=\"https://www.atlassian.com/software/confluence\" data-card-appearance=\"inline\">https://www.atlassian.com/software/confluence</a></p><a href=\"https://www.atlassian.com/software/jira\" data-card-appearance=\"block\">https://www.atlassian.com/software/jira</a><ac:structured-macro ac:name=\"code\" ac:schema-version=\"1\" ac:macro-id=\"a1c9a9c6-01cf-4211-a87b-e13262d7a73a\"><ac:parameter ac:name=\"language\">java</ac:parameter><ac:plain-text-body><![CDATA[int answer = 42;]]></ac:plain-text-body></ac:structured-macro><ac:task-list><ac:task><ac:task-id>1</ac:task-id><ac:task-status>incomplete</ac:task-status><ac:task-body>open task</ac:task-body></ac:task><ac:task><ac:task-id>2</ac:task-id><ac:task-status>complete</ac:task-status><ac:task-body>done task</ac:task-body></ac:task></ac:task-list><ac:adf-extension><ac:adf-node type=\"decision-list\"><ac:adf-attribute key=\"local-id\">36b171b0-d0f0-3041-9457-a376ea827139</ac:adf-attribute><ac:adf-node type=\"decision-item\"><ac:adf-attribute key=\"local-id\">35216fa9-1dfc-305a-ae71-fae2ca66c1da</ac:adf-attribute><ac:adf-attribute key=\"state\">DECIDED</ac:adf-attribute><ac:adf-content>decided</ac:adf-content></ac:adf-node></ac:adf-node></ac:adf-extension><table data-layout=\"default\"><colgroup><col style=\"width: 226.0px;\" /><col style=\"width: 226.0px;\" /></colgroup><tbody><tr><th><p>Name</p></th><th><p>Value</p></th></tr><tr><td data-highlight-colour=\"#e3fcef\"><p>merged</p></td><td><p>cell</p></td></tr><tr><td colspan=\"2\"><p>wide</p></td></tr></tbody></table><ul><li><p>bullet</p><ul><li><p>nested bullet</p></li></ul></li></ul><ol start=\"1\"><li><p>number</p></li></ol><blockquote><p>quoted</p></blockquote><hr /><ac:structured-macro ac:name=\"toc\" ac:schema-version=\"1\" ac:macro-id=\"54ec933c-738d-44f7-9e14-db7bce9bfbc5\" /><ac:structured-macro ac:name=\"excerpt\" ac:schema-version=\"1\" ac:macro-id=\"f492cc68-cfc6-4e1c-aaa6-213b4fd0c7ac\"><ac:rich-text-body><p>excerpt</p></ac:rich-text-body></ac:structured-macro><ac:image ac:align=\"center\" ac:layout=\"center\" ac:width=\"200\" ac:alt=\"logo\"><ri:url ri:value=\"https://www.atlassian.com/favicon.ico\" /></ac:image><p>pipestream-live-editor-20261222T200331Z-dae50bb3</p>"
+          }
+        },
+        "status" : "current",
+        "title" : "pipestream-live-editor-20261222T200331Z-dae50bb3 elements",
+        "id" : "64618595",
+        "_links" : {
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/64618595",
+          "webui" : "/spaces/CLAUDEGRPC/pages/64618595/pipestream-live-editor-20261222T200331Z-dae50bb3+elements",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/64618595",
+          "tinyui" : "/x/YwDaAw",
+          "base" : "https://site-1.example.invalid/wiki"
+        }
+      }
+    }
+  }
+}

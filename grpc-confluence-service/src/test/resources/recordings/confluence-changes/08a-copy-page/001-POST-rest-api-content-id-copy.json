@@ -4,7 +4,7 @@
   "request" : {
     "method" : "POST",
     "host" : "site-1.example.invalid",
-    "path" : "/wiki/rest/api/content/61800495/copy",
+    "path" : "/wiki/rest/api/content/64749685/copy",
     "query" : [ ],
     "headers" : {
       "accept" : "application/json",
@@ -15,9 +15,9 @@
       "json" : {
         "destination" : {
           "type" : "parent_page",
-          "value" : "62324737"
+          "value" : "65077487"
         },
-        "pageTitle" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 copy",
+        "pageTitle" : "pipestream-live-change-20261222T204555Z-6aa59834 copy",
         "copyAttachments" : false,
         "copyPermissions" : false,
         "copyProperties" : false,
@@ -33,12 +33,12 @@
     },
     "body" : {
       "json" : {
-        "id" : "62390281",
+        "id" : "64782533",
         "type" : "page",
-        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/62390281",
+        "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:page/64782533",
         "base64EncodedAri" : "opaque-1",
         "status" : "current",
-        "title" : "pipestream-live-change-20261217T181722Z-dcf5a4e9 copy",
+        "title" : "pipestream-live-change-20261222T204555Z-6aa59834 copy",
         "space" : {
           "id" : 7798786,
           "ari" : "ari:cloud:confluence:00000000-0000-0000-0000-000000000002:space/7798786",
@@ -95,7 +95,7 @@
               "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
             }
           },
-          "createdDate" : "2026-12-17T18:19:50.028Z",
+          "createdDate" : "2026-12-22T20:48:05.109Z",
           "_expandable" : {
             "lastUpdated" : "",
             "previousVersion" : "",
@@ -105,7 +105,7 @@
             "ownedBy" : ""
           },
           "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/api/content/62390281/history"
+            "self" : "https://site-1.example.invalid/wiki/rest/api/content/64782533/history"
           }
         },
         "version" : {
@@ -135,24 +135,24 @@
               "self" : "https://site-1.example.invalid/wiki/rest/api/user?accountId=account-1"
             }
           },
-          "when" : "2026-12-17T18:19:50.075Z",
+          "when" : "2026-12-22T20:48:05.157Z",
           "friendlyWhen" : "just a moment ago",
           "message" : "",
           "number" : 1,
           "minorEdit" : false,
-          "confRev" : "confluence$content$62390281.2",
+          "confRev" : "confluence$content$64782533.2",
           "contentTypeModified" : false,
           "_expandable" : {
             "collaborators" : "",
-            "content" : "/rest/api/content/62390281"
+            "content" : "/rest/api/content/64782533"
           },
           "_links" : {
-            "self" : "https://site-1.example.invalid/wiki/rest/api/content/62390281/version/1"
+            "self" : "https://site-1.example.invalid/wiki/rest/api/content/64782533/version/1"
           }
         },
         "macroRenderedOutput" : { },
         "extensions" : {
-          "position" : 668406538
+          "position" : 474033776
         },
         "_expandable" : {
           "childTypes" : "",
@@ -161,20 +161,20 @@
           "metadata" : "",
           "operations" : "",
           "schedulePublishDate" : "",
-          "children" : "/rest/api/content/62390281/child",
-          "restrictions" : "/rest/api/content/62390281/restriction/byOperation",
+          "children" : "/rest/api/content/64782533/child",
+          "restrictions" : "/rest/api/content/64782533/restriction/byOperation",
           "ancestors" : "",
           "body" : "",
           "draftVersion" : "",
-          "descendants" : "/rest/api/content/62390281/descendant"
+          "descendants" : "/rest/api/content/64782533/descendant"
         },
         "_links" : {
-          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/62390281",
-          "webui" : "/spaces/CLAUDEGRPC/pages/62390281/pipestream-live-change-20261217T181722Z-dcf5a4e9+copy",
-          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/62390281",
+          "editui" : "/spaces/CLAUDEGRPC/pages/edit-v2/64782533",
+          "webui" : "/spaces/CLAUDEGRPC/pages/64782533/pipestream-live-change-20261222T204555Z-6aa59834+copy",
+          "edituiv2" : "/spaces/CLAUDEGRPC/pages/edit-v2/64782533",
           "context" : "/wiki",
-          "self" : "https://site-1.example.invalid/wiki/rest/api/content/62390281",
-          "tinyui" : "/x/CQC4Aw",
+          "self" : "https://site-1.example.invalid/wiki/rest/api/content/64782533",
+          "tinyui" : "/x/xYDcAw",
           "collection" : "/rest/api/content",
           "base" : "https://site-1.example.invalid/wiki"
         }

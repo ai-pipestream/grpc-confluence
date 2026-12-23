@@ -1,0 +1,48 @@
+{
+  "scenario" : "45-space-created-event",
+  "sequence" : 24,
+  "request" : {
+    "method" : "GET",
+    "host" : "site-1.example.invalid",
+    "path" : "/wiki/api/v2/spaces/65241336",
+    "query" : [ {
+      "name" : "description-format",
+      "value" : "view"
+    } ],
+    "headers" : {
+      "accept" : "application/json"
+    },
+    "authorized" : true
+  },
+  "response" : {
+    "status" : 200,
+    "headers" : {
+      "content-type" : "application/json"
+    },
+    "body" : {
+      "json" : {
+        "spaceOwnerId" : "account-1",
+        "authorId" : "account-1",
+        "homepageId" : "65241512",
+        "createdAt" : "2026-12-22T20:58:44.725Z",
+        "icon" : null,
+        "name" : "pipestream-live-change-20261222T204555Z-6aa59834",
+        "key" : "LC6AA59834",
+        "id" : "65241336",
+        "type" : "global",
+        "description" : {
+          "view" : {
+            "representation" : "view",
+            "value" : "Created by the live change run pipestream-live-change-20261222T204555Z-6aa59834"
+          }
+        },
+        "status" : "current",
+        "_links" : {
+          "webui" : "/spaces/LC6AA59834",
+          "base" : "https://site-1.example.invalid/wiki"
+        },
+        "currentActiveAlias" : "LC6AA59834"
+      }
+    }
+  }
+}

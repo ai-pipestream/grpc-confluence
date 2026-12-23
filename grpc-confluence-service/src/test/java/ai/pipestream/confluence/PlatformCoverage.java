@@ -112,7 +112,7 @@ final class PlatformCoverage extends LiveCoverageCalls {
             }
             List<ScopeCompleted> spaceMarkers = first.scopes().stream().filter(ScopeCompleted::hasScope).toList();
             if (first.completed() == null || !first.completed().getFull()
-                    || first.completed().getCursorsCount() != 1) {
+                    || first.cursors().size() != 1) {
                 problems.add("PASS_MARKER");
             }
             if (spaceMarkers.size() != 1 || !spaceMarkers.getFirst().getEnumeratedKindsList().contains("page")
@@ -144,20 +144,17 @@ final class PlatformCoverage extends LiveCoverageCalls {
             running = since;
             PassRecorder.Pass third = recorder.record(connectionId, platform.connector()
                     .withDeadlineAfter(PASS_DEADLINE_MINUTES, TimeUnit.MINUTES)
-                    .extract(request.toBuilder().addAllSince(first.completed().getCursorsList()).build()));
+                    .extract(request.toBuilder().addAllSince(first.cursors()).build()));
             List<String> thirdProblems = ledgerProblems(third);
-            // A space with an entity error keeps an empty cursor, so the pass from the cursors sweeps it in full.
-            boolean resweep = !first.errors().isEmpty();
-            if (third.completed() == null || third.completed().getFull() != resweep
-                    || third.completed().getCursorsCount() != 1) {
+            if (third.completed() == null || third.completed().getFull() || third.cursors().size() != 1) {
                 thirdProblems.add("PASS_MARKER");
             }
-            if (!resweep && third.scopes().stream().filter(ScopeCompleted::hasScope)
+            if (third.scopes().stream().filter(ScopeCompleted::hasScope)
                     .anyMatch(marker -> marker.getEnumeratedKindsCount() > 0)) {
                 thirdProblems.add("SCOPE_MARKERS");
             }
             row("Extract", since, thirdProblems, third.entities().size() + " entities, " + third.replayed()
-                    + " replays, " + third.written() + " written" + (resweep ? ", swept in full again" : ""));
+                    + " replays, " + third.written() + " written");
             extractLines.add("");
             extractLines.add("Second full pass: " + second.replayed() + " replays, " + second.written()
                     + " written, " + second.deleted().size() + " deleted.");
