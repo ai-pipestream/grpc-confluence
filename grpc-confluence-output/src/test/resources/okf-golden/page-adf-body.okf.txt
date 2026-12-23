@@ -1,6 +1,6 @@
 path: pages/200.md
 target_uri: https://example.invalid/wiki/pages/200
-media_type: text/html
+media_type: text/plain
 kind: page
 capture: CAPTURED
 resource_body: Title

@@ -19,7 +19,11 @@ kinds {
     target: "target_uri"
     selector: "payload.web_url.trim() != '' ? payload.web_url : 'urn:okf:0.2:confluence:page:' + (payload.id.trim() == '' ? '_' : payload.id)"
   }
-  rules { target: "media_type" selector: "'text/html'" }
+  rules {
+    target: "media_type"
+    # The view and storage bodies are HTML; the text of an ADF tree is plain text.
+    selector: "payload.body.view.value.trim() == '' && payload.body.storage.value.trim() == '' && size(payload.body.atlas_doc_format.content) > 0 ? 'text/plain' : 'text/html'"
+  }
   rules { target: "concept.type" selector: "'Page'" }
   rules { target: "concept.title" selector: "payload.title" }
   rules { target: "concept.description" selector: "payload.title" }
@@ -65,7 +69,11 @@ kinds {
     target: "target_uri"
     selector: "payload.web_url.trim() != '' ? payload.web_url : 'urn:okf:0.2:confluence:blog:' + (payload.id.trim() == '' ? '_' : payload.id)"
   }
-  rules { target: "media_type" selector: "'text/html'" }
+  rules {
+    target: "media_type"
+    # The view and storage bodies are HTML; the text of an ADF tree is plain text.
+    selector: "payload.body.view.value.trim() == '' && payload.body.storage.value.trim() == '' && size(payload.body.atlas_doc_format.content) > 0 ? 'text/plain' : 'text/html'"
+  }
   rules { target: "concept.type" selector: "'BlogPost'" }
   rules { target: "concept.title" selector: "payload.title" }
   rules { target: "concept.description" selector: "payload.title" }
@@ -111,7 +119,11 @@ kinds {
     target: "target_uri"
     selector: "payload.web_url.trim() != '' ? payload.web_url : 'urn:okf:0.2:confluence:comment:' + (payload.id.trim() == '' ? '_' : payload.id)"
   }
-  rules { target: "media_type" selector: "'text/html'" }
+  rules {
+    target: "media_type"
+    # The view and storage bodies are HTML; the text of an ADF tree is plain text.
+    selector: "payload.body.view.value.trim() == '' && payload.body.storage.value.trim() == '' && size(payload.body.atlas_doc_format.content) > 0 ? 'text/plain' : 'text/html'"
+  }
   rules { target: "concept.type" selector: "'Comment'" }
   rules { target: "concept.title" selector: "payload.title.trim() == '' ? 'Comment ' + payload.id : payload.title" }
   rules { target: "concept.description" selector: "entry.concept.title" }
