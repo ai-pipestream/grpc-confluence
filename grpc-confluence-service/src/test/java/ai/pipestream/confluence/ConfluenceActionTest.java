@@ -1253,6 +1253,18 @@ class ConfluenceActionTest {
             assertThat(e.getStatus().getDescription()).doesNotContain("token-123");
             assertThat(ConnectorErrorsTest.reasons(e)).containsExactly("UPSTREAM_UNAUTHENTICATED");
         }
+
+        // A scope the token was not granted is a refusal of the route, not of the credentials.
+        fake.stub(V2 + "pages/200", new FakeConfluenceServer.Stub(401,
+                "{\"code\":401,\"message\":\"Unauthorized; scope does not match\"}", Map.of()));
+        try {
+            invoke("get_page", GetPageRequest.newBuilder().setId("200").build());
+            throw new AssertionError("the action did not fail");
+        } catch (StatusRuntimeException e) {
+            assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.PERMISSION_DENIED);
+            assertThat(e.getStatus().getDescription()).contains("scope does not match");
+            assertThat(ConnectorErrorsTest.reasons(e)).isEmpty();
+        }
     }
 
     // ======================================================================

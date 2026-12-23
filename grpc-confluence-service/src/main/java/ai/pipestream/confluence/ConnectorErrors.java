@@ -56,9 +56,6 @@ final class ConnectorErrors {
         if (failure instanceof StatusRuntimeException status) {
             return status;
         }
-        if (failure instanceof ConfluenceApiException api && api.scopeRefused()) {
-            return Status.PERMISSION_DENIED.withDescription(api.getMessage()).asRuntimeException();
-        }
         return of(ConfluenceHandlers.Failure.of(failure));
     }
 
@@ -71,7 +68,7 @@ final class ConnectorErrors {
     static StatusRuntimeException of(ConfluenceHandlers.Failure mapped) {
         Status status = mapped.status();
         String reason = "";
-        if (mapped.httpStatus() == 401) {
+        if (mapped.httpStatus() == 401 && !mapped.scopeRefused()) {
             status = Status.UNAUTHENTICATED.withDescription(status.getDescription());
             reason = UPSTREAM_UNAUTHENTICATED;
         } else if (mapped.httpStatus() == 429) {

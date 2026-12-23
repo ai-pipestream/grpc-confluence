@@ -25,7 +25,7 @@ view-only role was not tried. So:
   credential, a pass on another).
 - **Not run**: never called against a real site.
 
-Last checked against the test site: 2026-12-07.
+Last checked against the test site: 2026-12-21 (scoped token); 2026-12-07 otherwise.
 
 ## The service user
 
@@ -33,8 +33,58 @@ An Atlassian account with Confluence product access, and an API token for it
 (`CONFLUENCE_EMAIL`, `CONFLUENCE_API_TOKEN`; HTTP Basic). The token can do
 whatever the account can do, so least privilege is set on the account: its
 space roles (or classic space permissions), its global permissions and
-whether it is an admin. Scoped API tokens, OAuth and Atlassian service
-accounts were not tried.
+whether it is an admin. A scoped API token was tried with the non-admin
+account (next section); OAuth and Atlassian service accounts were not tried.
+
+### Scoped API token
+
+A scoped token works only through the API gateway,
+`https://api.atlassian.com/ex/confluence/{cloudId}/wiki`
+(`CONFLUENCE_API_BASE_URL`, or `ConnectorSettings.api_base_url`); the site
+host answers it 401. A route whose scope the token was not granted answers
+401 "Unauthorized; scope does not match": the connector maps that to
+`PERMISSION_DENIED` (not `UNAUTHENTICATED`), and an `Extract` pass sends an
+`EntityError` for the whiteboard, database, folder or Smart Link it cannot
+read and goes on with the rest of the space.
+
+Tried on 2026-12-21 with the non-admin account and a token of 50 scopes: the
+classic `read:confluence-content.all`, `read:confluence-content.permission`,
+`read:confluence-groups`, `read:confluence-props`,
+`read:confluence-space.summary`, `read:confluence-user`,
+`write:confluence-content`, `write:confluence-file`, `write:confluence-props`
+and `search:confluence`; read, write and delete for pages, blog posts,
+attachments, comments, custom content, whiteboards and folders; read and
+write for content properties, space properties, labels, content
+restrictions and tasks; read for content permissions, spaces, space details,
+space permissions, content details, content metadata, hierarchical content,
+groups and users. Left out on purpose: embed, database, inline task,
+configuration, analytics and space write or admin scopes.
+
+- Read coverage (run 50727188311): 144 calls passed. Refused with this
+  token and passed with a classic token of the same account:
+  `CheckAccessByEmail`, `GetContentViewers`, `GetContentViews`,
+  `GetDatabase`, `ListDatabaseFields`, `ListDatabaseEntries`,
+  `ListDatabaseViews`, `GetLookAndFeelSettings`, `GetSpaceRoleMode`,
+  `GetSystemInfo`, `GetWatchStatus`, `ListBlueprintTemplates`,
+  `ListClassificationLevels`, `ListContentTemplates`, `ListContentWatches`,
+  `ListCustomContentStates`, `ListSpaceWatches`, `ListThemes`,
+  `ListUserPropertyKeys`. `ListRelationSources` and `ListRelationTargets`
+  answer `PERMISSION_DENIED` in place of the 501 (`UNIMPLEMENTED`) Confluence
+  answers the classic token for the list of favourites. `GetAdminKey`,
+  `GetDataPolicyMetadata`, `GetGlobalTheme`,
+  `ListSpacePermissionTransitionCombinations` and
+  `GetSpacePermissionTransitionTask` answer `PERMISSION_DENIED` in place of
+  `NOT_FOUND`. With the change above, three `Extract` passes of the test
+  space and the `Fetch` checks pass, the database being one `EntityError`
+  (run 50730516897).
+- Writes (run 50727589766): 58 steps passed. Refused for a missing scope:
+  `AddWatcher`, `RemoveWatcher`, `CreateDatabase`, `CreateSmartLink`,
+  `CreateRelation`, `CreateSpaceProperty`, `CreateUserProperty`, and
+  `CreateSpace` in the access control run. In that run the same refusals
+  through `InvokeAction` (`create_database`, `create_smart_link`) still
+  ended `UNAUTHENTICATED`; actions map them to `PERMISSION_DENIED` since. The refusals of the non-admin
+  account itself are as with a classic token (purge, `DeleteContentVersion`,
+  `GetContentStateSettings`, `CheckContentPermission` of another user).
 
 Smallest account for each use (Atlassian's requirement, not proven with a
 lesser account):
@@ -142,8 +192,8 @@ reference.
   the read coverage answers 58 OK, and the write run passes 42 steps. Refused
   to that account: `CreateSpace` (403), `CheckContentPermission` for another
   user (403), `CreateSpaceProperty` (404) and the purge step of `DeletePage`
-  and `DeleteBlogPost` (404; the trash step works). A viewer-only account and
-  a scoped API token are not yet run.
+  and `DeleteBlogPost` (404; the trash step works). A viewer-only account is not
+  yet run; a scoped API token was run on 2026-12-21 (see "Scoped API token").
 - Through `CONFLUENCE_API_BASE_URL` on `api.atlassian.com` the same account
   gets the same answers. Attachment uploads through the gateway pass (2026-12-13,
   with and without a body length); attachment downloads go through the
@@ -154,7 +204,7 @@ reference.
   `CopyPage`, `CopyPageHierarchy` and custom content as non-admin.
 - Confluence answers the non-admin's refused `DeleteContentVersion` with a
   400, so the rpc answers `INVALID_ARGUMENT`, not `PERMISSION_DENIED`.
-- An Atlassian service account, a scoped API token and OAuth were not tried.
+- An Atlassian service account and OAuth were not tried.
 - The Premium trial of the test site ends about 2026-12-22. After that the
   restriction writes are refused again in live runs.
 - Classification and redaction need Atlassian Guard Premium and stay
