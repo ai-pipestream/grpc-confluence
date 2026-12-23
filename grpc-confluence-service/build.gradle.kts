@@ -43,6 +43,7 @@ tasks.named<Test>("test") {
     exclude("**/ConfluenceLiveAclIT.class")
     exclude("**/ConfluenceLiveAppPropertyIT.class")
     exclude("**/ConfluenceLiveThroughCoreIT.class")
+    exclude("**/ConfluenceLiveCoreLimitsIT.class")
 }
 
 tasks.register<Test>("liveSmokeTest") {
@@ -148,5 +149,17 @@ tasks.register<Test>("liveCoreTest") {
         includeTestsMatching("ai.pipestream.confluence.ConfluenceLiveThroughCoreIT")
     }
     systemProperty("liveCore.report", layout.buildDirectory.file("live-core.md").get().asFile.path)
+    outputs.upToDateWhen { false }
+}
+
+tasks.register<Test>("liveCoreLimitsTest") {
+    description = "Freezes a sink of a running stack and lowers the message limits of its containers while the live test space holds a page over 4 MiB, which the test writes and removes, and writes build/live-core-limits.md; started by scripts/live-core.sh --limits, skips without the live credentials and STACK_DIR"
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    filter {
+        includeTestsMatching("ai.pipestream.confluence.ConfluenceLiveCoreLimitsIT")
+    }
+    systemProperty("liveCore.report", layout.buildDirectory.file("live-core-limits.md").get().asFile.path)
     outputs.upToDateWhen { false }
 }

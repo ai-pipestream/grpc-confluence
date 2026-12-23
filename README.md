@@ -869,6 +869,16 @@ CORE_IMAGE=grpc-integration SINKS_IMAGE=grpc-integration-sinks CONNECTOR_IMAGE=g
 It needs Docker and the same credentials, and prints counts only. In CI:
 start the `ci` workflow with `run_live_core`, which builds the three images.
 
+`scripts/live-core.sh --limits` (in CI, also set `live_core_limits`) shows on a
+stack of its own that neither a sink that stopped answering nor a message over
+a limit holds up anything else. It writes a page with a body of over 4 MiB, an
+attachment on it and a small page to `CLAUDEGRPC`, and removes them for good.
+With no limit set they reach the bundle and a second sink. That sink is then
+frozen (`docker compose pause`), once with a connection open and once before the
+core reaches it; the sinks get a message limit of 1 MiB; and then the core gets
+one. The page fails on the small sink alone, and is an `ENTITY_TOO_LARGE` error
+of the pass of the small core, which keeps its row.
+
 ### GitHub Actions secrets
 
 Repo secrets help **CI**, not a local agent checkout. After they are

@@ -8,6 +8,7 @@ import ai.pipestream.integration.v1.Asset;
 import ai.pipestream.integration.v1.CatalogServiceGrpc;
 import ai.pipestream.integration.v1.Connection;
 import ai.pipestream.integration.v1.CreateConnectionRequest;
+import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.EntityServiceGrpc;
 import ai.pipestream.integration.v1.GetRunRequest;
 import ai.pipestream.integration.v1.LedgerServiceGrpc;
@@ -21,7 +22,11 @@ import ai.pipestream.integration.v1.SinkDelivery;
 import ai.pipestream.integration.v1.StartExtractRequest;
 import ai.pipestream.integration.v1.WatchRunRequest;
 import ai.pipestream.integration.v1.WatchRunResponse;
+import ai.pipestream.integration.v1.WriteEntityRequest;
+import ai.pipestream.integration.v1.WriteOperation;
+import ai.pipestream.integration.v1.WriteReceipt;
 import com.google.protobuf.Any;
+import com.google.protobuf.Message;
 import io.grpc.Channel;
 import io.grpc.Status;
 
@@ -30,12 +35,13 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Calls a running core as an operator does: registers the connector and the OKF sink, connects one site,
- * runs passes and lists the rows.
+ * Calls a running core as an operator does: registers the connector and the sinks, connects one site, writes
+ * to it, runs passes and lists the rows.
  */
 final class CoreOperator {
 
@@ -46,6 +52,9 @@ final class CoreOperator {
     interface Check {
         void run() throws IOException;
     }
+
+    /** How long one call waits for a core that is starting and for its answer. */
+    private static final long CALL_SECONDS = 300;
 
     private final Channel core;
 
@@ -68,34 +77,74 @@ final class CoreOperator {
      * @param bundles the directory the sink writes to, on the sink's host
      */
     void connect(String connector, String sink, ConnectorSettings settings, String apiToken, String bundles) {
-        CatalogServiceGrpc.CatalogServiceBlockingStub catalog = CatalogServiceGrpc.newBlockingStub(core);
+        CatalogServiceGrpc.CatalogServiceBlockingStub catalog = catalog();
         catalog.registerConnector(RegisterConnectorRequest.newBuilder().setEndpoint(connector).build());
         catalog.createConnection(CreateConnectionRequest.newBuilder().setConnection(Connection.newBuilder()
                 .setConnectionId(CONNECTION).setConnectorId(ConfluenceKinds.CONNECTOR_ID).setDisplayName("test site")
                 .setSettings(Any.pack(settings))
                 .setSecrets(Any.pack(ConnectorSecrets.newBuilder().setApiToken(apiToken).build()))).build());
-        catalog.registerSink(RegisterSinkRequest.newBuilder().setEndpoint(sink).build());
-        catalog.putSinkBinding(PutSinkBindingRequest.newBuilder().setBinding(SinkBinding.newBuilder()
-                .setBindingId("okf-bundle").setSinkId("okf").setConnectionId(CONNECTION)
-                .setSettings(Any.pack(OkfSinkSettings.newBuilder()
-                        .setFilesystem(FilesystemSinkSettings.newBuilder().setDirectory(bundles))
-                        .setQuiet(com.google.protobuf.Duration.newBuilder().setSeconds(1)).build()))).build());
+        registerSink(sink);
+        bind(okf("okf-bundle", bundles));
     }
 
     /**
-     * Runs one pass with security.
+     * Registers a sink.
+     *
+     * @param endpoint where the core reaches it
+     */
+    void registerSink(String endpoint) {
+        catalog().registerSink(RegisterSinkRequest.newBuilder().setEndpoint(endpoint).build());
+    }
+
+    /**
+     * Binds a sink to the connection.
+     *
+     * @param binding the binding; its connection is set here
+     */
+    void bind(SinkBinding.Builder binding) {
+        catalog().putSinkBinding(PutSinkBindingRequest.newBuilder()
+                .setBinding(binding.setConnectionId(CONNECTION)).build());
+    }
+
+    /**
+     * A binding of the OKF sink to a bundle that is written a second after its last change.
+     *
+     * @param bindingId the binding
+     * @param directory the directory the sink writes to, on the sink's host
+     */
+    static SinkBinding.Builder okf(String bindingId, String directory) {
+        return SinkBinding.newBuilder().setBindingId(bindingId).setSinkId("okf")
+                .setSettings(Any.pack(OkfSinkSettings.newBuilder()
+                        .setFilesystem(FilesystemSinkSettings.newBuilder().setDirectory(directory))
+                        .setQuiet(com.google.protobuf.Duration.newBuilder().setSeconds(1)).build()));
+    }
+
+    /**
+     * Writes one entity through the core.
+     *
+     * @param ref the entity, or the parent of a new one
+     * @param operation what to do
+     * @param patch the vendor's request
+     * @return the receipt of the connector
+     */
+    WriteReceipt write(EntityRef ref, WriteOperation operation, Message patch) {
+        return entities(Duration.ofSeconds(CALL_SECONDS)).writeEntity(WriteEntityRequest.newBuilder().setRef(ref)
+                .setOperation(operation).setPatch(Any.pack(patch)).build()).getReceipt();
+    }
+
+    /**
+     * Runs one pass with security that deletes the rows of what is gone from what it lists in full.
      *
      * @param resume whether it starts from the stored cursors
      * @param patience how long it may take
      * @return its log, which ends with the completed marker
      */
     List<WatchRunResponse> extract(boolean resume, Duration patience) {
-        EntityServiceGrpc.EntityServiceBlockingStub entities = EntityServiceGrpc.newBlockingStub(core);
+        EntityServiceGrpc.EntityServiceBlockingStub entities = entities(patience);
         String runId = entities.startExtract(StartExtractRequest.newBuilder().setConnectionId(CONNECTION)
-                .setIncludeSecurity(true).setResume(resume).build()).getRun().getRunId();
+                .setIncludeSecurity(true).setResume(resume).setReconcile(true).build()).getRun().getRunId();
         List<WatchRunResponse> log = new ArrayList<>();
-        entities.withDeadlineAfter(patience.toSeconds(), TimeUnit.SECONDS)
-                .watchRun(WatchRunRequest.newBuilder().setRunId(runId).build()).forEachRemaining(log::add);
+        entities.watchRun(WatchRunRequest.newBuilder().setRunId(runId).build()).forEachRemaining(log::add);
         return log;
     }
 
@@ -106,14 +155,15 @@ final class CoreOperator {
      * @return the code and the message of its error
      */
     String failure(String runId) {
-        com.google.rpc.Status error = EntityServiceGrpc.newBlockingStub(core)
+        com.google.rpc.Status error = entities(Duration.ofSeconds(CALL_SECONDS))
                 .getRun(GetRunRequest.newBuilder().setRunId(runId).build()).getRun().getError();
         return Status.fromCodeValue(error.getCode()).getCode() + " " + error.getMessage();
     }
 
     /** Every row of the connection. */
     List<Asset> rows() {
-        LedgerServiceGrpc.LedgerServiceBlockingStub ledger = LedgerServiceGrpc.newBlockingStub(core);
+        LedgerServiceGrpc.LedgerServiceBlockingStub ledger = LedgerServiceGrpc.newBlockingStub(core).withWaitForReady()
+                .withDeadlineAfter(CALL_SECONDS, TimeUnit.SECONDS);
         List<Asset> rows = new ArrayList<>();
         ListAssetsRequest.Builder request = ListAssetsRequest.newBuilder().setConnectionId(CONNECTION);
         do {
@@ -122,6 +172,36 @@ final class CoreOperator {
             request.setPageToken(page.getNextPageToken());
         } while (!request.getPageToken().isEmpty());
         return rows;
+    }
+
+    /** The row of an entity; empty when the core has none. */
+    Optional<Asset> row(EntityRef ref) {
+        return rows().stream().filter(row -> row.getRef().equals(ref)).findFirst();
+    }
+
+    /** What a binding was last sent of a row; the default instance before the first delivery. */
+    static SinkDelivery delivery(Asset row, String bindingId) {
+        return row.getDeliveriesList().stream().filter(delivery -> delivery.getBindingId().equals(bindingId))
+                .findFirst().orElseGet(SinkDelivery::getDefaultInstance);
+    }
+
+    /**
+     * True when a binding has acknowledged the last change of a row. A row deleted before the sink took it is
+     * never sent.
+     */
+    static boolean delivered(Asset row, String bindingId) {
+        long delivered = delivery(row, bindingId).getDeliveredRowVersion();
+        return delivered >= row.getChangePosition() || delivered == 0 && row.hasDeletedAt();
+    }
+
+    private CatalogServiceGrpc.CatalogServiceBlockingStub catalog() {
+        return CatalogServiceGrpc.newBlockingStub(core).withWaitForReady()
+                .withDeadlineAfter(CALL_SECONDS, TimeUnit.SECONDS);
+    }
+
+    private EntityServiceGrpc.EntityServiceBlockingStub entities(Duration patience) {
+        return EntityServiceGrpc.newBlockingStub(core).withWaitForReady()
+                .withDeadlineAfter(patience.toSeconds(), TimeUnit.SECONDS);
     }
 
     /** The revision, the row version and the last delivered row version of each row, by asset id. */
