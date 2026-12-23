@@ -70,9 +70,9 @@ final class ContentTreeWriteSteps extends WriteSteps {
             CustomContent content = require(created.get(), "no custom content was created");
             stub().deleteCustomContent(DeleteCustomContentRequest.newBuilder()
                     .setId(content.getId()).build());
-            purgeTrashed("custom content " + content.getId(), () -> stub().deleteCustomContent(
+            String purged = purgeTrashed("custom content " + content.getId(), () -> stub().deleteCustomContent(
                     DeleteCustomContentRequest.newBuilder().setId(content.getId()).setPurge(true).build()));
-            return "custom content gone";
+            return backend.nonAdmin() ? purged : "custom content gone";
         });
     }
 
@@ -212,9 +212,7 @@ final class ContentTreeWriteSteps extends WriteSteps {
             task.set(taskId);
             String state = awaitTask(taskId);
             for (String id : List.of(root.get(), children[1])) {
-                ContentStatus status = trashedStatus(id);
-                check(status == ContentStatus.CONTENT_STATUS_TRASHED,
-                        "the status of page " + id + " after the delete is " + status);
+                checkTrashed(id);
             }
             return state + "; the page and its child are in the trash";
         });

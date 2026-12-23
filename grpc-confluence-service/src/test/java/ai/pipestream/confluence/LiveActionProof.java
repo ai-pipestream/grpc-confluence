@@ -81,6 +81,17 @@ final class LiveActionProof extends ActionProofSteps {    private final AccessAc
     }
 
     /**
+     * Names the account the connection signs in with.
+     *
+     * @param nonAdmin whether it is no admin, so that each {@link AdminOnly} action must be refused
+     * @return this proof
+     */
+    LiveActionProof withNonAdmin(boolean nonAdmin) {
+        fixture.nonAdmin = nonAdmin;
+        return this;
+    }
+
+    /**
      * Runs every step and deletes what the run made.
      *
      * @return the outcome of each step, by its label
@@ -215,7 +226,7 @@ final class LiveActionProof extends ActionProofSteps {    private final AccessAc
     }
 
     /** Deletes, the newest first, each with its receipt. */
-    private void deleteSteps() throws Exception {
+    void deleteSteps() throws Exception {
         while (!made.isEmpty()) {
             Map.Entry<EntityRef, List<Delete>> item = made.pop();
             EntityRef ref = item.getKey();
@@ -227,7 +238,8 @@ final class LiveActionProof extends ActionProofSteps {    private final AccessAc
             for (Delete delete : deletes) {
                 Acted deleted = act(delete.actionId(), delete.request(), "");
                 WriteReceipt receipt = deleted.receipt();
-                String got = deleted.failure() != null ? "FAILED_" + deleted.failure()
+                String got = fixture.nonAdmin && delete.purges() ? purgeRefused(deleted, what(ref))
+                        : deleted.failure() != null ? "FAILED_" + deleted.failure()
                         : receipt == null ? "FRAMES_" + deleted.frames().size()
                         : !receipt.getEntity().equals(ref) ? "OTHER_ENTITY"
                         : !receipt.getRevisionId().isEmpty() ? "HAS_REVISION" : OK;
@@ -258,7 +270,12 @@ final class LiveActionProof extends ActionProofSteps {    private final AccessAc
             Map.Entry<EntityRef, List<Delete>> item = made.pop();
             for (Delete delete : item.getValue()) {
                 Acted deleted = act(delete.actionId(), delete.request(), "");
-                if (deleted.failure() != null) {
+                if (fixture.nonAdmin && delete.purges()) {
+                    String refused = purgeRefused(deleted, what(item.getKey()));
+                    if (!refused.equals(OK)) {
+                        left.add(item.getKey().getKind() + ":" + refused);
+                    }
+                } else if (deleted.failure() != null) {
                     left.add(item.getKey().getKind() + ":" + deleted.failure());
                     break;
                 }

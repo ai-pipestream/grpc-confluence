@@ -30,7 +30,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * {@code src/test/resources/recordings/confluence-acl} for
  * {@link ConfluenceAclReplayTest}. Gated on the live credentials and
  * {@code CONFLUENCE_LIVE_ACL=1}; run with
- * {@code ./gradlew :grpc-confluence-service:liveAclTest}.
+ * {@code ./gradlew :grpc-confluence-service:liveAclTest}. With
+ * {@code CONFLUENCE_LIVE_NON_ADMIN=1} the account is no admin and each
+ * {@link AdminOnly} step must be refused.
  */
 class ConfluenceLiveAclIT {
 
@@ -75,7 +77,7 @@ class ConfluenceLiveAclIT {
         ConfluenceClient client = new ConfluenceClient(config.apiBaseUrl(), config.email(), config.apiToken(),
                 Duration.ofMillis(100), tape);
         AclScenarios.Backend backend = new AclScenarios.Backend(spaceKey, run, List.of(token, email), tape, email,
-                config, client);
+                config, client, AdminOnly.nonAdmin(System::getenv));
         String name = InProcessServerBuilder.generateName();
         Server server = InProcessServerBuilder.forName(name).executor(Executors.newVirtualThreadPerTaskExecutor())
                 .addService(ConfluenceGrpcService.builder()

@@ -230,9 +230,14 @@ final class ContentActionSteps extends ActionProofSteps {
             notes.add("a version restore " + (unrestored.equals(revisions.get(keyedPage)) ? "left" : "changed")
                     + " the page's revision");
             String unpruned = revisions.get(keyedPage);
-            written("delete_content_version deletes version 2 and sends the page's receipt",
-                    act("delete_content_version", DeleteContentVersionRequest.newBuilder()
-                            .setContentId(keyedId).setVersionNumber(2).build(), ""), keyedPage);
+            String pruned = "delete_content_version deletes version 2 and sends the page's receipt";
+            Acted pruning = act("delete_content_version", DeleteContentVersionRequest.newBuilder()
+                    .setContentId(keyedId).setVersionNumber(2).build(), "");
+            if (fixture.nonAdmin) {
+                outcomes.put(pruned, pruning.refused(AdminOnly.DELETE_CONTENT_VERSION));
+            } else {
+                written(pruned, pruning, keyedPage);
+            }
             notes.add("the delete of an old version " + (unpruned.equals(revisions.get(keyedPage)) ? "left"
                     : "changed") + " the page's revision");
         }
@@ -319,14 +324,18 @@ final class ContentActionSteps extends ActionProofSteps {
                     .setExpectedVersion(made.getVersion().getNumber()).build(), ""), spaceProperty);
             another(changed, before, spaceProperty);
         }
+        if (fixture.nonAdmin) {
+            outcomes.put(spaced, ofSpace.refused(AdminOnly.CREATE_SPACE_PROPERTY));
+        }
 
         // A label of the space: no pass reads one, so a result and no receipt, and the space stays as it is.
         Entity unlabelled = read(space);
         String testSpaceKey = unlabelled.getPayload().unpack(Space.class).getKey();
         Delete unlabel = del("remove_space_label",
                 RemoveSpaceLabelRequest.newBuilder().setSpaceKey(testSpaceKey).setName(tag).build());
-        String spaceLabelled = resultOnly(act("add_space_labels", AddSpaceLabelsRequest.newBuilder()
-                .setSpaceKey(testSpaceKey).addLabels(LabelInput.newBuilder().setName(tag)).build(), ""));
+        Acted labelling = act("add_space_labels", AddSpaceLabelsRequest.newBuilder()
+                .setSpaceKey(testSpaceKey).addLabels(LabelInput.newBuilder().setName(tag)).build(), "");
+        String spaceLabelled = resultOnly(labelling);
         outcomes.put("add_space_labels answers its result and no receipt", spaceLabelled);
         if (spaceLabelled.equals(OK)) {
             fixture.spaceLabel = unlabel;
@@ -338,6 +347,10 @@ final class ContentActionSteps extends ActionProofSteps {
             if (removed.equals(OK)) {
                 fixture.spaceLabel = null;
             }
+        }
+        if (fixture.nonAdmin) {
+            outcomes.put("add_space_labels answers its result and no receipt",
+                    labelling.refused(AdminOnly.ADD_SPACE_LABELS));
         }
     }
 

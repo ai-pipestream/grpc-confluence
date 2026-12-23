@@ -29,20 +29,27 @@ final class SpaceWriteSteps extends WriteSteps {
     void spaceProperties(Space space) {
         AtomicReference<SpaceProperty> created = new AtomicReference<>();
         step("CreateSpaceProperty", "CreateSpaceProperty", () -> {
-            SpaceProperty property = stub().createSpaceProperty(CreateSpacePropertyRequest.newBuilder()
-                    .setSpaceId(space.getId()).setKey(PropertyKey.PROPERTY_KEY_CUSTOM)
-                    .setCustomKey(run).setValue(plainValue("one")).build()).getProperty();
-            created.set(property);
-            cleanups.add(() -> {
-                try {
-                    stub().deleteSpaceProperty(DeleteSpacePropertyRequest.newBuilder()
-                            .setSpaceId(space.getId()).setPropertyId(property.getId()).build());
-                } catch (StatusRuntimeException e) {
-                    if (e.getStatus().getCode() != Status.Code.NOT_FOUND) {
-                        leftBehind.add("space property " + property.getId() + ": " + describe(e));
+            Runnable create = () -> {
+                SpaceProperty made = stub().createSpaceProperty(CreateSpacePropertyRequest.newBuilder()
+                        .setSpaceId(space.getId()).setKey(PropertyKey.PROPERTY_KEY_CUSTOM)
+                        .setCustomKey(run).setValue(plainValue("one")).build()).getProperty();
+                created.set(made);
+                cleanups.add(() -> {
+                    try {
+                        stub().deleteSpaceProperty(DeleteSpacePropertyRequest.newBuilder()
+                                .setSpaceId(space.getId()).setPropertyId(made.getId()).build());
+                    } catch (StatusRuntimeException e) {
+                        if (e.getStatus().getCode() != Status.Code.NOT_FOUND) {
+                            leftBehind.add("space property " + made.getId() + ": " + describe(e));
+                        }
                     }
-                }
-            });
+                });
+            };
+            if (backend.nonAdmin()) {
+                return AdminOnly.CREATE_SPACE_PROPERTY.refused(create);
+            }
+            create.run();
+            SpaceProperty property = created.get();
             SpaceProperty read = stub().getSpaceProperty(GetSpacePropertyRequest.newBuilder()
                     .setSpaceId(space.getId()).setPropertyId(property.getId()).build()).getProperty();
             check(read.getValue().equals(plainValue("one")), "the value read back differs: " + read.getValue());

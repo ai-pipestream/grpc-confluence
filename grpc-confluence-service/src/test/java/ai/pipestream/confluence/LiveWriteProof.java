@@ -2,10 +2,12 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.AddGroupMemberRequest;
 import ai.pipestream.confluence.v1.AddLabelsRequest;
+import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.AttachmentUpdate;
 import ai.pipestream.confluence.v1.CommentCreate;
 import ai.pipestream.confluence.v1.CommentUpdate;
 import ai.pipestream.confluence.v1.ContentBody;
+import ai.pipestream.confluence.v1.ContentStatus;
 import ai.pipestream.confluence.v1.CreateBlogPostRequest;
 import ai.pipestream.confluence.v1.CreateContentPropertyRequest;
 import ai.pipestream.confluence.v1.CreateDatabaseRequest;
@@ -59,12 +61,14 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import ai.pipestream.integration.v1.FetchResponse;
@@ -81,6 +85,12 @@ import java.security.NoSuchAlgorithmException;
 final class LiveWriteProof {
 
     private static final String OK = "OK";
+    /** The kinds whose delete for good is a purge from the trash. */
+    private static final List<String> PURGED = List.of("page", "blog_post", "attachment");
+    /** What a delete says when the read before it does not find the entity. */
+    private static final String NOT_SERVED = "does not exist";
+    /** What a refused purge says when the same write had moved the entity to the trash. */
+    private static final String IN_TRASH = "was moved to the trash, and deleting it from there failed";
 
     private final PlatformStack platform;
     private final String connectionId;
@@ -92,6 +102,10 @@ final class LiveWriteProof {
     private final Deque<EntityRef> made = new ArrayDeque<>();
     /** The revision of the last receipt of each entity the run wrote and has not deleted. */
     private final Map<EntityRef, String> revisions = new LinkedHashMap<>();
+    /** Whether the account is no admin, so that each {@link AdminOnly} write must be refused. */
+    private boolean nonAdmin;
+    /** What a non-admin run has moved to the trash and may not delete from there. */
+    private final Set<EntityRef> trashed = new HashSet<>();
     private int writes;
     /** What Fetch read right after the last receipt of each entity. */
     private final Map<EntityRef, Entity> readAtReceipt = new HashMap<>();
@@ -113,6 +127,17 @@ final class LiveWriteProof {
         this.space = space;
         this.run = run;
         this.admin = admin;
+    }
+
+    /**
+     * Names the account the connection signs in with.
+     *
+     * @param nonAdmin whether it is no admin, so that each {@link AdminOnly} write must be refused
+     * @return this proof
+     */
+    LiveWriteProof withNonAdmin(boolean nonAdmin) {
+        this.nonAdmin = nonAdmin;
+        return this;
     }
 
     /**
@@ -197,9 +222,13 @@ final class LiveWriteProof {
         WriteReceipt property = step("create a property of the page", create(pageRef,
                 CreateContentPropertyRequest.newBuilder().setKey(PropertyKey.PROPERTY_KEY_CUSTOM)
                         .setCustomKey(run + "-property").setValue(text("one")).build()));
-        WriteReceipt spaceProperty = step("create a property of the space", create(space,
+        WriteResponse ofSpace = one(create(space,
                 CreateSpacePropertyRequest.newBuilder().setKey(PropertyKey.PROPERTY_KEY_CUSTOM)
                         .setCustomKey(run + "-property").setValue(text("one")).build()));
+        WriteReceipt spaceProperty = judge("create a property of the space", ofSpace);
+        if (nonAdmin) {
+            outcomes.put("create a property of the space", refused(ofSpace, AdminOnly.CREATE_SPACE_PROPERTY));
+        }
 
         // UPDATE of the page.
         String created = page.getRevisionId();
@@ -434,7 +463,12 @@ final class LiveWriteProof {
             try {
                 WriteResponse answer = one(delete(ref, trashOnly ? DeleteMode.DELETE_MODE_RECYCLE
                         : DeleteMode.DELETE_MODE_PERMANENT));
-                if (!answer.hasAck()) {
+                if (nonAdmin && PURGED.contains(ref.getKind())) {
+                    String refused = refusedPurge(ref, answer);
+                    if (!refused.equals(OK)) {
+                        left.add(ref.getKind() + ":" + refused);
+                    }
+                } else if (!answer.hasAck()) {
                     left.add(ref.getKind() + ":" + code(answer));
                 }
             } catch (Exception e) {
@@ -509,6 +543,11 @@ final class LiveWriteProof {
     /** A delete that must be made and after which a recycled entity is still read and a purged one is not. */
     private void gone(String label, EntityRef ref, DeleteMode mode) throws Exception {
         WriteResponse answer = one(delete(ref, mode));
+        if (nonAdmin && mode == DeleteMode.DELETE_MODE_PERMANENT && PURGED.contains(ref.getKind())) {
+            revisions.remove(ref);
+            outcomes.put(label, refusedPurge(ref, answer));
+            return;
+        }
         if (!answer.hasAck()) {
             outcomes.put(label, code(answer));
             return;
@@ -518,8 +557,47 @@ final class LiveWriteProof {
         if (forGood) {
             made.remove(ref);
         }
+        if (!forGood) {
+            trashed.add(ref);
+        }
         revisions.remove(ref);
         outcomes.put(label, answer.getAck().getUnchanged() ? "UNCHANGED" : OK);
+    }
+
+    /** The outcome of a write only an admin may make, which the non-admin account must be refused. */
+    private static String refused(WriteResponse answer, AdminOnly expected) {
+        return answer == null ? "UNANSWERED" : answer.hasAck() ? AdminOnly.NOT_REFUSED
+                : expected.isRefusal(Status.fromCodeValue(answer.getError().getCode()).getCode(),
+                        answer.getError().getMessage()) ? OK : code(answer);
+    }
+
+    /**
+     * The outcome of a delete for good by the non-admin account. An entity this delete moved to
+     * the trash must be refused there. One that was in the trash before is not served to the
+     * account, except an attachment, which is served as trashed. A refusal that leaves the
+     * entity out of the trash is none of these.
+     */
+    private String refusedPurge(EntityRef ref, WriteResponse answer) throws InvalidProtocolBufferException {
+        if (trashed.contains(ref)) {
+            String refused = refused(answer, Status.Code.NOT_FOUND, "WRITE_TARGET_MISSING");
+            return refused.equals(OK) && !answer.getError().getMessage().contains(NOT_SERVED)
+                    && !servedAsTrashed(ref) ? code(answer) : refused;
+        }
+        String refused = refused(answer, AdminOnly.PURGE);
+        if (!refused.equals(OK)) {
+            return refused;
+        }
+        if (!answer.getError().getMessage().contains(IN_TRASH)) {
+            return code(answer);
+        }
+        trashed.add(ref);
+        return OK;
+    }
+
+    /** Whether Fetch reads an attachment with the status trashed. */
+    private boolean servedAsTrashed(EntityRef ref) throws InvalidProtocolBufferException {
+        return ref.getKind().equals("attachment") && fetch(ref).getPayload().unpack(Attachment.class).getStatus()
+                == ContentStatus.CONTENT_STATUS_TRASHED;
     }
 
     /** The outcome of a write that must be refused with a code and a reason. */
@@ -729,6 +807,15 @@ final class LiveWriteProof {
             }
         }
         return code;
+    }
+
+    /**
+     * What a non-admin run left in the trash of the site, as its purge is refused.
+     *
+     * @return the kind of each item
+     */
+    List<String> inTrash() {
+        return !nonAdmin ? List.of() : trashed.stream().map(EntityRef::getKind).sorted().toList();
     }
 
     /** How many write headers the run sent. */

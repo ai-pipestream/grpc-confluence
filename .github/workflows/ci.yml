@@ -418,6 +418,8 @@ jobs:
           MINIMAL_ACCOUNT: ${{ inputs.live_minimal_account }}
           CONFLUENCE_LIVE_WRITE: "1"
           CONFLUENCE_LIVE_WRITE_ADMIN: ${{ inputs.live_write_admin && '1' || '' }}
+          # The admin-only steps must be refused, not pass.
+          CONFLUENCE_LIVE_NON_ADMIN: ${{ inputs.live_non_admin_token && '1' || inputs.live_minimal_account && '1' || '' }}
           CONFLUENCE_LIVE_WRITE_OVERSIZE_BYTES: ${{ inputs.live_write_oversize_bytes }}
           # The Forge app's custom content type: app id and development environment id.
           CONFLUENCE_LIVE_WRITE_CUSTOM_CONTENT_TYPE: ${{ inputs.live_write_custom_content && 'forge:d16971ce-921a-40d5-a97b-84b84a4cbfe1:b5506979-43d3-4c0e-9bd5-60f77934bdf3:pipestream-record' || '' }}
@@ -838,6 +840,8 @@ jobs:
           CONFLUENCE_EMAIL: ${{ inputs.live_non_admin_token && secrets.GH_CONFLUENCE_NON_ADMIN_USER || secrets.CONFLUENCE_EMAIL }}
           CONFLUENCE_API_TOKEN: ${{ inputs.live_non_admin_token && secrets.GH_CONFLUENCE_NON_ADMIN_KEY || secrets.CONFLUENCE_API_TOKEN }}
           CONFLUENCE_LIVE_ACL: "1"
+          # live_minimal_account leaves this run on the main account.
+          CONFLUENCE_LIVE_NON_ADMIN: ${{ inputs.live_non_admin_token && '1' || '' }}
           JOIN_PROOF_EMAIL: ${{ secrets.JOIN_PROOF_EMAIL }}
           CONFLUENCE_SPACE_KEY: CLAUDEGRPC
         run: |

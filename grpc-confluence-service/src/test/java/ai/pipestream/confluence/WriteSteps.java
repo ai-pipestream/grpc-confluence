@@ -78,9 +78,16 @@ abstract class WriteSteps {
      * @param secrets values that must never reach a row
      * @param tape the HTTP transport of the service under test
      * @param oversizeBytes size of an upload the site must refuse as too large; 0 = no such step
+     * @param nonAdmin whether the account is no admin, so that each {@link AdminOnly} step must be refused
      */
     record Backend(String spaceKey, String run, boolean admin, String customContentType,
-            String inviteEmail, List<String> secrets, ExchangeTape tape, long oversizeBytes) {
+            String inviteEmail, List<String> secrets, ExchangeTape tape, long oversizeBytes, boolean nonAdmin) {
+
+        /** A run whose account may do every step. */
+        Backend(String spaceKey, String run, boolean admin, String customContentType, String inviteEmail,
+                List<String> secrets, ExchangeTape tape, long oversizeBytes) {
+            this(spaceKey, run, admin, customContentType, inviteEmail, secrets, tape, oversizeBytes, false);
+        }
     }
 
     /** One report row. */
@@ -113,7 +120,8 @@ abstract class WriteSteps {
     /**
      * Trashes and purges. Confluence answers a refused purge with NOT_FOUND, so a NOT_FOUND to
      * the purge of what was just trashed is a refusal, and a NOT_FOUND to both is decided at the
-     * end of the clean-up: gone, unless the run saw a purge refused.
+     * end of the clean-up: gone, unless the run saw a purge refused. The non-admin account must be
+     * refused the purge; any other answer is a FAIL row.
      */
     void purge(String what, Runnable trash, Runnable purge) {
         boolean trashed = true;
@@ -128,7 +136,14 @@ abstract class WriteSteps {
         }
         try {
             purge.run();
+            if (backend.nonAdmin()) {
+                rows.add(new Row("Purge", "clean-up of " + what, "FAIL", AdminOnly.NOT_REFUSED));
+            }
         } catch (StatusRuntimeException e) {
+            if (backend.nonAdmin()
+                    && !AdminOnly.PURGE.isRefusal(e.getStatus().getCode(), e.getStatus().getDescription())) {
+                rows.add(new Row("Purge", "clean-up of " + what, "FAIL", describe(e)));
+            }
             if (trashed || e.getStatus().getCode() != Status.Code.NOT_FOUND) {
                 leftInTrash(what, e);
             } else {
@@ -137,8 +152,24 @@ abstract class WriteSteps {
         }
     }
 
+    /**
+     * Checks that a page a step has just trashed reads as trashed. The non-admin account may not
+     * read the trash, so for it the page must no longer be served, in the trash or out of it.
+     */
+    void checkTrashed(String pageId) {
+        if (backend.nonAdmin()) {
+            AdminOnly.READ_TRASHED.refusal(() -> stub().getPage(GetPageRequest.newBuilder().setId(pageId)
+                    .addStatuses(ContentStatus.CONTENT_STATUS_TRASHED).build()));
+            expectNotFound(() -> stub().getPage(GetPageRequest.newBuilder().setId(pageId).build()));
+            return;
+        }
+        ContentStatus status = trashedStatus(pageId);
+        check(status == ContentStatus.CONTENT_STATUS_TRASHED,
+                "the status of page " + pageId + " after the delete is " + status);
+    }
+
     /** Reads the status of a page a step has just trashed; a refused read fails the step by name. */
-    ContentStatus trashedStatus(String pageId) {
+    private ContentStatus trashedStatus(String pageId) {
         try {
             return stub().getPage(GetPageRequest.newBuilder().setId(pageId)
                     .addStatuses(ContentStatus.CONTENT_STATUS_TRASHED).build()).getPage().getStatus();
@@ -147,14 +178,25 @@ abstract class WriteSteps {
         }
     }
 
-    /** Purges what a step has just trashed; a refusal fails the step and lists the item. */
-    void purgeTrashed(String what, Runnable purge) {
+    /**
+     * Purges what a step has just trashed; a refusal fails the step and lists the item. The
+     * non-admin account must be refused, and the item is listed as left in the trash.
+     *
+     * @return what became of the item
+     */
+    String purgeTrashed(String what, Runnable purge) {
+        if (backend.nonAdmin()) {
+            StatusRuntimeException refusal = AdminOnly.PURGE.refusal(purge);
+            leftInTrash(what, refusal);
+            return "trashed; the purge is refused to the non-admin account with " + refusal.getStatus().getCode();
+        }
         try {
             purge.run();
         } catch (StatusRuntimeException e) {
             leftInTrash(what, e);
             throw new AssertionError("trashed, but the purge answered " + describe(e), e);
         }
+        return "trashed, then purged";
     }
 
     /** Lists an item whose purge was refused, once. */

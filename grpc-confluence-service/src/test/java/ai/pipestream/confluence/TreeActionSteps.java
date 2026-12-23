@@ -246,7 +246,12 @@ final class TreeActionSteps extends ActionProofSteps {
                 act("delete_page", DeletePageRequest.newBuilder().setId(id).build(), "");
                 Acted purged = act("delete_page", DeletePageRequest.newBuilder().setId(id).setPurge(true).build(),
                         "");
-                if (purged.failure() != null && !purged.failure().equals("NOT_FOUND")) {
+                if (fixture.nonAdmin) {
+                    String refused = purgeRefused(purged, what(page));
+                    if (!refused.equals(OK)) {
+                        left.add(refused);
+                    }
+                } else if (purged.failure() != null && !purged.failure().equals("NOT_FOUND")) {
                     left.add(purged.failure());
                 }
             }
@@ -314,8 +319,9 @@ final class TreeActionSteps extends ActionProofSteps {
                 title.equals(run + " custom edited") ? OK : "OTHER_TITLE");
         String deleted = resultOnly(act("delete_custom_content",
                 DeleteCustomContentRequest.newBuilder().setId(id).build(), ""));
-        String purged = resultOnly(act("delete_custom_content",
-                DeleteCustomContentRequest.newBuilder().setId(id).setPurge(true).build(), ""));
+        Acted purge = act("delete_custom_content",
+                DeleteCustomContentRequest.newBuilder().setId(id).setPurge(true).build(), "");
+        String purged = fixture.nonAdmin ? purgeRefused(purge, "custom content") : resultOnly(purge);
         outcomes.put("delete_custom_content answers its result and no receipt",
                 deleted.equals(OK) ? purged : deleted);
     }

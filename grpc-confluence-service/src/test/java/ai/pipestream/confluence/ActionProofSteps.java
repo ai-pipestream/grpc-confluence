@@ -71,6 +71,8 @@ abstract class ActionProofSteps {
         Delete spaceLabel;
         /** The type of the custom content the run makes; empty when it makes none. */
         String customContentType;
+        /** Whether the account is no admin, so that each {@link AdminOnly} action must be refused. */
+        boolean nonAdmin;
     }
 
     final PlatformStack platform;
@@ -130,8 +132,20 @@ abstract class ActionProofSteps {
         this.fixture = shared.fixture;
     }
 
-    /** The frames of one action, or the code it failed with. */
-    record Acted(List<InvokeActionResponse> frames, String failure) {
+    /** The frames of one action, or the code and the description it failed with. */
+    record Acted(List<InvokeActionResponse> frames, String failure, String message) {
+
+        /**
+         * The outcome of an action the non-admin account must be refused before any frame.
+         *
+         * @param expected what the action does that only an admin may
+         * @return {@code OK} for exactly that refusal
+         */
+        String refused(AdminOnly expected) {
+            return failure == null ? AdminOnly.NOT_REFUSED
+                    : !expected.isRefusal(Status.Code.valueOf(failure), message) ? "FAILED_" + failure
+                    : frames.isEmpty() ? OK : "FRAMES_" + frames.size();
+        }
 
         /** The receipt of the entity the action is named for; null unless a result and then receipts came. */
         WriteReceipt receipt() {
@@ -465,6 +479,15 @@ abstract class ActionProofSteps {
         }
     }
 
+    /** The outcome of a purge the non-admin account must be refused; what stays in the trash is a note. */
+    String purgeRefused(Acted acted, String what) {
+        String outcome = acted.refused(AdminOnly.PURGE);
+        if (outcome.equals(OK)) {
+            notes.add("left in the trash, the purge refused: " + what);
+        }
+        return outcome;
+    }
+
     static String resultOnly(Acted acted) {
         return acted.failure() != null ? "FAILED_" + acted.failure()
                 : acted.frames().size() == 1 && acted.frames().getFirst().hasResult() ? OK
@@ -560,9 +583,10 @@ abstract class ActionProofSteps {
             platform.connector().withDeadlineAfter(5, TimeUnit.MINUTES).invokeAction(request)
                     .forEachRemaining(frames::add);
             fixture.last = request.getCustomActionId();
-            return new Acted(frames, null);
+            return new Acted(frames, null, "");
         } catch (StatusRuntimeException e) {
-            return new Acted(frames, e.getStatus().getCode().name());
+            return new Acted(frames, e.getStatus().getCode().name(),
+                    String.valueOf(e.getStatus().getDescription()));
         }
     }
 
@@ -587,6 +611,12 @@ abstract class ActionProofSteps {
 
     /** An action that deletes an item the run made. */
     record Delete(String actionId, Message request) {
+
+        /** Whether the request deletes for good what is in the trash. */
+        boolean purges() {
+            FieldDescriptor purge = request.getDescriptorForType().findFieldByName("purge");
+            return purge != null && (boolean) request.getField(purge);
+        }
     }
 
     /** The kind of an entity in words, for a step's label. */
