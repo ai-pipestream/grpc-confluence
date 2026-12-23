@@ -182,7 +182,7 @@ final class LiveWatchProof {
                 held().contains(pending) ? OK : "NOT_HELD");
 
         try (WatchCall second = WatchCall.open(platform.connectorAsync(), open()
-                .addAllSince(cursors).setLastFullPassAt(firstPass.getCompletedAt()).build())) {
+                .addAllSince(cursors).build())) {
             // A stream opened with the cursors of the last pass starts from them.
             String fromCursors = "a watch opened with cursors starts with a pass from them that sends the changed"
                     + " page";

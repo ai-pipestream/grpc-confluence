@@ -191,20 +191,21 @@ class ConfluenceWatchTest {
     }
 
     @Test
-    void aFullPassIsDueWhenTheLastOneIsOlderThanTheFullPassInterval() throws Exception {
+    void aSpaceIsSweptInFullWhenItsLastFullSweepIsOlderThanTheFullPassInterval() throws Exception {
         String cursor = SpaceCursors.encode(timestamp(Instant.now().minus(Duration.ofMinutes(5))), Map.of());
-        WatchOpen.Builder open = watch().setPollInterval(HOUR).setFullPassInterval(HOUR)
-                .addSince(ScopeCursor.newBuilder().setScope(ref("space", "100")).setCursor(cursor));
+        WatchOpen.Builder open = watch().setPollInterval(HOUR).setFullPassInterval(HOUR);
+        ScopeCursor since = ScopeCursor.newBuilder().setScope(ref("space", "100")).setCursor(cursor).build();
 
-        PassCompleted recent = open(open.clone().setLastFullPassAt(timestamp(Instant.now().minusSeconds(60))))
-                .awaitPass(1).getLast().getEvent().getPassCompleted();
-        PassCompleted old = open(open.clone().setLastFullPassAt(timestamp(Instant.now().minusSeconds(7200))))
-                .awaitPass(1).getLast().getEvent().getPassCompleted();
-        PassCompleted never = open(open.clone()).awaitPass(1).getLast().getEvent().getPassCompleted();
+        PassCompleted recent = open(open.clone().addSince(since.toBuilder().setFullSweepAt(
+                timestamp(Instant.now().minusSeconds(60))))).awaitPass(1).getLast().getEvent().getPassCompleted();
+        PassCompleted old = open(open.clone().addSince(since.toBuilder().setFullSweepAt(
+                timestamp(Instant.now().minusSeconds(7200))))).awaitPass(1).getLast().getEvent().getPassCompleted();
+        PassCompleted never = open(open.clone().addSince(since)).awaitPass(1).getLast().getEvent()
+                .getPassCompleted();
 
-        assertThat(recent.getFull()).as("the last full pass is a minute old").isFalse();
-        assertThat(old.getFull()).as("the last full pass is two hours old").isTrue();
-        assertThat(never.getFull()).as("the run has had no full pass").isTrue();
+        assertThat(recent.getFull()).as("the space's full sweep counts from a minute ago").isFalse();
+        assertThat(old.getFull()).as("the space's full sweep counts from two hours ago").isTrue();
+        assertThat(never.getFull()).as("the space's cursor holds no time of a full sweep").isTrue();
     }
 
     @Test

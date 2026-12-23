@@ -525,9 +525,11 @@ revision than the full envelope of the same state.
 - Passes: each pass is an `Extract` pass, with the CQL step. The first pass
   sweeps in full when `since` has no cursor, and reads from the cursors
   otherwise; the next pass starts `poll_interval` after the last one ended
-  (15 minutes when unset) from the cursor each space got last. A pass sweeps in
-  full when `full_pass_interval` has passed since the last full pass
-  (`last_full_pass_at` counts for the first). `PassCompleted.pass` numbers
+  (15 minutes when unset) from the cursor each space got last. With
+  `full_pass_interval`, a pass is given no cursor for a space, or for the
+  connection, whose last full sweep (`ScopeCursor.full_sweep_at`) is that
+  long ago or was never recorded, and sweeps it in full; the core's watch
+  stream decides that for each scope. `PassCompleted.pass` numbers
   the passes of the stream, and `detail` is a `WatchPassDetail`: what
   started the pass and how many queued events waited for it.
 - Events: between passes the queue is read every `event_interval`. An event
