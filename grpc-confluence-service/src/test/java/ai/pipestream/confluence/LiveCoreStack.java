@@ -2,6 +2,7 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.confluence.v1.Space;
+import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.ExtractCompleted;
 import ai.pipestream.integration.v1.PassCompleted;
 import ai.pipestream.integration.v1.RunState;
@@ -106,6 +107,11 @@ final class LiveCoreStack implements AutoCloseable {
     /** The bundle of the test space under a directory of the OKF sink's store. */
     Path bundle(String store) {
         return directory.resolve(store).resolve("confluence").resolve(CoreOperator.CONNECTION);
+    }
+
+    /** The file of an entity's concept in a bundle. */
+    Path concept(String store, EntityRef ref) {
+        return bundle(store).resolve("okf/" + ref.getKind() + "s/" + ref.getNativeId() + ".md");
     }
 
     /** Adds a line to the report. */

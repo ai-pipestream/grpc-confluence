@@ -883,7 +883,19 @@ core reaches it; the sinks get a message limit of 1 MiB; and then the core gets
 one. The page fails on the small sink alone, and is an `ENTITY_TOO_LARGE` error
 of the pass of the small core, which keeps its row. The core's ledger works
 through 7 rows at a time on this stack (`LEDGER_BATCH_SIZE`), so every list,
-delivery and delete crosses the end of a batch.
+delivery and delete crosses the end of a batch. Each time, the core's
+`ListSinkBindingStates` says which binding is paused, and why.
+
+`scripts/live-core.sh --watch` (in CI, also set `live_core_watch`) starts a
+watch run with a `full_pass_interval` of 4 minutes over `CLAUDEGRPC` and one
+small page, which it removes for good. It kills the connector once the core
+has stored the space's cursor, in the middle of the first pass; the pass goes
+on from that cursor. The page is then deleted on the site: the passes within
+the interval leave its row, and the next full sweep deletes it. Meanwhile one
+bundle has an `archive_interval`, so its tree follows a change at once and its
+archives when the interval is over, and one has no archives. The connector
+sends 5 requests a second on this stack (`CONNECTOR_REQUESTS_PER_SECOND`), so
+that the pass lasts long enough to be broken.
 
 ### GitHub Actions secrets
 

@@ -25,6 +25,11 @@ final class ComposeStack {
         compose("unpause", service);
     }
 
+    /** Kills a service and starts it again; does not wait until it answers. */
+    void restart(String service) throws IOException, InterruptedException {
+        compose("restart", "--timeout", "0", service);
+    }
+
     /**
      * Replaces the container of a service with one that has another setting, and waits until it is healthy.
      *

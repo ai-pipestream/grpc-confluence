@@ -3,23 +3,31 @@ package ai.pipestream.confluence;
 import ai.pipestream.confluence.v1.ConnectorSecrets;
 import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.integration.sinks.v1.FilesystemSinkSettings;
+import ai.pipestream.integration.sinks.v1.OkfArchives;
 import ai.pipestream.integration.sinks.v1.OkfSinkSettings;
 import ai.pipestream.integration.v1.Asset;
+import ai.pipestream.integration.v1.CancelRunRequest;
 import ai.pipestream.integration.v1.CatalogServiceGrpc;
 import ai.pipestream.integration.v1.Connection;
 import ai.pipestream.integration.v1.CreateConnectionRequest;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.EntityServiceGrpc;
+import ai.pipestream.integration.v1.GetCheckpointRequest;
 import ai.pipestream.integration.v1.GetRunRequest;
 import ai.pipestream.integration.v1.LedgerServiceGrpc;
 import ai.pipestream.integration.v1.ListAssetsRequest;
 import ai.pipestream.integration.v1.ListAssetsResponse;
+import ai.pipestream.integration.v1.ListSinkBindingStatesRequest;
 import ai.pipestream.integration.v1.PutSinkBindingRequest;
 import ai.pipestream.integration.v1.RegisterConnectorRequest;
 import ai.pipestream.integration.v1.RegisterSinkRequest;
+import ai.pipestream.integration.v1.Run;
+import ai.pipestream.integration.v1.ScopeCursor;
 import ai.pipestream.integration.v1.SinkBinding;
+import ai.pipestream.integration.v1.SinkBindingState;
 import ai.pipestream.integration.v1.SinkDelivery;
 import ai.pipestream.integration.v1.StartExtractRequest;
+import ai.pipestream.integration.v1.StartWatchRequest;
 import ai.pipestream.integration.v1.WatchRunRequest;
 import ai.pipestream.integration.v1.WatchRunResponse;
 import ai.pipestream.integration.v1.WriteEntityRequest;
@@ -107,16 +115,45 @@ final class CoreOperator {
     }
 
     /**
-     * A binding of the OKF sink to a bundle that is written a second after its last change.
+     * A binding of the OKF sink to a bundle that is written, archives included, a second after its last change.
      *
      * @param bindingId the binding
      * @param directory the directory the sink writes to, on the sink's host
      */
     static SinkBinding.Builder okf(String bindingId, String directory) {
+        return okf(bindingId, okf(directory));
+    }
+
+    /**
+     * A binding of the OKF sink that holds back the archives of its bundle.
+     *
+     * @param bindingId the binding
+     * @param directory the directory the sink writes to, on the sink's host
+     * @param archives the archives it writes
+     * @param interval the shortest time between two writes of them
+     */
+    static SinkBinding.Builder okf(String bindingId, String directory, OkfArchives archives, Duration interval) {
+        return okf(bindingId, okf(directory).setArchives(archives).setArchiveInterval(seconds(interval)));
+    }
+
+    private static OkfSinkSettings.Builder okf(String directory) {
+        return OkfSinkSettings.newBuilder().setFilesystem(FilesystemSinkSettings.newBuilder().setDirectory(directory))
+                .setQuiet(seconds(Duration.ofSeconds(1)));
+    }
+
+    private static SinkBinding.Builder okf(String bindingId, OkfSinkSettings.Builder settings) {
         return SinkBinding.newBuilder().setBindingId(bindingId).setSinkId("okf")
-                .setSettings(Any.pack(OkfSinkSettings.newBuilder()
-                        .setFilesystem(FilesystemSinkSettings.newBuilder().setDirectory(directory))
-                        .setQuiet(com.google.protobuf.Duration.newBuilder().setSeconds(1)).build()));
+                .setSettings(Any.pack(settings.build()));
+    }
+
+    private static com.google.protobuf.Duration seconds(Duration duration) {
+        return com.google.protobuf.Duration.newBuilder().setSeconds(duration.toSeconds()).build();
+    }
+
+    /** An entity of the connection. */
+    static EntityRef ref(String kind, String nativeId) {
+        return EntityRef.newBuilder().setConnectorId(ConfluenceKinds.CONNECTOR_ID).setConnectionId(CONNECTION)
+                .setKind(kind).setNativeId(nativeId).build();
     }
 
     /**
@@ -149,14 +186,55 @@ final class CoreOperator {
     }
 
     /**
+     * Starts a watch run with security that sweeps a scope in full when its last full sweep is too long ago, and
+     * follows its log.
+     *
+     * @param poll the wait between two passes
+     * @param fullPass how long a full sweep counts
+     * @return the log of the run
+     */
+    WatchedRun watch(Duration poll, Duration fullPass) {
+        WatchedRun run = new WatchedRun(entities(Duration.ofSeconds(CALL_SECONDS)).startWatch(StartWatchRequest
+                .newBuilder().setConnectionId(CONNECTION).setIncludeSecurity(true).setPollInterval(seconds(poll))
+                .setFullPassInterval(seconds(fullPass)).build()).getRun().getRunId());
+        EntityServiceGrpc.newStub(core).watchRun(WatchRunRequest.newBuilder().setRunId(run.runId()).build(), run);
+        return run;
+    }
+
+    /** A run as it is now. */
+    Run run(String runId) {
+        return entities(Duration.ofSeconds(CALL_SECONDS)).getRun(GetRunRequest.newBuilder().setRunId(runId).build())
+                .getRun();
+    }
+
+    /** Ends a run. */
+    Run cancel(String runId) {
+        return entities(Duration.ofSeconds(CALL_SECONDS)).cancelRun(CancelRunRequest.newBuilder().setRunId(runId)
+                .build()).getRun();
+    }
+
+    /** The stored checkpoint of the connection: an entry for each scope a pass has finished. */
+    List<ScopeCursor> checkpoint() {
+        return LedgerServiceGrpc.newBlockingStub(core).withWaitForReady()
+                .withDeadlineAfter(CALL_SECONDS, TimeUnit.SECONDS)
+                .getCheckpoint(GetCheckpointRequest.newBuilder().setConnectionId(CONNECTION).build())
+                .getCheckpoint().getCursorsList();
+    }
+
+    /** How the deliveries to a binding stand. */
+    SinkBindingState state(String bindingId) {
+        return entities(Duration.ofSeconds(CALL_SECONDS)).listSinkBindingStates(ListSinkBindingStatesRequest
+                .newBuilder().addBindingIds(bindingId).build()).getStates(0);
+    }
+
+    /**
      * Why a run failed.
      *
      * @param runId the run
      * @return the code and the message of its error
      */
     String failure(String runId) {
-        com.google.rpc.Status error = entities(Duration.ofSeconds(CALL_SECONDS))
-                .getRun(GetRunRequest.newBuilder().setRunId(runId).build()).getRun().getError();
+        com.google.rpc.Status error = run(runId).getError();
         return Status.fromCodeValue(error.getCode()).getCode() + " " + error.getMessage();
     }
 
