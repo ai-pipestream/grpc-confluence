@@ -302,6 +302,13 @@ class ConfluenceWriteTest {
         assertThat(reasons(invalid)).containsExactly("WRITE_INVALID_PATCH");
         assertThat(invalid.getError().getMessage()).contains("already exists");
 
+        fake.stub("POST", V2 + "pages", 413, "{\"message\":\"Requests can be at most 5242880 bytes\"}");
+        WriteResponse large = write(create("w3", ref("space", "100"),
+                CreatePageRequest.newBuilder().setTitle("Large Doc").build())).get("w3");
+        assertThat(code(large)).isEqualTo(Status.Code.INVALID_ARGUMENT);
+        assertThat(reasons(large)).containsExactly("WRITE_INVALID_PATCH");
+        assertThat(large.getError().getMessage()).contains("5242880");
+
         fake.stub("POST", V2 + "pages", 401, "{}");
         WriteResponse rejected = write(create("w2", ref("space", "100"),
                 CreatePageRequest.newBuilder().setTitle("Runbook").build())).get("w2");

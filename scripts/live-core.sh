@@ -1,17 +1,32 @@
 #!/usr/bin/env bash
-# Live proof through the platform, read-only against the site: starts this
-# connector, the core and its OKF sink as three containers under TLS with a
-# token for each caller (the core's compose stack), and runs liveCoreTest,
-# which makes two Extract passes over the test space and compares the bundle
-# with what the site returns. Prints the report of the test; the containers,
-# their volumes and the bundle are removed at the end.
+# Live proof through the platform: starts this connector, the core and its OKF
+# sink as three containers under TLS with a token for each caller (the core's
+# compose stack), and runs liveCoreTest, which makes two Extract passes over
+# the test space and compares the bundle with what the site returns, read-only
+# against the site. With --limits it runs liveCoreLimitsTest instead, on a
+# stack with a second sink and a ledger that works through 7 rows at a time
+# (LEDGER_BATCH_SIZE): that test freezes the sink, gives the containers small
+# message limits, and writes a page over 4 MiB to the test space, which it
+# removes again. Prints the report of the test; the containers, their
+# volumes and the bundle are removed at the end.
 # Requires Docker with compose, the live credentials (CONFLUENCE_EMAIL,
 # CONFLUENCE_API_TOKEN) and the images named by CORE_IMAGE, SINKS_IMAGE and
 # CONNECTOR_IMAGE; CORE_PORT (9098) is the port of the core on this machine.
-# Usage: scripts/live-core.sh [INTEGRATION_DIR]
+# Usage: scripts/live-core.sh [--limits] [INTEGRATION_DIR]
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-[[ $# -le 1 ]] || { echo 'Usage: scripts/live-core.sh [INTEGRATION_DIR]' >&2; exit 2; }
+task=liveCoreTest
+test_class=ConfluenceLiveThroughCoreIT
+report=grpc-confluence-service/build/live-core.md
+if [[ "${1:-}" == --limits ]]; then
+  shift
+  task=liveCoreLimitsTest
+  test_class=ConfluenceLiveCoreLimitsIT
+  report=grpc-confluence-service/build/live-core-limits.md
+  export COMPOSE_PROFILES=stuck-sink
+  export LEDGER_BATCH_SIZE=${LEDGER_BATCH_SIZE:-7}
+fi
+[[ $# -le 1 ]] || { echo 'Usage: scripts/live-core.sh [--limits] [INTEGRATION_DIR]' >&2; exit 2; }
 integration=$(cd "${1:-../grpc-integration}" && pwd)
 export CORE_IMAGE=${CORE_IMAGE:?CORE_IMAGE is not set}
 export SINKS_IMAGE=${SINKS_IMAGE:?SINKS_IMAGE is not set}
@@ -21,9 +36,10 @@ export CORE_PORT=${CORE_PORT:-9098}
 
 work=$(mktemp -d)
 stack="$work/stack"
-report=grpc-confluence-service/build/live-core.md
-compose=(docker compose --project-name "live-core-$$" --env-file "$stack/stack.env"
-         -f "$integration/compose/compose.yml")
+# The stack every docker compose call is about, those of the test included.
+export COMPOSE_PROJECT_NAME="live-core-$$"
+export COMPOSE_ENV_FILES="$stack/stack.env"
+export COMPOSE_FILE="$integration/compose/compose.yml:$PWD/scripts/live-core.yml"
 # The log of a public run names no person: email addresses and account ids are cut out.
 scrub() {
   sed -E -e 's/[^[:space:]"<>]+@[^[:space:]"<>]+/(email)/g' \
@@ -36,11 +52,13 @@ cleanup() {
   result=$?
   trap - EXIT
   if [[ -f "$stack/stack.env" ]]; then
+    # A failed test can leave the second sink frozen; it cannot stop then.
+    docker compose unpause > /dev/null 2>&1 || true
     if (( result != 0 )); then
-      "${compose[@]}" ps --all --format '{{.Service}} {{.State}} {{.ExitCode}}' || true
-      "${compose[@]}" logs --no-color --tail 60 core sinks connector 2>&1 | cut -c1-400 | scrub || true
+      docker compose ps --all --format '{{.Service}} {{.State}} {{.ExitCode}}' || true
+      docker compose logs --no-color --tail 60 2>&1 | cut -c1-400 | scrub || true
     fi
-    "${compose[@]}" down --volumes --timeout 10 > /dev/null 2>&1 || { echo 'The stack was not removed' >&2; result=1; }
+    docker compose down --volumes --timeout 10 > /dev/null 2>&1 || { echo 'The stack was not removed' >&2; result=1; }
   fi
   # The keys and the bundle belong to the user the images run as.
   if (( EUID == 0 )); then rm -rf "$work"; else sudo rm -rf "$work"; fi
@@ -56,12 +74,12 @@ if ! gradle :grpc-confluence-output:okfPlugin; then
 fi
 export OKF_RULES_DIR="$PWD/grpc-confluence-output/build/okf"
 "$integration/compose/new-stack.sh" "$stack" > /dev/null
-"${compose[@]}" up --detach --wait --wait-timeout 120
+docker compose up --detach --wait --wait-timeout 120
 
 rm -f "$report"
 status=0
 STACK_DIR="$stack" OPERATOR_TOKEN=$(sed -n 's/^OPERATOR_TOKEN=//p' "$stack/stack.env") \
-  gradle :grpc-confluence-service:liveCoreTest || status=$?
+  gradle ":grpc-confluence-service:$task" || status=$?
 if [[ -s "$report" ]]; then
   scrub < "$report"
 else
@@ -69,7 +87,7 @@ else
   status=1
 fi
 if (( status != 0 )); then
-  grep -E '^(BUILD|FAILURE)|error:|ConfluenceLiveThroughCoreIT|(Error|Exception)(:|$)' "$work/gradle.log" \
+  grep -E "^(BUILD|FAILURE)|error:|$test_class|(Error|Exception)(:|$)" "$work/gradle.log" \
     | cut -c1-300 | head -n 40 | scrub || true
 fi
 exit "$status"

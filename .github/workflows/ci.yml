@@ -63,6 +63,10 @@ on:
         description: Run two Extract passes of the test space through this connector, the core and its OKF sink in containers and compare the bundle with the site (read-only)
         type: boolean
         default: false
+      live_core_limits:
+        description: With run_live_core, also freeze a sink and give the containers small message limits, with a page over 4 MiB that the run writes to the test space and removes
+        type: boolean
+        default: false
       live_minimal_account:
         description: Use the non-admin test account (secrets GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY, or CONFLUENCE_MIN_EMAIL and CONFLUENCE_MIN_API_TOKEN) for the coverage run, the write run and the account probe
         type: boolean
@@ -1066,7 +1070,8 @@ jobs:
           exit "$status"
 
   # The connector, the core and its OKF sink run as three containers under TLS
-  # (scripts/live-core.sh). Read-only against the site. The images are built
+  # (scripts/live-core.sh). Read-only against the site, unless live_core_limits
+  # is set: then a page over 4 MiB is written and removed. The images are built
   # without the live credentials.
   live-confluence-core:
     if: github.event_name == 'workflow_dispatch' && inputs.run_live_core
@@ -1118,6 +1123,17 @@ jobs:
           SINKS_IMAGE: local/sinks:ci
           CONNECTOR_IMAGE: local/connector:ci
         run: scripts/live-core.sh ../grpc-integration
+      - name: Live Confluence core run with a frozen sink and small message limits
+        if: inputs.live_core_limits
+        working-directory: grpc-confluence
+        env:
+          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
+          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          CORE_IMAGE: local/core:ci
+          SINKS_IMAGE: local/sinks:ci
+          CONNECTOR_IMAGE: local/connector:ci
+        run: scripts/live-core.sh --limits ../grpc-integration
 
   probe-confluence-account:
     if: github.event_name == 'workflow_dispatch' && inputs.probe_confluence_account

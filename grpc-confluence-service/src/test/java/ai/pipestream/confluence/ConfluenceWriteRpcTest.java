@@ -1115,6 +1115,9 @@ class ConfluenceWriteRpcTest {
                 "{\"message\":\"Cannot add a new attachment with same file name\"}");
         assertThat(uploadFailure(header("501", "dup.txt").build(), List.of("x"), true))
                 .isEqualTo(Status.Code.INVALID_ARGUMENT);
+        fake.stub("POST", "/wiki/rest/api/content/501/child/attachment", 413, "{\"message\":\"too large\"}");
+        assertThat(uploadFailure(header("501", "large.txt").build(), List.of("x"), true))
+                .isEqualTo(Status.Code.INVALID_ARGUMENT);
         assertThat(uploadFailure(null, List.of("x"), true)).isEqualTo(Status.Code.INVALID_ARGUMENT);
         assertThat(uploadFailure(header("501", "cut.txt").build(), List.of("x"), false))
                 .isEqualTo(Status.Code.INVALID_ARGUMENT);

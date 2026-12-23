@@ -496,10 +496,11 @@ revision than the full envelope of the same state.
   stream; a write whose dependency failed is `WRITE_DEPENDENCY_FAILED`.
   Up to 8 writes of a stream run at a time; a header that would open a
   ninth upload while 8 are open is `RESOURCE_EXHAUSTED`.
-- Errors: what Confluence rejects as invalid (400) is `INVALID_ARGUMENT`
-  with `WRITE_INVALID_PATCH`, a target or parent it does not serve is
-  `NOT_FOUND` with `WRITE_TARGET_MISSING`. A frame that breaks the stream's
-  rules (no or a repeated `write_id`, a chunk for a write that takes none)
+- Errors: what Confluence rejects as invalid (400) or as a request over its
+  5 MB limit (413) is `INVALID_ARGUMENT` with `WRITE_INVALID_PATCH`, a target
+  or parent it does not serve is `NOT_FOUND` with `WRITE_TARGET_MISSING`. A
+  frame that breaks the stream's rules (no or a repeated `write_id`, a chunk
+  for a write that takes none)
   fails the call with `INVALID_ARGUMENT`.
 - Not there yet: `source_of_record` is `WRITE_UNSUPPORTED`; a fit policy
   other than the strict default is not applied, which the receipt says in a
@@ -867,6 +868,18 @@ CORE_IMAGE=grpc-integration SINKS_IMAGE=grpc-integration-sinks CONNECTOR_IMAGE=g
 
 It needs Docker and the same credentials, and prints counts only. In CI:
 start the `ci` workflow with `run_live_core`, which builds the three images.
+
+`scripts/live-core.sh --limits` (in CI, also set `live_core_limits`) shows on a
+stack of its own that neither a sink that stopped answering nor a message over
+a limit holds up anything else. It writes a page with a body of over 4 MiB, an
+attachment on it and a small page to `CLAUDEGRPC`, and removes them for good.
+With no limit set they reach the bundle and a second sink. That sink is then
+frozen (`docker compose pause`), once with a connection open and once before the
+core reaches it; the sinks get a message limit of 1 MiB; and then the core gets
+one. The page fails on the small sink alone, and is an `ENTITY_TOO_LARGE` error
+of the pass of the small core, which keeps its row. The core's ledger works
+through 7 rows at a time on this stack (`LEDGER_BATCH_SIZE`), so every list,
+delivery and delete crosses the end of a batch.
 
 ### GitHub Actions secrets
 

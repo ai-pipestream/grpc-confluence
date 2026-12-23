@@ -328,7 +328,7 @@ class ConfluenceFetchTest {
 
     @Test
     void anAttachmentsBytesFollowItsEnvelopeInChunksWithTheirSizeAndDigest() throws Exception {
-        byte[] bytes = new byte[2 * ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES + 17];
+        byte[] bytes = new byte[2 * 64 * 1024 + 17];
         for (int i = 0; i < bytes.length; i++) {
             bytes[i] = (byte) (i * 31 + i / 251);
         }
