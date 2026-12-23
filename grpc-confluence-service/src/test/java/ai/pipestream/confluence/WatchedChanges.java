@@ -19,9 +19,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Queue;
 import java.util.Set;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -35,6 +35,12 @@ final class WatchedChanges implements AutoCloseable {
 
     /** The wait between two reads of the queue; only {@link #drainNow} moves the clock past it. */
     static final Duration EVENT_INTERVAL = Duration.ofHours(1);
+    /**
+     * The times the watch reads its clock after a read of the queue until it has set the time of
+     * the next one and removed the events that sent nothing: a test told of the read earlier
+     * could move the clock too soon, or have its acknowledgement joined with theirs.
+     */
+    private static final int READS_AFTER_DRAIN = 2;
     /** The wait between two passes; no step moves the clock that far. */
     private static final Duration POLL_INTERVAL = Duration.ofDays(3650);
 
@@ -63,7 +69,7 @@ final class WatchedChanges implements AutoCloseable {
 
     private final ShiftedClock clock;
     private final WatchCall call;
-    private final BlockingQueue<Drain> drains = new LinkedBlockingQueue<>();
+    private final Queue<Drain> drains = new ConcurrentLinkedQueue<>();
     private final Set<String> acknowledged = new HashSet<>();
     private int read;
 
@@ -75,7 +81,8 @@ final class WatchedChanges implements AutoCloseable {
             public void drained(String connection, List<ForgeEventQueue.Queued> taken, long lastSequence,
                     Set<String> waiting) {
                 if (connection.equals(connectionId)) {
-                    drains.add(new Drain(List.copyOf(taken), lastSequence, waiting));
+                    Drain drain = new Drain(List.copyOf(taken), lastSequence, waiting);
+                    clock.afterReads(READS_AFTER_DRAIN, () -> drains.add(drain));
                 }
             }
 
@@ -127,12 +134,10 @@ final class WatchedChanges implements AutoCloseable {
      * @throws InterruptedException when interrupted
      */
     List<ForgeEventQueue.Queued> awaitDrain(Duration wait) throws InterruptedException {
-        Drain drain = drains.poll(wait.toMillis(), TimeUnit.MILLISECONDS);
+        call.await("end of a read of the queue", frames -> !drains.isEmpty(), wait);
+        Drain drain = drains.remove();
         if (call.ended() != null) {
             throw new AssertionError("the stream failed: " + call.ended());
-        }
-        if (drain == null) {
-            throw new AssertionError("no read of the queue ended");
         }
         if (drain.lastSequence() > 0) {
             call.await("frame " + drain.lastSequence(), frames -> !frames.isEmpty()
