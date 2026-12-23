@@ -57,8 +57,8 @@ class AdminOnlyTest {
     private boolean keepsPages;
     /** Whether the platform site takes an upload. */
     private boolean takesAttachments;
-    /** Whether the platform site answers a delete of an attachment well once and keeps the attachment. */
-    private boolean keepsAttachments;
+    /** The status the platform site serves an attachment with after its first delete; empty when it serves none. */
+    private String deletedAttachment = "";
     /** Whether the platform site stops serving the space once a page is made, which ends the action proof. */
     private boolean abortsActions;
     /** Whether the platform site purges what is in the trash. */
@@ -138,10 +138,16 @@ class AdminOnlyTest {
     void theWriteProofNeedsAnAttachmentItTrashedToBeGoneFromTheSite() throws Exception {
         String deleted = "delete the attachment from the trash for good";
         takesAttachments = true;
+        // The live site serves the account a trashed attachment, as trashed, and refuses its purge.
+        deletedAttachment = "\"status\": \"trashed\"";
+        assertThat(platformRun(true, true, true)).containsEntry("move the attachment to the trash", "OK")
+                .containsEntry(deleted, "OK").containsEntry("everything the run made is deleted through Write", "OK");
+        // It would be as well if the site no longer served it.
+        deletedAttachment = "";
         assertThat(platformRun(true, true, true)).containsEntry("move the attachment to the trash", "OK")
                 .containsEntry(deleted, "OK");
         // The site took the first delete and still serves the attachment, whose next delete it refuses.
-        keepsAttachments = true;
+        deletedAttachment = "\"status\": \"current\"";
         assertThat(platformRun(true, true, true)).containsEntry("move the attachment to the trash", "OK")
                 .containsEntry(deleted, "NOT_FOUND WRITE_TARGET_MISSING");
     }
@@ -339,8 +345,9 @@ class AdminOnlyTest {
                     if (delete) {
                         return deleted.getAndSet(true) ? NOT_FOUND : NO_CONTENT;
                     }
-                    return deleted.get() && !keepsAttachments ? NOT_FOUND
-                            : FakeConfluenceServer.Stub.json(attachment);
+                    return !deleted.get() ? FakeConfluenceServer.Stub.json(attachment)
+                            : deletedAttachment.isEmpty() ? NOT_FOUND : FakeConfluenceServer.Stub.json(
+                                    attachment.replace("\"status\": \"current\"", deletedAttachment));
                 }
                 return null;
             });

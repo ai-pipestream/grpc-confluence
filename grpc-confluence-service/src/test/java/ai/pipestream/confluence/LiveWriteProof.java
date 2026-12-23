@@ -2,10 +2,12 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.AddGroupMemberRequest;
 import ai.pipestream.confluence.v1.AddLabelsRequest;
+import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.AttachmentUpdate;
 import ai.pipestream.confluence.v1.CommentCreate;
 import ai.pipestream.confluence.v1.CommentUpdate;
 import ai.pipestream.confluence.v1.ContentBody;
+import ai.pipestream.confluence.v1.ContentStatus;
 import ai.pipestream.confluence.v1.CreateBlogPostRequest;
 import ai.pipestream.confluence.v1.CreateContentPropertyRequest;
 import ai.pipestream.confluence.v1.CreateDatabaseRequest;
@@ -571,13 +573,15 @@ final class LiveWriteProof {
 
     /**
      * The outcome of a delete for good by the non-admin account. An entity this delete moved to
-     * the trash must be refused there; one that was in the trash before is not served to the
-     * account. A refusal that leaves the entity out of the trash is neither.
+     * the trash must be refused there. One that was in the trash before is not served to the
+     * account, except an attachment, which is served as trashed. A refusal that leaves the
+     * entity out of the trash is none of these.
      */
-    private String refusedPurge(EntityRef ref, WriteResponse answer) {
+    private String refusedPurge(EntityRef ref, WriteResponse answer) throws InvalidProtocolBufferException {
         if (trashed.contains(ref)) {
             String refused = refused(answer, Status.Code.NOT_FOUND, "WRITE_TARGET_MISSING");
-            return refused.equals(OK) && !answer.getError().getMessage().contains(NOT_SERVED) ? code(answer) : refused;
+            return refused.equals(OK) && !answer.getError().getMessage().contains(NOT_SERVED)
+                    && !servedAsTrashed(ref) ? code(answer) : refused;
         }
         String refused = refused(answer, AdminOnly.PURGE);
         if (!refused.equals(OK)) {
@@ -588,6 +592,12 @@ final class LiveWriteProof {
         }
         trashed.add(ref);
         return OK;
+    }
+
+    /** Whether Fetch reads an attachment with the status trashed. */
+    private boolean servedAsTrashed(EntityRef ref) throws InvalidProtocolBufferException {
+        return ref.getKind().equals("attachment") && fetch(ref).getPayload().unpack(Attachment.class).getStatus()
+                == ContentStatus.CONTENT_STATUS_TRASHED;
     }
 
     /** The outcome of a write that must be refused with a code and a reason. */
