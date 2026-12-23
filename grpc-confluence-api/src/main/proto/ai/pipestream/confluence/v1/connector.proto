@@ -154,7 +154,7 @@ enum PassTrigger {
   PASS_TRIGGER_START = 1;
   // The poll interval elapsed.
   PASS_TRIGGER_TIMER = 2;
-  // The full pass interval of a connector platform watch elapsed.
+  // The full pass interval made the full sweep of at least one scope due.
   PASS_TRIGGER_FULL_INTERVAL = 3;
 }
 
