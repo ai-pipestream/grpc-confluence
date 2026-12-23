@@ -7,12 +7,16 @@
 # stack with a second sink and a ledger that works through 7 rows at a time
 # (LEDGER_BATCH_SIZE): that test freezes the sink, gives the containers small
 # message limits, and writes a page over 4 MiB to the test space, which it
-# removes again. Prints the report of the test; the containers, their
-# volumes and the bundle are removed at the end.
+# removes again. With --watch it runs liveCoreWatchTest, with a connector that
+# sends 5 requests a second (CONNECTOR_REQUESTS_PER_SECOND): that test starts
+# a watch run, kills the connector in the first pass, holds back the archives
+# of a bundle, and writes a small page, which it removes again. Prints the
+# report of the test; the containers, their volumes and the bundle are removed
+# at the end.
 # Requires Docker with compose, the live credentials (CONFLUENCE_EMAIL,
 # CONFLUENCE_API_TOKEN) and the images named by CORE_IMAGE, SINKS_IMAGE and
 # CONNECTOR_IMAGE; CORE_PORT (9098) is the port of the core on this machine.
-# Usage: scripts/live-core.sh [--limits] [INTEGRATION_DIR]
+# Usage: scripts/live-core.sh [--limits | --watch] [INTEGRATION_DIR]
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 task=liveCoreTest
@@ -25,8 +29,14 @@ if [[ "${1:-}" == --limits ]]; then
   report=grpc-confluence-service/build/live-core-limits.md
   export COMPOSE_PROFILES=stuck-sink
   export LEDGER_BATCH_SIZE=${LEDGER_BATCH_SIZE:-7}
+elif [[ "${1:-}" == --watch ]]; then
+  shift
+  task=liveCoreWatchTest
+  test_class=ConfluenceLiveCoreWatchIT
+  report=grpc-confluence-service/build/live-core-watch.md
+  export CONNECTOR_REQUESTS_PER_SECOND=${CONNECTOR_REQUESTS_PER_SECOND:-5}
 fi
-[[ $# -le 1 ]] || { echo 'Usage: scripts/live-core.sh [--limits] [INTEGRATION_DIR]' >&2; exit 2; }
+[[ $# -le 1 ]] || { echo 'Usage: scripts/live-core.sh [--limits | --watch] [INTEGRATION_DIR]' >&2; exit 2; }
 integration=$(cd "${1:-../grpc-integration}" && pwd)
 export CORE_IMAGE=${CORE_IMAGE:?CORE_IMAGE is not set}
 export SINKS_IMAGE=${SINKS_IMAGE:?SINKS_IMAGE is not set}

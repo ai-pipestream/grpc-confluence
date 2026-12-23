@@ -1,30 +1,28 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.Attachment;
-import ai.pipestream.confluence.v1.ContentBody;
-import ai.pipestream.confluence.v1.CreatePageRequest;
 import ai.pipestream.confluence.v1.Page;
-import ai.pipestream.confluence.v1.StorageBody;
-import ai.pipestream.confluence.v1.UpdatePageRequest;
 import ai.pipestream.integration.sinks.v1.FilesystemSinkSettings;
 import ai.pipestream.integration.sinks.v1.SinkRecord;
 import ai.pipestream.integration.v1.Asset;
 import ai.pipestream.integration.v1.AssetStatus;
 import ai.pipestream.integration.v1.ChangeOperation;
+import ai.pipestream.integration.v1.DeliveryPause;
+import ai.pipestream.integration.v1.DeliveryState;
 import ai.pipestream.integration.v1.EntityError;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.SinkBinding;
+import ai.pipestream.integration.v1.SinkBindingState;
 import ai.pipestream.integration.v1.SinkDelivery;
 import ai.pipestream.integration.v1.WatchRunResponse;
-import ai.pipestream.integration.v1.WriteOperation;
 import ai.pipestream.server.EntitySizeGuard;
 import com.google.protobuf.Any;
 import com.google.rpc.ErrorInfo;
+import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.JsonNode;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -35,10 +33,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -74,12 +70,9 @@ class ConfluenceLiveCoreLimitsIT {
     private final ComposeStack compose = new ComposeStack();
     /** The rows the core's ledger works through at a time, as the stack was started. */
     private final String batch = System.getenv("LEDGER_BATCH_SIZE");
-    private final String run = "pipestream-live-core-" + Instant.now().getEpochSecond();
-    /** Every title the test asked the site to use. */
-    private final Set<String> titles = new LinkedHashSet<>();
     private LiveCoreStack stack;
     private CoreOperator core;
-    private String spaceId;
+    private LivePages pages;
     private Page large;
     private EntityRef largeRef;
     private EntityRef smallRef;
@@ -91,7 +84,7 @@ class ConfluenceLiveCoreLimitsIT {
         stack = LiveCoreStack.open();
         assumeTrue(stack != null, "no live Confluence credentials or no running stack in the environment; skipping");
         core = stack.core();
-        spaceId = stack.space().getId();
+        pages = new LivePages(stack);
     }
 
     /** Removes what the test wrote, however it ended. */
@@ -100,10 +93,12 @@ class ConfluenceLiveCoreLimitsIT {
         if (stack == null) {
             return;
         }
-        try (LiveCoreStack open = stack) {
-            remove();
-            open.report("Pages of this run left on the site: " + written().size());
-            assertThat(written()).as("pages of this run left on the site").isEmpty();
+        try {
+            if (pages != null) {
+                pages.removeAll();
+            }
+        } finally {
+            stack.close();
         }
     }
 
@@ -125,11 +120,8 @@ class ConfluenceLiveCoreLimitsIT {
 
     private void writeALargePageWithAnAttachment() throws Exception {
         for (int size : PAGE_BYTES) {
-            String title = title("page of " + size / 1024 + " KiB");
             try {
-                largeRef = core.write(ref(ConfluenceKinds.SPACE, spaceId), WriteOperation.WRITE_OPERATION_CREATE,
-                        CreatePageRequest.newBuilder().setTitle(title).setBody(storage(text(size))).build())
-                        .getEntity();
+                largeRef = pages.create("page of " + size / 1024 + " KiB", text(size));
                 stack.report("The site takes a page with a body of " + size + " bytes, written through the core");
                 break;
             } catch (StatusRuntimeException e) {
@@ -138,12 +130,12 @@ class ConfluenceLiveCoreLimitsIT {
             }
         }
         assertThat(largeRef).as("a page over 4 MiB on the site").isNotNull();
-        large = page(largeRef);
+        large = pages.read(largeRef);
         assertThat(body(large).length).as("the page's body on the site").isGreaterThan(4 * MIB);
 
         attached = text(ATTACHMENT_BYTES).getBytes(StandardCharsets.UTF_8);
         stack.site().uploadMultipart("POST", "/rest/api/content/" + large.getId() + "/child/attachment", Map.of(),
-                run + ".txt", "text/plain", new ByteArrayInputStream(attached));
+                pages.run() + ".txt", "text/plain", new ByteArrayInputStream(attached));
         attachment = stack.mapper().toAttachment(stack.all("/api/v2/pages/" + large.getId() + "/attachments",
                 Map.of()).getFirst());
     }
@@ -151,7 +143,7 @@ class ConfluenceLiveCoreLimitsIT {
     /** One pass brings the page and the attachment to both sinks, as the site returns them. */
     private void everythingArrivesWithNoLimitSet() throws Exception {
         passUntil("Pass with no limit set", false, () -> read(largeRef)
-                && read(ref("attachment", attachment.getId())));
+                && read(CoreOperator.ref("attachment", attachment.getId())));
         delivered(OKF, FILES);
 
         Path record = record("", largeRef);
@@ -168,9 +160,7 @@ class ConfluenceLiveCoreLimitsIT {
     private void aFrozenSinkTimesOutAndHoldsUpNoOther() throws Exception {
         compose.pause(STUCK_SINK);
         core.bind(files(FILES_FROZEN, "frozen").setBackfill(true));
-        smallRef = core.write(ref(ConfluenceKinds.SPACE, spaceId), WriteOperation.WRITE_OPERATION_CREATE,
-                CreatePageRequest.newBuilder().setTitle(title("small page")).setBody(storage(text(1024))).build())
-                .getEntity();
+        smallRef = pages.create("small page", text(1024));
         passUntil("Pass from the cursors while the sink is frozen", true, () -> read(smallRef));
         delivered(OKF);
         CoreOperator.eventually(PATIENCE, () -> assertThat(timeouts(FILES_FROZEN))
@@ -180,12 +170,19 @@ class ConfluenceLiveCoreLimitsIT {
         stack.report("The frozen sink held up nothing: the other has all " + core.rows().size()
                 + " rows; deliveries given up on after " + DELIVERY_TIMEOUT.toSeconds() + " s: "
                 + timeouts(FILES_FROZEN).size() + " and " + timeouts(FILES).size());
+        SinkBindingState paused = paused(FILES_FROZEN, Status.Code.DEADLINE_EXCEEDED);
+        assertThat(paused.getPause().getFailedTries()).as("tries that failed").isGreaterThan(1);
+        assertThat(paused.hasLastDeliveredAt()).as("the frozen binding has delivered").isFalse();
+        paused(FILES, Status.Code.DEADLINE_EXCEEDED);
+        delivering(OKF);
 
         compose.unpause(STUCK_SINK);
         long thawed = System.nanoTime();
         delivered(FILES, FILES_FROZEN);
         assertThat(record("frozen", largeRef)).as("the record of the page").exists();
         stack.report("Both bindings of the frozen sink had every row " + seconds(thawed) + " s after it went on");
+        delivering(FILES);
+        delivering(FILES_FROZEN);
     }
 
     /** The page fails for good on the binding whose sink takes less, and every other row is delivered. */
@@ -221,8 +218,7 @@ class ConfluenceLiveCoreLimitsIT {
         compose.pause(STUCK_SINK);
         compose.recreate("core", "CORE_MAX_MESSAGE_BYTES", Integer.toString(SMALL_LIMIT));
         core.bind(files(FILES_UNREACHED, "unreached").setBackfill(true));
-        core.write(smallRef, WriteOperation.WRITE_OPERATION_UPDATE, UpdatePageRequest.newBuilder()
-                .setTitle(title("small page, second version")).build());
+        pages.retitle(smallRef, "small page, second version");
         long frozen = System.nanoTime();
 
         List<WatchRunResponse> log = stack.pass("Pass of a core that takes " + SMALL_LIMIT + " bytes", false);
@@ -249,6 +245,7 @@ class ConfluenceLiveCoreLimitsIT {
                 .noneMatch(row -> CoreOperator.delivery(row, FILES_UNREACHED).getDeliveredRowVersion() > 0);
         List<String> pauses = pauses(FILES_UNREACHED);
         assertThat(pauses).as("lines of the core's log that say the unreached sink's binding is paused").isNotEmpty();
+        paused(FILES_UNREACHED, Status.Code.UNAVAILABLE, Status.Code.DEADLINE_EXCEEDED);
         compose.unpause(STUCK_SINK);
         long thawed = System.nanoTime();
         delivered(FILES, FILES_FROZEN, FILES_UNREACHED);
@@ -256,25 +253,27 @@ class ConfluenceLiveCoreLimitsIT {
         stack.report("A sink frozen before the core reached it held up nothing and had every row "
                 + seconds(thawed) + " s after it went on; the core logged " + pauses.size()
                 + " pauses of its binding, the first: " + brief(pauses.getFirst()));
+        delivering(FILES_UNREACHED);
     }
 
     /** A full pass deletes the rows of the pages that are gone, and every store follows; a bundle deprecates. */
     private void whatTheSiteDeletesIsDeletedInEveryStore() throws Exception {
-        remove();
-        EntityRef file = ref("attachment", attachment.getId());
+        pages.remove();
+        EntityRef file = CoreOperator.ref("attachment", attachment.getId());
         passUntil("Pass after the pages were deleted", false, () -> List.of(largeRef, smallRef, file).stream()
                 .allMatch(ref -> core.row(ref).orElseThrow().getStatus() == AssetStatus.ASSET_STATUS_DELETED));
         delivered(OKF, OKF_SMALL, FILES, FILES_FROZEN, FILES_UNREACHED);
         assertThat(SinkRecord.parseFrom(Files.readAllBytes(record("", largeRef))).getChange().getOperation())
                 .as("the record of the page").isEqualTo(ChangeOperation.CHANGE_OPERATION_DELETE);
         CoreOperator.eventually(PATIENCE, () -> {
-            for (Path concept : List.of(concept("bundles", largeRef), concept("bundles", smallRef),
-                    concept("bundles", file), concept("bundles/small", smallRef), concept("bundles/small", file))) {
+            for (Path concept : List.of(stack.concept("bundles", largeRef), stack.concept("bundles", smallRef),
+                    stack.concept("bundles", file), stack.concept("bundles/small", smallRef),
+                    stack.concept("bundles/small", file))) {
                 assertThat(Files.readAllLines(concept)).as("the concept of what is gone")
                         .contains("status: deprecated");
             }
         });
-        assertThat(concept("bundles/small", largeRef)).as("the page the small sink never took").doesNotExist();
+        assertThat(stack.concept("bundles/small", largeRef)).as("the page the small sink never took").doesNotExist();
         stack.report("The rows of what was deleted on the site are deleted, and both bundles mark it deprecated");
     }
 
@@ -311,6 +310,35 @@ class ConfluenceLiveCoreLimitsIT {
         }
     }
 
+    /** Checks that the core lists a binding as paused by one of these failures, and reports what it says. */
+    private SinkBindingState paused(String binding, Status.Code... failures) throws IOException, InterruptedException {
+        CoreOperator.eventually(PATIENCE, () -> assertThat(core.state(binding).getState())
+                .as("the state of %s", binding).isEqualTo(DeliveryState.DELIVERY_STATE_PAUSED));
+        SinkBindingState state = core.state(binding);
+        DeliveryPause pause = state.getPause();
+        Status.Code failure = Status.fromCodeValue(pause.getLastFailure().getCode()).getCode();
+        assertThat(failure).as("the last failure of %s", binding).isIn((Object[]) failures);
+        assertThat(pause.getFailedTries()).as("the failed tries of %s", binding).isPositive();
+        Instant first = ProtoTime.instant(pause.getFirstFailureAt());
+        Instant next = ProtoTime.instant(pause.getNextTryAt());
+        assertThat(next).as("the next try of %s", binding).isAfter(first);
+        stack.report("State of " + binding + ": paused after " + pause.getFailedTries() + " failed tries by " + failure
+                + ", tried next " + Duration.between(first, next).toSeconds() + " s after the first failure"
+                + (state.hasLastDeliveredAt() ? "" : ", has delivered nothing yet"));
+        return state;
+    }
+
+    /** Checks that the core lists a binding as delivering, with the time of its last delivery. */
+    private void delivering(String binding) throws IOException, InterruptedException {
+        CoreOperator.eventually(PATIENCE, () -> assertThat(core.state(binding).getState())
+                .as("the state of %s", binding).isEqualTo(DeliveryState.DELIVERY_STATE_DELIVERING));
+        SinkBindingState state = core.state(binding);
+        assertThat(state.hasPause()).as("%s has a pause", binding).isFalse();
+        assertThat(state.hasLastDeliveredAt()).as("%s has a last delivery", binding).isTrue();
+        stack.report("State of " + binding + ": delivering, last row acknowledged "
+                + Duration.between(ProtoTime.instant(state.getLastDeliveredAt()), Instant.now()).toSeconds() + " s ago");
+    }
+
     /** The lines in which the core says that a binding's sink did not answer in time. */
     private List<String> timeouts(String binding) throws IOException {
         return pauses(binding).stream().filter(line -> line.contains("did not answer")).toList();
@@ -335,11 +363,7 @@ class ConfluenceLiveCoreLimitsIT {
             assertThat(archived.get(large.getWebUrl())).as("the archived page")
                     .isEqualTo(withPage ? body(large) : null);
         });
-        assertThat(concept(store, ref("attachment", attachment.getId()))).exists();
-    }
-
-    private Path concept(String store, EntityRef ref) {
-        return stack.bundle(store).resolve("okf/" + ref.getKind() + "s/" + ref.getNativeId() + ".md");
+        assertThat(stack.concept(store, CoreOperator.ref("attachment", attachment.getId()))).exists();
     }
 
     /** The record the second sink keeps of an entity under a prefix. */
@@ -355,28 +379,8 @@ class ConfluenceLiveCoreLimitsIT {
                         .setSeconds(DELIVERY_TIMEOUT.toSeconds()));
     }
 
-    private static EntityRef ref(String kind, String nativeId) {
-        return EntityRef.newBuilder().setConnectorId(ConfluenceKinds.CONNECTOR_ID)
-                .setConnectionId(CoreOperator.CONNECTION).setKind(kind).setNativeId(nativeId).build();
-    }
-
-    private String title(String what) {
-        String title = run + " " + what;
-        titles.add(title);
-        return title;
-    }
-
-    private Page page(EntityRef ref) throws IOException, InterruptedException {
-        return stack.mapper().toPage(stack.site().get("/api/v2/pages/" + ref.getNativeId(),
-                Map.of("body-format", "storage")));
-    }
-
     private static byte[] body(Page page) {
         return page.getBody().getStorage().getValue().getBytes(StandardCharsets.UTF_8);
-    }
-
-    private static ContentBody storage(String value) {
-        return ContentBody.newBuilder().setStorage(StorageBody.newBuilder().setValue(value)).build();
     }
 
     /** Paragraphs of numbered words, exactly this many bytes. */
@@ -402,24 +406,5 @@ class ConfluenceLiveCoreLimitsIT {
 
     private static long seconds(long since) {
         return Duration.ofNanos(System.nanoTime() - since).toSeconds();
-    }
-
-    /** Deletes the pages this run wrote for good, with what is on them. */
-    private void remove() throws IOException, InterruptedException {
-        for (String id : written()) {
-            stack.site().delete("/api/v2/pages/" + id, Map.of());
-            stack.site().delete("/api/v2/pages/" + id, Map.of("purge", "true"));
-        }
-    }
-
-    /** The ids of the pages on the site that carry a title of this run, which holds the second it started. */
-    private Set<String> written() throws IOException, InterruptedException {
-        Set<String> ids = new LinkedHashSet<>();
-        for (String title : titles) {
-            for (JsonNode page : stack.all("/api/v2/pages", Map.of("space-id", spaceId, "title", title))) {
-                ids.add(page.path("id").asString());
-            }
-        }
-        return ids;
     }
 }

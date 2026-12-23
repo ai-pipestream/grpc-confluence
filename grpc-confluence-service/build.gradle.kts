@@ -44,6 +44,7 @@ tasks.named<Test>("test") {
     exclude("**/ConfluenceLiveAppPropertyIT.class")
     exclude("**/ConfluenceLiveThroughCoreIT.class")
     exclude("**/ConfluenceLiveCoreLimitsIT.class")
+    exclude("**/ConfluenceLiveCoreWatchIT.class")
 }
 
 tasks.register<Test>("liveSmokeTest") {
@@ -161,5 +162,17 @@ tasks.register<Test>("liveCoreLimitsTest") {
         includeTestsMatching("ai.pipestream.confluence.ConfluenceLiveCoreLimitsIT")
     }
     systemProperty("liveCore.report", layout.buildDirectory.file("live-core-limits.md").get().asFile.path)
+    outputs.upToDateWhen { false }
+}
+
+tasks.register<Test>("liveCoreWatchTest") {
+    description = "Watches the live test space through a running stack, kills the connector in the first pass and holds back a bundle's archives, with a page the test writes and removes, and writes build/live-core-watch.md; started by scripts/live-core.sh --watch, skips without the live credentials and STACK_DIR"
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    filter {
+        includeTestsMatching("ai.pipestream.confluence.ConfluenceLiveCoreWatchIT")
+    }
+    systemProperty("liveCore.report", layout.buildDirectory.file("live-core-watch.md").get().asFile.path)
     outputs.upToDateWhen { false }
 }
