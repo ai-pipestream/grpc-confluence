@@ -909,8 +909,9 @@ class ConfluenceExtractTest {
         // The rest of the space was read, the database and what hangs below it are not deleted.
         assertThat(byLabel(pass)).containsKeys("page 201", "blog_post 300", "whiteboard w1")
                 .doesNotContainKey("database d1");
-        assertThat(spaceMarker(pass, "100").getEnumeratedKindsList())
-                .containsExactlyInAnyOrder("page", "blog_post", "space_property");
+        // A database holds no comments, attachments, labels or properties: only the tree is not whole.
+        assertThat(spaceMarker(pass, "100").getEnumeratedKindsList()).containsExactlyInAnyOrder("page",
+                "blog_post", "comment", "attachment", "label", "content_property", "space_property");
         assertThat(pass.deleted()).isEmpty();
         assertThat(status("database", "d1")).isNotEqualTo(AssetStatus.ASSET_STATUS_DELETED);
         assertThat(pass.completed().getErrors()).isEqualTo(1);

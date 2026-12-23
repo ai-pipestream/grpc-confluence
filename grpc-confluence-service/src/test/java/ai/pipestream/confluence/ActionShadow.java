@@ -61,11 +61,12 @@ final class ActionShadow implements ClientInterceptor {
         /**
          * The code the action of this call ends with: the rpc's, and
          * UNAUTHENTICATED where the rpc answers PERMISSION_DENIED to a 401
-         * of Confluence.
+         * of Confluence that is not a scope the token lacks.
          */
         Status.Code actionCode() {
             String description = status.getDescription() == null ? "" : status.getDescription();
             return code() == Status.Code.PERMISSION_DENIED && description.contains("Confluence 401")
+                    && !description.contains("scope does not match")
                     ? Status.Code.UNAUTHENTICATED : code();
         }
     }

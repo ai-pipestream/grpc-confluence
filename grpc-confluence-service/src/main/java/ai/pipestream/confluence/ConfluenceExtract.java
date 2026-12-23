@@ -63,7 +63,7 @@ final class ConfluenceExtract {
     /** The content kinds a full sweep of a space lists in full. */
     private static final List<String> SWEPT = List.of("page", "blog_post", "comment", "attachment", "label",
             "content_property", "space_property");
-    /** The kinds a full sweep lists in full when a page or blog post could not be read. */
+    /** The kinds a full sweep lists in full when a page, blog post, comment or attachment could not be read. */
     private static final List<String> SWEPT_ITEMS = List.of("page", "blog_post", "space_property");
     /** The kinds a full sweep lists in full when every tree route answered. */
     private static final List<String> SWEPT_TREE = List.of("whiteboard", "database", "folder", "smart_link");
@@ -509,7 +509,8 @@ final class ConfluenceExtract {
             boolean refused = cause instanceof ConfluenceApiException api && api.scopeRefused()
                     || QueuedEvents.permanent(cause);
             synchronized (lock) {
-                itemGaps.add(origin.spaceId());
+                // A tree item holds no comments, attachments, labels or properties: only the tree is not whole.
+                (ContentCrawl.TREE_KINDS.contains(kind) ? treeGaps : itemGaps).add(origin.spaceId());
                 failures.merge(new Unread.Item(origin.spaceId(), kind, id), refused, Boolean::logicalAnd);
                 if (sends(kind)) {
                     errors++;
@@ -580,7 +581,7 @@ final class ConfluenceExtract {
                     throw new IllegalStateException("the sweep of space " + snapshot.getSpaceKey()
                             + " ended before the space was emitted");
                 }
-                // Past an item that could not be read, only the items and the space's properties are whole.
+                // Past a content item that could not be read, only the items and the space's properties are whole.
                 List<String> listed = new ArrayList<>(itemGaps.contains(spaceId) ? SWEPT_ITEMS : SWEPT);
                 if (!treeGaps.contains(spaceId) && !itemGaps.contains(spaceId)) {
                     listed.addAll(SWEPT_TREE);
