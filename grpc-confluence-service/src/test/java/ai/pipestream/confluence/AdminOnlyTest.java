@@ -1,6 +1,7 @@
 package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ConnectorSettings;
+import ai.pipestream.confluence.v1.DeletePageRequest;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.InvokeActionResponse;
 import io.grpc.ManagedChannel;
@@ -54,6 +55,14 @@ class AdminOnlyTest {
     private FakeConfluenceServer fake;
     /** Whether the site answers a delete of a page well and keeps the page. */
     private boolean keepsPages;
+    /** Whether the platform site takes an upload. */
+    private boolean takesAttachments;
+    /** Whether the platform site answers a delete of an attachment well once and keeps the attachment. */
+    private boolean keepsAttachments;
+    /** Whether the platform site stops serving the space once a page is made, which ends the action proof. */
+    private boolean abortsActions;
+    /** Whether the platform site purges what is in the trash. */
+    private boolean purges;
 
     @BeforeEach
     void startSite() throws Exception {
@@ -123,6 +132,36 @@ class AdminOnlyTest {
         assertThat(platformRun(true, false, true).get(cleanUp)).startsWith("LEFT_BEHIND [page:NOT_FOUND");
         // The move to the trash is refused: the page is still on the site.
         assertThat(platformRun(true, true, false).get(cleanUp)).startsWith("LEFT_BEHIND [page:NOT_FOUND");
+    }
+
+    @Test
+    void theWriteProofNeedsAnAttachmentItTrashedToBeGoneFromTheSite() throws Exception {
+        String deleted = "delete the attachment from the trash for good";
+        takesAttachments = true;
+        assertThat(platformRun(true, true, true)).containsEntry("move the attachment to the trash", "OK")
+                .containsEntry(deleted, "OK");
+        // The site took the first delete and still serves the attachment, whose next delete it refuses.
+        keepsAttachments = true;
+        assertThat(platformRun(true, true, true)).containsEntry("move the attachment to the trash", "OK")
+                .containsEntry(deleted, "NOT_FOUND WRITE_TARGET_MISSING");
+    }
+
+    @Test
+    void theCleanUpOfAnAbortedActionProofNeedsTheRefusedPurge() throws Exception {
+        String cleanUp = "everything the run made is deleted through the actions";
+        abortsActions = true;
+        assertThat(platformRun(false, true, true)).containsKey("the run").containsEntry(cleanUp, "OK");
+        assertThat(platformRun(false, false, true).get(cleanUp)).startsWith("LEFT_BEHIND [page:NOT_FOUND");
+        purges = true;
+        assertThat(platformRun(false, true, true).get(cleanUp)).startsWith("LEFT_BEHIND [page:NOT_REFUSED");
+    }
+
+    @Test
+    void theAttachmentStepNeedsTheRefusedPurge() throws Exception {
+        assertThat(attachmentRun(true, NOT_FOUND)).isEqualTo("PASS");
+        assertThat(attachmentRun(true, NO_CONTENT)).isEqualTo("FAIL");
+        assertThat(attachmentRun(true, NO_SCOPE)).isEqualTo("FAIL");
+        assertThat(attachmentRun(false, NO_CONTENT)).isEqualTo("PASS");
     }
 
     @Test
@@ -225,6 +264,14 @@ class AdminOnlyTest {
 
     /** Runs the scenarios that hold the steps and the clean-up; the outcome of each admin-only step. */
     private Map<String, String> run(boolean nonAdmin) throws Exception {
+        Map<String, String> outcomes = scenarioRun(nonAdmin, Set.of("setup", "space-properties", "delete-purge",
+                "content-states", WriteScenarios.CLEANUP));
+        outcomes.keySet().retainAll(STEPS);
+        return outcomes;
+    }
+
+    /** Runs the named scenarios; the outcome of the last step of each rpc. */
+    private Map<String, String> scenarioRun(boolean nonAdmin, Set<String> names) throws Exception {
         ConfluenceConnectorConfig config = config();
         ExchangeTape tape = new RecordingTape(HttpClient.newHttpClient(), recordings, new RecordingScrubber());
         WriteScenarios.Backend backend = new WriteScenarios.Backend("DEMO", "pipestream-live-write-test", false,
@@ -233,24 +280,22 @@ class AdminOnlyTest {
                 Duration.ZERO, tape), channel -> {
             WriteScenarios scenarios = new WriteScenarios(channel, backend);
             for (WriteScenarios.Scenario scenario : scenarios.scenarios()) {
-                if (Set.of("setup", "space-properties", "delete-purge", "content-states", WriteScenarios.CLEANUP)
-                        .contains(scenario.name())) {
+                if (names.contains(scenario.name())) {
                     tape.scenario(scenario.name());
                     scenario.body().run();
                 }
             }
             Map<String, String> outcomes = new LinkedHashMap<>();
-            scenarios.rows().stream().filter(row -> STEPS.contains(row.rpc()))
-                    .forEach(row -> outcomes.put(row.rpc(), row.outcome()));
+            scenarios.rows().forEach(row -> outcomes.put(row.rpc(), row.outcome()));
             return outcomes;
         });
     }
 
     /**
-     * Runs the write proof, or the action proof, against a site that makes one page.
+     * Runs the write proof, or the action proof or its delete steps, against a site that makes one page.
      *
      * @param write whether the write proof runs
-     * @param trashes whether the site moves the page to the trash; its purge is always refused
+     * @param trashes whether the site moves the page to the trash; its purge is refused unless {@link #purges}
      * @return the outcome of each step
      */
     private Map<String, String> platformRun(boolean write, boolean nonAdmin, boolean trashes) throws Exception {
@@ -264,18 +309,72 @@ class AdminOnlyTest {
             String page = ConfluenceFixtures.pageJson("200", "100", "run page", EngSite.T2.toString());
             site.stub("POST", V2 + "pages", FakeConfluenceServer.Stub.json(page));
             site.stub(V2 + "pages/200", page);
-            site.intercept(request -> request.path().equals(V2 + "pages/200") && request.method().equals("DELETE")
-                    ? trashes && !String.valueOf(request.query()).contains("purge=true") ? NO_CONTENT : NOT_FOUND
-                    : null);
+            site.stub(V2 + "pages/201", EngSite.childPage());
+            site.stub("/wiki/rest/api/user/current", "{\"type\":\"known\",\"timeZone\":\"UTC\"}");
+            if (takesAttachments) {
+                // The deletes come after a pass, which lists the spaces.
+                site.stub(V2 + "spaces", ConfluenceFixtures.listJson(null, "",
+                        ConfluenceFixtures.spaceJson("100", "ENG", "Engineering")));
+                site.stub(EngSite.PAGES, ConfluenceFixtures.pageListJson(null, page, EngSite.childPage()));
+                site.stub(EngSite.PAGES + "/200/attachments", ConfluenceFixtures.listJson(null, "",
+                        ConfluenceFixtures.attachmentJson("a9", "200")));
+                site.stub("POST", "/wiki/rest/api/content/200/child/attachment", 200, "{\"results\":[{\"id\":\"a9\"}]}");
+            }
+            String attachment = ConfluenceFixtures.attachmentJson("a9", "200");
+            AtomicBoolean deleted = new AtomicBoolean();
+            AtomicBoolean made = new AtomicBoolean();
+            site.intercept(request -> {
+                boolean delete = request.method().equals("DELETE");
+                if (request.path().equals(V2 + "pages") && request.method().equals("POST")) {
+                    made.set(true);
+                }
+                if (request.path().equals(V2 + "spaces/100") && abortsActions && made.get()) {
+                    return NOT_FOUND;
+                }
+                if (request.path().equals(V2 + "pages/200") && delete) {
+                    return trashes && (purges || !String.valueOf(request.query()).contains("purge=true"))
+                            ? NO_CONTENT : NOT_FOUND;
+                }
+                if (request.path().equals(V2 + "attachments/a9")) {
+                    if (delete) {
+                        return deleted.getAndSet(true) ? NOT_FOUND : NO_CONTENT;
+                    }
+                    return deleted.get() && !keepsAttachments ? NOT_FOUND
+                            : FakeConfluenceServer.Stub.json(attachment);
+                }
+                return null;
+            });
             String connectionId = platform.connect(ConnectorSettings.newBuilder().setBaseUrl(site.baseUrl())
                     .setEmail("bot@pipestream.ai").build(), "token-123").getConnectionId();
             EntityRef space = EntityRef.newBuilder().setConnectorId(ConfluenceKinds.CONNECTOR_ID)
                     .setConnectionId(connectionId).setKind("space").setNativeId("100").build();
-            return write
-                    ? new LiveWriteProof(platform, connectionId, space, "run-abcdef", false)
-                            .withNonAdmin(nonAdmin).run()
-                    : new LiveActionProof(platform, connectionId, space, "run-abcdef").withNonAdmin(nonAdmin).run();
+            if (write) {
+                return new LiveWriteProof(platform, connectionId, space, "run-abcdef", false)
+                        .withNonAdmin(nonAdmin).run();
+            }
+            LiveActionProof proof = new LiveActionProof(platform, connectionId, space, "run-abcdef")
+                    .withNonAdmin(nonAdmin);
+            if (abortsActions) {
+                return proof.run();
+            }
+            // The delete steps alone: the steps before them wait for what this site never serves.
+            proof.remember(space.toBuilder().setKind("page").setNativeId("200").build(),
+                    ActionProofSteps.del("delete_page", DeletePageRequest.newBuilder().setId("200").build()),
+                    ActionProofSteps.del("delete_page",
+                            DeletePageRequest.newBuilder().setId("200").setPurge(true).build()));
+            proof.deleteSteps();
+            return proof.outcomes;
         }
+    }
+
+    /** Runs the attachment scenario; the outcome of its delete step. */
+    private String attachmentRun(boolean nonAdmin, FakeConfluenceServer.Stub purge) throws Exception {
+        fake.stub("POST", "/wiki/rest/api/content/100/child/attachment", 200, "{\"results\":[{\"id\":\"a9\"}]}");
+        fake.intercept(request -> !request.path().equals(V2 + "attachments/a9") ? null
+                : !request.method().equals("DELETE")
+                        ? FakeConfluenceServer.Stub.json(ConfluenceFixtures.attachmentJson("a9", "100"))
+                        : String.valueOf(request.query()).contains("purge=true") ? purge : NO_CONTENT);
+        return scenarioRun(nonAdmin, Set.of("setup", "page-lifecycle", "attachments")).get("DeleteAttachment");
     }
 
     /** Runs the setup and the clean-up of the ACL scenarios. */

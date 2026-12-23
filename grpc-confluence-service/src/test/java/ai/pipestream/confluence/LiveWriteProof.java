@@ -85,6 +85,8 @@ final class LiveWriteProof {
     private static final String OK = "OK";
     /** The kinds whose delete for good is a purge from the trash. */
     private static final List<String> PURGED = List.of("page", "blog_post", "attachment");
+    /** What a delete says when the read before it does not find the entity. */
+    private static final String NOT_SERVED = "does not exist";
     /** What a refused purge says when the same write had moved the entity to the trash. */
     private static final String IN_TRASH = "was moved to the trash, and deleting it from there failed";
 
@@ -574,7 +576,8 @@ final class LiveWriteProof {
      */
     private String refusedPurge(EntityRef ref, WriteResponse answer) {
         if (trashed.contains(ref)) {
-            return refused(answer, Status.Code.NOT_FOUND, "WRITE_TARGET_MISSING");
+            String refused = refused(answer, Status.Code.NOT_FOUND, "WRITE_TARGET_MISSING");
+            return refused.equals(OK) && !answer.getError().getMessage().contains(NOT_SERVED) ? code(answer) : refused;
         }
         String refused = refused(answer, AdminOnly.PURGE);
         if (!refused.equals(OK)) {

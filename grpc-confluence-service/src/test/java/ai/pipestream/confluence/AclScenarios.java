@@ -512,7 +512,8 @@ final class AclScenarios {
             String key = privateSpaceKey();
             try {
                 stub().getSpace(GetSpaceRequest.newBuilder().setKey(key).build());
-                throw new AssertionError("a space has the key of the run: it is not deleted");
+                leftBehind.add("space " + key + ": it has the key of the run and was not deleted");
+                throw new AssertionError("a space has the key " + key + " of the run: it is not deleted");
             } catch (StatusRuntimeException e) {
                 if (e.getStatus().getCode() != Status.Code.NOT_FOUND) {
                     throw e;

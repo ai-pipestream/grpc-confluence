@@ -226,7 +226,7 @@ final class LiveActionProof extends ActionProofSteps {    private final AccessAc
     }
 
     /** Deletes, the newest first, each with its receipt. */
-    private void deleteSteps() throws Exception {
+    void deleteSteps() throws Exception {
         while (!made.isEmpty()) {
             Map.Entry<EntityRef, List<Delete>> item = made.pop();
             EntityRef ref = item.getKey();
