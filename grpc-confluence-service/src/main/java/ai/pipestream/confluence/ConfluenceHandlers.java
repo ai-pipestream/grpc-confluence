@@ -440,8 +440,14 @@ abstract class ConfluenceHandlers {
      * @param status the gRPC status
      * @param httpStatus the HTTP status Confluence answered with; 0 when it did not answer
      * @param retryAfterSeconds the seconds Confluence asked to wait; -1 when it named none
+     * @param scopeRefused whether Confluence refused a scope the API token was not granted
      */
-    record Failure(Status status, int httpStatus, long retryAfterSeconds) {
+    record Failure(Status status, int httpStatus, long retryAfterSeconds, boolean scopeRefused) {
+
+        /** A failure that is no refusal of a scope. */
+        Failure(Status status, int httpStatus, long retryAfterSeconds) {
+            this(status, httpStatus, retryAfterSeconds, false);
+        }
 
         /** Maps any failure of an rpc body. */
         static Failure of(Throwable t) {
@@ -461,7 +467,7 @@ abstract class ConfluenceHandlers {
                     default -> e.status() >= 300 && e.status() < 400
                             ? Status.FAILED_PRECONDITION : Status.INTERNAL;
                 }).withDescription(e.getMessage());
-                return new Failure(status, e.status(), e.retryAfterSeconds());
+                return new Failure(status, e.status(), e.retryAfterSeconds(), e.scopeRefused());
             }
             Status status;
             if (t instanceof ConfluenceCrawler.SpacesNotFoundException e) {

@@ -67,8 +67,10 @@ configuration, analytics and space write or admin scopes.
   `ListDatabaseViews`, `GetLookAndFeelSettings`, `GetSpaceRoleMode`,
   `GetSystemInfo`, `GetWatchStatus`, `ListBlueprintTemplates`,
   `ListClassificationLevels`, `ListContentTemplates`, `ListContentWatches`,
-  `ListCustomContentStates`, `ListRelationSources`, `ListRelationTargets`,
-  `ListSpaceWatches`, `ListThemes`, `ListUserPropertyKeys`. `GetAdminKey`,
+  `ListCustomContentStates`, `ListSpaceWatches`, `ListThemes`,
+  `ListUserPropertyKeys`. `ListRelationSources` and `ListRelationTargets`
+  answer `PERMISSION_DENIED` in place of the 501 (`UNIMPLEMENTED`) Confluence
+  answers the classic token for the list of favourites. `GetAdminKey`,
   `GetDataPolicyMetadata`, `GetGlobalTheme`,
   `ListSpacePermissionTransitionCombinations` and
   `GetSpacePermissionTransitionTask` answer `PERMISSION_DENIED` in place of
@@ -78,7 +80,9 @@ configuration, analytics and space write or admin scopes.
 - Writes (run 50727589766): 58 steps passed. Refused for a missing scope:
   `AddWatcher`, `RemoveWatcher`, `CreateDatabase`, `CreateSmartLink`,
   `CreateRelation`, `CreateSpaceProperty`, `CreateUserProperty`, and
-  `CreateSpace` in the access control run. The refusals of the non-admin
+  `CreateSpace` in the access control run. In that run the same refusals
+  through `InvokeAction` (`create_database`, `create_smart_link`) still
+  ended `UNAUTHENTICATED`; actions map them to `PERMISSION_DENIED` since. The refusals of the non-admin
   account itself are as with a classic token (purge, `DeleteContentVersion`,
   `GetContentStateSettings`, `CheckContentPermission` of another user).
 
@@ -188,8 +192,8 @@ reference.
   the read coverage answers 58 OK, and the write run passes 42 steps. Refused
   to that account: `CreateSpace` (403), `CheckContentPermission` for another
   user (403), `CreateSpaceProperty` (404) and the purge step of `DeletePage`
-  and `DeleteBlogPost` (404; the trash step works). A viewer-only account and
-  a scoped API token are not yet run.
+  and `DeleteBlogPost` (404; the trash step works). A viewer-only account is not
+  yet run; a scoped API token was run on 2026-12-21 (see "Scoped API token").
 - Through `CONFLUENCE_API_BASE_URL` on `api.atlassian.com` the same account
   gets the same answers. Attachment uploads through the gateway pass (2026-12-13,
   with and without a body length); attachment downloads go through the
@@ -200,7 +204,7 @@ reference.
   `CopyPage`, `CopyPageHierarchy` and custom content as non-admin.
 - Confluence answers the non-admin's refused `DeleteContentVersion` with a
   400, so the rpc answers `INVALID_ARGUMENT`, not `PERMISSION_DENIED`.
-- An Atlassian service account, a scoped API token and OAuth were not tried.
+- An Atlassian service account and OAuth were not tried.
 - The Premium trial of the test site ends about 2026-12-22. After that the
   restriction writes are refused again in live runs.
 - Classification and redaction need Atlassian Guard Premium and stay
