@@ -93,6 +93,8 @@ public final class ConfluenceConnectorGrpcService
 
     private static final System.Logger LOG = System.getLogger(ConfluenceConnectorGrpcService.class.getName());
     private static final int DEFAULT_EVIDENCE = 5;
+    /** Size of the content chunks Fetch sends: a caller that lowers its message limit still takes one. */
+    private static final int CONTENT_CHUNK_BYTES = 64 * 1024;
     private static final ConfluenceValidator VALIDATOR = ConfluenceValidator.create();
 
     private final ConnectorDescriptor descriptor;
@@ -329,7 +331,7 @@ public final class ConfluenceConnectorGrpcService
                         throw ConnectorErrors.contentTooLarge("the download of " + what + " is "
                                 + binary.contentLength() + " bytes, above the requested max_bytes " + max);
                     }
-                    byte[] buffer = new byte[ConfluenceGrpcService.DEFAULT_DOWNLOAD_CHUNK_BYTES];
+                    byte[] buffer = new byte[CONTENT_CHUNK_BYTES];
                     for (int read = in.readNBytes(buffer, 0, buffer.length); read > 0;
                             read = in.readNBytes(buffer, 0, buffer.length)) {
                         sent += read;

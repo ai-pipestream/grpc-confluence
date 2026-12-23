@@ -458,7 +458,7 @@ abstract class ConfluenceHandlers {
                 // place than the one the API is served from, and no retry of
                 // this call changes that.
                 Status status = (switch (e.status()) {
-                    case 400 -> Status.INVALID_ARGUMENT;
+                    case 400, 413 -> Status.INVALID_ARGUMENT;
                     case 401, 403 -> Status.PERMISSION_DENIED;
                     case 404 -> Status.NOT_FOUND;
                     case 409 -> Status.ABORTED;

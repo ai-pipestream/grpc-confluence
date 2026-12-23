@@ -206,7 +206,7 @@ final class ConfluenceWrite implements WriteTarget {
         if (failure instanceof ConfluenceApiException api) {
             String message = String.valueOf(api.getMessage());
             switch (api.status()) {
-                case 400:
+                case 400, 413:
                     return ConnectorErrors.status(Status.Code.INVALID_ARGUMENT, ConnectorErrors.WRITE_INVALID_PATCH,
                             message);
                 case 404:

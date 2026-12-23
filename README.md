@@ -496,10 +496,11 @@ revision than the full envelope of the same state.
   stream; a write whose dependency failed is `WRITE_DEPENDENCY_FAILED`.
   Up to 8 writes of a stream run at a time; a header that would open a
   ninth upload while 8 are open is `RESOURCE_EXHAUSTED`.
-- Errors: what Confluence rejects as invalid (400) is `INVALID_ARGUMENT`
-  with `WRITE_INVALID_PATCH`, a target or parent it does not serve is
-  `NOT_FOUND` with `WRITE_TARGET_MISSING`. A frame that breaks the stream's
-  rules (no or a repeated `write_id`, a chunk for a write that takes none)
+- Errors: what Confluence rejects as invalid (400) or as a request over its
+  5 MB limit (413) is `INVALID_ARGUMENT` with `WRITE_INVALID_PATCH`, a target
+  or parent it does not serve is `NOT_FOUND` with `WRITE_TARGET_MISSING`. A
+  frame that breaks the stream's rules (no or a repeated `write_id`, a chunk
+  for a write that takes none)
   fails the call with `INVALID_ARGUMENT`.
 - Not there yet: `source_of_record` is `WRITE_UNSUPPORTED`; a fit policy
   other than the strict default is not applied, which the receipt says in a
