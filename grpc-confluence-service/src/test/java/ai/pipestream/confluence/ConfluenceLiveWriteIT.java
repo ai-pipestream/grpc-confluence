@@ -304,6 +304,7 @@ class ConfluenceLiveWriteIT {
         Map<String, String> made = new LinkedHashMap<>();
         Map<String, String> outcomes = new LinkedHashMap<>();
         List<String> leftBehind = new ArrayList<>();
+        List<String> inTrash = new ArrayList<>();
         try (ConfluenceConnectorGrpcService service = new ConfluenceConnectorGrpcService(ConfluenceLimits.DEFAULTS);
                 PlatformStack platform = PlatformStack.start(service)) {
             Space space = stub.get().getSpace(GetSpaceRequest.newBuilder().setKey(spaceKey).build()).getSpace();
@@ -319,8 +320,10 @@ class ConfluenceLiveWriteIT {
             }
             cleanups.push(() -> {
                 stub.get().deletePage(DeletePageRequest.newBuilder().setId(parent.getId()).build());
-                AdminOnly.PURGE.call(nonAdmin, () -> stub.get().deletePage(DeletePageRequest.newBuilder()
-                        .setId(parent.getId()).setPurge(true).build()));
+                if (AdminOnly.PURGE.call(nonAdmin, () -> stub.get().deletePage(DeletePageRequest.newBuilder()
+                        .setId(parent.getId()).setPurge(true).build()))) {
+                    inTrash.add("page");
+                }
             });
             make("comment", made, outcomes, () -> stub.get().createInlineComment(
                     CreateInlineCommentRequest.newBuilder().setPageId(parent.getId())
@@ -356,8 +359,10 @@ class ConfluenceLiveWriteIT {
                         .getBlogPost().getId();
                 cleanups.push(() -> {
                     stub.get().deleteBlogPost(DeleteBlogPostRequest.newBuilder().setId(id).build());
-                    AdminOnly.PURGE.call(nonAdmin, () -> stub.get().deleteBlogPost(
-                            DeleteBlogPostRequest.newBuilder().setId(id).setPurge(true).build()));
+                    if (AdminOnly.PURGE.call(nonAdmin, () -> stub.get().deleteBlogPost(
+                            DeleteBlogPostRequest.newBuilder().setId(id).setPurge(true).build()))) {
+                        inTrash.add("blog post");
+                    }
                 });
                 return id;
             });
@@ -413,6 +418,9 @@ class ConfluenceLiveWriteIT {
                 + (kind.equals("comment") ? "inline comment" : kind)
                 + " made by the run: extracted, fetched by id as the same envelope, a replay] | " + outcome));
         System.out.println(tag + "cleanups refused: " + leftBehind);
+        if (!inTrash.isEmpty()) {
+            System.out.println(tag + "left in the trash, the purge refused: " + inTrash);
+        }
         assertThat(outcomes).as("one outcome for each kind made").hasSize(5);
         assertThat(outcomes.values()).as("outcomes by kind: %s", outcomes).containsOnly("OK");
         assertThat(leftBehind).as("cleanups that were refused").isEmpty();

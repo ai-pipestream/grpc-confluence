@@ -113,12 +113,14 @@ enum AdminOnly {
      *
      * @param nonAdmin whether the run signs in as the non-admin account
      * @param call the call
+     * @return whether it was refused, so that a purge has left its item in the trash
      */
-    void call(boolean nonAdmin, Runnable call) {
+    boolean call(boolean nonAdmin, Runnable call) {
         if (nonAdmin) {
             refusal(call);
         } else {
             call.run();
         }
+        return nonAdmin;
     }
 }

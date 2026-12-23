@@ -584,9 +584,8 @@ final class AclScenarios {
             String id = created.get(i);
             try {
                 stub().deletePage(DeletePageRequest.newBuilder().setId(id).build());
-                AdminOnly.PURGE.call(backend.nonAdmin(), () -> stub().deletePage(
-                        DeletePageRequest.newBuilder().setId(id).setPurge(true).build()));
-                if (backend.nonAdmin()) {
+                if (AdminOnly.PURGE.call(backend.nonAdmin(), () -> stub().deletePage(
+                        DeletePageRequest.newBuilder().setId(id).setPurge(true).build()))) {
                     inTrash.add("page " + id + " (in the trash, not purged)");
                 }
             } catch (AssertionError e) {

@@ -7,6 +7,7 @@ import ai.pipestream.integration.v1.InvokeActionResponse;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
 import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 import io.grpc.inprocess.InProcessChannelBuilder;
 import io.grpc.inprocess.InProcessServerBuilder;
 import org.junit.jupiter.api.AfterEach;
@@ -29,6 +30,7 @@ import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The non-admin mode of the live suites, against a fake site: an admin-only step passes with the
@@ -274,6 +276,18 @@ class AdminOnlyTest {
                 "Confluence 401: scope does not match")).isFalse();
         assertThat(AdminOnly.CREATE_SPACE.isRefusal(Status.Code.NOT_FOUND, "Confluence 403: no")).isFalse();
         assertThat(AdminOnly.CREATE_SPACE.isRefusal(Status.Code.PERMISSION_DENIED, null)).isFalse();
+    }
+
+    @Test
+    void aRefusedPurgeSaysThatTheItemStaysInTheTrash() {
+        StatusRuntimeException refusal = Status.NOT_FOUND.withDescription("Confluence 404: {}").asRuntimeException();
+        assertThat(AdminOnly.PURGE.call(true, () -> {
+            throw refusal;
+        })).isTrue();
+        assertThat(AdminOnly.PURGE.call(false, () -> { })).isFalse();
+        assertThatThrownBy(() -> AdminOnly.PURGE.call(false, () -> {
+            throw refusal;
+        })).isSameAs(refusal);
     }
 
     /** The site's answers to a purge, a new space property and the state settings; a trashed page is not served. */
