@@ -30,7 +30,28 @@ kinds {
   rules { target: "concept.tags" selector: "payload.labels.map(l, l.name)" }
   rules {
     target: "concept.body.text"
-    selector: "payload.body.view.value.trim() != '' ? payload.body.view.value : payload.body.storage.value.trim() != '' ? payload.body.storage.value : ''"
+    # view, else storage, else the text of the ADF tree: inline labels, a line per block.
+    selector:
+      "payload.body.view.value.trim() != '' ? payload.body.view.value"
+      " : payload.body.storage.value.trim() != '' ? payload.body.storage.value"
+      " : payload.body.atlas_doc_format.descendants('content').map(n,"
+      " n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_TEXT ? n.text"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_HARD_BREAK ? '\\n'"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_MENTION ? (n.mention.text.trim() != '' ? n.mention.text : '@' + n.mention.id)"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_EMOJI ? (n.emoji.text.trim() != '' ? n.emoji.text : n.emoji.short_name)"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_STATUS ? n.status.text"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_PLACEHOLDER ? n.placeholder.text"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_DATE ? (n.date.timestamp != '' && n.date.timestamp.split('').all(c, '0123456789'.contains(c))"
+      "   ? string(timestamp(int(n.date.timestamp) / 1000)).substring(0, 10) : n.date.timestamp)"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_INLINE_CARD ? (n.inline_card.url.trim() != '' ? n.inline_card.url : ['name', 'url'].map(k, n.inline_card.data.object_value.entries.filter(e, e.key == k && has(e.value.string_value)).map(e, e.value.string_value)).flatten().join(' '))"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_BLOCK_CARD ? '\\n' + (n.block_card.url.trim() != '' ? n.block_card.url : ['name', 'url'].map(k, n.block_card.data.object_value.entries.filter(e, e.key == k && has(e.value.string_value)).map(e, e.value.string_value)).flatten().join(' '))"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_EMBED_CARD ? '\\n' + n.embed_card.url"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_MEDIA ? n.media.alt"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_MEDIA_INLINE ? n.media_inline.alt"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_EXPAND && has(n.expand.title) ? '\\n' + n.expand.title"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_NESTED_EXPAND && has(n.nested_expand.title) ? '\\n' + n.nested_expand.title"
+      " : n.content.exists(c, size(c.content) == 0) ? '\\n'"
+      " : '').join('').trim()"
   }
   rules { filter: "entry.concept.body.text.trim() != ''" target: "resource_body" selector: "bytes(entry.concept.body.text)" }
 }
@@ -55,7 +76,28 @@ kinds {
   rules { target: "concept.tags" selector: "payload.labels.map(l, l.name)" }
   rules {
     target: "concept.body.text"
-    selector: "payload.body.view.value.trim() != '' ? payload.body.view.value : payload.body.storage.value.trim() != '' ? payload.body.storage.value : ''"
+    # view, else storage, else the text of the ADF tree: inline labels, a line per block.
+    selector:
+      "payload.body.view.value.trim() != '' ? payload.body.view.value"
+      " : payload.body.storage.value.trim() != '' ? payload.body.storage.value"
+      " : payload.body.atlas_doc_format.descendants('content').map(n,"
+      " n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_TEXT ? n.text"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_HARD_BREAK ? '\\n'"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_MENTION ? (n.mention.text.trim() != '' ? n.mention.text : '@' + n.mention.id)"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_EMOJI ? (n.emoji.text.trim() != '' ? n.emoji.text : n.emoji.short_name)"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_STATUS ? n.status.text"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_PLACEHOLDER ? n.placeholder.text"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_DATE ? (n.date.timestamp != '' && n.date.timestamp.split('').all(c, '0123456789'.contains(c))"
+      "   ? string(timestamp(int(n.date.timestamp) / 1000)).substring(0, 10) : n.date.timestamp)"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_INLINE_CARD ? (n.inline_card.url.trim() != '' ? n.inline_card.url : ['name', 'url'].map(k, n.inline_card.data.object_value.entries.filter(e, e.key == k && has(e.value.string_value)).map(e, e.value.string_value)).flatten().join(' '))"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_BLOCK_CARD ? '\\n' + (n.block_card.url.trim() != '' ? n.block_card.url : ['name', 'url'].map(k, n.block_card.data.object_value.entries.filter(e, e.key == k && has(e.value.string_value)).map(e, e.value.string_value)).flatten().join(' '))"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_EMBED_CARD ? '\\n' + n.embed_card.url"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_MEDIA ? n.media.alt"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_MEDIA_INLINE ? n.media_inline.alt"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_EXPAND && has(n.expand.title) ? '\\n' + n.expand.title"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_NESTED_EXPAND && has(n.nested_expand.title) ? '\\n' + n.nested_expand.title"
+      " : n.content.exists(c, size(c.content) == 0) ? '\\n'"
+      " : '').join('').trim()"
   }
   rules { filter: "entry.concept.body.text.trim() != ''" target: "resource_body" selector: "bytes(entry.concept.body.text)" }
 }
@@ -79,7 +121,28 @@ kinds {
   }
   rules {
     target: "concept.body.text"
-    selector: "payload.body.view.value.trim() != '' ? payload.body.view.value : payload.body.storage.value.trim() != '' ? payload.body.storage.value : ''"
+    # view, else storage, else the text of the ADF tree: inline labels, a line per block.
+    selector:
+      "payload.body.view.value.trim() != '' ? payload.body.view.value"
+      " : payload.body.storage.value.trim() != '' ? payload.body.storage.value"
+      " : payload.body.atlas_doc_format.descendants('content').map(n,"
+      " n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_TEXT ? n.text"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_HARD_BREAK ? '\\n'"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_MENTION ? (n.mention.text.trim() != '' ? n.mention.text : '@' + n.mention.id)"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_EMOJI ? (n.emoji.text.trim() != '' ? n.emoji.text : n.emoji.short_name)"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_STATUS ? n.status.text"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_PLACEHOLDER ? n.placeholder.text"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_DATE ? (n.date.timestamp != '' && n.date.timestamp.split('').all(c, '0123456789'.contains(c))"
+      "   ? string(timestamp(int(n.date.timestamp) / 1000)).substring(0, 10) : n.date.timestamp)"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_INLINE_CARD ? (n.inline_card.url.trim() != '' ? n.inline_card.url : ['name', 'url'].map(k, n.inline_card.data.object_value.entries.filter(e, e.key == k && has(e.value.string_value)).map(e, e.value.string_value)).flatten().join(' '))"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_BLOCK_CARD ? '\\n' + (n.block_card.url.trim() != '' ? n.block_card.url : ['name', 'url'].map(k, n.block_card.data.object_value.entries.filter(e, e.key == k && has(e.value.string_value)).map(e, e.value.string_value)).flatten().join(' '))"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_EMBED_CARD ? '\\n' + n.embed_card.url"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_MEDIA ? n.media.alt"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_MEDIA_INLINE ? n.media_inline.alt"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_EXPAND && has(n.expand.title) ? '\\n' + n.expand.title"
+      " : n.type == ai.pipestream.confluence.v1.AdfNodeType.ADF_NODE_TYPE_NESTED_EXPAND && has(n.nested_expand.title) ? '\\n' + n.nested_expand.title"
+      " : n.content.exists(c, size(c.content) == 0) ? '\\n'"
+      " : '').join('').trim()"
   }
   rules { filter: "entry.concept.body.text.trim() != ''" target: "resource_body" selector: "bytes(entry.concept.body.text)" }
 }

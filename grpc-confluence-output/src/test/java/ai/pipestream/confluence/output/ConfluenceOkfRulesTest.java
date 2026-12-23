@@ -3,7 +3,16 @@ package ai.pipestream.confluence.output;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+import ai.pipestream.confluence.v1.AdfBlockCardAttrs;
+import ai.pipestream.confluence.v1.AdfDateAttrs;
 import ai.pipestream.confluence.v1.AdfDocument;
+import ai.pipestream.confluence.v1.AdfEmojiAttrs;
+import ai.pipestream.confluence.v1.AdfExpandAttrs;
+import ai.pipestream.confluence.v1.AdfInlineCardAttrs;
+import ai.pipestream.confluence.v1.AdfMentionAttrs;
+import ai.pipestream.confluence.v1.AdfNode;
+import ai.pipestream.confluence.v1.AdfNodeType;
+import ai.pipestream.confluence.v1.AdfStatusAttrs;
 import ai.pipestream.confluence.v1.Attachment;
 import ai.pipestream.confluence.v1.BlogPost;
 import ai.pipestream.confluence.v1.Body;
@@ -13,7 +22,10 @@ import ai.pipestream.confluence.v1.ConfluenceEntity;
 import ai.pipestream.confluence.v1.ContentProperty;
 import ai.pipestream.confluence.v1.Label;
 import ai.pipestream.confluence.v1.Page;
+import ai.pipestream.confluence.v1.PropertyEntry;
 import ai.pipestream.confluence.v1.PropertyKey;
+import ai.pipestream.confluence.v1.PropertyObject;
+import ai.pipestream.confluence.v1.PropertyValue;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.SpaceProperty;
 import ai.pipestream.integration.v1.Entity;
@@ -58,13 +70,55 @@ class ConfluenceOkfRulesTest {
                 ConfluenceEntity.getDescriptor().getFile(), plugins);
     }
 
-    private static Body body(String view, String storage, String adf) {
-        Body.Builder body = Body.newBuilder().setView(BodyType.newBuilder().setValue(view))
-                .setStorage(BodyType.newBuilder().setValue(storage));
-        if (!adf.isEmpty()) {
-            body.setAtlasDocFormat(AdfDocument.newBuilder().setVersion(1));
-        }
-        return body.build();
+    private static Body body(String view, String storage) {
+        return Body.newBuilder().setView(BodyType.newBuilder().setValue(view))
+                .setStorage(BodyType.newBuilder().setValue(storage)).build();
+    }
+
+    /** An ADF document with a heading, a hard break, and the inline nodes whose label is their text. */
+    private static AdfDocument adf() {
+        AdfNode heading = block(AdfNodeType.ADF_NODE_TYPE_HEADING, text("Title"));
+        AdfNode paragraph = block(AdfNodeType.ADF_NODE_TYPE_PARAGRAPH, text("first"),
+                AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_HARD_BREAK).build(), text("line"));
+        AdfNode labels = block(AdfNodeType.ADF_NODE_TYPE_PARAGRAPH,
+                AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_MENTION)
+                        .setMention(AdfMentionAttrs.newBuilder().setId("acc-1").setText("@Ada")).build(), text(" "),
+                AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_STATUS)
+                        .setStatus(AdfStatusAttrs.newBuilder().setText("DONE").setColor("green")).build(), text(" "),
+                AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_DATE)
+                        .setDate(AdfDateAttrs.newBuilder().setTimestamp("1700000000000")).build(), text(" "),
+                AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_MENTION)
+                        .setMention(AdfMentionAttrs.newBuilder().setId("acc-2")).build(), text(" "),
+                AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_EMOJI)
+                        .setEmoji(AdfEmojiAttrs.newBuilder().setShortName(":ok:")).build(), text(" "),
+                AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_INLINE_CARD)
+                        .setInlineCard(AdfInlineCardAttrs.newBuilder().setData(PropertyValue.newBuilder()
+                                .setObjectValue(PropertyObject.newBuilder()
+                                        .addEntries(entry("@type", "Document"))
+                                        .addEntries(entry("url", "https://example.invalid/plan"))
+                                        .addEntries(entry("name", "Plan"))))).build());
+        AdfNode list = block(AdfNodeType.ADF_NODE_TYPE_BULLET_LIST,
+                block(AdfNodeType.ADF_NODE_TYPE_LIST_ITEM, block(AdfNodeType.ADF_NODE_TYPE_PARAGRAPH, text("one"))),
+                block(AdfNodeType.ADF_NODE_TYPE_LIST_ITEM, block(AdfNodeType.ADF_NODE_TYPE_PARAGRAPH, text("two"))));
+        AdfNode expand = AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_EXPAND)
+                .setExpand(AdfExpandAttrs.newBuilder().setTitle("More"))
+                .addContent(block(AdfNodeType.ADF_NODE_TYPE_PARAGRAPH, text("hidden"))).build();
+        AdfNode card = AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_BLOCK_CARD)
+                .setBlockCard(AdfBlockCardAttrs.newBuilder().setUrl("https://example.invalid/card")).build();
+        return AdfDocument.newBuilder().setVersion(1).addContent(heading).addContent(paragraph).addContent(labels)
+                .addContent(list).addContent(expand).addContent(card).build();
+    }
+
+    private static AdfNode block(AdfNodeType type, AdfNode... content) {
+        return AdfNode.newBuilder().setType(type).addAllContent(List.of(content)).build();
+    }
+
+    private static AdfNode text(String text) {
+        return AdfNode.newBuilder().setType(AdfNodeType.ADF_NODE_TYPE_TEXT).setText(text).build();
+    }
+
+    private static PropertyEntry entry(String key, String value) {
+        return PropertyEntry.newBuilder().setKey(key).setValue(PropertyValue.newBuilder().setStringValue(value)).build();
     }
 
     private static List<Label> labels() {
@@ -77,10 +131,10 @@ class ConfluenceOkfRulesTest {
     void pagesMatch() {
         Page page = Page.newBuilder().setId("200").setTitle("Doc").setSpaceId("S1").setParentId("100")
                 .setAuthorId("u1").setWebUrl("https://example.invalid/wiki/pages/200").addAllLabels(labels())
-                .setBody(body("<p>view</p>", "<p>storage</p>", "")).build();
+                .setBody(body("<p>view</p>", "<p>storage</p>")).build();
         same("page", "200", ConfluenceEntity.newBuilder().setPage(page));
-        same("page-storage-body", "200", ConfluenceEntity.newBuilder().setPage(page.toBuilder().setBody(body("", "<p>storage</p>", ""))));
-        same("page-adf-body", "200", ConfluenceEntity.newBuilder().setPage(page.toBuilder().setBody(body(" ", "", "{\"type\":\"doc\"}"))));
+        same("page-storage-body", "200", ConfluenceEntity.newBuilder().setPage(page.toBuilder().setBody(body("", "<p>storage</p>"))));
+        same("page-adf-body", "200", ConfluenceEntity.newBuilder().setPage(page.toBuilder().setBody(body(" ", "").toBuilder().setAtlasDocFormat(adf()).build())));
         same("page-no-body-no-url", "200", ConfluenceEntity.newBuilder().setPage(page.toBuilder().clearBody().clearWebUrl()));
         same("page-empty", "", ConfluenceEntity.newBuilder().setPage(Page.getDefaultInstance()));
     }
@@ -89,11 +143,11 @@ class ConfluenceOkfRulesTest {
     void blogPostsAndCommentsMatch() {
         same("blog-post", "300", ConfluenceEntity.newBuilder().setBlogPost(BlogPost.newBuilder().setId("300").setTitle("News")
                 .setSpaceId("S1").setAuthorId("u2").setWebUrl("https://example.invalid/wiki/blog/300")
-                .addAllLabels(labels()).setBody(body("<p>news</p>", "", ""))));
+                .addAllLabels(labels()).setBody(body("<p>news</p>", ""))));
         same("blog-post-empty", "300", ConfluenceEntity.newBuilder().setBlogPost(BlogPost.newBuilder().setId("300")));
         same("comment-on-page", "400", ConfluenceEntity.newBuilder().setComment(Comment.newBuilder().setId("400").setTitle("Re: Doc")
                 .setPageId("200").setWebUrl("https://example.invalid/wiki/comments/400")
-                .setBody(body("", "<p>reply</p>", ""))));
+                .setBody(body("", "<p>reply</p>"))));
         same("comment-on-blog-post", "401", ConfluenceEntity.newBuilder().setComment(Comment.newBuilder().setId("401").setBlogPostId("300")));
     }
 
