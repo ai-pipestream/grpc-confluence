@@ -14,11 +14,13 @@ import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * The request budget of one {@link ConfluenceClient}: at most {@code maxInFlight} requests at
- * once, at most {@code requestsPerSecond} started per second, and a pause of every caller after
- * a 429. Callers get their turn in arrival order. It counts what the open {@link RequestUsage}
- * measurements see.
+ * once, at most {@code requestsPerSecond} started per second, and after a 429 a pause of every
+ * caller and a lower rate ({@link RequestRate}). Callers get their turn in arrival order. It counts
+ * what the open {@link RequestUsage} measurements see.
  */
 final class RequestBudget {
+
+    private static final System.Logger LOG = System.getLogger(RequestBudget.class.getName());
 
     /** Seconds every caller waits after a 429 that names no {@code Retry-After}. */
     private static final long DEFAULT_THROTTLE_WAIT_SECONDS = 2L;
@@ -30,7 +32,7 @@ final class RequestBudget {
     /** One permit per request that may be in flight. */
     private final Semaphore inFlight;
     /** The request rate limiter; {@code null} when the rate is not limited. */
-    private final TokenBucket bucket;
+    private final RequestRate rate;
     /** Held by the caller that waits for its turn; the others queue for it in arrival order. */
     private final ReentrantLock turn = new ReentrantLock(true);
     /** The {@link System#nanoTime()} before which no request is sent, set by a 429. */
@@ -47,8 +49,8 @@ final class RequestBudget {
      */
     RequestBudget(ConfluenceLimits limits) {
         this.inFlight = new Semaphore(limits.maxInFlight(), true);
-        this.bucket = limits.requestsPerSecond() > 0
-                ? new TokenBucket(limits.requestsPerSecond(), System.nanoTime()) : null;
+        this.rate = limits.requestsPerSecond() > 0
+                ? new RequestRate(limits.requestsPerSecond(), System.nanoTime()) : null;
     }
 
     /**
@@ -80,48 +82,10 @@ final class RequestBudget {
         return inFlight.getQueueLength();
     }
 
-    /** A token bucket holding at most one second's worth of tokens. */
-    private static final class TokenBucket {
-        private final double tokensPerNano;
-        private final double capacity;
-        private double tokens;
-        private long refilledNanos;
-
-        TokenBucket(double tokensPerSecond, long now) {
-            this.tokensPerNano = tokensPerSecond / 1e9;
-            this.capacity = Math.max(1.0, tokensPerSecond);
-            this.tokens = capacity;
-            this.refilledNanos = now;
-        }
-
-        /** Takes one token: 0 when taken, else the nanoseconds until one is there. */
-        synchronized long take(long now) {
-            long elapsed = now - refilledNanos;
-            if (elapsed > 0) {
-                tokens = Math.min(capacity, tokens + elapsed * tokensPerNano);
-                refilledNanos = now;
-            }
-            if (elapsed >= 0 && tokens >= 1.0) {
-                tokens -= 1.0;
-                return 0L;
-            }
-            return Math.max(0L, -elapsed)
-                    + Math.max(1L, (long) Math.ceil((1.0 - tokens) / tokensPerNano));
-        }
-
-        /** Empties the bucket; it refills from {@code untilNanos} on. */
-        synchronized void emptyUntil(long untilNanos) {
-            tokens = 0.0;
-            if (untilNanos - refilledNanos > 0) {
-                refilledNanos = untilNanos;
-            }
-        }
-    }
-
     /**
      * Sends one request within the budget: takes an in-flight slot, waits
      * out a 429 pause and for a rate token, sends, and frees the slot when
-     * {@code handler} has the response. A 429 answer pauses every caller.
+     * {@code handler} has the response. A 429 answer pauses every caller and lowers the rate.
      */
     <T> HttpResponse<T> send(HttpClient http, HttpRequest req, HttpResponse.BodyHandler<T> handler)
             throws IOException, InterruptedException {
@@ -134,6 +98,7 @@ final class RequestBudget {
                 waited(System.nanoTime() - began);
             }
             int now = sending.incrementAndGet();
+            long sentAfter = rate == null ? 0L : rate.slowdowns();
             try {
                 for (RequestUsage usage : measurements) {
                     usage.requests.increment();
@@ -141,7 +106,7 @@ final class RequestBudget {
                 }
                 HttpResponse<T> response = http.send(req, handler);
                 if (response.statusCode() == 429) {
-                    pause(response);
+                    pause(response, sentAfter);
                 }
                 return response;
             } finally {
@@ -162,8 +127,8 @@ final class RequestBudget {
             while (true) {
                 long now = System.nanoTime();
                 long wait = pausedUntilNanos.get() - now;
-                if (wait <= 0 && bucket != null) {
-                    wait = bucket.take(now);
+                if (wait <= 0 && rate != null) {
+                    wait = rate.take(now);
                 }
                 if (wait <= 0) {
                     return;
@@ -175,8 +140,11 @@ final class RequestBudget {
         }
     }
 
-    /** Stops every caller until the {@code Retry-After} of a 429 answer, plus jitter, has passed. */
-    private void pause(HttpResponse<?> throttledResponse) {
+    /**
+     * Stops every caller until the {@code Retry-After} of a 429 answer, plus jitter, has passed, and
+     * lowers the rate.
+     */
+    private void pause(HttpResponse<?> throttledResponse, long sentAfter) {
         long named = retryAfter(throttledResponse);
         long seconds = Math.min(named < 0 ? DEFAULT_THROTTLE_WAIT_SECONDS : named,
                 MAX_THROTTLE_WAIT_SECONDS);
@@ -184,8 +152,9 @@ final class RequestBudget {
                 + Duration.ofSeconds(seconds).plusMillis(jitterMillis()).toNanos();
         pausedUntilNanos.accumulateAndGet(until,
                 (current, candidate) -> candidate - current > 0 ? candidate : current);
-        if (bucket != null) {
-            bucket.emptyUntil(until);
+        if (rate != null && rate.slowDown(sentAfter, until)) {
+            LOG.log(System.Logger.Level.INFO, "Confluence answered 429: at most {0} requests a second from now, "
+                    + "growing back over {1}", rate.perSecond(), RequestRate.RECOVERY);
         }
         for (RequestUsage usage : measurements) {
             usage.throttled.increment();
