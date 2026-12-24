@@ -4,6 +4,7 @@ import ai.pipestream.confluence.v1.ChangeSource;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.SpaceProperty;
+import ai.pipestream.confluence.v1.SpaceSweep;
 import ai.pipestream.integration.v1.AclCompleteness;
 import com.google.protobuf.Timestamp;
 import tools.jackson.databind.JsonNode;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -152,7 +154,7 @@ public final class ConfluenceCrawler extends CrawlerBase {
      */
     public String crawl() throws IOException, InterruptedException {
         Timestamp resume = passCursor();
-        return crawl(spacesInScope(), resume);
+        return crawl(spacesInScope(), Map.of(), resume);
     }
 
     /**
@@ -164,10 +166,25 @@ public final class ConfluenceCrawler extends CrawlerBase {
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
     String crawl(List<Space> spaces) throws IOException, InterruptedException {
-        return crawl(spaces, passCursor());
+        return crawl(spaces, Map.of());
     }
 
-    private String crawl(List<Space> spaces, Timestamp resume) throws IOException, InterruptedException {
+    /**
+     * A full crawl, as {@link #crawl()}, of spaces the caller listed, that goes on with the sweeps
+     * earlier passes began.
+     *
+     * @param spaces the spaces
+     * @param sweeps where the sweep of a space goes on, by space id
+     * @return the resume cursor
+     * @throws IOException if a REST call fails
+     * @throws InterruptedException if the calling thread is interrupted while waiting
+     */
+    String crawl(List<Space> spaces, Map<String, SpaceSweep> sweeps) throws IOException, InterruptedException {
+        return crawl(spaces, sweeps, passCursor());
+    }
+
+    private String crawl(List<Space> spaces, Map<String, SpaceSweep> sweeps, Timestamp resume)
+            throws IOException, InterruptedException {
         passState.unread = new Unread(clock.instant());
         boolean swept = false;
         String runId = UUID.randomUUID().toString();
@@ -176,7 +193,8 @@ public final class ConfluenceCrawler extends CrawlerBase {
         ownerReads.clear();
         fullyCrawled.clear();
         for (Space space : spaces) {
-            crawlSpace(space, runId, ChangeSource.CHANGE_SOURCE_CRAWL, null, runId, resume);
+            crawlSpace(space, runId, ChangeSource.CHANGE_SOURCE_CRAWL, null, runId, resume,
+                    sweeps.get(space.getId()));
             swept = true;
         }
         principalCrawl.crawlPrincipals(ChangeSource.CHANGE_SOURCE_CRAWL, runId);
@@ -250,7 +268,7 @@ public final class ConfluenceCrawler extends CrawlerBase {
         for (Space space : spaces) {
             started.put(space.getId(), clock.instant());
             crawlSpace(space, UUID.randomUUID().toString(),
-                    ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, since, sinceRfc3339, resume);
+                    ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, since, sinceRfc3339, resume, null);
             if (!cqlChangeStep) {
                 endSpace(space, sinceRfc3339, started.get(space.getId()), resume);
             }
@@ -345,14 +363,25 @@ public final class ConfluenceCrawler extends CrawlerBase {
      * timestamp, and the security data of the unchanged content is re-read.
      * The space itself is emitted after its security data, carrying its
      * {@link AclCompleteness}. A full sweep's snapshot carries
-     * {@code resume}, the cursor of the whole pass. The request budget the
-     * client used during the sweep is logged when it ends.
+     * {@code resume}, the cursor of the whole pass, or that of the sweep
+     * {@code goesOn} when it goes on with one; when Confluence no longer
+     * takes the cursors of that one, the space is swept from the start. The
+     * request budget the client used during the sweep is logged when it ends.
      */
     private void crawlSpace(Space space, String runId, ChangeSource source, Timestamp stopAt,
-            String changeCursor, Timestamp resume) throws IOException, InterruptedException {
+            String changeCursor, Timestamp resume, SpaceSweep goesOn) throws IOException, InterruptedException {
         RequestUsage usage = client.measure();
         try {
-            sweepSpace(space, runId, source, stopAt, changeCursor, resume);
+            SpaceSweep fresh = SpaceSweep.newBuilder().setStartedAt(timestamp(clock.instant())).setSince(resume)
+                    .build();
+            try {
+                sweepSpace(space, runId, source, stopAt, changeCursor, goesOn == null ? fresh : goesOn);
+            } catch (SweepProgress.ExpiredException e) {
+                LOG.log(System.Logger.Level.WARNING, "space {0} is swept from the start: {1}", space.getKey(),
+                        e.getMessage());
+                sink.startedOver(space.getId());
+                sweepSpace(space, runId, source, stopAt, changeCursor, fresh);
+            }
         } finally {
             usage.close();
             LOG.log(System.Logger.Level.INFO, "space {0} sweep: {1} requests, at most {2} in "
@@ -365,8 +394,13 @@ public final class ConfluenceCrawler extends CrawlerBase {
 
     /** The sweep {@link #crawlSpace} measures. */
     private void sweepSpace(Space space, String runId, ChangeSource source, Timestamp stopAt,
-            String changeCursor, Timestamp resume) throws IOException, InterruptedException {
-        Instant started = clock.instant();
+            String changeCursor, SpaceSweep sweep) throws IOException, InterruptedException {
+        SweepProgress progress = source != ChangeSource.CHANGE_SOURCE_CRAWL ? null
+                : new SweepProgress(sweep, at -> sink.progress(space.getId(), at.toBuilder()
+                        .clearGroupIds().addAllGroupIds(new TreeSet<>(groupIds))
+                        .clearAccountIds().addAllAccountIds(new TreeSet<>(accountIds)).build()));
+        groupIds.addAll(sweep.getGroupIdsList());
+        accountIds.addAll(sweep.getAccountIdsList());
         Map<String, Long> counts = new ConcurrentHashMap<>();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         // The walk of the tree leaves out the unread items: those due are read on their own, the others later.
@@ -381,7 +415,8 @@ public final class ConfluenceCrawler extends CrawlerBase {
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             executor.submit(() -> {
                 try {
-                    contentCrawl.crawlContent(space, "page", source, stopAt, changeCursor, counts, seenTree);
+                    contentCrawl.crawlContent(space, "page", source, stopAt, changeCursor, counts, seenTree,
+                            progress == null ? null : progress.pages());
                 } catch (Throwable t) {
                     failure.compareAndSet(null, t);
                 }
@@ -389,7 +424,7 @@ public final class ConfluenceCrawler extends CrawlerBase {
             executor.submit(() -> {
                 try {
                     contentCrawl.crawlContent(space, "blogpost", source, stopAt, changeCursor, counts,
-                            seenTree);
+                            seenTree, progress == null ? null : progress.blogPosts());
                 } catch (Throwable t) {
                     failure.compareAndSet(null, t);
                 }
@@ -429,8 +464,8 @@ public final class ConfluenceCrawler extends CrawlerBase {
                     .setSnapshotId(runId + "-" + space.getKey())
                     .setSpaceKey(space.getKey())
                     .putAllEntityCounts(sortedCounts(counts))
-                    .setCursor(rfc3339(resume))
-                    .setStartedAt(timestamp(started))
+                    .setCursor(rfc3339(sweep.getSince()))
+                    .setStartedAt(sweep.getStartedAt())
                     .setCompletedAt(timestamp(clock.instant()))
                     .build();
             ConfluenceValidator.create().requireValid(snapshot);

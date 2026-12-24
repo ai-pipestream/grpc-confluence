@@ -71,6 +71,14 @@ on:
         description: With run_live_core, also start a watch run and kill the connector in its first pass, and hold back the archives of a bundle, with a small page that the run writes to the test space and removes
         type: boolean
         default: false
+      run_live_core_sweep:
+        description: Run a full pass through this connector, the core and its OKF sink in containers that breaks twice inside the test space, by killing the core and then the connector, beside a hook that answers nothing (read-only)
+        type: boolean
+        default: false
+      live_core_sweep_rate:
+        description: Requests the connector starts per second in the sweep run; empty for its default
+        type: string
+        default: ""
       run_live_core_scale:
         description: Seed the test space with thousands of pages and attachments (left on the site) and time a full pass, a pass from the cursors and a pass after edits through this connector, the core and its OKF sink in containers
         type: boolean
@@ -1161,6 +1169,60 @@ jobs:
           SINKS_IMAGE: local/sinks:ci
           CONNECTOR_IMAGE: local/connector:ci
         run: scripts/live-core.sh --watch ../grpc-integration
+
+  # A full pass through the three containers that is broken twice inside the
+  # test space (scripts/live-core.sh --sweep). Read-only against the site.
+  live-confluence-core-sweep:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_live_core_sweep
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: grpc-confluence
+      - id: core
+        name: Pick the grpc-integration ref (same branch if it exists, else main)
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
+      - uses: actions/checkout@v7
+        with:
+          repository: ai-pipestream/grpc-integration
+          ref: ${{ steps.core.outputs.ref }}
+          path: grpc-integration
+          token: ${{ secrets.CICD_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the core image
+        working-directory: grpc-integration
+        run: docker buildx build --load --progress plain -f Dockerfile.integration -t local/core:ci .
+      - name: Build the sinks image
+        working-directory: grpc-integration
+        run: docker buildx build --load --progress plain -f Dockerfile.sinks -t local/sinks:ci .
+      - name: Build the connector image
+        working-directory: grpc-confluence
+        run: >-
+          docker buildx build --load --progress plain --build-context integration=../grpc-integration
+          -f Dockerfile -t local/connector:ci .
+      - name: Live Confluence core run with a full pass that breaks inside the space
+        working-directory: grpc-confluence
+        env:
+          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
+          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          CORE_IMAGE: local/core:ci
+          SINKS_IMAGE: local/sinks:ci
+          CONNECTOR_IMAGE: local/connector:ci
+          CONNECTOR_REQUESTS_PER_SECOND: ${{ inputs.live_core_sweep_rate }}
+        run: scripts/live-core.sh --sweep ../grpc-integration
 
   # Seeds the test space with SCALE_PAGES pages and their attachments, which stay
   # on the site, and times passes through the three containers

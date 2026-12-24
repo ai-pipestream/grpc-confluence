@@ -36,6 +36,15 @@ timestamp has passed.
 Each space hands its cursor on with its own marker, when all of it was read, so
 a pass that fails in a later space keeps the spaces it finished.
 
+A space that is swept in full also hands on where the sweep goes on
+(`SweepProgress`, sent as `SpaceSweep`). The items of several pages of a listing
+are read at the same time, so a listing goes on at the first page that holds an
+item not read yet. The space itself, its security data and its properties are
+read again by the pass that goes on. What the sweep knew and cannot read again
+travels with it: its start and resume cursor, the items it could not read, what
+it could not list, and the groups and accounts that permissions named, which are
+only read once every space is.
+
 An item that could not be read does not hold the cursor back. The cursor a
 space hands on (`SpaceCursor`) is that time with the ids of the items the pass
 could not read (`Unread`), and the next incremental pass reads those by id: a

@@ -165,6 +165,18 @@ tasks.register<Test>("liveCoreLimitsTest") {
     outputs.upToDateWhen { false }
 }
 
+tasks.register<Test>("liveCoreSweepTest") {
+    description = "Runs a full pass over the live test space through a running stack that kills the core and then the connector inside the space, beside a hook that answers nothing, and writes build/live-core-sweep.md; read-only against the site; started by scripts/live-core.sh --sweep, skips without the live credentials and STACK_DIR"
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    filter {
+        includeTestsMatching("ai.pipestream.confluence.ConfluenceLiveCoreSweepIT")
+    }
+    systemProperty("liveCore.report", layout.buildDirectory.file("live-core-sweep.md").get().asFile.path)
+    outputs.upToDateWhen { false }
+}
+
 tasks.register<Test>("liveCoreScaleTest") {
     description = "Seeds the live test space with thousands of pages and attachments (SCALE_PAGES, left on the site), runs a full pass, a pass from the cursors and a pass after edits through a running stack, and writes build/live-core-scale.md with timings and container use; started by scripts/live-core.sh --scale, skips without the live credentials and STACK_DIR"
     group = "verification"

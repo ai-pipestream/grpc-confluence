@@ -47,7 +47,7 @@ final class EngSite {
             }
             boolean list = request.path().equals(PAGES) || request.path().equals(BLOG_POSTS);
             boolean properties = request.path().startsWith(SPACES + "/") && request.path().endsWith("/properties");
-            if (list && !"100".equals(request.params().get("space-id"))
+            if (list && !request.params().getOrDefault("space-id", "100").equals("100")
                     || properties && !request.path().equals(SPACES + "/100/properties")) {
                 return FakeConfluenceServer.Stub.json(ConfluenceFixtures.emptyListJson());
             }
@@ -113,6 +113,19 @@ final class EngSite {
                 + "\"accountType\":\"atlassian\",\"email\":\"abc@example.com\",\"displayName\":\"A\"}");
         fake.stub("/wiki/rest/api/user?accountId=m1&expand=operations", "{\"accountId\":\"m1\","
                 + "\"accountType\":\"atlassian\",\"email\":\"m1@example.com\",\"displayName\":\"M\"}");
+    }
+
+    /**
+     * Answers one page of the page or blog post list of the space, whether a pass follows the page
+     * before it or begins with its cursor.
+     *
+     * @param list {@link #PAGES} or {@link #BLOG_POSTS}
+     * @param cursor the {@code cursor} parameter of the page
+     * @param answer the page
+     */
+    static void stubListed(FakeConfluenceServer fake, String list, String cursor, FakeConfluenceServer.Stub answer) {
+        fake.stub(list + "?cursor=" + cursor, answer);
+        fake.stub(list + "?body-format=storage&cursor=" + cursor + "&limit=100&space-id=100", answer);
     }
 
     /** The second page of the space: a child of the first. */

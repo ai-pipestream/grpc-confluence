@@ -21,6 +21,7 @@ import ai.pipestream.integration.v1.RecordAssetRequest;
 import ai.pipestream.integration.v1.RecordAssetResponse;
 import ai.pipestream.integration.v1.ScopeCompleted;
 import ai.pipestream.integration.v1.ScopeCursor;
+import ai.pipestream.integration.v1.ScopeProgress;
 import com.google.protobuf.CodedOutputStream;
 
 import java.io.ByteArrayOutputStream;
@@ -58,10 +59,11 @@ final class PassRecorder {
      * @param deleted the rows deleted by a delete change or by a marker's reconcile
      * @param checkpoint the checkpoint after the last cursor; null when no marker carried one
      * @param errors the entity errors, in order; each entity's row was marked as seen
+     * @param progress where the sweeps went on, in order
      */
     record Pass(String runId, List<Change> changes, List<ScopeCompleted> scopes, PassCompleted completed,
             List<EntityRef> wrote, int replayed, int accessWritten, List<EntityRef> deleted,
-            Checkpoint checkpoint, List<EntityError> errors) {
+            Checkpoint checkpoint, List<EntityError> errors, List<ScopeProgress> progress) {
 
         /** How many changes wrote a new revision. */
         int written() {
@@ -111,6 +113,7 @@ final class PassRecorder {
         Checkpoint checkpoint = null;
         List<EntityRef> wrote = new ArrayList<>();
         List<EntityError> errors = new ArrayList<>();
+        List<ScopeProgress> progress = new ArrayList<>();
         int replayed = 0;
         int accessWritten = 0;
         while (events.hasNext()) {
@@ -165,6 +168,7 @@ final class PassRecorder {
                                 .setBeginPosition(begin).build()).getCheckpoint();
                     }
                 }
+                case SCOPE_PROGRESS -> progress.add(event.getScopeProgress());
                 case PASS_COMPLETED -> {
                     completed = event.getPassCompleted();
                     assertThat(completed.getCursorsList()).as("the cursors come with the markers").isEmpty();
@@ -173,7 +177,7 @@ final class PassRecorder {
             }
         }
         return new Pass(runId, List.copyOf(changes), List.copyOf(scopes), completed, List.copyOf(wrote), replayed,
-                accessWritten, List.copyOf(deleted), checkpoint, List.copyOf(errors));
+                accessWritten, List.copyOf(deleted), checkpoint, List.copyOf(errors), List.copyOf(progress));
     }
 
     /** The cursor a marker carries, as the platform hands it to the next pass. */

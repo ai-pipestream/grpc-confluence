@@ -8,6 +8,8 @@ import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.confluence.v1.DiscoverOptions;
 import ai.pipestream.confluence.v1.ExtractOptions;
 import ai.pipestream.confluence.v1.Page;
+import ai.pipestream.confluence.v1.SpaceCursor;
+import ai.pipestream.confluence.v1.SpaceSweep;
 import ai.pipestream.integration.v1.AclCompleteness;
 import ai.pipestream.integration.v1.AssetStatus;
 import ai.pipestream.integration.v1.ChangeOperation;
@@ -26,6 +28,7 @@ import ai.pipestream.integration.v1.KindRole;
 import ai.pipestream.integration.v1.ListAssetsRequest;
 import ai.pipestream.integration.v1.ScopeCompleted;
 import ai.pipestream.integration.v1.ScopeCursor;
+import ai.pipestream.integration.v1.ScopeProgress;
 import ai.pipestream.server.EntitySizeGuard;
 import ai.pipestream.server.GrpcTransport;
 import com.google.protobuf.Any;
@@ -570,6 +573,105 @@ class ConfluenceExtractTest {
         assertThat(checkpoint()).as("the space the pass from cursors finished moves on, the other stays")
                 .containsExactlyInAnyOrder(cursor("100", resume(now.get(), Map.of())),
                         cursor("101", resume(later, Map.of())));
+    }
+
+    /** Lists the pages of the space one at a time: 200, then 201, which cannot be read, then 202. */
+    private void listThreePages() {
+        fake.stub(PAGES, ConfluenceFixtures.pageListJson("p2",
+                ConfluenceFixtures.pageJson("200", "100", "Design Doc", T2.toString())));
+        EngSite.stubListed(fake, PAGES, "p2", FakeConfluenceServer.Stub.json(
+                ConfluenceFixtures.pageListJson("p3", EngSite.childPage())));
+        EngSite.stubListed(fake, PAGES, "p3", FakeConfluenceServer.Stub.json(ConfluenceFixtures.pageListJson(null,
+                ConfluenceFixtures.pageJson("202", "100", "Third", T1.toString()))));
+        EngSite.stubEmptyChildren(fake, "pages/202");
+        fake.stub(PAGES + "/201/labels", new FakeConfluenceServer.Stub(403, "{}", Map.of()));
+    }
+
+    /** Runs a pass that fails at the last page of {@link #listThreePages}; returns where its sweep goes on. */
+    private ScopeCursor brokenAtTheLastPage(ExtractRequest.Builder request) {
+        listThreePages();
+        EngSite.stubListed(fake, PAGES, "p3", new FakeConfluenceServer.Stub(401, "{}", Map.of()));
+        List<ScopeProgress> progress = new ArrayList<>();
+        assertThatThrownBy(() -> platform.connector().extract(request.build()).forEachRemaining(response -> {
+            if (response.getEvent().hasScopeProgress()) {
+                progress.add(response.getEvent().getScopeProgress());
+            }
+        })).isInstanceOf(StatusRuntimeException.class);
+        listThreePages();
+        assertThat(progress).isNotEmpty().allSatisfy(at -> assertThat(at.getScope()).isEqualTo(ref("space", "100")));
+        SpaceSweep last = SpaceCursors.decodeSweep(progress.getLast().getCursor());
+        assertThat(last.getPages().getCursor()).isEqualTo("p3");
+        assertThat(last.getBlogPosts().getCompleted()).isTrue();
+        return ScopeCursor.newBuilder().setScope(ref("space", "100")).setSweepCursor(progress.getLast().getCursor())
+                .build();
+    }
+
+    private static List<String> pages(PassRecorder.Pass pass) {
+        return pass.entities().stream().filter(entity -> entity.getRef().getKind().equals("page"))
+                .map(entity -> entity.getRef().getNativeId()).toList();
+    }
+
+    @Test
+    void aFullSweepSaysWhereItGoesOnAndAPassGoesOnFromThere() {
+        ScopeCursor at = brokenAtTheLastPage(request().setIncludeSecurity(true));
+        fake.stub(PAGES + "/201/labels", ConfluenceFixtures.emptyListJson());
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+
+        PassRecorder.Pass rest = pass(request().setIncludeSecurity(true).addSince(at));
+
+        assertThat(pages(rest)).containsExactly("202");
+        assertThat(rest.entities()).extracting(entity -> entity.getRef().getKind()).doesNotContain("blog_post");
+        assertThat(rest.errors()).isEmpty();
+        ScopeCompleted marker = spaceMarker(rest, "100");
+        assertThat(marker.getStartedAt()).isEqualTo(timestamp(PASS_START));
+        assertThat(marker.getEnumeratedKindsList()).as("without what hangs on the page that was not read")
+                .containsExactlyInAnyOrder("page", "blog_post", "space_property");
+        assertThat(marker.getEntityCountsMap()).containsEntry("page", 3L).containsEntry("whiteboard", 1L)
+                .containsEntry("blog_post", 1L);
+        SpaceCursor cursor = SpaceCursors.decode(marker.getCursor());
+        assertThat(cursor.getSince()).isEqualTo(SpaceCursors.decode(PASS_CURSOR).getSince());
+        assertThat(cursor.getUnreadList()).singleElement().satisfies(items ->
+                assertThat(items.getIdsList()).containsExactly("201"));
+        assertThat(rest.entities()).as("the user a permission of the first page names").extracting(
+                ConfluenceExtractTest::label).contains("user abc");
+        assertThat(rest.completed().getFull()).isTrue();
+
+        assertThat(pass(request().setIncludeSecurity(true).addSince(cursor("100", marker.getCursor()))).progress())
+                .as("a pass from a cursor sweeps nothing").isEmpty();
+    }
+
+    @Test
+    void aSweepWhoseCursorConfluenceNoLongerTakesStartsOver() {
+        ScopeCursor at = brokenAtTheLastPage(request());
+        fake.stub(PAGES + "?body-format=storage&cursor=p3&limit=100&space-id=100",
+                new FakeConfluenceServer.Stub(400, "{}", Map.of()));
+        fake.stub(PAGES + "/201/labels", ConfluenceFixtures.emptyListJson());
+
+        now.set(PASS_START.plus(Duration.ofHours(1)));
+        PassRecorder.Pass pass = pass(request().addSince(at));
+
+        assertThat(pages(pass)).containsExactlyInAnyOrder("200", "201", "202");
+        ScopeCompleted marker = spaceMarker(pass, "100");
+        assertThat(marker.getCursor()).isEqualTo(resume(now.get(), Map.of()));
+        assertThat(marker.getEntityCountsMap()).containsEntry("page", 3L);
+        assertThat(marker.getEnumeratedKindsList()).contains("label");
+    }
+
+    @Test
+    void aPassThatReadsSomethingElseStartsTheSweepOver() {
+        ScopeCursor at = brokenAtTheLastPage(request());
+
+        assertThat(pages(pass(request().setMetadataOnly(true).addSince(at)))).contains("200", "202");
+        assertThat(pages(pass(request().addKinds("page").addSince(at)))).contains("200", "202");
+    }
+
+    @Test
+    void aSweepCursorThisConnectorDidNotSendIsRefused() {
+        ScopeCursor at = brokenAtTheLastPage(request());
+
+        assertThat(List.of(at.toBuilder().clearScope().build(), at.toBuilder().setSweepCursor("p3").build(),
+                at.toBuilder().setSweepCursor(PASS_CURSOR).build())).allSatisfy(since ->
+                        assertThat(code(request().addSince(since))).isEqualTo(Status.Code.INVALID_ARGUMENT));
     }
 
     @Test

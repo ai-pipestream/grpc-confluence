@@ -169,6 +169,50 @@ message SpaceCursor {
   repeated UnreadItems unread = 2;
 }
 
+// Where a full sweep of one space goes on that has not ended, and what it
+// found so far. A ScopeProgress of this connector carries it as unpadded
+// base64url; a caller stores the string and sends it back as it is.
+message SpaceSweep {
+  // When the sweep began.
+  google.protobuf.Timestamp started_at = 1;
+  // SpaceCursor.since of the cursor the space gets when the sweep ends.
+  google.protobuf.Timestamp since = 2;
+  // Where the listing of the pages goes on.
+  SweptListing pages = 3;
+  // Where the listing of the blog posts goes on.
+  SweptListing blog_posts = 4;
+  // The items the sweep could not read so far.
+  repeated UnreadItems unread = 5;
+  // Entities of the space sent so far, by kind.
+  map<string, int64> entity_counts = 6;
+  // True when a page, blog post, comment or attachment could not be read.
+  bool items_incomplete = 7;
+  // True when a part of the content tree could not be listed.
+  bool tree_incomplete = 8;
+  // True when the fields or entries of a database could not be listed.
+  bool database_data_incomplete = 9;
+  // True when the security of an item could not be read.
+  bool security_incomplete = 10;
+  // Groups the permissions read so far name, which are read once the spaces
+  // are.
+  repeated string group_ids = 11;
+  // Accounts the permissions read so far name, which are read once the
+  // spaces are.
+  repeated string account_ids = 12;
+  // Digest of the kinds and options of the pass. A pass that reads something
+  // else starts the sweep over.
+  bytes selection = 13;
+}
+
+// How far a full sweep got in one listing of a space.
+message SweptListing {
+  // The `cursor` parameter of the first page of the listing with an item
+  // that was not read; empty for the start of the listing.
+  string cursor = 1;
+  // True when every item of the listing was read.
+  bool completed = 2;
+}
+
 // Items of one kind that could not be read and are read again together.
 message UnreadItems {
   // The kind of the items: page, blog_post, comment, attachment, whiteboard,
