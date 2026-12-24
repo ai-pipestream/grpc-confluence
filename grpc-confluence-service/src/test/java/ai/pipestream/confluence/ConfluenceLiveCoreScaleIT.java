@@ -84,7 +84,9 @@ class ConfluenceLiveCoreScaleIT {
                 List<String> missed = unchanged("Last full pass", false);
                 assertThat(whole).as("the bundle holds every page and seeded attachment").isTrue();
                 assertThat(changed).as("rows changed or delivered by the second pass").isEmpty();
-                assertThat(missed).as("rows that only the last full pass brought up to date").isEmpty();
+                // A pass from the cursor finds no deletes by absence, so an entry taken away keeps its row till then.
+                assertThat(missed).as("rows that only the last full pass brought up to date")
+                        .allMatch("content_permission (gone)"::equals);
             } finally {
                 sampler.report();
                 warnings();
@@ -266,7 +268,7 @@ class ConfluenceLiveCoreScaleIT {
      * Reads the space again when nothing changed, so no row should.
      *
      * @param resume whether the pass starts from the stored cursor, or sweeps in full
-     * @return the kinds of the rows that did change or were delivered
+     * @return the kinds of the rows that did change or were delivered, marked when the pass deleted them
      */
     private List<String> unchanged(String name, boolean resume) throws Exception {
         CoreOperator core = stack.core();
@@ -280,7 +282,7 @@ class ConfluenceLiveCoreScaleIT {
         Map<String, String> after = CoreOperator.versions(rows);
         List<String> changed = rows.stream()
                 .filter(row -> !after.get(row.getAssetId()).equals(before.get(row.getAssetId())))
-                .map(row -> row.getRef().getKind()).sorted().toList();
+                .map(row -> row.getRef().getKind() + (row.hasDeletedAt() ? " (gone)" : "")).sorted().toList();
         stack.report("Rows that \"" + name + "\" changed or delivered: " + changed.size() + " of " + after.size() + " "
                 + changed.stream().distinct().toList());
         return changed;

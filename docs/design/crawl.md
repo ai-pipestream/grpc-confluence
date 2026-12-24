@@ -90,6 +90,10 @@ the digest of all below it. The cursor of the space keeps eight bytes for
 each bucket of about eight items (`SpaceCursor.access_digests`), at most
 4,096 buckets. The next pass reads the permissions, restriction state and
 ancestors again of the items in the buckets that differ, and of those only.
+It also reads the pages among them again, 100 a request, and sends the
+whiteboards, databases, folders and Smart Links again, because a move gives an
+item another parent and no new version. A page that only changes its place
+among its siblings waits for the next full sweep.
 
 What cannot be compared is read again in every pass: an item the search
 leaves out or whose list of users or groups is cut short, everything below
@@ -102,7 +106,9 @@ The search answers a new restriction at once, but shows the entries of an
 item only while its state is not OPEN. A permission entry added to an OPEN
 item changes nobody's access and no access chain, so its `content_permission`
 row waits until the access of the item changes, for instance when it is
-restricted, or for the next full sweep.
+restricted, or for the next full sweep. The row of an entry that was taken
+away stays until the next full sweep as well, since a pass from the cursor
+finds no deletes by absence; the access chain is right at once.
 
 A pass with nothing to compare with reads the security of every item, and
 visits the non-page tree under each page: when the cursor holds no digests

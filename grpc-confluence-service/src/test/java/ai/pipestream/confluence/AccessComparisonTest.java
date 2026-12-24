@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.confluence.v1.ContentAccessChain;
+import ai.pipestream.confluence.v1.Page;
 import ai.pipestream.integration.v1.AclCompleteness;
 import ai.pipestream.integration.v1.Entity;
+import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.ExtractRequest;
 import ai.pipestream.integration.v1.ScopeCursor;
 import java.time.Duration;
@@ -116,8 +118,8 @@ class AccessComparisonTest {
 
         assertThat(accessRead()).contains("pages/200", "pages/201", "folders/f1", "whiteboards/w1", "databases/d1");
         assertThat(labels(second)).contains("content_permission page:200/permission/read/group/g1",
-                "access_chain page:200/access", "access_chain page:201/access", "access_chain whiteboard:w1/access")
-                .doesNotContain("page 200", "page 201");
+                "access_chain page:200/access", "access_chain page:201/access", "access_chain whiteboard:w1/access");
+        assertThat(second.wrote()).extracting(EntityRef::getKind).doesNotContain("page", "whiteboard", "folder");
         ContentAccessChain chain = entity(second, "access_chain", "page:200/access").getPayload()
                 .unpack(ContentAccessChain.class);
         assertThat(chain.getOwners(0).getPermissionsList()).singleElement()
@@ -125,6 +127,22 @@ class AccessComparisonTest {
         assertThat(second.written()).isPositive();
         pass(second.cursors());
         assertThat(accessRead()).isEmpty();
+    }
+
+    @Test
+    void aMovedPageGetsItsNewParentWithTheNextPass() throws Exception {
+        PassRecorder.Pass first = pass(List.of());
+        search.item("201", "page", "", 3).stub(fake);
+        fake.stub(EngSite.PAGES, ConfluenceFixtures.pageListJson(null,
+                ConfluenceFixtures.pageJson("200", "100", "Design Doc", EngSite.T2.toString()),
+                EngSite.childPage().replace("\"parentId\": \"200\"", "\"parentId\": null")));
+
+        PassRecorder.Pass second = pass(first.cursors());
+
+        assertThat(second.wrote()).extracting(ref -> ref.getKind() + " " + ref.getNativeId()).contains("page 201");
+        assertThat(entity(second, "page", "201").getPayload().unpack(Page.class).getParentId()).isEmpty();
+        assertThat(fake.requests()).noneMatch(request -> request.path().endsWith("/labels"));
+        assertThat(pass(second.cursors()).written()).isZero();
     }
 
     @Test
