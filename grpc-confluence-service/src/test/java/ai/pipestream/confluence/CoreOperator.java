@@ -22,6 +22,7 @@ import ai.pipestream.integration.v1.LedgerServiceGrpc;
 import ai.pipestream.integration.v1.ListAssetsRequest;
 import ai.pipestream.integration.v1.ListAssetsResponse;
 import ai.pipestream.integration.v1.ListSinkBindingStatesRequest;
+import ai.pipestream.integration.v1.ProbeConnectionRequest;
 import ai.pipestream.integration.v1.PutSinkBindingRequest;
 import ai.pipestream.integration.v1.RegisterConnectorRequest;
 import ai.pipestream.integration.v1.RegisterHookRequest;
@@ -42,6 +43,7 @@ import com.google.protobuf.Any;
 import com.google.protobuf.Message;
 import io.grpc.Channel;
 import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -210,6 +212,19 @@ final class CoreOperator {
         return entities(Duration.ofSeconds(CALL_SECONDS)).startExtract(StartExtractRequest.newBuilder()
                 .setConnectionId(CONNECTION).setIncludeSecurity(true).setResume(resume).setReconcile(true).build())
                 .getRun().getRunId();
+    }
+
+    /** Whether the core reaches the connector and the connector the site. */
+    boolean probe() {
+        try {
+            return entities(Duration.ofSeconds(CALL_SECONDS)).probeConnection(ProbeConnectionRequest.newBuilder()
+                    .setConnectionId(CONNECTION).build()).getResult().getOk();
+        } catch (StatusRuntimeException e) {
+            if (e.getStatus().getCode() == Status.Code.UNAVAILABLE) {
+                return false;
+            }
+            throw e;
+        }
     }
 
     /** The log of a run up to its completed marker. */

@@ -85,6 +85,7 @@ class ConfluenceLiveCoreSweepIT {
         CoreOperator.eventually(PATIENCE, () -> assertThat(core.run(runId).getState())
                 .isEqualTo(RunState.RUN_STATE_FAILED));
         compose.ready("connector");
+        CoreOperator.eventually(PATIENCE, () -> assertThat(core.probe()).as("the core reaches it again").isTrue());
         long again = pagesSent(core.log(runId, PATIENCE).stream()
                 .filter(entry -> entry.getSequence() > logged).toList());
         assertThat(again).as("pages the run sent after the core was back").isPositive().isLessThan(pages.size());
