@@ -55,14 +55,11 @@ on:
         description: Report whether the Confluence test account is an admin (read-only, prints no names)
         type: boolean
         default: false
-      probe_bulk_access_write:
-        description: With probe_bulk_access, change the access of two pages it makes and removes, and time the listing
-        type: boolean
-        default: false
       probe_bulk_access:
-        description: Compare one listing that answers restrictions for many items with the reads per item (read-only)
-        type: boolean
-        default: false
+        description: Compare one listing that answers restrictions for many items with the reads per item; write also changes the access of pages it makes and removes
+        type: choice
+        options: ["off", read, write]
+        default: "off"
       run_live_coverage:
         description: Call every read rpc against the test site and print each call's outcome (read-only)
         type: boolean
@@ -1179,7 +1176,7 @@ jobs:
         run: scripts/live-core.sh --watch ../grpc-integration
 
   probe-bulk-access:
-    if: github.event_name == 'workflow_dispatch' && inputs.probe_bulk_access
+    if: github.event_name == 'workflow_dispatch' && inputs.probe_bulk_access != 'off'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -1188,7 +1185,7 @@ jobs:
           CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
           CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
           CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
-          WRITE: ${{ inputs.probe_bulk_access_write && '1' || '' }}
+          WRITE: ${{ inputs.probe_bulk_access == 'write' && '1' || '' }}
         run: python3 -u scripts/probe_bulk_access.py
 
   # A full pass through the three containers that is broken twice inside the
