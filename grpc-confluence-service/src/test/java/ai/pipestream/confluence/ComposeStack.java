@@ -30,6 +30,11 @@ final class ComposeStack {
         compose("restart", "--timeout", "0", service);
     }
 
+    /** Waits until a service that was started is healthy. */
+    void ready(String service) throws IOException, InterruptedException {
+        compose("up", "--detach", "--no-deps", "--no-recreate", "--wait", "--wait-timeout", "120", service);
+    }
+
     /**
      * Replaces the container of a service with one that has another setting, and waits until it is healthy.
      *

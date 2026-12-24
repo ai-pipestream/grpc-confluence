@@ -10,13 +10,16 @@
 # removes again. With --watch it runs liveCoreWatchTest, with a connector that
 # sends 5 requests a second (CONNECTOR_REQUESTS_PER_SECOND): that test starts
 # a watch run, kills the connector in the first pass, holds back the archives
-# of a bundle, and writes a small page, which it removes again. Prints the
+# of a bundle, and writes a small page, which it removes again. With --sweep it
+# runs liveCoreSweepTest, on a stack with a second sink that it freezes: that
+# test kills the core and then the connector inside the space of a full pass
+# and lets the next pass go on, read-only against the site. Prints the
 # report of the test; the containers, their volumes and the bundle are removed
 # at the end.
 # Requires Docker with compose, the live credentials (CONFLUENCE_EMAIL,
 # CONFLUENCE_API_TOKEN) and the images named by CORE_IMAGE, SINKS_IMAGE and
 # CONNECTOR_IMAGE; CORE_PORT (9098) is the port of the core on this machine.
-# Usage: scripts/live-core.sh [--limits | --watch] [INTEGRATION_DIR]
+# Usage: scripts/live-core.sh [--limits | --watch | --sweep] [INTEGRATION_DIR]
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 task=liveCoreTest
@@ -35,8 +38,14 @@ elif [[ "${1:-}" == --watch ]]; then
   test_class=ConfluenceLiveCoreWatchIT
   report=grpc-confluence-service/build/live-core-watch.md
   export CONNECTOR_REQUESTS_PER_SECOND=${CONNECTOR_REQUESTS_PER_SECOND:-5}
+elif [[ "${1:-}" == --sweep ]]; then
+  shift
+  task=liveCoreSweepTest
+  test_class=ConfluenceLiveCoreSweepIT
+  report=grpc-confluence-service/build/live-core-sweep.md
+  export COMPOSE_PROFILES=stuck-sink
 fi
-[[ $# -le 1 ]] || { echo 'Usage: scripts/live-core.sh [--limits | --watch] [INTEGRATION_DIR]' >&2; exit 2; }
+[[ $# -le 1 ]] || { echo 'Usage: scripts/live-core.sh [--limits | --watch | --sweep] [INTEGRATION_DIR]' >&2; exit 2; }
 integration=$(cd "${1:-../grpc-integration}" && pwd)
 export CORE_IMAGE=${CORE_IMAGE:?CORE_IMAGE is not set}
 export SINKS_IMAGE=${SINKS_IMAGE:?SINKS_IMAGE is not set}
