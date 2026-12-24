@@ -122,10 +122,7 @@ Recording and scrubbing rules:
 Live runs go through `.github/workflows/ci.yml` `workflow_dispatch` inputs
 (`run_live_write`, `live_write_custom_content`, `import_recordings_run_id`,
 `run_live_acl`, `import_acl_recordings_run_id`, `run_live_changes` with
-`live_changes_group_member` and `forge_environment`, `run_live_coverage`,
-`run_live_core` with `live_core_limits` and `live_core_watch`,
-`run_live_core_sweep` with `live_core_sweep_rate`, `run_live_core_scale` with
-`live_core_scale_pages` and `live_core_scale_rate`;
+`live_changes_group_member` and `forge_environment`, `run_live_coverage`;
 `live_minimal_account` runs the coverage and the account probe as the
 non-admin test account; `live_non_admin_token` runs the smoke, coverage, write
 and ACL runs as the non-admin account, through `CONFLUENCE_API_BASE_URL` on
@@ -138,6 +135,10 @@ account's scoped token was not granted are listed in `ScopeLeftOut`: their step 
 in `ChangeScenarios`, not `WriteScenarios` (`ConfluenceWriteRoutes.CHANGE_SUITE`).
 The Forge app's development and production environments are both installed
 on the test site and both receive its events, so run one change run at a time.
+The runs through the core and its OKF sink go through
+`.github/workflows/live-core.yml`: `run_live_core` with `live_core_limits` and
+`live_core_watch`, `run_live_core_sweep` with `live_core_sweep_rate`, and
+`run_live_core_scale` with `live_core_scale_pages` and `live_core_scale_rate`.
 
 ## Confluence specifics to keep in mind
 
