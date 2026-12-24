@@ -50,7 +50,7 @@ class ConfluenceLiveCoreScaleIT {
     private static final Duration PATIENCE = Duration.ofMinutes(setting("SCALE_PATIENCE_MINUTES", 180));
     private static final Duration POLL = Duration.ofSeconds(15);
     /** How long the sink may take to write the bundle once it has every row. */
-    private static final Duration BUNDLE_PATIENCE = Duration.ofMinutes(30);
+    private static final Duration BUNDLE_PATIENCE = Duration.ofMinutes(10);
     private static final Duration SAMPLE = Duration.ofSeconds(5);
     /** Longer than the sink waits before it writes a bundle, and the core before it looks for due rows. */
     private static final Duration QUIET = Duration.ofSeconds(45);
@@ -69,14 +69,17 @@ class ConfluenceLiveCoreScaleIT {
         try (LiveCoreStack open = stack; Sampler sampler = new Sampler()) {
             stack.report("Scale proof with " + PAGES + " numbered pages");
             seed();
+            Map<String, Integer> attachments = seededAttachments();
             open.connect();
             sampler.start();
             try {
                 long started = firstPass();
-                compare(open.bundle("bundles"), started);
+                boolean whole = compare(open.bundle("bundles"), attachments, started);
                 sizes();
-                secondPass();
+                List<String> changed = secondPass();
                 editPass();
+                assertThat(whole).as("the bundle holds every page and seeded attachment").isTrue();
+                assertThat(changed).as("rows changed or delivered by the second pass").isEmpty();
             } finally {
                 sampler.report();
                 warnings();
@@ -163,6 +166,21 @@ class ConfluenceLiveCoreScaleIT {
         return started;
     }
 
+    /** The pages that seeded attachments are on, by the URL the site serves each attachment at. */
+    private Map<String, Integer> seededAttachments() throws IOException, InterruptedException {
+        ConfluenceMapper mapper = stack.mapper();
+        Map<String, Integer> seeded = new HashMap<>();
+        for (JsonNode node : stack.all("/api/v2/attachments", Map.of("limit", "250"))) {
+            var attachment = mapper.toAttachment(node);
+            int page = ScaleSeed.attachedTo(attachment.getTitle());
+            if (page >= 0 && page < PAGES) {
+                seeded.put(attachment.getDownloadUrl(), page);
+            }
+        }
+        assertThat(seeded).as("seeded attachments of the site").hasSize(ATTACHMENTS);
+        return seeded;
+    }
+
     /** What the stores of the core and the sink and the bundle hold on disk. */
     private void sizes() throws Exception {
         stack.report("Core store: " + du("core"));
@@ -183,8 +201,13 @@ class ConfluenceLiveCoreScaleIT {
                 + (Files.exists(warc) ? mib(Files.size(warc)) + " MiB" : "missing"));
     }
 
-    /** Every page and attachment of the space is in the bundle; seeded attachments and all bodies byte for byte. */
-    private void compare(Path bundle, long started) throws Exception {
+    /**
+     * Waits until every page and attachment of the space is in the bundle, seeded attachments and all bodies byte
+     * for byte.
+     *
+     * @return whether the bundle got there in time
+     */
+    private boolean compare(Path bundle, Map<String, Integer> seeded, long started) throws Exception {
         List<Asset> rows = stack.core().rows();
         ConfluenceMapper mapper = stack.mapper();
         Map<String, byte[]> bodies = new HashMap<>();
@@ -216,8 +239,8 @@ class ConfluenceLiveCoreScaleIT {
                 if (Arrays.equals(bodies.get(uri), bytes)) {
                     right.add(uri);
                 }
-                int page = seededAttachment(uri);
-                if (page >= 0 && page < PAGES && Arrays.equals(ScaleSeed.attachment(page).bytes(), bytes)) {
+                Integer page = seeded.get(uri);
+                if (page != null && Arrays.equals(ScaleSeed.attachment(page).bytes(), bytes)) {
                     attached.add(page);
                 }
             }) : 0;
@@ -228,15 +251,18 @@ class ConfluenceLiveCoreScaleIT {
                         + concepts.size() + "; its archive (" + records + " resources, read in " + since(read)
                         + ") holds " + right.size() + " of " + bodies.size() + " page bodies as the site returns them"
                         + " and " + attached.size() + " of " + ATTACHMENTS + " seeded attachments byte for byte");
-                assertThat(whole).as("the bundle holds every page and seeded attachment").isTrue();
-                return;
+                return whole;
             }
             TimeUnit.MILLISECONDS.sleep(POLL.toMillis());
         }
     }
 
-    /** Reads the space from its stored cursor: nothing changed, so no row does. */
-    private void secondPass() throws Exception {
+    /**
+     * Reads the space from its stored cursor: nothing changed, so no row should.
+     *
+     * @return the kinds of the rows that did change or were delivered
+     */
+    private List<String> secondPass() throws Exception {
         CoreOperator core = stack.core();
         Map<String, String> before = CoreOperator.versions(core.rows());
         long started = System.nanoTime();
@@ -244,11 +270,14 @@ class ConfluenceLiveCoreScaleIT {
         stack.report("Second pass took " + seconds(Duration.ofNanos(System.nanoTime() - started)));
         assertThat(LiveCoreStack.completed(run).getFull()).as("the second pass starts from the stored cursor").isFalse();
         TimeUnit.MILLISECONDS.sleep(QUIET.toMillis());
-        Map<String, String> after = CoreOperator.versions(core.rows());
-        long changed = after.entrySet().stream().filter(row -> !row.getValue().equals(before.get(row.getKey())))
-                .count();
-        stack.report("Rows the second pass changed or delivered: " + changed + " of " + after.size());
-        assertThat(changed).as("rows changed or delivered by the second pass").isZero();
+        List<Asset> rows = core.rows();
+        Map<String, String> after = CoreOperator.versions(rows);
+        List<String> changed = rows.stream()
+                .filter(row -> !after.get(row.getAssetId()).equals(before.get(row.getAssetId())))
+                .map(row -> row.getRef().getKind()).sorted().toList();
+        stack.report("Rows the second pass changed or delivered: " + changed.size() + " of " + after.size() + " "
+                + changed.stream().distinct().toList());
+        return changed;
     }
 
     /** Edits a few seeded pages and times how long a pass from the cursors takes to bring them to the sink. */
@@ -324,30 +353,21 @@ class ConfluenceLiveCoreScaleIT {
         }
     }
 
-    /** Reports how many lines of each container's log are warnings, and what the first ones say. */
+    /**
+     * Reports how many lines of each container's log are warnings, what the first ones say, and the requests the
+     * connector counted for each sweep.
+     */
     private void warnings() throws IOException, InterruptedException {
         for (String service : List.of("core", "sinks", "connector")) {
-            List<String> lines = compose.logs(service).stream()
+            List<String> log = compose.logs(service);
+            log.stream().filter(line -> line.contains(" requests, ")).forEach(stack::report);
+            List<String> lines = log.stream()
                     .filter(line -> line.contains("WARN") || line.contains("SEVERE") || line.contains("Exception"))
                     .toList();
             stack.report("Warnings of " + service + ": " + lines.size());
             lines.stream().distinct().limit(8).forEach(line -> stack.report("  "
                     + line.substring(0, Math.min(300, line.length()))));
         }
-    }
-
-    /** The number of the page a seeded attachment's archive URL names, or -1. */
-    private static int seededAttachment(String uri) {
-        int at = uri.indexOf(ScaleSeed.PREFIX + "-");
-        if (at < 0) {
-            return -1;
-        }
-        int start = at + ScaleSeed.PREFIX.length() + 1;
-        int end = start;
-        while (end < uri.length() && Character.isDigit(uri.charAt(end))) {
-            end++;
-        }
-        return end - start == 5 ? Integer.parseInt(uri.substring(start, end)) : -1;
     }
 
     private static Map<String, String> rows(List<Asset> rows, Set<String> pageIds) {

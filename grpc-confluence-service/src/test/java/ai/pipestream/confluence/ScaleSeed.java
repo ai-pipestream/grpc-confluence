@@ -185,6 +185,17 @@ final class ScaleSeed {
         };
     }
 
+    /** The number of the page an attachment of this name is seeded on, or -1. */
+    static int attachedTo(String name) {
+        int start = PREFIX.length() + 1;
+        int end = name.lastIndexOf('.');
+        if (!name.startsWith(PREFIX + "-") || end - start != 5
+                || !name.chars().skip(start).limit(5).allMatch(digit -> digit >= '0' && digit <= '9')) {
+            return -1;
+        }
+        return Integer.parseInt(name.substring(start, end));
+    }
+
     private static byte[] text(SplittableRandom random, int size, char separator) {
         StringBuilder text = new StringBuilder(size + 16);
         int column = 0;
