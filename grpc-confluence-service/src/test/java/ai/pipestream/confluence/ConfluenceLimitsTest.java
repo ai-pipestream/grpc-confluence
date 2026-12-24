@@ -17,7 +17,7 @@ class ConfluenceLimitsTest {
 
         assertThat(limits).isEqualTo(ConfluenceLimits.DEFAULTS);
         assertThat(limits.maxInFlight()).isEqualTo(8);
-        assertThat(limits.requestsPerSecond()).isEqualTo(10.0);
+        assertThat(limits.requestsPerSecond()).isEqualTo(40.0);
         assertThat(limits.crawlWorkers()).isEqualTo(16);
     }
 
@@ -87,7 +87,7 @@ class ConfluenceLimitsTest {
     @Test
     void theWaitForABackgroundTaskCanBeReplaced() {
         assertThat(ConfluenceLimits.DEFAULTS.withActionTaskWait(Duration.ofSeconds(5)))
-                .isEqualTo(new ConfluenceLimits(8, 10.0, 16, Duration.ofSeconds(5),
+                .isEqualTo(new ConfluenceLimits(8, 40.0, 16, Duration.ofSeconds(5),
                         Duration.ofMillis(500), Duration.ofSeconds(2), Duration.ofDays(1)));
     }
 

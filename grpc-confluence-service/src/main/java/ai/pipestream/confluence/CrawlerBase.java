@@ -8,6 +8,7 @@ import ai.pipestream.confluence.v1.ContentPermission;
 import ai.pipestream.confluence.v1.ContentType;
 import ai.pipestream.confluence.v1.RestrictionState;
 import ai.pipestream.integration.v1.AclCompleteness;
+import com.google.protobuf.ByteString;
 import com.google.protobuf.Timestamp;
 import tools.jackson.databind.JsonNode;
 
@@ -65,6 +66,15 @@ abstract class CrawlerBase {
         }
     }
 
+    /**
+     * What the passes before kept of the access of the items of each space.
+     *
+     * @param salt what a pass reads of an item ({@link AccessListing#read})
+     * @param digests the digests, by space id
+     */
+    record KnownAccess(ByteString salt, Map<String, ByteString> digests) {
+    }
+
     /** What a crawler's passes keep between them. */
     static final class PassState {
         /** Group ids named by a permission this run. */
@@ -79,6 +89,10 @@ abstract class CrawlerBase {
         volatile Unread unread = new Unread(Instant.MIN);
         /** Whether passes read permissions and restrictions. */
         volatile boolean security = true;
+        /** What passes keep of the access of the items of each space; null when their caller keeps nothing. */
+        volatile KnownAccess knownAccess;
+        /** The access listings of this run, by space id. */
+        final Map<String, AccessListing> access = new ConcurrentHashMap<>();
     }
 
     final ConfluenceConnectorConfig config;

@@ -16,9 +16,10 @@
 # and lets the next pass go on, read-only against the site. With --scale it
 # runs liveCoreScaleTest, which seeds the test space with SCALE_PAGES pages
 # (default 2000) and their attachments, left on the site, and times a full
-# pass, a pass from the cursors and a pass after edits. Prints the
-# report of the test; the containers, their volumes and the bundle are removed
-# at the end.
+# pass, a pass from the cursors, a pass after edits and passes after changes
+# of access, which it takes back; a last full pass shows that they missed
+# nothing. Prints the report of the test; the containers, their volumes and
+# the bundle are removed at the end.
 # Requires Docker with compose, the live credentials (CONFLUENCE_EMAIL,
 # CONFLUENCE_API_TOKEN) and the images named by CORE_IMAGE, SINKS_IMAGE and
 # CONNECTOR_IMAGE; CORE_PORT (9098) is the port of the core on this machine.

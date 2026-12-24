@@ -155,7 +155,11 @@ final class SecurityCrawl extends CrawlerBase {
         emit(entity(owner + "/restriction-state").setRestrictionState(read.state())
                 .setSecurityCompleteness(completeness).build(), source, changeCursor);
         count(counts, "restriction_state");
-        crawlAccessChain(segment, kind, id, spaceId, source, changeCursor, counts);
+        boolean chain = crawlAccessChain(segment, kind, id, spaceId, source, changeCursor, counts);
+        AccessListing access = passState.access.get(spaceId);
+        if (access != null && !(read.complete() && chain)) {
+            access.incomplete(id);
+        }
         return completeness;
     }
 
@@ -199,8 +203,10 @@ final class SecurityCrawl extends CrawlerBase {
      * {@code <kind>:<id>/access}. Blog posts have no tree, so their chain
      * is the item alone. A 4xx other than 404 on the ancestors read marks
      * the record UNAVAILABLE.
+     *
+     * @return whether every read of the chain was complete
      */
-    private void crawlAccessChain(String segment, String kind, String id, String spaceId,
+    private boolean crawlAccessChain(String segment, String kind, String id, String spaceId,
             ChangeSource source, String changeCursor, Map<String, Long> counts)
             throws IOException, InterruptedException {
         ContentType type = contentType(kind);
@@ -242,6 +248,7 @@ final class SecurityCrawl extends CrawlerBase {
         emit(entity(kind + ":" + id + "/access").setAccessChain(chain)
                 .setSecurityCompleteness(completeness(complete)).build(), source, changeCursor);
         count(counts, "access_chain");
+        return complete;
     }
 
     /** Adds one owner with its security reads to {@code chain}; whether they were complete. */

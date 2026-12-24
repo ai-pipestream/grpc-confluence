@@ -86,7 +86,7 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # CONFLUENCE_MAX_ATTACHMENT_BYTES=104857600
 # optional: the request budget of each connection's client, and how many pages and blog posts a pass walks at a time
 # CONFLUENCE_MAX_IN_FLIGHT=8          # requests in flight per connection
-# CONFLUENCE_REQUESTS_PER_SECOND=10   # requests started per second per connection; 0 = no rate limit
+# CONFLUENCE_REQUESTS_PER_SECOND=40   # requests started per second per connection; 0 = no rate limit
 # CONFLUENCE_CRAWL_WORKERS=16         # content items walked at a time per pass
 # optional: seconds until a pass reads an item again that Confluence refused or whose content cannot be read
 # CONFLUENCE_REFUSED_RETRY_SECONDS=86400
@@ -132,7 +132,9 @@ Every rpc on one connection goes through one client with one request budget:
 at most `CONFLUENCE_MAX_IN_FLIGHT` requests in flight and
 `CONFLUENCE_REQUESTS_PER_SECOND` started per second (bursts of up to one
 second's worth). A 429 stops every request on the connection until its
-`Retry-After` has passed. A PUT or DELETE that Confluence answers 409 to
+`Retry-After` has passed and halves the rate, down to one request a second;
+the rate then grows back to the configured one, by as much as all of it in
+five minutes. With a rate of 0 only the pause applies. A PUT or DELETE that Confluence answers 409 to
 because it still stores an earlier write of the same item ("Batch update
 returned unexpected row count") is sent again up to four times, one to four
 seconds apart; a 409 for a stale version is the caller's (`ABORTED`). A pass walks at most `CONFLUENCE_CRAWL_WORKERS`

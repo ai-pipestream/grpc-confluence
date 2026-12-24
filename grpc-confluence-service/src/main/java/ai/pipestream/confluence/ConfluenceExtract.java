@@ -131,7 +131,8 @@ final class ConfluenceExtract {
         Unread unread = new Unread(started);
         ByteString selection = selection(request, bodyFormat);
         Map<String, SpaceSweep> sweeps = sweeps(request, selection);
-        Map<String, String> sinces = sinces(request, sweeps.keySet(), unread);
+        Map<String, ByteString> accessDigests = new HashMap<>();
+        Map<String, String> sinces = sinces(request, sweeps.keySet(), unread, accessDigests);
         sweeps.forEach((spaceId, sweep) -> addUnread(unread, spaceId, sweep.getUnreadList()));
         List<Space> spaces = spaces(request, options, connectionId, sinces.keySet());
         if (coverage != null) {
@@ -152,7 +153,9 @@ final class ConfluenceExtract {
                     config.apiToken(), searchSite ? List.of() : group.getValue().stream().map(Space::getKey).toList(),
                     config.pageSize(), bodyFormat, config.maxAttachmentBytes(), config.apiBaseUrl());
             ConfluenceCrawler crawler = new ConfluenceCrawler(scope, client, sink, clock, limits.crawlWorkers());
-            if (!request.getIncludeSecurity()) {
+            if (request.getIncludeSecurity()) {
+                crawler.comparingAccess(selection, accessDigests);
+            } else {
                 crawler.withoutSecurity();
             }
             String since = group.getKey();
@@ -174,11 +177,13 @@ final class ConfluenceExtract {
     /**
      * The time each space is read from, by space id, from the cursors of a request: "" for a space
      * to sweep in full, and under the id "" the time of every space the request names no cursor for.
-     * The items the cursors hold are added to {@code unread}.
+     * The items the cursors hold are added to {@code unread}, and what they hold of the access of
+     * the items of each space to {@code accessDigests}.
      *
      * @param sweeping the ids of the spaces whose sweep goes on
      */
-    private static Map<String, String> sinces(ExtractRequest request, Set<String> sweeping, Unread unread) {
+    private static Map<String, String> sinces(ExtractRequest request, Set<String> sweeping, Unread unread,
+            Map<String, ByteString> accessDigests) {
         Map<String, String> sinces = new HashMap<>();
         for (ScopeCursor cursor : request.getSinceList()) {
             String spaceId = cursor.getScope().getNativeId();
@@ -189,6 +194,7 @@ final class ConfluenceExtract {
             SpaceCursor decoded = SpaceCursors.decode(cursor.getCursor());
             sinces.put(spaceId, CrawlerBase.rfc3339(decoded.getSince()));
             addUnread(unread, spaceId, decoded.getUnreadList());
+            accessDigests.put(spaceId, decoded.getAccessDigests());
         }
         return sinces;
     }
@@ -491,6 +497,8 @@ final class ConfluenceExtract {
         /** When an item is read again that another attempt soon would not change. */
         private final Instant refusedUntil;
         private final ByteString selection;
+        /** What the next pass compares the access of the items of a space with, by space id. */
+        private final Map<String, ByteString> accessDigests = new HashMap<>();
         /** Whether each crawl emitted every group, and every member of each; false before the first crawl. */
         private boolean everyGroup;
         private boolean everyMember;
@@ -625,7 +633,15 @@ final class ConfluenceExtract {
          * left for later or not read now. An item left for later that failed again keeps its time.
          */
         private String cursor(String spaceId, String resume) {
-            return SpaceCursors.encode(MapperSupport.timestamp(resume), left(spaceId));
+            return SpaceCursors.encode(MapperSupport.timestamp(resume), left(spaceId),
+                    accessDigests.getOrDefault(spaceId, ByteString.EMPTY));
+        }
+
+        @Override
+        public void accessRead(String spaceId, ByteString digests) {
+            synchronized (lock) {
+                accessDigests.put(spaceId, digests);
+            }
         }
 
         /** The items of a space that a later pass reads again, each with the time from which it does. */

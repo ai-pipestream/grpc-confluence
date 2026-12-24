@@ -167,6 +167,13 @@ message SpaceCursor {
   // The items of the space that could not be read, which a later pass reads
   // again by id whether or not they changed.
   repeated UnreadItems unread = 2;
+  // Digests of who may read and edit the items of the space, eight bytes for
+  // each group of items; the number of groups is a power of two. The next
+  // pass with the same kinds and options reads the permissions, restriction
+  // state and ancestors again only of the items in a group whose digest
+  // differs. Empty when the pass did not take them: the next pass then reads
+  // those of every item.
+  bytes access_digests = 3;
 }
 
 // Where a full sweep of one space goes on that has not ended, and what it

@@ -18,6 +18,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -37,6 +38,9 @@ final class ContentCrawl extends CrawlerBase {
 
     /** The platform kinds of the non-page items of the tree. */
     static final Set<String> TREE_KINDS = Set.of("whiteboard", "database", "folder", "smart_link");
+
+    /** The most ids one list request names. */
+    private static final int IDS_PER_LIST = 100;
 
     private final SecurityCrawl securityCrawl;
 
@@ -120,14 +124,55 @@ final class ContentCrawl extends CrawlerBase {
                                     Map.of("body-format", config.bodyFormat())), source, changeCursor, counts,
                                     seenTree, null)));
                 }
-                revisit(space, kind, segment, source, changeCursor, counts, seenTree, stopAt,
-                        crawled, executor, failure);
+                AccessListing access = passState.access.get(space.getId());
+                if (access == null) {
+                    revisit(space, kind, segment, source, changeCursor, counts, seenTree, stopAt,
+                            crawled, executor, failure);
+                } else {
+                    // The tree is read by readChangedTree.
+                    List<String> ids = access.changed("page".equals(kind) ? ContentKind.PAGE : ContentKind.BLOG_POST)
+                            .stream().filter(crawled::add).toList();
+                    for (int from = 0; from < ids.size() && failure.get() == null; from += IDS_PER_LIST) {
+                        readChanged(space.getId(), kind, segment,
+                                ids.subList(from, Math.min(ids.size(), from + IDS_PER_LIST)), source, changeCursor,
+                                counts, executor, failure);
+                    }
+                }
             }
             executor.shutdown();
             awaitTermination(executor);
         }
         if (failure.get() != null) {
             rethrow(failure.get());
+        }
+    }
+
+    /**
+     * Reads the security data of pages or blog posts whose access may have changed, and the pages
+     * themselves, in one request without what hangs on them: a move changes the parent and the
+     * position of a page and not its version.
+     */
+    private void readChanged(String spaceId, String kind, String segment, List<String> ids, ChangeSource source,
+            String changeCursor, Map<String, Long> counts, ExecutorService executor,
+            AtomicReference<Throwable> failure) throws IOException, InterruptedException {
+        Map<String, JsonNode> pages = new HashMap<>();
+        if ("page".equals(kind)) {
+            for (JsonNode node : listAll("/api/v2/pages", Map.of("id", String.join(",", ids), "limit",
+                    String.valueOf(IDS_PER_LIST), "body-format", config.bodyFormat()))) {
+                pages.put(node.path("id").asString(""), node);
+            }
+        }
+        for (String id : ids) {
+            submitWorker(executor, failure, () -> walkItem(spaceId, platformKind(kind), id, () -> {
+                AclCompleteness security = securityCrawl.crawlSecurity(segment, kind, id, spaceId, source,
+                        changeCursor, counts);
+                if (pages.containsKey(id)) {
+                    Page page = mapper.toPage(pages.get(id));
+                    within(ChangeSink.Origin.ofSpace(page.getSpaceId()), () -> emit(entity(id).setPage(page)
+                            .setSecurityCompleteness(security).build(), source, changeCursor));
+                    count(counts, "page");
+                }
+            }));
         }
     }
 
@@ -349,6 +394,36 @@ final class ContentCrawl extends CrawlerBase {
     }
 
     /**
+     * Reads the whiteboards, databases, folders and Smart Links of a space of an incremental pass
+     * that the access listing shows as changed, each as the walk of the tree does.
+     */
+    void readChangedTree(String spaceId, ChangeSource source, Timestamp stopAt, String changeCursor,
+            Map<String, Long> counts, Set<String> seenTree) throws IOException, InterruptedException {
+        AccessListing access = passState.access.get(spaceId);
+        if (stopAt == null || access == null) {
+            return;
+        }
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (ContentKind kind : ContentKind.values()) {
+                for (String id : kind.tree() ? access.changed(kind) : List.<String>of()) {
+                    if (seenTree.add(treeKey(kind.wire(), id))) {
+                        submitWorker(executor, failure, () -> walkItem(spaceId, kind.kind(), id,
+                                () -> within(ChangeSink.Origin.ofSpace(spaceId), () -> readTreeChild(kind.wire(),
+                                        kind.segment(), id, spaceId, source, changeCursor, counts, seenTree,
+                                        stopAt))));
+                    }
+                }
+            }
+            executor.shutdown();
+            awaitTermination(executor);
+        }
+        if (failure.get() != null) {
+            rethrow(failure.get());
+        }
+    }
+
+    /**
      * Reads the due unread whiteboards, databases, folders and Smart Links of a space by id, each
      * with the whole tree below it.
      */
@@ -398,11 +473,13 @@ final class ContentCrawl extends CrawlerBase {
         Timestamp modified = MapperSupport.timestamp(
                 node.path("version").path("createdAt").asString(""));
         boolean changed = stopAt == null || modified == null || compare(modified, stopAt) > 0;
+        // An item the access listing names may have moved, which gives it no new version.
+        boolean listed = passState.access.containsKey(spaceId);
         // Smart Links have no restriction or permission routes.
         AclCompleteness security = "embed".equals(type)
                 ? AclCompleteness.ACL_COMPLETENESS_UNSPECIFIED
                 : securityCrawl.crawlSecurity(segment, type, id, spaceId, source, changeCursor, counts);
-        if (changed) {
+        if (changed || listed) {
             ConfluenceEntity.Builder entity = entity(id).setSecurityCompleteness(security);
             switch (type) {
                 case "whiteboard" -> entity.setWhiteboard(mapper.toWhiteboard(node));
@@ -412,7 +489,7 @@ final class ContentCrawl extends CrawlerBase {
             }
             emit(entity.build(), source, changeCursor);
             count(counts, "embed".equals(type) ? "smart_link" : type);
-            if ("database".equals(type)) {
+            if (changed && "database".equals(type)) {
                 crawlDatabaseData(id, source, changeCursor, counts);
             }
         }
