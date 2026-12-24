@@ -13,6 +13,7 @@ import ai.pipestream.integration.v1.CreateConnectionRequest;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.EntityServiceGrpc;
 import ai.pipestream.integration.v1.GetCheckpointRequest;
+import ai.pipestream.integration.v1.GetCheckpointResponse;
 import ai.pipestream.integration.v1.GetRunRequest;
 import ai.pipestream.integration.v1.LedgerServiceGrpc;
 import ai.pipestream.integration.v1.ListAssetsRequest;
@@ -215,10 +216,16 @@ final class CoreOperator {
 
     /** The stored checkpoint of the connection: an entry for each scope a pass has finished. */
     List<ScopeCursor> checkpoint() {
-        return LedgerServiceGrpc.newBlockingStub(core).withWaitForReady()
-                .withDeadlineAfter(CALL_SECONDS, TimeUnit.SECONDS)
-                .getCheckpoint(GetCheckpointRequest.newBuilder().setConnectionId(CONNECTION).build())
-                .getCheckpoint().getCursorsList();
+        List<ScopeCursor> cursors = new ArrayList<>();
+        GetCheckpointRequest.Builder request = GetCheckpointRequest.newBuilder().setConnectionId(CONNECTION);
+        GetCheckpointResponse page;
+        do {
+            page = LedgerServiceGrpc.newBlockingStub(core).withWaitForReady()
+                    .withDeadlineAfter(CALL_SECONDS, TimeUnit.SECONDS).getCheckpoint(request.build());
+            cursors.addAll(page.getCheckpoint().getCursorsList());
+            request.setPageToken(page.getNextPageToken());
+        } while (!page.getNextPageToken().isEmpty());
+        return cursors;
     }
 
     /** How the deliveries to a binding stand. */

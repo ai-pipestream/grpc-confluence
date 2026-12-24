@@ -308,6 +308,11 @@ revision than the full envelope of the same state.
   scope) is read from that cursor; a space with none is
   swept in full. The marker of a space carries its next cursor, which the
   platform keeps also when the pass fails later; `PassCompleted` carries none.
+  During a full sweep a `ScopeProgress` says where the sweep goes on each time
+  every item of one more page of the space's page or blog post listing was
+  read. A pass whose `since` holds that as `sweep_cursor` goes on from there. It
+  starts the sweep over when it reads other kinds or options than the pass that
+  sent it, or when Confluence no longer takes the listing's cursor.
   A cursor is a `SpaceCursor`: the time the next pass reads from, and the
   items that could not be read (see "Unread items"). It does not expire, so
   `on_expired_cursor` changes nothing.
