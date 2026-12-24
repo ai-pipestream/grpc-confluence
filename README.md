@@ -86,7 +86,7 @@ CONFLUENCE_SPACES=ENG,DOCS          # optional allowlist
 # CONFLUENCE_MAX_ATTACHMENT_BYTES=104857600
 # optional: the request budget of each connection's client, and how many pages and blog posts a pass walks at a time
 # CONFLUENCE_MAX_IN_FLIGHT=8          # requests in flight per connection
-# CONFLUENCE_REQUESTS_PER_SECOND=10   # requests started per second per connection; 0 = no rate limit
+# CONFLUENCE_REQUESTS_PER_SECOND=40   # requests started per second per connection; 0 = no rate limit
 # CONFLUENCE_CRAWL_WORKERS=16         # content items walked at a time per pass
 # optional: seconds until a pass reads an item again that Confluence refused or whose content cannot be read
 # CONFLUENCE_REFUSED_RETRY_SECONDS=86400

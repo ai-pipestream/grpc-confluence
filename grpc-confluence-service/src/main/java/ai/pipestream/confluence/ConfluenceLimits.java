@@ -14,7 +14,7 @@ import java.util.Objects;
  *        ({@code CONFLUENCE_MAX_IN_FLIGHT}, default 8); at least 1
  * @param requestsPerSecond the most requests a client starts per second, with
  *        bursts of up to one second's worth
- *        ({@code CONFLUENCE_REQUESTS_PER_SECOND}, default 10); 0 = no rate limit
+ *        ({@code CONFLUENCE_REQUESTS_PER_SECOND}, default 40); 0 = no rate limit
  * @param crawlWorkers the most pages and blog posts one crawl walks at a time
  *        ({@code CONFLUENCE_CRAWL_WORKERS}, default 16); at least 1
  * @param actionTaskWait how long an action whose rpc Confluence runs as a
@@ -53,7 +53,7 @@ public record ConfluenceLimits(int maxInFlight, double requestsPerSecond, int cr
     /** Default for {@link #ENV_MAX_IN_FLIGHT}. */
     public static final int DEFAULT_MAX_IN_FLIGHT = 8;
     /** Default for {@link #ENV_REQUESTS_PER_SECOND}. */
-    public static final double DEFAULT_REQUESTS_PER_SECOND = 10.0;
+    public static final double DEFAULT_REQUESTS_PER_SECOND = 40.0;
     /** Default for {@link #ENV_CRAWL_WORKERS}. */
     public static final int DEFAULT_CRAWL_WORKERS = 16;
     /** Default for {@link #ENV_ACTION_TASK_WAIT_SECONDS}: 10 minutes. */
