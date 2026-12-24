@@ -155,5 +155,104 @@ def reads():
               collections.Counter(r.get("type") for r in results), "keys", sorted(results[0]) if results else "")
 
 
+def look(page, note, expect=None, patience=180):
+    """Reads one page both ways until the listing shows what the v2 reads show, and says how long it took."""
+    began, first = time.time(), None
+    while True:
+        items, _ = search('space = "%s" and id = %s' % (SPACE, page), ACCESS + ",ancestors,version", 200)
+        now = (principals(items[0])[0], [a["id"] for a in items[0].get("ancestors", [])]) if items else None
+        if first is None:
+            first = now
+        if (expect is None and now is not None) or (expect is not None and now is not None and expect(now[0])) \
+                or time.time() - began > patience:
+            break
+        time.sleep(1)
+    base = "/api/v2/pages/%s" % page
+    v2_all = call(base + "/permissions", {"limit": 250})[1].get("results", [])
+    state = call(base + "/restriction-state")[1]
+    kinds = lambda s: sorted(collections.Counter(p[:2] for p in s).items())
+    print("%-46s listed after %5.1f s (first look the same: %s) | v1 %s | v2 state %s %s dates %s" % (
+        note, time.time() - began, first == now, "not found" if now is None else kinds(now[0]),
+        state.get("state"), kinds({(p["operation"], p["principal"]["principalType"], p["principal"]["principalId"])
+                                   for p in v2_all}), len({p.get("createdAt") for p in v2_all})))
+    return now
+
+
+def writes():
+    space = call("/api/v2/spaces", {"keys": SPACE})[1]["results"][0]
+    me = call("/rest/api/user/current")[1]["accountId"]
+    groups = call("/rest/api/group", {"limit": 5})[1]["results"]
+    group = groups[0]["id"]
+    made = []
+
+    def page(title, parent):
+        status, body, _, _ = call("/api/v2/pages", method="POST", body={
+            "spaceId": space["id"], "status": "current", "title": title + " " + str(int(time.time())),
+            "parentId": parent, "body": {"representation": "storage", "value": "<p>probe</p>"}})
+        print("create", status)
+        made.append(body["id"])
+        return body["id"]
+
+    def change(note, path, method, body, expect, query=None):
+        status, answer, _, _ = call(path, query, method, body)
+        print(note, "->", status, answer.get("message", "") if status >= 300 else "")
+        if status < 300:
+            look(target, note, expect)
+
+    try:
+        parent = page("access probe parent", space["homepageId"])
+        target = page("access probe child", parent)
+        look(target, "created")
+        base = "/api/v2/pages/%s" % target
+        mine = {"principalType": "user", "principalId": me}
+        theirs = {"principalType": "group", "principalId": group}
+        change("v2 add group read while OPEN", base + "/permissions", "POST",
+               {"permissions": [{"operation": "read", "principal": theirs}]}, None)
+        change("v2 add group update while OPEN", base + "/permissions", "POST",
+               {"permissions": [{"operation": "update", "principal": theirs}]}, None)
+        change("v2 state EDIT_RESTRICTED", base + "/restriction-state", "PUT", {"state": "EDIT_RESTRICTED"},
+               lambda s: any(p[0] == "update" for p in s))
+        change("v2 state VIEW_RESTRICTED", base + "/restriction-state", "PUT", {"state": "VIEW_RESTRICTED"},
+               lambda s: any(p[0] == "read" for p in s))
+        change("v2 group back to read", base + "/permissions", "POST",
+               {"permissions": [{"operation": "read", "principal": theirs}]},
+               lambda s: ("update", "group", group) not in s)
+        change("v2 delete the group's permission", base + "/permissions", "DELETE", None,
+               lambda s: not any(p[1] == "group" for p in s), {"principal-type": "group", "principal-id": group})
+        change("v2 state OPEN", base + "/restriction-state", "PUT", {"state": "OPEN"}, lambda s: not s)
+        change("v1 restrict read to the account", "/rest/api/content/%s/restriction" % target, "PUT",
+               {"results": [{"operation": "read", "restrictions": {"user": [{"type": "known", "accountId": me}]}},
+                            {"operation": "update", "restrictions": {"user": [{"type": "known", "accountId": me}]}}]},
+               lambda s: any(p[0] == "read" for p in s))
+        change("v1 delete the restrictions", "/rest/api/content/%s/restriction" % target, "DELETE", None,
+               lambda s: not s)
+        parent_two = page("access probe other parent", space["homepageId"])
+        status, _, _, _ = call("/rest/api/content/%s/move/append/%s" % (target, parent_two), method="PUT")
+        began = time.time()
+        while status < 300 and time.time() - began < 180:
+            items, _ = search('id = %s' % target, "ancestors,version", 200)
+            if items and items[0]["ancestors"][-1]["id"] == parent_two:
+                break
+            time.sleep(1)
+        print("move", status, "listed after", round(time.time() - began, 1), "s")
+        status, folder, _, _ = call("/api/v2/folders", method="POST", body={
+            "spaceId": space["id"], "title": "access probe folder " + str(int(time.time())), "parentId": parent})
+        print("create folder", status)
+        if status < 300:
+            began = time.time()
+            while time.time() - began < 180:
+                items, _ = search('space = "%s" and type = folder' % SPACE, "ancestors,version", 200)
+                if any(i["id"] == folder["id"] for i in items):
+                    break
+                time.sleep(1)
+            print("folder found by CQL after", round(time.time() - began, 1), "s, found:",
+                  any(i["id"] == folder["id"] for i in items))
+            print("delete folder", call("/api/v2/folders/" + folder["id"], method="DELETE")[0])
+    finally:
+        for one in reversed(made):
+            print("trash", call("/api/v2/pages/" + one, method="DELETE")[0],
+                  "purge", call("/api/v2/pages/" + one, {"purge": "true"}, "DELETE")[0])
+
+
 if __name__ == "__main__":
-    reads()
+    writes() if os.environ.get("WRITE") == "1" else reads()
