@@ -75,6 +75,10 @@ on:
         description: Run a full pass through this connector, the core and its OKF sink in containers that breaks twice inside the test space, by killing the core and then the connector, beside a hook that answers nothing (read-only)
         type: boolean
         default: false
+      live_core_sweep_rate:
+        description: Requests the connector starts per second in the sweep run; empty for its default
+        type: string
+        default: ""
       live_minimal_account:
         description: Use the non-admin test account (secrets GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY, or CONFLUENCE_MIN_EMAIL and CONFLUENCE_MIN_API_TOKEN) for the coverage run, the write run and the account probe
         type: boolean
@@ -1205,6 +1209,7 @@ jobs:
           CORE_IMAGE: local/core:ci
           SINKS_IMAGE: local/sinks:ci
           CONNECTOR_IMAGE: local/connector:ci
+          CONNECTOR_REQUESTS_PER_SECOND: ${{ inputs.live_core_sweep_rate }}
         run: scripts/live-core.sh --sweep ../grpc-integration
 
   probe-confluence-account:

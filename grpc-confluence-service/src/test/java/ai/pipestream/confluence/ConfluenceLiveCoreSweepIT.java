@@ -33,6 +33,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class ConfluenceLiveCoreSweepIT {
 
     private static final Duration PATIENCE = Duration.ofMinutes(60);
+    /** How long the pass that goes on may take: it reads nearly the whole space. */
+    private static final Duration PASS_PATIENCE = Duration.ofMinutes(120);
     /** Longer than the test lasts, so that no call of the frozen hook ends by itself. */
     private static final Duration HOOK_TIMEOUT = Duration.ofHours(4);
     /** The sink that is frozen; it serves no hooks, so once it goes on it refuses every call. */
@@ -122,7 +124,7 @@ class ConfluenceLiveCoreSweepIT {
      */
     private void goesOnToTheEnd(Break broken, List<Asset> before, List<String> pages, int again)
             throws Exception {
-        List<WatchRunResponse> run = stack.pass("The pass that goes on", true);
+        List<WatchRunResponse> run = stack.pass("The pass that goes on", true, PASS_PATIENCE);
         int sent = pagesSent(run).size();
         ScopeCompleted marker = run.stream().map(entry -> entry.getConnector().getScopeCompleted())
                 .filter(ScopeCompleted::hasScope).findFirst().orElseThrow();

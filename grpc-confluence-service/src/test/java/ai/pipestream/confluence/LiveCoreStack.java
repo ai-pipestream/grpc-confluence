@@ -142,7 +142,19 @@ final class LiveCoreStack implements AutoCloseable {
      * @return its log
      */
     List<WatchRunResponse> pass(String name, boolean resume) {
-        List<WatchRunResponse> run = core.extract(resume, PASS_PATIENCE);
+        return pass(name, resume, PASS_PATIENCE);
+    }
+
+    /**
+     * Runs one pass to its end.
+     *
+     * @param name what the report calls it
+     * @param resume whether it starts from the stored cursors
+     * @param patience how long it may take
+     * @return its log
+     */
+    List<WatchRunResponse> pass(String name, boolean resume, Duration patience) {
+        List<WatchRunResponse> run = core.extract(resume, patience);
         ExtractCompleted end = run.getLast().getCompleted();
         if (end.getState() != RunState.RUN_STATE_COMPLETED) {
             report(name + " ended " + end.getState() + ": " + core.failure(end.getRunId()));
