@@ -5,6 +5,7 @@ import ai.pipestream.confluence.v1.ConnectorSettings;
 import ai.pipestream.integration.sinks.v1.FilesystemSinkSettings;
 import ai.pipestream.integration.sinks.v1.OkfArchives;
 import ai.pipestream.integration.sinks.v1.OkfSinkSettings;
+import ai.pipestream.integration.v1.Action;
 import ai.pipestream.integration.v1.Asset;
 import ai.pipestream.integration.v1.CancelRunRequest;
 import ai.pipestream.integration.v1.CatalogServiceGrpc;
@@ -13,13 +14,18 @@ import ai.pipestream.integration.v1.CreateConnectionRequest;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.EntityServiceGrpc;
 import ai.pipestream.integration.v1.GetCheckpointRequest;
+import ai.pipestream.integration.v1.GetCheckpointResponse;
 import ai.pipestream.integration.v1.GetRunRequest;
+import ai.pipestream.integration.v1.HookPhase;
+import ai.pipestream.integration.v1.HookRegistration;
 import ai.pipestream.integration.v1.LedgerServiceGrpc;
 import ai.pipestream.integration.v1.ListAssetsRequest;
 import ai.pipestream.integration.v1.ListAssetsResponse;
 import ai.pipestream.integration.v1.ListSinkBindingStatesRequest;
+import ai.pipestream.integration.v1.ProbeConnectionRequest;
 import ai.pipestream.integration.v1.PutSinkBindingRequest;
 import ai.pipestream.integration.v1.RegisterConnectorRequest;
+import ai.pipestream.integration.v1.RegisterHookRequest;
 import ai.pipestream.integration.v1.RegisterSinkRequest;
 import ai.pipestream.integration.v1.Run;
 import ai.pipestream.integration.v1.ScopeCursor;
@@ -37,6 +43,7 @@ import com.google.protobuf.Any;
 import com.google.protobuf.Message;
 import io.grpc.Channel;
 import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -102,6 +109,21 @@ final class CoreOperator {
      */
     void registerSink(String endpoint) {
         catalog().registerSink(RegisterSinkRequest.newBuilder().setEndpoint(endpoint).build());
+    }
+
+    /**
+     * Registers a hook that runs after each new revision of some kinds.
+     *
+     * @param hookId its id
+     * @param endpoint where the core reaches it
+     * @param timeout how long one call may take
+     * @param kinds the kinds
+     */
+    void registerHook(String hookId, String endpoint, Duration timeout, String... kinds) {
+        catalog().registerHook(RegisterHookRequest.newBuilder().setHook(HookRegistration.newBuilder().setHookId(hookId)
+                .setVersion("1").setConnectorId(ConfluenceKinds.CONNECTOR_ID).setAction(Action.ACTION_EXTRACT)
+                .setPhase(HookPhase.HOOK_PHASE_POST).addAllKinds(List.of(kinds)).setEndpoint(endpoint)
+                .setTimeout(seconds(timeout))).build());
     }
 
     /**
@@ -177,11 +199,38 @@ final class CoreOperator {
      * @return its log, which ends with the completed marker
      */
     List<WatchRunResponse> extract(boolean resume, Duration patience) {
-        EntityServiceGrpc.EntityServiceBlockingStub entities = entities(patience);
-        String runId = entities.startExtract(StartExtractRequest.newBuilder().setConnectionId(CONNECTION)
-                .setIncludeSecurity(true).setResume(resume).setReconcile(true).build()).getRun().getRunId();
+        return log(start(resume), patience);
+    }
+
+    /**
+     * Starts the pass {@link #extract} runs.
+     *
+     * @param resume whether it starts from the stored cursors
+     * @return the id of the run
+     */
+    String start(boolean resume) {
+        return entities(Duration.ofSeconds(CALL_SECONDS)).startExtract(StartExtractRequest.newBuilder()
+                .setConnectionId(CONNECTION).setIncludeSecurity(true).setResume(resume).setReconcile(true).build())
+                .getRun().getRunId();
+    }
+
+    /** Whether the core reaches the connector and the connector the site. */
+    boolean probe() {
+        try {
+            return entities(Duration.ofSeconds(CALL_SECONDS)).probeConnection(ProbeConnectionRequest.newBuilder()
+                    .setConnectionId(CONNECTION).build()).getResult().getOk();
+        } catch (StatusRuntimeException e) {
+            if (e.getStatus().getCode() == Status.Code.UNAVAILABLE) {
+                return false;
+            }
+            throw e;
+        }
+    }
+
+    /** The log of a run up to its completed marker. */
+    List<WatchRunResponse> log(String runId, Duration patience) {
         List<WatchRunResponse> log = new ArrayList<>();
-        entities.watchRun(WatchRunRequest.newBuilder().setRunId(runId).build()).forEachRemaining(log::add);
+        entities(patience).watchRun(WatchRunRequest.newBuilder().setRunId(runId).build()).forEachRemaining(log::add);
         return log;
     }
 
@@ -215,10 +264,16 @@ final class CoreOperator {
 
     /** The stored checkpoint of the connection: an entry for each scope a pass has finished. */
     List<ScopeCursor> checkpoint() {
-        return LedgerServiceGrpc.newBlockingStub(core).withWaitForReady()
-                .withDeadlineAfter(CALL_SECONDS, TimeUnit.SECONDS)
-                .getCheckpoint(GetCheckpointRequest.newBuilder().setConnectionId(CONNECTION).build())
-                .getCheckpoint().getCursorsList();
+        List<ScopeCursor> cursors = new ArrayList<>();
+        GetCheckpointRequest.Builder request = GetCheckpointRequest.newBuilder().setConnectionId(CONNECTION);
+        GetCheckpointResponse page;
+        do {
+            page = LedgerServiceGrpc.newBlockingStub(core).withWaitForReady()
+                    .withDeadlineAfter(CALL_SECONDS, TimeUnit.SECONDS).getCheckpoint(request.build());
+            cursors.addAll(page.getCheckpoint().getCursorsList());
+            request.setPageToken(page.getNextPageToken());
+        } while (!page.getNextPageToken().isEmpty());
+        return cursors;
     }
 
     /** How the deliveries to a binding stand. */

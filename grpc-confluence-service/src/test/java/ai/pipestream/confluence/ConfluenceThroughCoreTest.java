@@ -150,4 +150,39 @@ class ConfluenceThroughCoreTest {
                         .as("the second pass starts from the stored cursors").isFalse());
         assertThat(CoreOperator.versions(operator.rows())).as("it changes and delivers nothing").isEqualTo(before);
     }
+
+    @Test
+    void aPassThatFailsInsideASpaceGoesOnFromThePageOfTheListingItReached() throws Exception {
+        String first = ConfluenceFixtures.pageJson("200", "100", "Design Doc", EngSite.T2.toString());
+        String gone = ConfluenceFixtures.pageJson("202", "100", "Gone", EngSite.T1.toString());
+        EngSite.stubEmptyChildren(fake, "pages/202");
+        fake.stub(EngSite.PAGES, ConfluenceFixtures.pageListJson(null, first, EngSite.childPage(), gone));
+        CoreOperator operator = new CoreOperator(channel);
+        operator.connect("localhost:" + connector.getPort(), "localhost:" + sink.port(), ConnectorSettings.newBuilder()
+                .setBaseUrl(fake.baseUrl()).setEmail("bot@pipestream.ai").build(), "token-123",
+                Files.createDirectories(root.resolve("bundles")).toString());
+        assertThat(operator.extract(false, PATIENCE).getLast().getCompleted().getState())
+                .isEqualTo(RunState.RUN_STATE_COMPLETED);
+
+        fake.stub(EngSite.PAGES, ConfluenceFixtures.pageListJson("p2", first));
+        EngSite.stubListed(fake, EngSite.PAGES, "p2", new FakeConfluenceServer.Stub(401, "{}", Map.of()));
+        assertThat(operator.extract(false, PATIENCE).getLast().getCompleted().getState())
+                .isEqualTo(RunState.RUN_STATE_FAILED);
+        assertThat(operator.checkpoint()).filteredOn(entry -> !entry.getSweepCursor().isEmpty()).singleElement()
+                .satisfies(entry -> assertThat(entry.getScope().getNativeId()).isEqualTo("100"));
+
+        EngSite.stubListed(fake, EngSite.PAGES, "p2", FakeConfluenceServer.Stub.json(
+                ConfluenceFixtures.pageListJson(null, EngSite.childPage())));
+        fake.clearRequests();
+        assertThat(operator.extract(true, PATIENCE).getLast().getCompleted().getState())
+                .isEqualTo(RunState.RUN_STATE_COMPLETED);
+
+        assertThat(fake.requests()).filteredOn(request -> request.path().equals(EngSite.PAGES)).singleElement()
+                .satisfies(request -> assertThat(request.params()).containsEntry("cursor", "p2"));
+        assertThat(operator.rows()).filteredOn(row -> row.getStatus() == AssetStatus.ASSET_STATUS_DELETED)
+                .extracting(row -> row.getRef().getKind() + " " + row.getRef().getNativeId())
+                .containsExactlyInAnyOrder("page 202", "restriction_state page:202/restriction-state",
+                        "access_chain page:202/access");
+        assertThat(operator.checkpoint()).allSatisfy(entry -> assertThat(entry.getSweepCursor()).isEmpty());
+    }
 }

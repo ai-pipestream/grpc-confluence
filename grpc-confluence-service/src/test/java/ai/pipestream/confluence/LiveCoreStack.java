@@ -81,7 +81,17 @@ final class LiveCoreStack implements AutoCloseable {
 
     /** Registers the connector and the OKF sink, connects the test space and binds it to a bundle. */
     void connect() {
+        connect(0);
+    }
+
+    /**
+     * Connects as {@link #connect()} does.
+     *
+     * @param pageSize how many items the connector lists at a time; 0 for its default
+     */
+    void connect(int pageSize) {
         core.connect("connector:9095", "sinks:9099", ConnectorSettings.newBuilder().setBaseUrl(config.baseUrl())
+                .setPageSize(pageSize)
                 .setApiBaseUrl(Objects.requireNonNullElse(
                         System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL), ""))
                 .setEmail(config.email()).addSpaceKeys(SPACE_KEY).build(), config.apiToken(), "/bundles");

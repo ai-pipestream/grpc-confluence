@@ -2,6 +2,7 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.ConfluenceChange;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
+import ai.pipestream.confluence.v1.SpaceSweep;
 
 import java.time.Instant;
 
@@ -83,6 +84,26 @@ public interface ChangeSink {
      * @param gap what is missing
      */
     default void skipped(Origin origin, Gap gap) {
+    }
+
+    /**
+     * The full sweep of a space got further: everything before the places
+     * {@code sweep} names was emitted or reported as unread. The default
+     * ignores it.
+     *
+     * @param spaceId the space
+     * @param sweep where its listings go on, when it began and the principals its permissions name
+     */
+    default void progress(String spaceId, SpaceSweep sweep) {
+    }
+
+    /**
+     * The full sweep of a space that went on with an earlier one begins
+     * again from the start. The default ignores it.
+     *
+     * @param spaceId the space
+     */
+    default void startedOver(String spaceId) {
     }
 
     /**

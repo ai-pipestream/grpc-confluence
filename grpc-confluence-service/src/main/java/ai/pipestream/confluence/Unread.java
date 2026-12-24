@@ -58,6 +58,15 @@ final class Unread {
     }
 
     /**
+     * Takes out every item of a space.
+     *
+     * @param spaceId the space
+     */
+    void clear(String spaceId) {
+        items.keySet().removeIf(item -> item.spaceId().equals(spaceId));
+    }
+
+    /**
      * Takes out the items of some kinds that are due, for the pass to read by id.
      *
      * @param spaceId the space of the items

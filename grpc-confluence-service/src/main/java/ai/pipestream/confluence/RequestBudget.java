@@ -10,11 +10,13 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * The request budget of one {@link ConfluenceClient}: at most {@code maxInFlight} requests at
  * once, at most {@code requestsPerSecond} started per second, and a pause of every caller after
- * a 429. It counts what the open {@link RequestUsage} measurements see.
+ * a 429. Callers get their turn in arrival order. It counts what the open {@link RequestUsage}
+ * measurements see.
  */
 final class RequestBudget {
 
@@ -29,6 +31,8 @@ final class RequestBudget {
     private final Semaphore inFlight;
     /** The request rate limiter; {@code null} when the rate is not limited. */
     private final TokenBucket bucket;
+    /** Held by the caller that waits for its turn; the others queue for it in arrival order. */
+    private final ReentrantLock turn = new ReentrantLock(true);
     /** The {@link System#nanoTime()} before which no request is sent, set by a 429. */
     private final AtomicLong pausedUntilNanos = new AtomicLong(System.nanoTime());
     /** Requests being sent now. */
@@ -148,18 +152,26 @@ final class RequestBudget {
         }
     }
 
-    /** Waits until no 429 pause is in force and a rate token was taken. */
+    /**
+     * Waits until no 429 pause is in force and a rate token was taken, after every caller that
+     * came before.
+     */
     private void awaitTurn() throws InterruptedException {
-        while (true) {
-            long now = System.nanoTime();
-            long wait = pausedUntilNanos.get() - now;
-            if (wait <= 0 && bucket != null) {
-                wait = bucket.take(now);
+        turn.lockInterruptibly();
+        try {
+            while (true) {
+                long now = System.nanoTime();
+                long wait = pausedUntilNanos.get() - now;
+                if (wait <= 0 && bucket != null) {
+                    wait = bucket.take(now);
+                }
+                if (wait <= 0) {
+                    return;
+                }
+                Thread.sleep(Duration.ofNanos(wait));
             }
-            if (wait <= 0) {
-                return;
-            }
-            Thread.sleep(Duration.ofNanos(wait));
+        } finally {
+            turn.unlock();
         }
     }
 

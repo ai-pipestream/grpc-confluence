@@ -10,3 +10,8 @@ services:
   connector:
     environment:
       CONFLUENCE_REQUESTS_PER_SECOND: ${CONNECTOR_REQUESTS_PER_SECOND:-}
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9095"]
+      interval: 2s
+      timeout: 2s
+      retries: 30

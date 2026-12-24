@@ -8,6 +8,7 @@ import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 import ai.pipestream.confluence.v1.ExtractOptions;
 import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.SpaceCursor;
+import ai.pipestream.confluence.v1.SpaceSweep;
 import ai.pipestream.confluence.v1.UnreadItems;
 import ai.pipestream.integration.v1.AclCompleteness;
 import ai.pipestream.integration.v1.Change;
@@ -21,11 +22,16 @@ import ai.pipestream.integration.v1.KindRole;
 import ai.pipestream.integration.v1.PassCompleted;
 import ai.pipestream.integration.v1.ScopeCompleted;
 import ai.pipestream.integration.v1.ScopeCursor;
+import ai.pipestream.integration.v1.ScopeProgress;
+import ai.pipestream.server.SweepCursors;
+import com.google.protobuf.ByteString;
 import io.grpc.Status;
 import io.grpc.protobuf.StatusProto;
 import tools.jackson.databind.JsonNode;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.time.temporal.ChronoUnit;
@@ -51,7 +57,8 @@ import static ai.pipestream.confluence.ProtoTime.timestamp;
  * cursor otherwise, and turns what the crawler emits into the platform's
  * changes, scope markers and the pass marker. The marker of a space carries
  * its cursor, which also holds the items that could not be read; later
- * passes read those again.
+ * passes read those again. While a space is swept in full, the pass sends
+ * where the sweep goes on, and a request that holds that goes on with it.
  */
 final class ConfluenceExtract {
 
@@ -122,7 +129,10 @@ final class ConfluenceExtract {
         boolean narrowed = request.getScopeCount() > 0 || options.getSpaceKeysCount() > 0;
         Instant started = clock.instant();
         Unread unread = new Unread(started);
-        Map<String, String> sinces = sinces(request, unread);
+        ByteString selection = selection(request, bodyFormat);
+        Map<String, SpaceSweep> sweeps = sweeps(request, selection);
+        Map<String, String> sinces = sinces(request, sweeps.keySet(), unread);
+        sweeps.forEach((spaceId, sweep) -> addUnread(unread, spaceId, sweep.getUnreadList()));
         List<Space> spaces = spaces(request, options, connectionId, sinces.keySet());
         if (coverage != null) {
             coverage.accept(coveredKeys(request, options, spaces));
@@ -133,7 +143,7 @@ final class ConfluenceExtract {
                     since -> new ArrayList<>()).add(space);
         }
         PassSink sink = new PassSink(request, !bodyFormat.equals(config.bodyFormat()), unread,
-                started.plus(limits.refusedRetry()).truncatedTo(ChronoUnit.SECONDS), out, cancelled);
+                started.plus(limits.refusedRetry()).truncatedTo(ChronoUnit.SECONDS), selection, sweeps, out, cancelled);
         PassCompleted.Builder pass = PassCompleted.newBuilder().setStartedAt(timestamp(started)).setFull(true);
         for (Map.Entry<String, List<Space>> group : groups.entrySet()) {
             boolean searchSite = group.getValue().size() > SPACES_PER_SEARCH
@@ -147,7 +157,7 @@ final class ConfluenceExtract {
             }
             String since = group.getKey();
             if (since.isEmpty()) {
-                crawler.crawl(group.getValue());
+                crawler.crawl(group.getValue(), sweeps);
             } else {
                 pass.setFull(false);
                 crawler.crawlIncremental(group.getValue(), since, options.getCqlChangeStep(), unread);
@@ -165,23 +175,61 @@ final class ConfluenceExtract {
      * The time each space is read from, by space id, from the cursors of a request: "" for a space
      * to sweep in full, and under the id "" the time of every space the request names no cursor for.
      * The items the cursors hold are added to {@code unread}.
+     *
+     * @param sweeping the ids of the spaces whose sweep goes on
      */
-    private static Map<String, String> sinces(ExtractRequest request, Unread unread) {
+    private static Map<String, String> sinces(ExtractRequest request, Set<String> sweeping, Unread unread) {
         Map<String, String> sinces = new HashMap<>();
         for (ScopeCursor cursor : request.getSinceList()) {
             String spaceId = cursor.getScope().getNativeId();
-            if (cursor.getCursor().isEmpty()) {
+            if (cursor.getCursor().isEmpty() || sweeping.contains(spaceId)) {
                 sinces.put(spaceId, "");
                 continue;
             }
             SpaceCursor decoded = SpaceCursors.decode(cursor.getCursor());
             sinces.put(spaceId, CrawlerBase.rfc3339(decoded.getSince()));
-            for (UnreadItems items : decoded.getUnreadList()) {
-                Instant retryAt = items.hasRetryAt() ? ProtoTime.instant(items.getRetryAt()) : Instant.MIN;
-                items.getIdsList().forEach(id -> unread.add(new Unread.Item(spaceId, items.getKind(), id), retryAt));
-            }
+            addUnread(unread, spaceId, decoded.getUnreadList());
         }
         return sinces;
+    }
+
+    private static void addUnread(Unread unread, String spaceId, List<UnreadItems> more) {
+        for (UnreadItems items : more) {
+            Instant retryAt = items.hasRetryAt() ? ProtoTime.instant(items.getRetryAt()) : Instant.MIN;
+            items.getIdsList().forEach(id -> unread.add(new Unread.Item(spaceId, items.getKind(), id), retryAt));
+        }
+    }
+
+    /** The sweeps of a request that read what this pass does, by space id. */
+    private static Map<String, SpaceSweep> sweeps(ExtractRequest request, ByteString selection) {
+        Map<String, SpaceSweep> sweeps = new HashMap<>();
+        for (ScopeCursor entry : sweepCursors(request)) {
+            if (!entry.getSweepCursor().isEmpty()) {
+                SpaceSweep sweep = SpaceCursors.decodeSweep(entry.getSweepCursor());
+                if (sweep.getSelection().equals(selection)) {
+                    sweeps.put(entry.getScope().getNativeId(), sweep);
+                }
+            }
+        }
+        return sweeps;
+    }
+
+    /** The entries of {@code since}, with the sweep cursors as the connector sent them. */
+    private static List<ScopeCursor> sweepCursors(ExtractRequest request) {
+        try {
+            return SweepCursors.own(request.getSinceList());
+        } catch (IllegalArgumentException e) {
+            throw invalid("since: " + e.getMessage());
+        }
+    }
+
+    /** Digest of what a pass reads of a space. */
+    private static ByteString selection(ExtractRequest request, String bodyFormat) {
+        MessageDigest digest = Sha256.digest();
+        ExtractRequest.newBuilder().addAllKinds(request.getKindsList().stream().distinct().sorted().toList())
+                .setMetadataOnly(request.getMetadataOnly()).setIncludeSecurity(request.getIncludeSecurity()).build()
+                .toByteString().asReadOnlyByteBufferList().forEach(digest::update);
+        return ByteString.copyFrom(digest.digest(bodyFormat.getBytes(StandardCharsets.UTF_8)));
     }
 
     /**
@@ -203,7 +251,13 @@ final class ConfluenceExtract {
         for (EntityRef scope : request.getScopeList()) {
             spaceId(scope, connectionId, "scope");
         }
-        for (ScopeCursor cursor : request.getSinceList()) {
+        for (ScopeCursor cursor : sweepCursors(request)) {
+            if (!cursor.getSweepCursor().isEmpty()) {
+                if (!cursor.hasScope()) {
+                    throw invalid("since holds a sweep_cursor and no scope that names its space");
+                }
+                SpaceCursors.decodeSweep(cursor.getSweepCursor());
+            }
             boolean unread = !cursor.getCursor().isEmpty()
                     && SpaceCursors.decode(cursor.getCursor()).getUnreadCount() > 0;
             if (unread && !cursor.hasScope()) {
@@ -436,6 +490,7 @@ final class ConfluenceExtract {
         private final Unread unread;
         /** When an item is read again that another attempt soon would not change. */
         private final Instant refusedUntil;
+        private final ByteString selection;
         /** Whether each crawl emitted every group, and every member of each; false before the first crawl. */
         private boolean everyGroup;
         private boolean everyMember;
@@ -443,7 +498,8 @@ final class ConfluenceExtract {
         private int errors;
 
         PassSink(ExtractRequest request, boolean otherFormat, Unread unread, Instant refusedUntil,
-                Consumer<ExtractEvent> out, BooleanSupplier cancelled) {
+                ByteString selection, Map<String, SpaceSweep> sweeps, Consumer<ExtractEvent> out,
+                BooleanSupplier cancelled) {
             this.connectionId = request.getConnection().getConnectionId();
             this.kinds = new LinkedHashSet<>(request.getKindsList());
             this.security = request.getIncludeSecurity();
@@ -451,8 +507,50 @@ final class ConfluenceExtract {
             this.otherFormat = otherFormat;
             this.unread = unread;
             this.refusedUntil = refusedUntil;
+            this.selection = selection;
             this.out = out;
             this.cancelled = cancelled;
+            sweeps.forEach((spaceId, sweep) -> {
+                counts.put(spaceId, new TreeMap<>(sweep.getEntityCountsMap()));
+                if (sweep.getItemsIncomplete()) {
+                    itemGaps.add(spaceId);
+                }
+                if (sweep.getTreeIncomplete()) {
+                    treeGaps.add(spaceId);
+                }
+                if (sweep.getDatabaseDataIncomplete()) {
+                    dataGaps.add(spaceId);
+                }
+                if (sweep.getSecurityIncomplete()) {
+                    securityGaps.add(spaceId);
+                }
+            });
+        }
+
+        @Override
+        public void progress(String spaceId, SpaceSweep sweep) {
+            synchronized (lock) {
+                out.accept(ExtractEvent.newBuilder().setScopeProgress(ScopeProgress.newBuilder()
+                        .setScope(ConfluenceEntities.space(connectionId, spaceId))
+                        .setCursor(SpaceCursors.encode(sweep.toBuilder()
+                                .clearUnread().addAllUnread(SpaceCursors.unread(left(spaceId)))
+                                .clearEntityCounts().putAllEntityCounts(counts.getOrDefault(spaceId, Map.of()))
+                                .setItemsIncomplete(itemGaps.contains(spaceId))
+                                .setTreeIncomplete(treeGaps.contains(spaceId))
+                                .setDatabaseDataIncomplete(dataGaps.contains(spaceId))
+                                .setSecurityIncomplete(securityGaps.contains(spaceId))
+                                .setSelection(selection).build()))).build());
+            }
+        }
+
+        @Override
+        public void startedOver(String spaceId) {
+            synchronized (lock) {
+                counts.remove(spaceId);
+                List.of(itemGaps, treeGaps, dataGaps, securityGaps).forEach(gaps -> gaps.remove(spaceId));
+                failures.keySet().removeIf(item -> item.spaceId().equals(spaceId));
+                unread.clear(spaceId);
+            }
         }
 
         Map<String, Long> totals() {
@@ -527,6 +625,11 @@ final class ConfluenceExtract {
          * left for later or not read now. An item left for later that failed again keeps its time.
          */
         private String cursor(String spaceId, String resume) {
+            return SpaceCursors.encode(MapperSupport.timestamp(resume), left(spaceId));
+        }
+
+        /** The items of a space that a later pass reads again, each with the time from which it does. */
+        private Map<Unread.Item, Instant> left(String spaceId) {
             Map<Unread.Item, Instant> again = unread.left(spaceId);
             failures.forEach((item, refused) -> {
                 if (item.spaceId().equals(spaceId)) {
@@ -534,7 +637,7 @@ final class ConfluenceExtract {
                             (before, now) -> before.isBefore(now) ? before : now);
                 }
             });
-            return SpaceCursors.encode(MapperSupport.timestamp(resume), again);
+            return again;
         }
 
         @Override

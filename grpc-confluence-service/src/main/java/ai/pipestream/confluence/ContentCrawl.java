@@ -50,16 +50,26 @@ final class ContentCrawl extends CrawlerBase {
      * all sub-entities; when incremental, then the due unread items, and
      * the security re-read (and, for pages, the tree revisit) of every item
      * neither crawled in full.
+     *
+     * @param listing how far the full sweep got in the listing; null for an incremental pass
+     * @throws SweepProgress.ExpiredException when Confluence does not take the cursor {@code listing} goes on from
      */
     void crawlContent(Space space, String kind, ChangeSource source, Timestamp stopAt,
-            String changeCursor, Map<String, Long> counts, Set<String> seenTree)
+            String changeCursor, Map<String, Long> counts, Set<String> seenTree, SweepProgress.Listing listing)
             throws IOException, InterruptedException {
+        if (listing != null && listing.completed()) {
+            return;
+        }
         Map<String, String> query = new TreeMap<>();
         query.put("space-id", space.getId());
         query.put("limit", String.valueOf(config.pageSize()));
         query.put("body-format", config.bodyFormat());
         if (stopAt != null) {
             query.put("sort", "-modified-date");
+        }
+        String goesOn = listing == null ? "" : listing.cursor();
+        if (!goesOn.isEmpty()) {
+            query.put("cursor", goesOn);
         }
         String segment = "page".equals(kind) ? "pages" : "blogposts";
         String path = "/api/v2/" + segment;
@@ -72,9 +82,12 @@ final class ContentCrawl extends CrawlerBase {
             boolean reachedCursor = false;
             CursorGuard guard = new CursorGuard("GET /" + segment);
             while (url != null && !reachedCursor && failure.get() == null) {
-                ResultPage resultPage = client.getPage(url, params);
+                ResultPage resultPage = page(url, params, !goesOn.isEmpty() && url.equals(path));
                 url = guard.check(resultPage.nextUrl());
                 params = Map.of(); // the next URL already carries cursor and query
+                SweepProgress.Batch batch = listing == null ? null
+                        : listing.listed(resultPage.body().path("results").size(), url == null ? null
+                                : CqlSearch.queryParam(url, "cursor"));
                 for (JsonNode node : resultPage.body().path("results")) {
                     Timestamp modified = MapperSupport.timestamp(
                             node.path("version").path("createdAt").asString(""));
@@ -89,9 +102,13 @@ final class ContentCrawl extends CrawlerBase {
                     // The tree below an item that could not be read may never have been walked.
                     boolean unread = passState.unread.take(
                             new Unread.Item(space.getId(), platformKind(kind), id));
-                    submitWorker(executor, failure, () -> walkItem(space.getId(), platformKind(kind), id,
-                            () -> crawlItem(kind, node, source, changeCursor, counts, seenTree,
-                                    unread ? null : stopAt)));
+                    submitWorker(executor, failure, () -> {
+                        walkItem(space.getId(), platformKind(kind), id, () -> crawlItem(kind, node, source,
+                                changeCursor, counts, seenTree, unread ? null : stopAt));
+                        if (batch != null) {
+                            batch.read();
+                        }
+                    });
                 }
             }
             if (stopAt != null && failure.get() == null) {
@@ -111,6 +128,19 @@ final class ContentCrawl extends CrawlerBase {
         }
         if (failure.get() != null) {
             rethrow(failure.get());
+        }
+    }
+
+    /** A page of a listing; {@code goesOn} when its cursor is one of an earlier pass, which may have expired. */
+    private ResultPage page(String url, Map<String, String> params, boolean goesOn)
+            throws IOException, InterruptedException {
+        try {
+            return client.getPage(url, params);
+        } catch (ConfluenceApiException e) {
+            if (goesOn && (e.status() == 400 || e.status() == 404 || e.status() == 410)) {
+                throw new SweepProgress.ExpiredException(e);
+            }
+            throw e;
         }
     }
 
