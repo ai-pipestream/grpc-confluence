@@ -130,7 +130,8 @@ final class ScaleSeed {
         return String.format("%s page %05d", PREFIX, page);
     }
 
-    private static String sectionTitle(int section) {
+    /** The title of the section above {@link #PAGES_PER_SECTION} numbered pages. */
+    static String sectionTitle(int section) {
         return String.format("%s section %03d", PREFIX, section);
     }
 

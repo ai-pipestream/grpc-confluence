@@ -7,6 +7,7 @@ import ai.pipestream.integration.v1.WatchRunResponse;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
@@ -35,9 +36,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * The scale proof: seeds the live test space with thousands of pages and attachments ({@link ScaleSeed}, left on
- * the site), then runs a full pass, a pass from the cursors and a pass after a few edits through a running stack
- * of this connector, the core and its OKF sink, and reports how long each took, how fast rows reached the sink,
- * what the containers used and how large their stores grew. Run with {@code scripts/live-core.sh --scale}.
+ * the site), then runs a full pass, a pass from the cursors, a pass after a few edits and passes after changes
+ * of access through a running stack of this connector, the core and its OKF sink, and reports how long each took,
+ * how fast rows reached the sink, what the containers used and how large their stores grew. A last full pass
+ * shows that the passes from the cursors missed nothing. Run with {@code scripts/live-core.sh --scale}.
  */
 class ConfluenceLiveCoreScaleIT {
 
@@ -76,10 +78,13 @@ class ConfluenceLiveCoreScaleIT {
                 long started = firstPass();
                 boolean whole = compare(open.bundle("bundles"), attachments, started);
                 sizes();
-                List<String> changed = secondPass();
+                List<String> changed = unchanged("Second pass", true);
                 editPass();
+                accessPasses();
+                List<String> missed = unchanged("Last full pass", false);
                 assertThat(whole).as("the bundle holds every page and seeded attachment").isTrue();
                 assertThat(changed).as("rows changed or delivered by the second pass").isEmpty();
+                assertThat(missed).as("rows that only the last full pass brought up to date").isEmpty();
             } finally {
                 sampler.report();
                 warnings();
@@ -258,24 +263,25 @@ class ConfluenceLiveCoreScaleIT {
     }
 
     /**
-     * Reads the space from its stored cursor: nothing changed, so no row should.
+     * Reads the space again when nothing changed, so no row should.
      *
+     * @param resume whether the pass starts from the stored cursor, or sweeps in full
      * @return the kinds of the rows that did change or were delivered
      */
-    private List<String> secondPass() throws Exception {
+    private List<String> unchanged(String name, boolean resume) throws Exception {
         CoreOperator core = stack.core();
         Map<String, String> before = CoreOperator.versions(core.rows());
         long started = System.nanoTime();
-        List<WatchRunResponse> run = stack.pass("Second pass", true, PATIENCE);
-        stack.report("Second pass took " + seconds(Duration.ofNanos(System.nanoTime() - started)));
-        assertThat(LiveCoreStack.completed(run).getFull()).as("the second pass starts from the stored cursor").isFalse();
+        List<WatchRunResponse> run = stack.pass(name, resume, PATIENCE);
+        stack.report(name + " took " + since(started));
+        assertThat(LiveCoreStack.completed(run).getFull()).as(name + " sweeps in full").isEqualTo(!resume);
         TimeUnit.MILLISECONDS.sleep(QUIET.toMillis());
         List<Asset> rows = core.rows();
         Map<String, String> after = CoreOperator.versions(rows);
         List<String> changed = rows.stream()
                 .filter(row -> !after.get(row.getAssetId()).equals(before.get(row.getAssetId())))
                 .map(row -> row.getRef().getKind()).sorted().toList();
-        stack.report("Rows the second pass changed or delivered: " + changed.size() + " of " + after.size() + " "
+        stack.report("Rows that \"" + name + "\" changed or delivered: " + changed.size() + " of " + after.size() + " "
                 + changed.stream().distinct().toList());
         return changed;
     }
@@ -307,6 +313,73 @@ class ConfluenceLiveCoreScaleIT {
         stack.report("A pass from the cursors after " + edited.size() + " edits took " + seconds(pass)
                 + "; the edits were delivered " + seconds(Duration.ofNanos(System.nanoTime() - started))
                 + " after it started");
+    }
+
+    /**
+     * Restricts a section and one page and moves another page, reads the space from its cursor, takes the changes
+     * back and reads it again. The pages below the section get no new version, only other access.
+     */
+    private void accessPasses() throws Exception {
+        Map<String, String> titles = titles(stack.space().getId());
+        String section = titles.get(ScaleSeed.sectionTitle(0));
+        String home = titles.get(ScaleSeed.sectionTitle(1));
+        String restricted = titles.get(ScaleSeed.pageTitle(ScaleSeed.PAGES_PER_SECTION + 1));
+        String moved = titles.get(ScaleSeed.pageTitle(ScaleSeed.PAGES_PER_SECTION + 2));
+        Set<String> pages = new HashSet<>(Set.of(section, restricted, moved));
+        for (int page = 0; page < ScaleSeed.PAGES_PER_SECTION; page++) {
+            pages.add(titles.get(ScaleSeed.pageTitle(page)));
+        }
+        String account = stack.site().get("/rest/api/user/current").path("accountId").asString();
+        try {
+            restrict(section, account, "read", "update");
+            restrict(restricted, account, "update");
+            move(moved, section);
+            accessPass("Pass after changes of access", pages);
+        } finally {
+            stack.site().delete("/rest/api/content/" + section + "/restriction", Map.of());
+            stack.site().delete("/rest/api/content/" + restricted + "/restriction", Map.of());
+            move(moved, home);
+        }
+        accessPass("Pass after they were taken back", pages);
+    }
+
+    /** Reads the space from its cursor; the access of each of the pages has to change and reach the sink. */
+    private void accessPass(String name, Set<String> pages) throws Exception {
+        CoreOperator core = stack.core();
+        Map<String, String> before = access(core.rows());
+        long started = System.nanoTime();
+        stack.pass(name, true, PATIENCE);
+        String pass = since(started);
+        Map<String, String> after = access(core.rows());
+        List<String> kept = pages.stream().map(id -> "page:" + id + "/access")
+                .filter(chain -> after.get(chain) == null || after.get(chain).equals(before.get(chain))).toList();
+        stack.report(name + " took " + pass + "; the access of " + (pages.size() - kept.size()) + " of "
+                + pages.size() + " pages changed");
+        assertThat(kept).as("pages whose access stayed as it was in \"" + name + "\"").isEmpty();
+        CoreOperator.eventually(Duration.ofMinutes(10), () -> assertThat(statuses(core.rows()))
+                .as("rows by status").doesNotContainKeys("PENDING", "FAILED"));
+        stack.report("The sink had its rows " + since(started) + " after it started");
+    }
+
+    /** The revision of each access chain that is on the site, by its id. */
+    private static Map<String, String> access(List<Asset> rows) {
+        return rows.stream().filter(row -> row.getRef().getKind().equals("access_chain") && !row.hasDeletedAt())
+                .collect(Collectors.toMap(row -> row.getRef().getNativeId(), Asset::getRevisionId));
+    }
+
+    /** Leaves the operations on a page to one account. */
+    private void restrict(String id, String account, String... operations) throws IOException, InterruptedException {
+        ObjectNode body = JSON.createObjectNode();
+        ArrayNode results = body.putArray("results");
+        for (String operation : operations) {
+            results.addObject().put("operation", operation).putObject("restrictions").putArray("user").addObject()
+                    .put("type", "known").put("accountId", account);
+        }
+        stack.site().put("/rest/api/content/" + id + "/restriction", Map.of(), body);
+    }
+
+    private void move(String id, String parent) throws IOException, InterruptedException {
+        stack.site().put("/rest/api/content/" + id + "/move/append/" + parent, Map.of(), JSON.createObjectNode());
     }
 
     /** Appends a paragraph to a page's body; returns the new version number. */

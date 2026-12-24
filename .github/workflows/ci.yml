@@ -85,7 +85,7 @@ on:
         type: string
         default: ""
       run_live_core_scale:
-        description: Seed the test space with thousands of pages and attachments (left on the site) and time a full pass, a pass from the cursors and a pass after edits through this connector, the core and its OKF sink in containers
+        description: Seed the test space with thousands of pages and attachments (left on the site) and time a full pass and passes from the cursors, after nothing, edits and changes of access, through this connector, the core and its OKF sink in containers
         type: boolean
         default: false
       live_core_scale_pages:
