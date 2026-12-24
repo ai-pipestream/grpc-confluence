@@ -2,6 +2,7 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.integration.v1.Asset;
 import ai.pipestream.integration.v1.AssetStatus;
+import ai.pipestream.integration.v1.PassCompleted;
 import ai.pipestream.integration.v1.WatchRunResponse;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -16,11 +17,16 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -37,15 +43,20 @@ class ConfluenceLiveCoreScaleIT {
 
     /** How many numbered pages the seed holds ({@code SCALE_PAGES}). */
     private static final int PAGES = setting("SCALE_PAGES", 2000);
+    private static final int ATTACHMENTS = (PAGES + ScaleSeed.ATTACHMENT_EVERY - 1) / ScaleSeed.ATTACHMENT_EVERY;
     /** The request rate of the seeding client ({@code SCALE_SEED_REQUESTS_PER_SECOND}). */
     private static final int SEED_RATE = setting("SCALE_SEED_REQUESTS_PER_SECOND", 10);
     /** How long one pass and its delivery may take ({@code SCALE_PATIENCE_MINUTES}). */
     private static final Duration PATIENCE = Duration.ofMinutes(setting("SCALE_PATIENCE_MINUTES", 180));
     private static final Duration POLL = Duration.ofSeconds(15);
+    /** How long the sink may take to write the bundle once it has every row. */
+    private static final Duration BUNDLE_PATIENCE = Duration.ofMinutes(30);
     private static final Duration SAMPLE = Duration.ofSeconds(5);
     /** Longer than the sink waits before it writes a bundle, and the core before it looks for due rows. */
     private static final Duration QUIET = Duration.ofSeconds(45);
     private static final int EDITS = 10;
+    /** How often the seed tries what the site refused. */
+    private static final int SEED_ROUNDS = 3;
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final ComposeStack compose = new ComposeStack();
@@ -60,22 +71,22 @@ class ConfluenceLiveCoreScaleIT {
             seed();
             open.connect();
             sampler.start();
-            firstPass();
-            sizes();
-            Path bundle = open.bundle("bundles");
-            compare(bundle);
-            secondPass();
-            editPass();
-            sampler.report();
+            try {
+                long started = firstPass();
+                compare(open.bundle("bundles"), started);
+                sizes();
+                secondPass();
+                editPass();
+            } finally {
+                sampler.report();
+                warnings();
+            }
         }
     }
 
     /** Writes what the space does not hold yet of the seed. */
     private void seed() throws Exception {
         String spaceId = stack.space().getId();
-        long started = System.nanoTime();
-        Map<String, String> titles = titles(spaceId);
-        Duration listing = Duration.ofNanos(System.nanoTime() - started);
         ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
                 .baseUrl(System.getenv().getOrDefault(ConfluenceConnectorConfig.ENV_BASE_URL,
                         "https://pipestreamai.atlassian.net/wiki"))
@@ -83,56 +94,73 @@ class ConfluenceLiveCoreScaleIT {
                 .email(LiveCredentials.email()).apiToken(LiveCredentials.token()).build();
         try (ConfluenceClient writer = new ConfluenceClient(config.apiBaseUrl(), config.email(), config.apiToken(),
                 new ConfluenceLimits(8, SEED_RATE, 1))) {
-            ScaleSeed.Result result = new ScaleSeed(writer, spaceId).seed(titles, listing, PAGES);
-            stack.report("Listing the " + titles.size() + " pages of the space took " + seconds(listing)
-                    + "; the seed found " + result.pagesFound() + " numbered pages");
-            stack.report("Seeding created " + result.pagesCreated() + " pages and " + result.attachmentsCreated()
-                    + " attachments, " + mib(result.bytesWritten()) + " MiB, in " + seconds(result.writing())
-                    + " at " + SEED_RATE + " requests a second; failures " + result.failures());
-            assertThat(result.failures()).as("writes the site refused while seeding").isEmpty();
+            ScaleSeed.Result result = null;
+            for (int round = 0; round < SEED_ROUNDS && (result == null || !result.failures().isEmpty()); round++) {
+                long started = System.nanoTime();
+                Map<String, String> titles = titles(spaceId);
+                Duration listing = Duration.ofNanos(System.nanoTime() - started);
+                result = new ScaleSeed(writer, spaceId).seed(titles, listing, PAGES);
+                stack.report("Listing the " + titles.size() + " pages of the space took " + seconds(listing)
+                        + "; the seed found " + result.pagesFound() + " numbered pages");
+                stack.report("Seeding created " + result.pagesCreated() + " pages and "
+                        + result.attachmentsCreated() + " attachments, " + mib(result.bytesWritten()) + " MiB, in "
+                        + seconds(result.writing()) + " at " + SEED_RATE + " requests a second; failures "
+                        + result.failures());
+            }
+            assertThat(result.failures()).as("writes the site refused in the last round of seeding").isEmpty();
         }
     }
 
-    /** Sweeps the space in full and waits until the sink has acknowledged every row. */
-    private void firstPass() throws Exception {
+    /**
+     * Sweeps the space in full, looks at the rows while it runs, and waits until the sink has acknowledged every
+     * row.
+     *
+     * @return when the pass started, in {@link System#nanoTime()}
+     */
+    private long firstPass() throws Exception {
         CoreOperator core = stack.core();
         long started = System.nanoTime();
-        List<WatchRunResponse> run = stack.pass("First pass", false, PATIENCE);
-        Duration pass = Duration.ofNanos(System.nanoTime() - started);
-        assertThat(LiveCoreStack.completed(run).getFull()).as("the first pass sweeps the space in full").isTrue();
-        long entities = LiveCoreStack.completed(run).getEntityCountsMap().values().stream()
-                .mapToLong(Long::longValue).sum();
-        stack.report("First pass took " + seconds(pass) + ": " + rate(entities, pass) + " entities a second");
-
-        List<String> progress = new ArrayList<>();
-        Map<String, Integer> statuses = Map.of();
         long deadline = started + PATIENCE.toNanos();
-        while (true) {
-            long listed = System.nanoTime();
-            List<Asset> rows = core.rows();
-            Duration listing = Duration.ofNanos(System.nanoTime() - listed);
-            statuses = statuses(rows);
-            long synced = statuses.getOrDefault("SYNCED", 0);
-            progress.add(seconds(Duration.ofNanos(System.nanoTime() - started)) + " " + synced + "/" + rows.size()
-                    + " (listing " + listing.toMillis() + " ms)");
-            if (!rows.isEmpty() && synced == rows.size()) {
-                Duration all = Duration.ofNanos(System.nanoTime() - started);
-                stack.report("Every one of " + rows.size() + " rows SYNCED " + seconds(all)
-                        + " after the pass started: " + rate(rows.size(), all) + " rows a second end to end; "
-                        + "listing every row took " + listing.toMillis() + " ms");
-                break;
+        AtomicLong ended = new AtomicLong();
+        List<String> progress = new ArrayList<>();
+        try (ExecutorService runner = Executors.newSingleThreadExecutor()) {
+            Future<List<WatchRunResponse>> pass = runner.submit(() -> {
+                List<WatchRunResponse> run = stack.pass("First pass", false, PATIENCE);
+                ended.set(System.nanoTime());
+                return run;
+            });
+            while (true) {
+                boolean done = pass.isDone();
+                long listed = System.nanoTime();
+                List<Asset> rows = core.rows();
+                Duration listing = Duration.ofNanos(System.nanoTime() - listed);
+                long synced = rows.stream().filter(row -> row.getStatus() == AssetStatus.ASSET_STATUS_SYNCED).count();
+                progress.add(since(started) + " " + synced + "/" + rows.size() + " in " + listing.toMillis() + " ms");
+                if (done) {
+                    PassCompleted completed = LiveCoreStack.completed(pass.get());
+                    if (synced == rows.size()) {
+                        assertThat(completed.getFull()).as("the first pass sweeps the space in full").isTrue();
+                        Duration took = Duration.ofNanos(ended.get() - started);
+                        Duration all = Duration.ofNanos(System.nanoTime() - started);
+                        stack.report("First pass took " + seconds(took) + ": " + rate(completed.getEntityCountsMap()
+                                .values().stream().mapToLong(Long::longValue).sum(), took) + " entities a second");
+                        stack.report("Every one of " + rows.size() + " rows SYNCED within " + seconds(all)
+                                + " of the start of the pass");
+                        break;
+                    }
+                }
+                if (System.nanoTime() > deadline) {
+                    rows.stream().filter(row -> row.hasScope() && !row.getErrorMessage().isEmpty())
+                            .map(row -> "Not delivered: " + row.getRef().getKind() + ": " + row.getErrorMessage())
+                            .distinct().limit(20).forEach(stack::report);
+                    throw new AssertionError("rows are not SYNCED after " + PATIENCE + ": " + statuses(rows));
+                }
+                TimeUnit.MILLISECONDS.sleep(POLL.toMillis());
             }
-            if (System.nanoTime() > deadline) {
-                stack.report("Rows by status when patience ran out: " + statuses);
-                core.rows().stream().filter(row -> row.hasScope() && !row.getErrorMessage().isEmpty())
-                        .map(row -> "Not delivered: " + row.getRef().getKind() + ": " + row.getErrorMessage())
-                        .distinct().limit(20).forEach(stack::report);
-                break;
-            }
-            TimeUnit.MILLISECONDS.sleep(POLL.toMillis());
+        } finally {
+            stack.report("Rows SYNCED/recorded and the time the ledger took to list them: " + thin(progress));
         }
-        stack.report("Delivery progress (time synced/rows): " + thin(progress));
-        assertThat(statuses.keySet()).as("statuses of the rows after the first pass").containsOnly("SYNCED");
+        return started;
     }
 
     /** What the stores of the core and the sink and the bundle hold on disk. */
@@ -156,7 +184,7 @@ class ConfluenceLiveCoreScaleIT {
     }
 
     /** Every page and attachment of the space is in the bundle; seeded attachments and all bodies byte for byte. */
-    private void compare(Path bundle) throws Exception {
+    private void compare(Path bundle, long started) throws Exception {
         List<Asset> rows = stack.core().rows();
         ConfluenceMapper mapper = stack.mapper();
         Map<String, byte[]> bodies = new HashMap<>();
@@ -173,35 +201,38 @@ class ConfluenceLiveCoreScaleIT {
         Set<String> pageRows = ids(rows, "page");
         Set<String> attachmentRows = ids(rows, "attachment");
         assertThat(pageRows).as("page rows").containsAll(pages);
-        List<Path> missing = Stream.concat(pageRows.stream().map(id -> bundle.resolve("okf/pages/" + id + ".md")),
-                attachmentRows.stream().map(id -> bundle.resolve("okf/attachments/" + id + ".md")))
-                .filter(file -> !Files.exists(file)).toList();
-        stack.report("Concept files missing from the bundle: " + missing.size() + " of "
-                + (pageRows.size() + attachmentRows.size()));
+        assertThat(attachmentRows).as("attachment rows").hasSizeGreaterThanOrEqualTo(ATTACHMENTS);
+        List<Path> concepts = Stream.concat(pageRows.stream().map(id -> bundle.resolve("okf/pages/" + id + ".md")),
+                attachmentRows.stream().map(id -> bundle.resolve("okf/attachments/" + id + ".md"))).toList();
 
-        long read = System.nanoTime();
-        Map<String, byte[]> archived = LiveCoreStack.archived(bundle);
-        Duration reading = Duration.ofNanos(System.nanoTime() - read);
-        long bodiesWrong = bodies.entrySet().stream()
-                .filter(body -> !Arrays.equals(archived.get(body.getKey()), body.getValue())).count();
-        int seeded = 0;
-        int seededWrong = 0;
-        for (Map.Entry<String, byte[]> record : archived.entrySet()) {
-            int page = seededAttachment(record.getKey());
-            if (page >= 0) {
-                seeded++;
-                if (!Arrays.equals(ScaleSeed.attachment(page).bytes(), record.getValue())) {
-                    seededWrong++;
+        long deadline = System.nanoTime() + BUNDLE_PATIENCE.toNanos();
+        while (true) {
+            long missing = concepts.stream().filter(file -> !Files.exists(file)).count();
+            Set<String> right = new HashSet<>();
+            Set<Integer> attached = new HashSet<>();
+            Path archive = bundle.resolve("bundle.warc.gz");
+            long read = System.nanoTime();
+            int records = Files.exists(archive) ? WarcStream.resources(archive, (uri, bytes) -> {
+                if (Arrays.equals(bodies.get(uri), bytes)) {
+                    right.add(uri);
                 }
+                int page = seededAttachment(uri);
+                if (page >= 0 && page < PAGES && Arrays.equals(ScaleSeed.attachment(page).bytes(), bytes)) {
+                    attached.add(page);
+                }
+            }) : 0;
+            boolean whole = missing == 0 && right.size() == bodies.size() && attached.size() == ATTACHMENTS;
+            if (whole || System.nanoTime() > deadline) {
+                stack.report((whole ? "The bundle was whole within " : "The bundle was NOT whole after ")
+                        + since(started) + " of the start of the pass: concept files missing " + missing + " of "
+                        + concepts.size() + "; its archive (" + records + " resources, read in " + since(read)
+                        + ") holds " + right.size() + " of " + bodies.size() + " page bodies as the site returns them"
+                        + " and " + attached.size() + " of " + ATTACHMENTS + " seeded attachments byte for byte");
+                assertThat(whole).as("the bundle holds every page and seeded attachment").isTrue();
+                return;
             }
+            TimeUnit.MILLISECONDS.sleep(POLL.toMillis());
         }
-        int expected = (PAGES + ScaleSeed.ATTACHMENT_EVERY - 1) / ScaleSeed.ATTACHMENT_EVERY;
-        stack.report("The archive (" + archived.size() + " records, read in " + seconds(reading) + ") holds "
-                + (bodies.size() - bodiesWrong) + " of " + bodies.size() + " page bodies as the site returns them and "
-                + (seeded - seededWrong) + " of " + expected + " seeded attachments byte for byte");
-        assertThat(missing).as("concept files missing from the bundle").isEmpty();
-        assertThat(bodiesWrong).as("page bodies missing or different in the archive").isZero();
-        assertThat(seeded - seededWrong).as("seeded attachments in the archive with their bytes").isEqualTo(expected);
     }
 
     /** Reads the space from its stored cursor: nothing changed, so no row does. */
@@ -293,6 +324,18 @@ class ConfluenceLiveCoreScaleIT {
         }
     }
 
+    /** Reports how many lines of each container's log are warnings, and what the first ones say. */
+    private void warnings() throws IOException, InterruptedException {
+        for (String service : List.of("core", "sinks", "connector")) {
+            List<String> lines = compose.logs(service).stream()
+                    .filter(line -> line.contains("WARN") || line.contains("SEVERE") || line.contains("Exception"))
+                    .toList();
+            stack.report("Warnings of " + service + ": " + lines.size());
+            lines.stream().distinct().limit(8).forEach(line -> stack.report("  "
+                    + line.substring(0, Math.min(300, line.length()))));
+        }
+    }
+
     /** The number of the page a seeded attachment's archive URL names, or -1. */
     private static int seededAttachment(String uri) {
         int at = uri.indexOf(ScaleSeed.PREFIX + "-");
@@ -340,6 +383,10 @@ class ConfluenceLiveCoreScaleIT {
 
     private static String seconds(Duration duration) {
         return String.format("%.1f s", duration.toMillis() / 1000.0);
+    }
+
+    private static String since(long started) {
+        return seconds(Duration.ofNanos(System.nanoTime() - started));
     }
 
     private static String rate(long count, Duration duration) {

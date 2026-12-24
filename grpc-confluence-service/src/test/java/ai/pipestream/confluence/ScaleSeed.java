@@ -14,9 +14,11 @@ import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -92,19 +94,22 @@ final class ScaleSeed {
             }
             await(made, failures);
             made.clear();
-            int created = 0;
+            AtomicInteger created = new AtomicInteger();
             for (int page = 0; page < pages; page++) {
                 String title = pageTitle(page);
                 String parent = ids.get(sectionTitle(page / PAGES_PER_SECTION));
-                if (ids.containsKey(title) || parent == null) {
+                boolean exists = ids.containsKey(title);
+                if (parent == null || exists && page % ATTACHMENT_EVERY != 0) {
                     continue;
                 }
-                created++;
                 int number = page;
                 made.add(workers.submit(() -> {
-                    String id = create(title, parent, body(number), bytes);
-                    ids.put(title, id);
-                    if (number % ATTACHMENT_EVERY == 0) {
+                    if (!exists) {
+                        ids.put(title, create(title, parent, body(number), bytes));
+                        created.incrementAndGet();
+                    }
+                    String id = ids.get(title);
+                    if (number % ATTACHMENT_EVERY == 0 && !(exists && attached(id))) {
                         Attached file = attachment(number);
                         site.uploadMultipart("POST", "/rest/api/content/" + id + "/child/attachment", Map.of(),
                                 file.name(), file.mediaType(), new ByteArrayInputStream(file.bytes()));
@@ -115,8 +120,7 @@ final class ScaleSeed {
                 }));
             }
             await(made, failures);
-            return new Result(found, created - failures.values().stream().mapToInt(Integer::intValue).sum(),
-                    (int) attachments.get(), bytes.get(), listing, Duration.ofNanos(System.nanoTime() - started),
+            return new Result(found, created.get(), (int) attachments.get(), bytes.get(), listing, Duration.ofNanos(System.nanoTime() - started),
                     new TreeMap<>(failures));
         }
     }
@@ -203,6 +207,10 @@ final class ScaleSeed {
         return text.append("</p>").toString();
     }
 
+    private boolean attached(String id) throws IOException, InterruptedException {
+        return !site.get("/api/v2/pages/" + id + "/attachments", Map.of("limit", "1")).path("results").isEmpty();
+    }
+
     private String create(String title, String parent, String body, AtomicLong bytes) {
         ObjectNode request = JSON.createObjectNode().put("spaceId", spaceId).put("status", "current")
                 .put("title", title);
@@ -226,7 +234,7 @@ final class ScaleSeed {
         for (Future<?> future : made) {
             try {
                 future.get();
-            } catch (java.util.concurrent.ExecutionException e) {
+            } catch (ExecutionException e) {
                 Throwable cause = e.getCause() instanceof IllegalStateException wrapped && wrapped.getCause() != null
                         ? wrapped.getCause() : e.getCause();
                 String code = cause instanceof ConfluenceApiException api ? "HTTP " + api.status()
