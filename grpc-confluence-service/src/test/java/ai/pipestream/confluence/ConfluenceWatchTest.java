@@ -25,6 +25,7 @@ import ai.pipestream.integration.v1.SourceEvent;
 import ai.pipestream.integration.v1.WatchChangesRequest;
 import ai.pipestream.integration.v1.WatchChangesResponse;
 import ai.pipestream.integration.v1.WatchOpen;
+import com.google.protobuf.ByteString;
 import com.google.protobuf.Any;
 import com.google.protobuf.Timestamp;
 import io.grpc.Status;
@@ -177,7 +178,8 @@ class ConfluenceWatchTest {
 
     @Test
     void aWatchOpenedWithCursorsStartsFromThem() throws Exception {
-        String cursor = SpaceCursors.encode(timestamp(Instant.now().minus(Duration.ofMinutes(5))), Map.of());
+        String cursor = SpaceCursors.encode(timestamp(Instant.now().minus(Duration.ofMinutes(5))), Map.of(),
+                ByteString.EMPTY);
         WatchCall call = open(watch().setPollInterval(HOUR)
                 .addSince(ScopeCursor.newBuilder().setScope(ref("space", "100")).setCursor(cursor)));
 
@@ -192,7 +194,8 @@ class ConfluenceWatchTest {
 
     @Test
     void aSpaceIsSweptInFullWhenItsLastFullSweepIsOlderThanTheFullPassInterval() throws Exception {
-        String cursor = SpaceCursors.encode(timestamp(Instant.now().minus(Duration.ofMinutes(5))), Map.of());
+        String cursor = SpaceCursors.encode(timestamp(Instant.now().minus(Duration.ofMinutes(5))), Map.of(),
+                ByteString.EMPTY);
         WatchOpen.Builder open = watch().setPollInterval(HOUR).setFullPassInterval(HOUR);
         ScopeCursor since = ScopeCursor.newBuilder().setScope(ref("space", "100")).setCursor(cursor).build();
 

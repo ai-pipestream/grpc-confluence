@@ -6,6 +6,7 @@ import ai.pipestream.confluence.v1.Space;
 import ai.pipestream.confluence.v1.SpaceProperty;
 import ai.pipestream.confluence.v1.SpaceSweep;
 import ai.pipestream.integration.v1.AclCompleteness;
+import com.google.protobuf.ByteString;
 import com.google.protobuf.Timestamp;
 import tools.jackson.databind.JsonNode;
 
@@ -133,6 +134,18 @@ public final class ConfluenceCrawler extends CrawlerBase {
     }
 
     /**
+     * Makes every later pass with security list the access of the items of each space, and an
+     * incremental one read again only that which differs from what the pass before saw. The sink is
+     * told what to keep for the next pass ({@link ChangeSink#accessRead}).
+     *
+     * @param salt digest of what the passes read of an item
+     * @param digests what the pass before kept, by space id; a space without an entry is read whole
+     */
+    void comparingAccess(ByteString salt, Map<String, ByteString> digests) {
+        passState.knownAccess = new KnownAccess(salt, Map.copyOf(digests));
+    }
+
+    /**
      * The resume cursor of a pass that begins now. Call it before the pass
      * lists anything.
      */
@@ -191,6 +204,7 @@ public final class ConfluenceCrawler extends CrawlerBase {
         groupIds.clear();
         accountIds.clear();
         ownerReads.clear();
+        passState.access.clear();
         fullyCrawled.clear();
         for (Space space : spaces) {
             crawlSpace(space, runId, ChangeSource.CHANGE_SOURCE_CRAWL, null, runId, resume,
@@ -263,6 +277,7 @@ public final class ConfluenceCrawler extends CrawlerBase {
         groupIds.clear();
         accountIds.clear();
         ownerReads.clear();
+        passState.access.clear();
         fullyCrawled.clear();
         Map<String, Instant> started = new HashMap<>();
         for (Space space : spaces) {
@@ -287,6 +302,7 @@ public final class ConfluenceCrawler extends CrawlerBase {
     private void endSpace(Space space, String changeCursor, Instant started, Timestamp resume)
             throws IOException, InterruptedException {
         itemReread.readUnread(space.getId(), ChangeSource.CHANGE_SOURCE_CQL_INCREMENTAL, changeCursor);
+        keepAccess(space.getId());
         sink.spaceRead(space.getId(), rfc3339(resume), started, clock.instant());
     }
 
@@ -375,11 +391,16 @@ public final class ConfluenceCrawler extends CrawlerBase {
             SpaceSweep fresh = SpaceSweep.newBuilder().setStartedAt(timestamp(clock.instant())).setSince(resume)
                     .build();
             try {
+                if (goesOn == null) {
+                    // What a sweep that goes on read before may have changed since, so it keeps no digests.
+                    listAccess(space);
+                }
                 sweepSpace(space, runId, source, stopAt, changeCursor, goesOn == null ? fresh : goesOn);
             } catch (SweepProgress.ExpiredException e) {
                 LOG.log(System.Logger.Level.WARNING, "space {0} is swept from the start: {1}", space.getKey(),
                         e.getMessage());
                 sink.startedOver(space.getId());
+                listAccess(space);
                 sweepSpace(space, runId, source, stopAt, changeCursor, fresh);
             }
         } finally {
@@ -389,6 +410,28 @@ public final class ConfluenceCrawler extends CrawlerBase {
                     space.getKey(), String.valueOf(usage.requests()),
                     String.valueOf(usage.peakInFlight()), String.valueOf(usage.throttled()),
                     String.valueOf(usage.waited().toMillis()));
+        }
+    }
+
+    /** Lists the access of a space for the pass, when the passes compare it. */
+    private void listAccess(Space space) throws IOException, InterruptedException {
+        KnownAccess known = passState.knownAccess;
+        if (known == null || !passState.security) {
+            return;
+        }
+        AccessListing.read(client, space, config.pageSize(), known.salt(),
+                known.digests().getOrDefault(space.getId(), ByteString.EMPTY)).ifPresent(access -> {
+                    passState.access.put(space.getId(), access);
+                    groupIds.addAll(access.groupIds());
+                    accountIds.addAll(access.accountIds());
+                });
+    }
+
+    /** Tells the sink what the next pass compares the access of a space with. */
+    private void keepAccess(String spaceId) {
+        AccessListing access = passState.access.remove(spaceId);
+        if (access != null) {
+            sink.accessRead(spaceId, access.digests());
         }
     }
 
@@ -425,6 +468,13 @@ public final class ConfluenceCrawler extends CrawlerBase {
                 try {
                     contentCrawl.crawlContent(space, "blogpost", source, stopAt, changeCursor, counts,
                             seenTree, progress == null ? null : progress.blogPosts());
+                } catch (Throwable t) {
+                    failure.compareAndSet(null, t);
+                }
+            });
+            executor.submit(() -> {
+                try {
+                    contentCrawl.readChangedTree(space.getId(), source, stopAt, changeCursor, counts, seenTree);
                 } catch (Throwable t) {
                     failure.compareAndSet(null, t);
                 }
@@ -469,6 +519,7 @@ public final class ConfluenceCrawler extends CrawlerBase {
                     .setCompletedAt(timestamp(clock.instant()))
                     .build();
             ConfluenceValidator.create().requireValid(snapshot);
+            keepAccess(space.getId());
             sink.snapshot(snapshot);
         }
     }

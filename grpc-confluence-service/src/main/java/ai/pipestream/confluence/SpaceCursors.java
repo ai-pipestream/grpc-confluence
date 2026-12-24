@@ -3,6 +3,7 @@ package ai.pipestream.confluence;
 import ai.pipestream.confluence.v1.SpaceCursor;
 import ai.pipestream.confluence.v1.SpaceSweep;
 import ai.pipestream.confluence.v1.UnreadItems;
+import com.google.protobuf.ByteString;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.MessageLite;
 import com.google.protobuf.Timestamp;
@@ -35,10 +36,12 @@ final class SpaceCursors {
      * @param since the time the next pass reads from
      * @param unread the items of the space that could not be read, by the time each is read again
      *        ({@link Instant#MIN} for the next pass)
+     * @param accessDigests what {@link AccessListing#digests} returned, or empty
      * @return the string the platform stores
      */
-    static String encode(Timestamp since, Map<Unread.Item, Instant> unread) {
-        return text(SpaceCursor.newBuilder().setSince(since).addAllUnread(unread(unread)).build());
+    static String encode(Timestamp since, Map<Unread.Item, Instant> unread, ByteString accessDigests) {
+        return text(SpaceCursor.newBuilder().setSince(since).addAllUnread(unread(unread))
+                .setAccessDigests(accessDigests).build());
     }
 
     /**
@@ -87,7 +90,8 @@ final class SpaceCursors {
         try {
             SpaceCursor decoded = SpaceCursor.parseFrom(Base64.getUrlDecoder().decode(cursor));
             ProtoTime.instant(decoded.getSince());
-            if (decoded.hasSince() && decoded.getUnknownFields().asMap().isEmpty() && ours(decoded.getUnreadList())) {
+            if (decoded.hasSince() && decoded.getUnknownFields().asMap().isEmpty() && ours(decoded.getUnreadList())
+                    && ours(decoded.getAccessDigests())) {
                 return decoded;
             }
         } catch (IllegalArgumentException | DateTimeException | InvalidProtocolBufferException e) {
@@ -116,6 +120,12 @@ final class SpaceCursors {
             throw unknown();
         }
         throw unknown();
+    }
+
+    private static boolean ours(ByteString accessDigests) {
+        int buckets = accessDigests.size() / AccessListing.DIGEST_BYTES;
+        return accessDigests.isEmpty() || buckets * AccessListing.DIGEST_BYTES == accessDigests.size()
+                && buckets <= AccessListing.MAX_BUCKETS && Integer.bitCount(buckets) == 1;
     }
 
     private static boolean ours(List<UnreadItems> unread) {

@@ -3,6 +3,7 @@ package ai.pipestream.confluence;
 import ai.pipestream.confluence.v1.ConfluenceChange;
 import ai.pipestream.confluence.v1.ConfluenceSnapshot;
 import ai.pipestream.confluence.v1.SpaceSweep;
+import com.google.protobuf.ByteString;
 
 import java.time.Instant;
 
@@ -132,6 +133,16 @@ public interface ChangeSink {
      * @param members whether the members of every group were read in full too
      */
     default void groupsRead(boolean groups, boolean members) {
+    }
+
+    /**
+     * What the next pass of a space compares the access of its items with, told before the marker of
+     * the space. The default ignores it.
+     *
+     * @param spaceId the id of the space
+     * @param digests what {@link AccessListing#digests} returned
+     */
+    default void accessRead(String spaceId, ByteString digests) {
     }
 
     /**

@@ -76,16 +76,32 @@ A label add or removal changes no version and no `lastmodified`, so neither
 CQL nor the walk sees it: labels reach the platform through the Forge
 `avi:confluence:added:label` and `removed:label` events.
 
-Security data does not change a content version either, so every incremental
-pass reads it again for every owner in scope: the space (its permission and
-role assignments, emitted with the space), and each page and blog post
-through one more metadata-only list walk per space and kind (no bodies), with
-two reads per item (`restriction-state` and the `permissions` pages). Under
-each page the non-page tree is visited again: one `direct-children` walk per
-page and one read per whiteboard, database, folder or Smart Link, which is
-emitted again (and, for a database, its fields and entries read again) only
-when its version is newer than the cursor. Its security data is read again
-every pass.
+Security data does not change a content version either. Every incremental
+pass reads that of the space again (its permission and role assignments,
+emitted with the space), and finds the items whose security may have changed
+by comparison (`AccessListing`). Before it reads any item, a pass lists the
+access of the whole space, about 200 items a request: the v2 lists of pages
+and blog posts (no bodies) name the owner and parent of each, and one CQL
+search through `GET /rest/api/content/search` names the users and groups each
+item is restricted to, and the whiteboards, databases, folders and Smart
+Links with their parent and version. The digest of an item covers its own
+access and that of everything above it, so a restriction on a page changes
+the digest of all below it. The cursor of the space keeps eight bytes for
+each bucket of about eight items (`SpaceCursor.access_digests`), at most
+4,096 buckets. The next pass reads the permissions, restriction state and
+ancestors again of the items in the buckets that differ, and of those only.
+
+What cannot be compared is read again in every pass: an item the search
+leaves out or whose list of users or groups is cut short, everything below
+such an item, and an item whose security could not be read in full. A parent
+the search left out is first asked for by id, since a search can leave an
+item out for a moment. The digests also cover the kinds and options of the
+pass, so a pass that reads something else reads everything.
+
+A pass with nothing to compare with reads the security of every item, and
+visits the non-page tree under each page: when the cursor holds no digests
+(the pass before read no security, or was a full sweep that went on from an
+earlier one), and when Confluence refuses the search (a 4xx, logged at WARN).
 
 ## Security data
 

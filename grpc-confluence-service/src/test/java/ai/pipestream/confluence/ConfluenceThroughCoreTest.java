@@ -165,6 +165,8 @@ class ConfluenceThroughCoreTest {
                 .isEqualTo(RunState.RUN_STATE_COMPLETED);
 
         fake.stub(EngSite.PAGES, ConfluenceFixtures.pageListJson("p2", first));
+        // The listing of the access, which comes first, gets to the end of the pages.
+        fake.stubOnce(EngSite.PAGES, FakeConfluenceServer.Stub.json(ConfluenceFixtures.emptyListJson()));
         EngSite.stubListed(fake, EngSite.PAGES, "p2", new FakeConfluenceServer.Stub(401, "{}", Map.of()));
         assertThat(operator.extract(false, PATIENCE).getLast().getCompleted().getState())
                 .isEqualTo(RunState.RUN_STATE_FAILED);

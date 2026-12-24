@@ -120,8 +120,20 @@ final class ContentCrawl extends CrawlerBase {
                                     Map.of("body-format", config.bodyFormat())), source, changeCursor, counts,
                                     seenTree, null)));
                 }
-                revisit(space, kind, segment, source, changeCursor, counts, seenTree, stopAt,
-                        crawled, executor, failure);
+                AccessListing access = passState.access.get(space.getId());
+                if (access == null) {
+                    revisit(space, kind, segment, source, changeCursor, counts, seenTree, stopAt,
+                            crawled, executor, failure);
+                } else {
+                    // The tree is read by readChangedTree.
+                    for (String id : access.changed("page".equals(kind) ? ContentKind.PAGE : ContentKind.BLOG_POST)) {
+                        if (crawled.add(id)) {
+                            submitWorker(executor, failure, () -> walkItem(space.getId(), platformKind(kind), id,
+                                    () -> securityCrawl.crawlSecurity(segment, kind, id, space.getId(), source,
+                                            changeCursor, counts)));
+                        }
+                    }
+                }
             }
             executor.shutdown();
             awaitTermination(executor);
@@ -346,6 +358,36 @@ final class ContentCrawl extends CrawlerBase {
     /** The type of an item of the tree as the API names it. */
     private static String treeType(String platformKind) {
         return "smart_link".equals(platformKind) ? "embed" : platformKind;
+    }
+
+    /**
+     * Reads the whiteboards, databases, folders and Smart Links of a space of an incremental pass
+     * that the access listing shows as changed, each as the walk of the tree does.
+     */
+    void readChangedTree(String spaceId, ChangeSource source, Timestamp stopAt, String changeCursor,
+            Map<String, Long> counts, Set<String> seenTree) throws IOException, InterruptedException {
+        AccessListing access = passState.access.get(spaceId);
+        if (stopAt == null || access == null) {
+            return;
+        }
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (ContentKind kind : ContentKind.values()) {
+                for (String id : kind.tree() ? access.changed(kind) : List.<String>of()) {
+                    if (seenTree.add(treeKey(kind.wire(), id))) {
+                        submitWorker(executor, failure, () -> walkItem(spaceId, kind.kind(), id,
+                                () -> within(ChangeSink.Origin.ofSpace(spaceId), () -> readTreeChild(kind.wire(),
+                                        kind.segment(), id, spaceId, source, changeCursor, counts, seenTree,
+                                        stopAt))));
+                    }
+                }
+            }
+            executor.shutdown();
+            awaitTermination(executor);
+        }
+        if (failure.get() != null) {
+            rethrow(failure.get());
+        }
     }
 
     /**

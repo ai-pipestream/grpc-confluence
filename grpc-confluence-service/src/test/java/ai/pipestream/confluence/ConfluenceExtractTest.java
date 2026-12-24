@@ -32,6 +32,7 @@ import ai.pipestream.integration.v1.ScopeProgress;
 import ai.pipestream.server.EntitySizeGuard;
 import ai.pipestream.server.GrpcTransport;
 import com.google.protobuf.Any;
+import com.google.protobuf.ByteString;
 import com.google.protobuf.Timestamp;
 import com.google.rpc.ErrorInfo;
 import io.grpc.ManagedChannel;
@@ -590,6 +591,10 @@ class ConfluenceExtractTest {
     /** Runs a pass that fails at the last page of {@link #listThreePages}; returns where its sweep goes on. */
     private ScopeCursor brokenAtTheLastPage(ExtractRequest.Builder request) {
         listThreePages();
+        if (request.getIncludeSecurity()) {
+            // The listing of the access, which comes first, gets to the end of the pages.
+            fake.stubOnce(PAGES, FakeConfluenceServer.Stub.json(ConfluenceFixtures.emptyListJson()));
+        }
         EngSite.stubListed(fake, PAGES, "p3", new FakeConfluenceServer.Stub(401, "{}", Map.of()));
         List<ScopeProgress> progress = new ArrayList<>();
         assertThatThrownBy(() -> platform.connector().extract(request.build()).forEachRemaining(response -> {
@@ -1353,7 +1358,8 @@ class ConfluenceExtractTest {
 
     /** The cursor of a space after a pass that began at {@code began} and left {@code unread}. */
     private static String resume(Instant began, Map<Unread.Item, Instant> unread) {
-        return SpaceCursors.encode(ProtoTime.timestamp(began.minus(ConfluenceCrawler.CURSOR_OVERLAP)), unread);
+        return SpaceCursors.encode(ProtoTime.timestamp(began.minus(ConfluenceCrawler.CURSOR_OVERLAP)), unread,
+                ByteString.EMPTY);
     }
 
     private ScopeCursor cursor(String spaceId, String cursor) {
