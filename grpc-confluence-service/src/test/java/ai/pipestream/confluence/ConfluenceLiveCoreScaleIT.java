@@ -1,0 +1,444 @@
+package ai.pipestream.confluence;
+
+import ai.pipestream.integration.v1.Asset;
+import ai.pipestream.integration.v1.AssetStatus;
+import ai.pipestream.integration.v1.WatchRunResponse;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+/**
+ * The scale proof: seeds the live test space with thousands of pages and attachments ({@link ScaleSeed}, left on
+ * the site), then runs a full pass, a pass from the cursors and a pass after a few edits through a running stack
+ * of this connector, the core and its OKF sink, and reports how long each took, how fast rows reached the sink,
+ * what the containers used and how large their stores grew. Run with {@code scripts/live-core.sh --scale}.
+ */
+class ConfluenceLiveCoreScaleIT {
+
+    /** How many numbered pages the seed holds ({@code SCALE_PAGES}). */
+    private static final int PAGES = setting("SCALE_PAGES", 2000);
+    /** The request rate of the seeding client ({@code SCALE_SEED_REQUESTS_PER_SECOND}). */
+    private static final int SEED_RATE = setting("SCALE_SEED_REQUESTS_PER_SECOND", 10);
+    /** How long one pass and its delivery may take ({@code SCALE_PATIENCE_MINUTES}). */
+    private static final Duration PATIENCE = Duration.ofMinutes(setting("SCALE_PATIENCE_MINUTES", 180));
+    private static final Duration POLL = Duration.ofSeconds(15);
+    private static final Duration SAMPLE = Duration.ofSeconds(5);
+    /** Longer than the sink waits before it writes a bundle, and the core before it looks for due rows. */
+    private static final Duration QUIET = Duration.ofSeconds(45);
+    private static final int EDITS = 10;
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private final ComposeStack compose = new ComposeStack();
+    private LiveCoreStack stack;
+
+    @Test
+    void thousandsOfPagesReachTheSinkAndASecondPassDeliversNothing() throws Exception {
+        stack = LiveCoreStack.open();
+        assumeTrue(stack != null, "no live Confluence credentials or no running stack in the environment; skipping");
+        try (LiveCoreStack open = stack; Sampler sampler = new Sampler()) {
+            stack.report("Scale proof with " + PAGES + " numbered pages");
+            seed();
+            open.connect();
+            sampler.start();
+            firstPass();
+            sizes();
+            Path bundle = open.bundle("bundles");
+            compare(bundle);
+            secondPass();
+            editPass();
+            sampler.report();
+        }
+    }
+
+    /** Writes what the space does not hold yet of the seed. */
+    private void seed() throws Exception {
+        String spaceId = stack.space().getId();
+        long started = System.nanoTime();
+        Map<String, String> titles = titles(spaceId);
+        Duration listing = Duration.ofNanos(System.nanoTime() - started);
+        ConfluenceConnectorConfig config = ConfluenceConnectorConfig.builder()
+                .baseUrl(System.getenv().getOrDefault(ConfluenceConnectorConfig.ENV_BASE_URL,
+                        "https://pipestreamai.atlassian.net/wiki"))
+                .apiBaseUrl(System.getenv(ConfluenceConnectorConfig.ENV_API_BASE_URL))
+                .email(LiveCredentials.email()).apiToken(LiveCredentials.token()).build();
+        try (ConfluenceClient writer = new ConfluenceClient(config.apiBaseUrl(), config.email(), config.apiToken(),
+                new ConfluenceLimits(8, SEED_RATE, 1))) {
+            ScaleSeed.Result result = new ScaleSeed(writer, spaceId).seed(titles, listing, PAGES);
+            stack.report("Listing the " + titles.size() + " pages of the space took " + seconds(listing)
+                    + "; the seed found " + result.pagesFound() + " numbered pages");
+            stack.report("Seeding created " + result.pagesCreated() + " pages and " + result.attachmentsCreated()
+                    + " attachments, " + mib(result.bytesWritten()) + " MiB, in " + seconds(result.writing())
+                    + " at " + SEED_RATE + " requests a second; failures " + result.failures());
+            assertThat(result.failures()).as("writes the site refused while seeding").isEmpty();
+        }
+    }
+
+    /** Sweeps the space in full and waits until the sink has acknowledged every row. */
+    private void firstPass() throws Exception {
+        CoreOperator core = stack.core();
+        long started = System.nanoTime();
+        List<WatchRunResponse> run = stack.pass("First pass", false, PATIENCE);
+        Duration pass = Duration.ofNanos(System.nanoTime() - started);
+        assertThat(LiveCoreStack.completed(run).getFull()).as("the first pass sweeps the space in full").isTrue();
+        long entities = LiveCoreStack.completed(run).getEntityCountsMap().values().stream()
+                .mapToLong(Long::longValue).sum();
+        stack.report("First pass took " + seconds(pass) + ": " + rate(entities, pass) + " entities a second");
+
+        List<String> progress = new ArrayList<>();
+        Map<String, Integer> statuses = Map.of();
+        long deadline = started + PATIENCE.toNanos();
+        while (true) {
+            long listed = System.nanoTime();
+            List<Asset> rows = core.rows();
+            Duration listing = Duration.ofNanos(System.nanoTime() - listed);
+            statuses = statuses(rows);
+            long synced = statuses.getOrDefault("SYNCED", 0);
+            progress.add(seconds(Duration.ofNanos(System.nanoTime() - started)) + " " + synced + "/" + rows.size()
+                    + " (listing " + listing.toMillis() + " ms)");
+            if (!rows.isEmpty() && synced == rows.size()) {
+                Duration all = Duration.ofNanos(System.nanoTime() - started);
+                stack.report("Every one of " + rows.size() + " rows SYNCED " + seconds(all)
+                        + " after the pass started: " + rate(rows.size(), all) + " rows a second end to end; "
+                        + "listing every row took " + listing.toMillis() + " ms");
+                break;
+            }
+            if (System.nanoTime() > deadline) {
+                stack.report("Rows by status when patience ran out: " + statuses);
+                core.rows().stream().filter(row -> row.hasScope() && !row.getErrorMessage().isEmpty())
+                        .map(row -> "Not delivered: " + row.getRef().getKind() + ": " + row.getErrorMessage())
+                        .distinct().limit(20).forEach(stack::report);
+                break;
+            }
+            TimeUnit.MILLISECONDS.sleep(POLL.toMillis());
+        }
+        stack.report("Delivery progress (time synced/rows): " + thin(progress));
+        assertThat(statuses.keySet()).as("statuses of the rows after the first pass").containsOnly("SYNCED");
+    }
+
+    /** What the stores of the core and the sink and the bundle hold on disk. */
+    private void sizes() throws Exception {
+        stack.report("Core store: " + du("core"));
+        stack.report("Sink store: " + du("sinks"));
+        Path bundle = stack.bundle("bundles");
+        long files;
+        long bytes;
+        try (Stream<Path> tree = Files.walk(bundle)) {
+            List<Path> all = tree.filter(Files::isRegularFile).toList();
+            files = all.size();
+            bytes = 0;
+            for (Path file : all) {
+                bytes += Files.size(file);
+            }
+        }
+        Path warc = bundle.resolve("bundle.warc.gz");
+        stack.report("Bundle: " + files + " files, " + mib(bytes) + " MiB; its archive "
+                + (Files.exists(warc) ? mib(Files.size(warc)) + " MiB" : "missing"));
+    }
+
+    /** Every page and attachment of the space is in the bundle; seeded attachments and all bodies byte for byte. */
+    private void compare(Path bundle) throws Exception {
+        List<Asset> rows = stack.core().rows();
+        ConfluenceMapper mapper = stack.mapper();
+        Map<String, byte[]> bodies = new HashMap<>();
+        List<String> pages = new ArrayList<>();
+        for (JsonNode node : stack.all("/api/v2/pages", Map.of("space-id", stack.space().getId(), "limit", "250",
+                "body-format", "storage"))) {
+            var page = mapper.toPage(node);
+            pages.add(page.getId());
+            String body = page.getBody().getStorage().getValue();
+            if (!body.isBlank()) {
+                bodies.put(page.getWebUrl(), body.getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        Set<String> pageRows = ids(rows, "page");
+        Set<String> attachmentRows = ids(rows, "attachment");
+        assertThat(pageRows).as("page rows").containsAll(pages);
+        List<Path> missing = Stream.concat(pageRows.stream().map(id -> bundle.resolve("okf/pages/" + id + ".md")),
+                attachmentRows.stream().map(id -> bundle.resolve("okf/attachments/" + id + ".md")))
+                .filter(file -> !Files.exists(file)).toList();
+        stack.report("Concept files missing from the bundle: " + missing.size() + " of "
+                + (pageRows.size() + attachmentRows.size()));
+
+        long read = System.nanoTime();
+        Map<String, byte[]> archived = LiveCoreStack.archived(bundle);
+        Duration reading = Duration.ofNanos(System.nanoTime() - read);
+        long bodiesWrong = bodies.entrySet().stream()
+                .filter(body -> !Arrays.equals(archived.get(body.getKey()), body.getValue())).count();
+        int seeded = 0;
+        int seededWrong = 0;
+        for (Map.Entry<String, byte[]> record : archived.entrySet()) {
+            int page = seededAttachment(record.getKey());
+            if (page >= 0) {
+                seeded++;
+                if (!Arrays.equals(ScaleSeed.attachment(page).bytes(), record.getValue())) {
+                    seededWrong++;
+                }
+            }
+        }
+        int expected = (PAGES + ScaleSeed.ATTACHMENT_EVERY - 1) / ScaleSeed.ATTACHMENT_EVERY;
+        stack.report("The archive (" + archived.size() + " records, read in " + seconds(reading) + ") holds "
+                + (bodies.size() - bodiesWrong) + " of " + bodies.size() + " page bodies as the site returns them and "
+                + (seeded - seededWrong) + " of " + expected + " seeded attachments byte for byte");
+        assertThat(missing).as("concept files missing from the bundle").isEmpty();
+        assertThat(bodiesWrong).as("page bodies missing or different in the archive").isZero();
+        assertThat(seeded - seededWrong).as("seeded attachments in the archive with their bytes").isEqualTo(expected);
+    }
+
+    /** Reads the space from its stored cursor: nothing changed, so no row does. */
+    private void secondPass() throws Exception {
+        CoreOperator core = stack.core();
+        Map<String, String> before = CoreOperator.versions(core.rows());
+        long started = System.nanoTime();
+        List<WatchRunResponse> run = stack.pass("Second pass", true, PATIENCE);
+        stack.report("Second pass took " + seconds(Duration.ofNanos(System.nanoTime() - started)));
+        assertThat(LiveCoreStack.completed(run).getFull()).as("the second pass starts from the stored cursor").isFalse();
+        TimeUnit.MILLISECONDS.sleep(QUIET.toMillis());
+        Map<String, String> after = CoreOperator.versions(core.rows());
+        long changed = after.entrySet().stream().filter(row -> !row.getValue().equals(before.get(row.getKey())))
+                .count();
+        stack.report("Rows the second pass changed or delivered: " + changed + " of " + after.size());
+        assertThat(changed).as("rows changed or delivered by the second pass").isZero();
+    }
+
+    /** Edits a few seeded pages and times how long a pass from the cursors takes to bring them to the sink. */
+    private void editPass() throws Exception {
+        CoreOperator core = stack.core();
+        Map<String, String> titles = titles(stack.space().getId());
+        Map<String, String> edited = new TreeMap<>();
+        int step = Math.max(1, PAGES / EDITS);
+        for (int page = step / 2; page < PAGES && edited.size() < EDITS; page += step) {
+            String id = titles.get(ScaleSeed.pageTitle(page));
+            if (id != null) {
+                edited.put(id, edit(id));
+            }
+        }
+        Map<String, String> revisions = rows(core.rows(), edited.keySet());
+        long started = System.nanoTime();
+        stack.pass("Pass after " + edited.size() + " edits", true, PATIENCE);
+        Duration pass = Duration.ofNanos(System.nanoTime() - started);
+        CoreOperator.eventually(Duration.ofMinutes(10), () -> {
+            List<Asset> rows = core.rows();
+            assertThat(rows.stream().filter(row -> edited.containsKey(row.getRef().getNativeId())
+                    && row.getRef().getKind().equals("page"))
+                    .filter(row -> !row.getRevisionId().equals(revisions.get(row.getRef().getNativeId())))
+                    .filter(row -> row.getStatus() == AssetStatus.ASSET_STATUS_SYNCED).count())
+                    .as("edited pages with a new revision delivered").isEqualTo(edited.size());
+        });
+        stack.report("A pass from the cursors after " + edited.size() + " edits took " + seconds(pass)
+                + "; the edits were delivered " + seconds(Duration.ofNanos(System.nanoTime() - started))
+                + " after it started");
+    }
+
+    /** Appends a paragraph to a page's body; returns the new version number. */
+    private String edit(String id) throws IOException, InterruptedException {
+        JsonNode page = stack.site().get("/api/v2/pages/" + id, Map.of("body-format", "storage"));
+        int version = page.path("version").path("number").asInt();
+        ObjectNode update = JSON.createObjectNode().put("id", id).put("status", "current")
+                .put("title", page.path("title").asString());
+        update.putObject("version").put("number", version + 1);
+        update.putObject("body").put("representation", "storage").put("value",
+                page.path("body").path("storage").path("value").asString() + "<p>edited by the scale proof at "
+                        + System.currentTimeMillis() + "</p>");
+        stack.site().put("/api/v2/pages/" + id, Map.of(), update);
+        return String.valueOf(version + 1);
+    }
+
+    private Map<String, String> titles(String spaceId) throws IOException, InterruptedException {
+        Map<String, String> titles = new HashMap<>();
+        for (JsonNode page : stack.all("/api/v2/pages", Map.of("space-id", spaceId, "limit", "250"))) {
+            titles.put(page.path("title").asString(), page.path("id").asString());
+        }
+        return titles;
+    }
+
+    /** The total size of a service's {@code /data} and of each file in it. */
+    private String du(String service) {
+        try {
+            List<String> files = new ArrayList<>();
+            long total = 0;
+            for (String line : compose.exec(service, "sh", "-c", "du -sb /data/*").lines().toList()) {
+                int tab = line.indexOf('\t');
+                if (tab > 0) {
+                    long bytes = Long.parseLong(line.substring(0, tab).strip());
+                    total += bytes;
+                    files.add(line.substring(line.lastIndexOf('/') + 1) + " " + mib(bytes) + " MiB");
+                }
+            }
+            return mib(total) + " MiB (" + String.join(", ", files) + ")";
+        } catch (IOException | RuntimeException e) {
+            return "unknown: " + e.getMessage();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return "unknown";
+        }
+    }
+
+    /** The number of the page a seeded attachment's archive URL names, or -1. */
+    private static int seededAttachment(String uri) {
+        int at = uri.indexOf(ScaleSeed.PREFIX + "-");
+        if (at < 0) {
+            return -1;
+        }
+        int start = at + ScaleSeed.PREFIX.length() + 1;
+        int end = start;
+        while (end < uri.length() && Character.isDigit(uri.charAt(end))) {
+            end++;
+        }
+        return end - start == 5 ? Integer.parseInt(uri.substring(start, end)) : -1;
+    }
+
+    private static Map<String, String> rows(List<Asset> rows, Set<String> pageIds) {
+        Map<String, String> revisions = new HashMap<>();
+        rows.stream().filter(row -> row.getRef().getKind().equals("page") && pageIds.contains(row.getRef()
+                .getNativeId())).forEach(row -> revisions.put(row.getRef().getNativeId(), row.getRevisionId()));
+        return revisions;
+    }
+
+    private static Map<String, Integer> statuses(List<Asset> rows) {
+        Map<String, Integer> statuses = new TreeMap<>();
+        rows.forEach(row -> statuses.merge(row.getStatus().name().replace("ASSET_STATUS_", ""), 1, Integer::sum));
+        return statuses;
+    }
+
+    private static Set<String> ids(List<Asset> rows, String kind) {
+        return rows.stream().filter(row -> row.getRef().getKind().equals(kind) && !row.hasDeletedAt())
+                .map(row -> row.getRef().getNativeId()).collect(Collectors.toSet());
+    }
+
+    /** At most about 20 entries of a long list, evenly spread, with the last one. */
+    private static String thin(List<String> entries) {
+        int step = Math.max(1, entries.size() / 20);
+        List<String> kept = new ArrayList<>();
+        for (int i = 0; i < entries.size(); i += step) {
+            kept.add(entries.get(i));
+        }
+        if (!kept.getLast().equals(entries.getLast())) {
+            kept.add(entries.getLast());
+        }
+        return String.join("; ", kept);
+    }
+
+    private static String seconds(Duration duration) {
+        return String.format("%.1f s", duration.toMillis() / 1000.0);
+    }
+
+    private static String rate(long count, Duration duration) {
+        return String.format("%.1f", count * 1000.0 / Math.max(1, duration.toMillis()));
+    }
+
+    private static String mib(long bytes) {
+        return String.format("%.1f", bytes / 1048576.0);
+    }
+
+    private static int setting(String variable, int unset) {
+        String value = System.getenv(variable);
+        return value == null || value.isBlank() ? unset : Integer.parseInt(value.strip());
+    }
+
+    /** Samples what each container uses while the proof runs and reports the peaks. */
+    private final class Sampler implements AutoCloseable {
+
+        private final Map<String, double[]> peaks = new TreeMap<>();
+        private final Map<String, double[]> sums = new TreeMap<>();
+        private Thread thread;
+        private int samples;
+
+        void start() {
+            thread = Thread.ofPlatform().daemon().name("scale-sampler").start(() -> {
+                while (!Thread.currentThread().isInterrupted()) {
+                    try {
+                        sample();
+                        TimeUnit.MILLISECONDS.sleep(SAMPLE.toMillis());
+                    } catch (InterruptedException e) {
+                        return;
+                    } catch (IOException | RuntimeException e) {
+                        // A sample that fails is left out.
+                    }
+                }
+            });
+        }
+
+        private void sample() throws IOException, InterruptedException {
+            List<String> lines = compose.stats();
+            synchronized (this) {
+                samples++;
+                for (String line : lines) {
+                    String[] fields = line.split("\t");
+                    if (fields.length < 3) {
+                        continue;
+                    }
+                    String service = service(fields[0]);
+                    double cpu = Double.parseDouble(fields[1].replace("%", "").strip());
+                    double memory = bytes(fields[2].split("/")[0].strip());
+                    double[] peak = peaks.computeIfAbsent(service, key -> new double[2]);
+                    peak[0] = Math.max(peak[0], cpu);
+                    peak[1] = Math.max(peak[1], memory);
+                    double[] sum = sums.computeIfAbsent(service, key -> new double[2]);
+                    sum[0] += cpu;
+                    sum[1]++;
+                }
+            }
+        }
+
+        synchronized void report() {
+            peaks.forEach((service, peak) -> stack.report(String.format(
+                    "Container %s: peak CPU %.0f%%, mean CPU %.0f%%, peak memory %.0f MiB (%d samples)", service,
+                    peak[0], sums.get(service)[0] / sums.get(service)[1], peak[1] / 1048576.0,
+                    (long) sums.get(service)[1])));
+            if (peaks.isEmpty()) {
+                stack.report("No container sample was taken (" + samples + " tries)");
+            }
+        }
+
+        @Override
+        public void close() {
+            if (thread != null) {
+                thread.interrupt();
+            }
+        }
+
+        /** The service of a container name such as {@code live-core-123-core-1}. */
+        private static String service(String container) {
+            String project = System.getenv().getOrDefault("COMPOSE_PROJECT_NAME", "");
+            String name = container.startsWith(project + "-") ? container.substring(project.length() + 1)
+                    : container;
+            int last = name.lastIndexOf('-');
+            return last > 0 ? name.substring(0, last) : name;
+        }
+
+        /** Bytes of a size such as {@code 512.3MiB} or {@code 1.2GiB}. */
+        private static double bytes(String size) {
+            int unit = 0;
+            while (unit < size.length() && (Character.isDigit(size.charAt(unit)) || size.charAt(unit) == '.')) {
+                unit++;
+            }
+            double value = Double.parseDouble(size.substring(0, unit));
+            return value * switch (size.substring(unit)) {
+                case "KiB", "kB" -> 1024.0;
+                case "MiB", "MB" -> 1048576.0;
+                case "GiB", "GB" -> 1073741824.0;
+                default -> 1.0;
+            };
+        }
+    }
+}

@@ -104,6 +104,7 @@ build. Do not change how tests are run.
 | two `Extract` passes of the test space through this connector, the core and its OKF sink in three containers, and the bundle compared with the site | `liveCoreTest`, started by `scripts/live-core.sh` (read-only) | `ConfluenceThroughCoreTest` (fake server, not a replay) | report only |
 | a frozen sink, and messages over the limit of a sink and of the core, with a page over 4 MiB the run writes to the test space and removes | `liveCoreLimitsTest`, started by `scripts/live-core.sh --limits` (writes) | none: `EntitySizeGuard` and sink delivery have their tests in grpc-integration | report only |
 | a watch run whose connector is killed in the first pass, a page only a full sweep finds deleted, and bundles whose archives wait or are left out, with a page the run writes to the test space and removes | `liveCoreWatchTest`, started by `scripts/live-core.sh --watch` (writes) | none: `WatchStream`, the run and the OKF sink have their tests in grpc-integration | report only |
+| scale: the test space seeded with `SCALE_PAGES` pages (default 2000, an attachment on every tenth; `ScaleSeed`, left on the site), then a full pass, a pass from the cursors and a pass after 10 edits, timed, with the containers' CPU and memory and the stores' sizes | `liveCoreScaleTest`, started by `scripts/live-core.sh --scale` (writes) | none | report only |
 | smoke, and `ConnectorService` through the platform's catalog | `liveSmokeTest` (read-only; runs in each CI run that has the credentials) | `ConfluenceConnectorServiceTest` (fake server, not a replay) | none |
 
 `WriteScenarios` and `ChangeScenarios` list the steps in run order; the
@@ -121,7 +122,7 @@ Live runs go through `.github/workflows/ci.yml` `workflow_dispatch` inputs
 (`run_live_write`, `live_write_custom_content`, `import_recordings_run_id`,
 `run_live_acl`, `import_acl_recordings_run_id`, `run_live_changes` with
 `live_changes_group_member` and `forge_environment`, `run_live_coverage`,
-`run_live_core` with `live_core_limits` and `live_core_watch`;
+`run_live_core` with `live_core_limits` and `live_core_watch`, `run_live_core_scale` with `live_core_scale_pages` and `live_core_scale_rate`;
 `live_minimal_account` runs the coverage and the account probe as the
 non-admin test account; `live_non_admin_token` runs the smoke, coverage, write
 and ACL runs as the non-admin account, through `CONFLUENCE_API_BASE_URL` on
