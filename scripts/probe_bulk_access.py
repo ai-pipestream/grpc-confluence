@@ -159,7 +159,7 @@ def look(page, note, expect=None, patience=180):
     """Reads one page both ways until the listing shows what the v2 reads show, and says how long it took."""
     began, first = time.time(), None
     while True:
-        items, _ = search('space = "%s" and id = %s' % (SPACE, page), ACCESS + ",ancestors,version", 200)
+        items, _ = search('space = "%s" and id = %s' % (SPACE, page), ACCESS + ",ancestors,version,history", 200)
         now = (principals(items[0])[0], [a["id"] for a in items[0].get("ancestors", [])]) if items else None
         if first is None:
             first = now
@@ -175,6 +175,12 @@ def look(page, note, expect=None, patience=180):
         note, time.time() - began, first == now, "not found" if now is None else kinds(now[0]),
         state.get("state"), kinds({(p["operation"], p["principal"]["principalType"], p["principal"]["principalId"])
                                    for p in v2_all}), len({p.get("createdAt") for p in v2_all})))
+    if items:
+        history = items[0].get("history", {})
+        users = {p["principal"]["principalId"] for p in v2_all if p["principal"]["principalType"] == "user"}
+        print("    history keys", sorted(history), "v2 users are the creator:",
+              users == {history.get("createdBy", {}).get("accountId")}, "the owner:",
+              users == {history.get("ownedBy", {}).get("accountId")})
     return now
 
 
@@ -204,18 +210,17 @@ def writes():
         target = page("access probe child", parent)
         look(target, "created")
         base = "/api/v2/pages/%s" % target
-        mine = {"principalType": "user", "principalId": me}
         theirs = {"principalType": "group", "principalId": group}
         change("v2 add group read while OPEN", base + "/permissions", "POST",
-               {"permissions": [{"operation": "read", "principal": theirs}]}, None)
+               {"permissions": [{"operation": "read", "principals": [theirs]}]}, None)
         change("v2 add group update while OPEN", base + "/permissions", "POST",
-               {"permissions": [{"operation": "update", "principal": theirs}]}, None)
+               {"permissions": [{"operation": "update", "principals": [theirs]}]}, None)
         change("v2 state EDIT_RESTRICTED", base + "/restriction-state", "PUT", {"state": "EDIT_RESTRICTED"},
                lambda s: any(p[0] == "update" for p in s))
         change("v2 state VIEW_RESTRICTED", base + "/restriction-state", "PUT", {"state": "VIEW_RESTRICTED"},
                lambda s: any(p[0] == "read" for p in s))
         change("v2 group back to read", base + "/permissions", "POST",
-               {"permissions": [{"operation": "read", "principal": theirs}]},
+               {"permissions": [{"operation": "read", "principals": [theirs]}]},
                lambda s: ("update", "group", group) not in s)
         change("v2 delete the group's permission", base + "/permissions", "DELETE", None,
                lambda s: not any(p[1] == "group" for p in s), {"principal-type": "group", "principal-id": group})
