@@ -98,6 +98,12 @@ the search left out is first asked for by id, since a search can leave an
 item out for a moment. The digests also cover the kinds and options of the
 pass, so a pass that reads something else reads everything.
 
+The search answers a new restriction at once, but shows the entries of an
+item only while its state is not OPEN. A permission entry added to an OPEN
+item changes nobody's access and no access chain, so its `content_permission`
+row waits until the access of the item changes, for instance when it is
+restricted, or for the next full sweep.
+
 A pass with nothing to compare with reads the security of every item, and
 visits the non-page tree under each page: when the cursor holds no digests
 (the pass before read no security, or was a full sweep that went on from an
