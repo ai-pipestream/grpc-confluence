@@ -52,6 +52,29 @@ final class ComposeStack {
         return compose("logs", "--no-color", "--no-log-prefix", service).lines().toList();
     }
 
+    /**
+     * What each container of the stack uses now.
+     *
+     * @return a line for each container: its name, its share of the CPUs and its memory, separated by tabs
+     */
+    List<String> stats() throws IOException, InterruptedException {
+        return compose("stats", "--no-stream", "--format", "{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}").lines()
+                .filter(line -> !line.isBlank()).toList();
+    }
+
+    /**
+     * Runs a command in the container of a service.
+     *
+     * @param service the service
+     * @param command the command and its arguments
+     * @return what it printed
+     */
+    String exec(String service, String... command) throws IOException, InterruptedException {
+        List<String> arguments = new ArrayList<>(List.of("exec", "-T", service));
+        arguments.addAll(List.of(command));
+        return compose(arguments.toArray(String[]::new));
+    }
+
     private String compose(String... arguments) throws IOException, InterruptedException {
         List<String> command = new ArrayList<>(List.of("docker", "compose"));
         command.addAll(List.of(arguments));

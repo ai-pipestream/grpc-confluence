@@ -146,7 +146,7 @@ final class LiveCoreStack implements AutoCloseable {
     }
 
     /**
-     * Runs one pass to its end.
+     * Runs one pass of the space and reports it.
      *
      * @param name what the report calls it
      * @param resume whether it starts from the stored cursors

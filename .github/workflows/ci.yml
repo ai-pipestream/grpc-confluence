@@ -79,6 +79,18 @@ on:
         description: Requests the connector starts per second in the sweep run; empty for its default
         type: string
         default: ""
+      run_live_core_scale:
+        description: Seed the test space with thousands of pages and attachments (left on the site) and time a full pass, a pass from the cursors and a pass after edits through this connector, the core and its OKF sink in containers
+        type: boolean
+        default: false
+      live_core_scale_pages:
+        description: With run_live_core_scale, how many numbered pages the seed holds (an attachment on every tenth)
+        type: string
+        default: "2000"
+      live_core_scale_rate:
+        description: With run_live_core_scale, the connector's requests a second (empty keeps its default)
+        type: string
+        default: ""
       live_minimal_account:
         description: Use the non-admin test account (secrets GH_CONFLUENCE_NON_ADMIN_USER and GH_CONFLUENCE_NON_ADMIN_KEY, or CONFLUENCE_MIN_EMAIL and CONFLUENCE_MIN_API_TOKEN) for the coverage run, the write run and the account probe
         type: boolean
@@ -1211,6 +1223,62 @@ jobs:
           CONNECTOR_IMAGE: local/connector:ci
           CONNECTOR_REQUESTS_PER_SECOND: ${{ inputs.live_core_sweep_rate }}
         run: scripts/live-core.sh --sweep ../grpc-integration
+
+  # Seeds the test space with SCALE_PAGES pages and their attachments, which stay
+  # on the site, and times passes through the three containers
+  # (scripts/live-core.sh --scale).
+  live-confluence-core-scale:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_live_core_scale
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: grpc-confluence
+      - id: core
+        name: Pick the grpc-integration ref (same branch if it exists, else main)
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          SERVER: ${{ github.server_url }}
+          TOKEN: ${{ secrets.CICD_TOKEN || github.token }}
+          FALLBACK: ${{ env.INTEGRATION_REF }}
+        run: grpc-confluence/scripts/core_ref.sh
+      - uses: actions/checkout@v7
+        with:
+          repository: ai-pipestream/grpc-integration
+          ref: ${{ steps.core.outputs.ref }}
+          path: grpc-integration
+          token: ${{ secrets.CICD_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the core image
+        working-directory: grpc-integration
+        run: docker buildx build --load --progress plain -f Dockerfile.integration -t local/core:ci .
+      - name: Build the sinks image
+        working-directory: grpc-integration
+        run: docker buildx build --load --progress plain -f Dockerfile.sinks -t local/sinks:ci .
+      - name: Build the connector image
+        working-directory: grpc-confluence
+        run: >-
+          docker buildx build --load --progress plain --build-context integration=../grpc-integration
+          -f Dockerfile -t local/connector:ci .
+      - name: Live Confluence core scale run
+        working-directory: grpc-confluence
+        env:
+          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
+          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+          CORE_IMAGE: local/core:ci
+          SINKS_IMAGE: local/sinks:ci
+          CONNECTOR_IMAGE: local/connector:ci
+          SCALE_PAGES: ${{ inputs.live_core_scale_pages }}
+          CONNECTOR_REQUESTS_PER_SECOND: ${{ inputs.live_core_scale_rate }}
+        run: scripts/live-core.sh --scale ../grpc-integration
 
   probe-confluence-account:
     if: github.event_name == 'workflow_dispatch' && inputs.probe_confluence_account
