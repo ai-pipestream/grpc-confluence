@@ -2,6 +2,7 @@ package ai.pipestream.confluence;
 
 import ai.pipestream.confluence.v1.SpaceSweep;
 import ai.pipestream.integration.v1.Asset;
+import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.HookResult;
 import ai.pipestream.integration.v1.RunState;
 import ai.pipestream.integration.v1.ScopeCompleted;
@@ -16,6 +17,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -39,6 +41,8 @@ class ConfluenceLiveCoreSweepIT {
     /** How many pages of its listing the space has at least. */
     private static final int LISTED_PAGES = 40;
     private static final int LARGEST_PAGE = 100;
+    /** How many pages the connector walks at a time by default. */
+    private static final int WALKED_AT_ONCE = ConfluenceLimits.DEFAULTS.crawlWorkers();
     private static final Duration BETWEEN_LOOKS = Duration.ofMillis(200);
 
     private final ComposeStack compose = new ComposeStack();
@@ -58,8 +62,8 @@ class ConfluenceLiveCoreSweepIT {
             compose.pause(FROZEN);
             open.report("The space lists " + pages.size() + " pages, " + pageSize + " at a time");
 
-            ScopeCursor stored = breaksTwice(pages);
-            goesOnToTheEnd(stored, core.rows(), pages);
+            Break broken = breaksTwice(pages);
+            goesOnToTheEnd(broken, core.rows(), pages, 2 * pageSize + WALKED_AT_ONCE);
             compose.unpause(FROZEN);
             theHookEndsOnEveryPage();
         }
@@ -68,9 +72,9 @@ class ConfluenceLiveCoreSweepIT {
     /**
      * Runs a pass whose core is killed inside the space, and then its connector.
      *
-     * @return the space's entry of the checkpoint after the run failed
+     * @return where the sweep goes on and what the run sent before it failed
      */
-    private ScopeCursor breaksTwice(List<String> pages) throws Exception {
+    private Break breaksTwice(List<String> pages) throws Exception {
         String runId = core.start(false);
         ScopeCursor first = reaches(runId, "");
         long logged = core.run(runId).getLastSequence();
@@ -86,15 +90,15 @@ class ConfluenceLiveCoreSweepIT {
                 .isEqualTo(RunState.RUN_STATE_FAILED));
         compose.ready("connector");
         CoreOperator.eventually(PATIENCE, () -> assertThat(core.probe()).as("the core reaches it again").isTrue());
-        long again = pagesSent(core.log(runId, PATIENCE).stream()
-                .filter(entry -> entry.getSequence() > logged).toList());
+        List<WatchRunResponse> log = core.log(runId, PATIENCE);
+        long again = pagesSent(log.stream().filter(entry -> entry.getSequence() > logged).toList()).size();
         assertThat(again).as("pages the run sent after the core was back").isPositive().isLessThan(pages.size());
         ScopeCursor stored = progress().orElseThrow();
         assertThat(sweep(stored).getStartedAt()).isEqualTo(sweep(first).getStartedAt());
         assertThat(stored.getCursor()).as("no pass has finished the space").isEmpty();
         stack.report("The connector was killed inside the space; the run failed (" + core.failure(runId)
                 + ") after " + again + " more pages, and where the sweep goes on is stored");
-        return stored;
+        return new Break(stored, Set.copyOf(pagesSent(log)));
     }
 
     /** Waits until the sweep of the space goes on from another page of the listing than an earlier one. */
@@ -111,15 +115,22 @@ class ConfluenceLiveCoreSweepIT {
         }
     }
 
-    private void goesOnToTheEnd(ScopeCursor from, List<Asset> before, List<String> pages) throws Exception {
+    /**
+     * Runs the pass that goes on.
+     *
+     * @param again the most pages it may send that were sent before the break
+     */
+    private void goesOnToTheEnd(Break broken, List<Asset> before, List<String> pages, int again)
+            throws Exception {
         List<WatchRunResponse> run = stack.pass("The pass that goes on", true);
-        long sent = pagesSent(run);
+        int sent = pagesSent(run).size();
         ScopeCompleted marker = run.stream().map(entry -> entry.getConnector().getScopeCompleted())
                 .filter(ScopeCompleted::hasScope).findFirst().orElseThrow();
         assertThat(marker.getStartedAt()).as("the sweep counts from when it began")
-                .isEqualTo(sweep(from).getStartedAt());
+                .isEqualTo(sweep(broken.stored()).getStartedAt());
         assertThat(marker.getEnumeratedKindsList()).contains("page", "comment", "attachment");
-        assertThat(sent).as("pages the last pass sent").isPositive().isLessThan(pages.size());
+        assertThat(sent).as("pages the last pass sent, after %s of %s were sent", broken.sent().size(), pages.size())
+                .isPositive().isLessThanOrEqualTo(pages.size() - broken.sent().size() + again);
 
         List<Asset> after = core.rows();
         assertThat(after).filteredOn(Asset::hasDeletedAt).as("rows deleted").isEmpty();
@@ -131,8 +142,9 @@ class ConfluenceLiveCoreSweepIT {
                 .anySatisfy(entry -> assertThat(entry.getCursor()).isNotEmpty());
         assertThat(after).allSatisfy(row -> assertThat(row.getHookRunsList()).as("the hook is still frozen")
                 .isEmpty());
-        stack.report("The last pass sent " + sent + " of the " + pages.size() + " pages, completed the space and"
-                + " deleted none of the " + after.size() + " rows, while the hook answered nothing");
+        stack.report("After " + broken.sent().size() + " pages were sent the last pass sent " + sent + " of the "
+                + pages.size() + " pages, completed the space and deleted none of the " + after.size()
+                + " rows, while the hook answered nothing");
 
         CoreOperator.eventually(PATIENCE, () -> assertThat(core.rows()).allSatisfy(row ->
                 assertThat(CoreOperator.delivered(row, "okf-bundle")).as("delivery of a %s", row.getRef().getKind())
@@ -165,13 +177,23 @@ class ConfluenceLiveCoreSweepIT {
         return SpaceCursors.decodeSweep(SweepCursors.own(List.of(entry)).getFirst().getSweepCursor());
     }
 
-    private static long pagesSent(List<WatchRunResponse> log) {
-        return log.stream().filter(entry -> entry.getConnector().getChange().getEntity().getRef().getKind()
-                .equals("page")).count();
+    /** The ids of the pages a run sent, in the order it sent them. */
+    private static List<String> pagesSent(List<WatchRunResponse> log) {
+        return log.stream().map(entry -> entry.getConnector().getChange().getEntity().getRef())
+                .filter(ref -> ref.getKind().equals("page")).map(EntityRef::getNativeId).toList();
     }
 
     private List<String> pages() throws Exception {
         return stack.all("/api/v2/pages", Map.of("space-id", stack.space().getId(), "limit", "250")).stream()
                 .map((JsonNode page) -> page.path("id").asString("")).toList();
+    }
+
+    /**
+     * A run that failed inside the space.
+     *
+     * @param stored the space's entry of the checkpoint
+     * @param sent the ids of the pages the run sent
+     */
+    private record Break(ScopeCursor stored, Set<String> sent) {
     }
 }
