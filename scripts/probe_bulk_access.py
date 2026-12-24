@@ -252,6 +252,29 @@ def writes():
                 time.sleep(1)
             print("folder found by CQL after", round(time.time() - began, 1), "s, found:",
                   any(i["id"] == folder["id"] for i in items))
+            inside = page("access probe in folder", folder["id"])
+            print("  the page's v2 parent type:", call("/api/v2/pages/" + inside)[1].get("parentType"))
+            print("  restrict the folder:", call("/api/v2/folders/%s/restriction-state" % folder["id"], method="PUT",
+                                                  body={"state": "VIEW_RESTRICTED"})[0])
+            began = time.time()
+            while time.time() - began < 180:
+                items, _ = search('space = "%s" and id in (%s, %s)' % (SPACE, folder["id"], inside),
+                                  ACCESS + ",ancestors,version", 200)
+                by_id = {i["id"]: i for i in items}
+                if len(by_id) == 2 and principals(by_id[folder["id"]])[0]:
+                    break
+                time.sleep(1)
+            print("  folder and page listed with the restriction after", round(time.time() - began, 1), "s:",
+                  {i["type"]: sorted(p[:2] for p in principals(i)[0]) for i in items})
+            for one, segment in ((folder["id"], "folders"), (inside, "pages")):
+                v2_above = call("/api/v2/%s/%s/ancestors" % (segment, one), {"limit": 250})[1].get("results", [])
+                v1_above = by_id.get(one, {}).get("ancestors", [])
+                print("  ancestors of the", segment, "v1", [x["type"] for x in v1_above], "v2",
+                      [x["type"] for x in v2_above], "same", [x["id"] for x in v1_above] == [x["id"] for x in v2_above])
+            for one in (inside,):
+                made.remove(one)
+                print("trash the page in the folder", call("/api/v2/pages/" + one, method="DELETE")[0], "purge",
+                      call("/api/v2/pages/" + one, {"purge": "true"}, "DELETE")[0])
             print("delete folder", call("/api/v2/folders/" + folder["id"], method="DELETE")[0])
     finally:
         for one in reversed(made):
