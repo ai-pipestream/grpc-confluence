@@ -37,7 +37,7 @@ class ConfluenceLiveCoreSweepIT {
     private static final String FROZEN = "stuck-sink";
     private static final String HOOK = "live-sweep";
     /** How many pages of its listing the space has at least. */
-    private static final int LISTED_PAGES = 10;
+    private static final int LISTED_PAGES = 40;
     private static final int LARGEST_PAGE = 100;
     private static final Duration BETWEEN_LOOKS = Duration.ofMillis(200);
 

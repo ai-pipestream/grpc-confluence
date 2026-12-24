@@ -902,15 +902,15 @@ archives when the interval is over, and one has no archives. The connector
 sends 5 requests a second on this stack (`CONNECTOR_REQUESTS_PER_SECOND`), so
 that the pass lasts long enough to be broken.
 
-`scripts/live-core.sh --sweep` (in CI, `run_live_core_sweep`) breaks a full
-pass twice inside `CLAUDEGRPC`: it kills the core, whose run goes on when it is
-back, and then the connector, which fails the run, and starts another. Each time
-the space is read on from the page of the listing it had reached, and the last
-run completes it and deletes no row. A hook on
-every page is frozen all the while: the runs, the cursors and the deliveries do
-not wait for it, and once it goes on and refuses its calls, the failure is on
-the row of each page. The pass lists a tenth of the space's pages at a time, 100
-at most, and is read-only against the site.
+`scripts/live-core.sh --sweep` (in CI, `run_live_core_sweep`) breaks a full pass
+twice inside `CLAUDEGRPC`: it kills the core, whose run goes on when it is back,
+and then the connector, which fails the run, and starts another. Each time the
+space is read on from the page of the listing it had reached, and the last run
+completes it and deletes no row. A hook on every page is frozen all the while:
+the runs, the cursors and the deliveries do not wait for it, and once it goes on
+and refuses its calls, the failure is on the row of each page. The pass lists a
+fortieth of the space's pages at a time, 100 at most, and is read-only against
+the site.
 
 ### GitHub Actions secrets
 
