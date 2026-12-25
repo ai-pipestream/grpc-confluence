@@ -95,7 +95,10 @@ class Site:
                     return json.loads(body) if body else None
             except urllib.error.HTTPError as error:
                 if error.code == 429 and attempt < RETRIES_ON_429:
-                    time.sleep(int(error.headers.get("Retry-After") or 5))
+                    wait = (error.headers.get("Retry-After") or "5").strip()
+                    if not wait.isdigit():
+                        raise Refused("429 with a Retry-After that is not a number of seconds: " + wait) from error
+                    time.sleep(int(wait))
                     continue
                 path = urllib.parse.urlsplit(url).path
                 raise Refused(method + " " + path + " answered " + str(error.code)

@@ -510,11 +510,13 @@ jobs:
 
   # The non-admin account trashes what a live write run made but cannot purge
   # it. This empties the test space's trash with the admin account: by hand
-  # with purge_test_space_trash, and after every write run as a non-admin
-  # account. Only the trash of CLAUDEGRPC; the space key is fixed in the script.
+  # with purge_test_space_trash, and after every write or ACL run as a
+  # non-admin account. Only the trash of CLAUDEGRPC; the space key is fixed in the script.
   purge-confluence-test-trash:
-    needs: live-confluence-write
-    if: ${{ always() && github.event_name == 'workflow_dispatch' && (inputs.purge_test_space_trash || (inputs.run_live_write && (inputs.live_non_admin_token || inputs.live_minimal_account))) }}
+    # Waits for every live job that writes to the test space, so a purge never
+    # lands between one of their trash and restore steps.
+    needs: [live-confluence-write, live-confluence-changes, live-confluence-acl, live-confluence-core, live-confluence-core-scale]
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.purge_test_space_trash || (inputs.run_live_write && (inputs.live_non_admin_token || inputs.live_minimal_account)) || (inputs.run_live_acl && inputs.live_non_admin_token)) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
