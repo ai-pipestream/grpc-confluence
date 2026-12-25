@@ -146,7 +146,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: "25"
           cache: gradle
       - run: ./gradlew --no-daemon build -PintegrationDir=../grpc-integration
@@ -284,7 +284,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: "25"
           cache: gradle
       - name: Pick where the non-admin token is served
@@ -388,7 +388,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: "25"
           cache: gradle
       - name: Pick where the non-admin token is served
@@ -539,7 +539,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: "25"
           cache: gradle
       - id: runtime
@@ -756,7 +756,7 @@ jobs:
           exit $fail
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: "25"
           cache: gradle
       - name: Guard and replay tests on the imported recordings
@@ -814,7 +814,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: "25"
           cache: gradle
       - name: Pick where the non-admin token is served
@@ -953,7 +953,7 @@ jobs:
           exit $fail
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: "25"
           cache: gradle
       - name: Guard and replay tests on the imported recordings
@@ -1004,7 +1004,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: "25"
           cache: gradle
       - name: Pick where the non-admin token is served
@@ -1122,7 +1122,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: "25"
           cache: gradle
       - uses: docker/setup-buildx-action@v4
@@ -1197,7 +1197,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: "25"
           cache: gradle
       - uses: docker/setup-buildx-action@v4
@@ -1252,7 +1252,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: "25"
           cache: gradle
       - uses: docker/setup-buildx-action@v4
