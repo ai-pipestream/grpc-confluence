@@ -878,7 +878,7 @@ CORE_IMAGE=grpc-integration SINKS_IMAGE=grpc-integration-sinks CONNECTOR_IMAGE=g
 ```
 
 It needs Docker and the same credentials, and prints counts only. In CI:
-start the `ci` workflow with `run_live_core`, which builds the three images.
+start the `live-core` workflow with `run_live_core`, which builds the three images.
 
 `scripts/live-core.sh --limits` (in CI, also set `live_core_limits`) shows on a
 stack of its own that neither a sink that stopped answering nor a message over
