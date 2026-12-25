@@ -2,6 +2,7 @@
 
 Pure functions only; never contacts Confluence.
 """
+from pathlib import Path
 import unittest
 
 from purge_test_trash import Refused, check_space, next_url, purge_order
@@ -48,6 +49,48 @@ class CheckSpace(unittest.TestCase):
     def test_current_item_stops_the_run(self):
         with self.assertRaises(Refused):
             check_space([{"id": "1", "spaceId": "7798786", "status": "current"}], "7798786", "page")
+
+
+WORKFLOW = (Path(__file__).resolve().parents[1] / ".github/workflows/ci.yml").read_text()
+
+
+def job_block(name):
+    """The text of one job in ci.yml, from its name line to the next job."""
+    tail = WORKFLOW.split("\n  " + name + ":\n", 1)[1]
+    lines = []
+    for line in tail.splitlines():
+        if line and not line.startswith("    ") and not line.startswith("  #"):
+            break
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def job_line(name, key):
+    for line in job_block(name).splitlines():
+        if line.startswith("    " + key + ": "):
+            return line.split(": ", 1)[1]
+    raise AssertionError(name + " has no " + key)
+
+
+class SerializedAgainstOtherRuns(unittest.TestCase):
+    """Run A trashes a fixture, run B purges, run A restores: the workflow must make that order impossible."""
+
+    def test_dispatched_runs_share_one_group_and_none_is_cancelled_while_running(self):
+        block = WORKFLOW.split("\nconcurrency:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("group: ${{ github.event_name == 'workflow_dispatch' && 'confluence-test-space'"
+                      " || format('ci-{0}', github.run_id) }}", block)
+        self.assertIn("cancel-in-progress: false", block)
+
+    def test_the_purge_and_every_job_it_waits_for_run_only_when_dispatched(self):
+        writers = job_line("purge-confluence-test-trash", "needs").strip("[]").split(", ")
+        self.assertIn("live-confluence-write", writers)
+        for name in writers + ["purge-confluence-test-trash"]:
+            self.assertIn("github.event_name == 'workflow_dispatch'", job_line(name, "if"), name)
+
+    def test_no_job_has_a_concurrency_group_that_could_cancel_a_waiting_job_of_the_same_run(self):
+        job_level = [line for line in WORKFLOW.splitlines()
+                     if line.startswith(" ") and line.strip().startswith("concurrency:")]
+        self.assertEqual(job_level, [])
 
 
 if __name__ == "__main__":

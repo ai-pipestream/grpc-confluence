@@ -104,7 +104,7 @@ on:
         type: boolean
         default: false
       purge_test_space_trash:
-        description: Purge every trashed page and blog post in the test space CLAUDEGRPC with the admin account (scripts/purge_test_trash.py); cannot be undone
+        description: Purge every trashed page and blog post in the test space CLAUDEGRPC with the admin account (scripts/purge_test_trash.py); cannot be undone. Dispatched runs wait for each other, so it never overlaps another run's live jobs
         type: boolean
         default: false
 
@@ -119,6 +119,18 @@ on:
 # Forgejo-only core branch is picked up by the Forgejo run.
 env:
   INTEGRATION_REF: main
+
+# Every job that writes to the test space CLAUDEGRPC, and the trash purge,
+# runs only on workflow_dispatch. All dispatched runs share one group, so two
+# of them never touch the test space at once: a purge can't land inside
+# another run's trash and restore steps. A running dispatch is never
+# cancelled. GitHub keeps one waiting run per group, so a third dispatch
+# replaces the one still waiting, which has started no job and touched
+# nothing; that run shows as cancelled and is dispatched again. Push and
+# pull_request runs each get a group of their own and are not held up.
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && 'confluence-test-space' || format('ci-{0}', github.run_id) }}
+  cancel-in-progress: false
 
 jobs:
   build:
