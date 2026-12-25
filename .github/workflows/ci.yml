@@ -103,6 +103,10 @@ on:
         description: Fail unless the read-only Confluence live smoke actually passes
         type: boolean
         default: false
+      purge_test_space_trash:
+        description: Purge every trashed page and blog post in the test space CLAUDEGRPC with the admin account (scripts/purge_test_trash.py); cannot be undone
+        type: boolean
+        default: false
 
 # The shared core (ai-pipestream/grpc-integration) is checked out next to
 # this repo and included as a Gradle composite build (-PintegrationDir), so
@@ -128,6 +132,9 @@ jobs:
         working-directory: grpc-confluence
       - name: Test the core ref lookup offline
         run: python3 scripts/test_core_ref.py
+        working-directory: grpc-confluence
+      - name: Test the trash purge offline
+        run: python3 scripts/test_purge_test_trash.py
         working-directory: grpc-confluence
       - id: core
         name: Pick the grpc-integration ref (same branch if it exists, else main)
@@ -500,6 +507,23 @@ jobs:
           name: confluence-recordings
           path: grpc-confluence/grpc-confluence-service/src/test/resources/recordings/
           if-no-files-found: warn
+
+  # The non-admin account trashes what a live write run made but cannot purge
+  # it. This empties the test space's trash with the admin account: by hand
+  # with purge_test_space_trash, and after every write run as a non-admin
+  # account. Only the trash of CLAUDEGRPC; the space key is fixed in the script.
+  purge-confluence-test-trash:
+    needs: live-confluence-write
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && (inputs.purge_test_space_trash || (inputs.run_live_write && (inputs.live_non_admin_token || inputs.live_minimal_account))) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Purge the test space's trash
+        env:
+          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
+          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+        run: python3 scripts/purge_test_trash.py --purge
 
   # Deploys grpc-confluence-forge to the test site with a fresh queue secret,
   # then runs the change feed against it. Only ever started by hand.
