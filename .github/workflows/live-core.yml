@@ -75,7 +75,7 @@ jobs:
         with:
           path: grpc-confluence
       - id: core
-        name: Pick the grpc-integration ref (same branch if it exists, else main)
+        name: Pick the grpc-integration ref (same branch if it is ahead, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           SERVER: ${{ github.server_url }}
@@ -163,7 +163,7 @@ jobs:
         with:
           path: grpc-confluence
       - id: core
-        name: Pick the grpc-integration ref (same branch if it exists, else main)
+        name: Pick the grpc-integration ref (same branch if it is ahead, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           SERVER: ${{ github.server_url }}
@@ -231,7 +231,7 @@ jobs:
         with:
           path: grpc-confluence
       - id: core
-        name: Pick the grpc-integration ref (same branch if it exists, else main)
+        name: Pick the grpc-integration ref (same branch if it is ahead, else main)
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           SERVER: ${{ github.server_url }}

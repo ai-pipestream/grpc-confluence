@@ -135,15 +135,17 @@ class ConfluenceLiveCoreWatchIT {
         assertThat(resumed.getScope()).isEqualTo(pages.space());
         assertThat(resumed.hasFullSweepAt()).as("the space was swept in full again").isFalse();
         assertThat(resumed.getEnumeratedKindsList()).as("kinds listed in full again").isEmpty();
-        assertThat(count(resumed, "page")).as("pages read again").isLessThan(count(swept, "page"));
+        // The search does not name the new page yet, so the access of the pages it is compared with is read again.
+        assertThat(count(resumed, "page")).as("pages read again").isLessThanOrEqualTo(count(swept, "page"));
+        assertThat(sent(resumed)).as("entities read again").isLessThan(sent(swept));
         assertThat(connection.hasScope()).isFalse();
         assertThat(connection.getFullSweepAt()).as("the time of the connection's sweep").isEqualTo(sweep);
         assertThat(pass.getReconciled()).as("rows the pass deleted").isZero();
         assertThat(core.checkpoint()).as("the checkpoint after the first pass").hasSize(2)
                 .allSatisfy(entry -> assertThat(entry.getFullSweepAt()).isEqualTo(sweep));
         stack.report("The connector was killed after the space's marker, with no pass recorded and the space's cursor "
-                + "and sweep time stored; the stream opened again read the space from its cursor (pages sent: "
-                + count(swept, "page") + ", then " + count(resumed, "page") + ") and swept the rest in full; both "
+                + "and sweep time stored; the stream opened again read the space from its cursor (entities sent: "
+                + sent(swept) + ", then " + sent(resumed) + ") and swept the rest in full; both "
                 + "scopes hold the time of the first sweep. The pass was recorded "
                 + age(sweep).toSeconds() + " s after that time");
     }
@@ -287,6 +289,10 @@ class ConfluenceLiveCoreWatchIT {
 
     private Optional<ScopeCursor> entry(EntityRef scope) {
         return core.checkpoint().stream().filter(entry -> entry.getScope().equals(scope)).findFirst();
+    }
+
+    private static long sent(ScopeCompleted marker) {
+        return marker.getEntityCountsMap().values().stream().mapToLong(Long::longValue).sum();
     }
 
     private static long count(ScopeCompleted marker, String kind) {
