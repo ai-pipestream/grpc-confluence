@@ -4,10 +4,13 @@ import ai.pipestream.integration.sinks.v1.OkfArchives;
 import ai.pipestream.integration.v1.AssetStatus;
 import ai.pipestream.integration.v1.EntityRef;
 import ai.pipestream.integration.v1.PassRecorded;
+import ai.pipestream.integration.v1.Run;
 import ai.pipestream.integration.v1.RunState;
 import ai.pipestream.integration.v1.ScopeCompleted;
 import ai.pipestream.integration.v1.ScopeCursor;
 import com.google.protobuf.Timestamp;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,8 +34,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * A watch run of the live test space through a running stack of containers. The connector is killed in the
  * run's first pass, which then goes on from the space it had finished; a page that is deleted on the site is
  * found by the next full sweep and by no pass before it; and the OKF sink updates a bundle's tree at once while
- * its archives wait for their interval. The test writes one page and removes it for good. Run with
- * {@code scripts/live-core.sh --watch}, which slows the connector down enough to be killed in time.
+ * its archives wait for their interval. The core removes the old frames of the run while it goes on, takes the
+ * run up again when it is killed, and forgets it some time after its end. The test writes two pages and removes
+ * them for good. Run with {@code scripts/live-core.sh --watch}, which slows the connector down enough to be killed
+ * in time and has the core keep frames and ended runs for a few minutes.
  */
 class ConfluenceLiveCoreWatchIT {
 
@@ -96,7 +101,9 @@ class ConfluenceLiveCoreWatchIT {
         aBrokenFullPassGoesOnFromTheSpaceItFinished();
         theTreeIsUpdatedAtOnceAndTheArchivesAfterTheirInterval();
         onlyAFullSweepFindsWhatTheSiteDeleted();
+        oldFramesGoWhileTheRunGoesOnAcrossARestartOfTheCore();
         assertThat(core.cancel(run.runId()).getState()).as("the run").isEqualTo(RunState.RUN_STATE_CANCELLED);
+        anEndedRunIsForgotten();
     }
 
     /**
@@ -226,6 +233,58 @@ class ConfluenceLiveCoreWatchIT {
         stack.report("The three bundles mark the page deprecated, and the zip that was switched off is deleted");
     }
 
+    /**
+     * The oldest frame the log holds moves on while passes are recorded. The run a killed core was in goes on when
+     * it is back, delivers a page written after that, and loses the frames logged before the kill in their turn.
+     */
+    private void oldFramesGoWhileTheRunGoesOnAcrossARestartOfTheCore() throws Exception {
+        CoreOperator.eventually(PATIENCE, () -> assertThat(core.run(run.runId()).getFirstSequence())
+                .as("the oldest frame once some are too old").isGreaterThan(1));
+        Run pruned = core.run(run.runId());
+        CoreOperator.eventually(PATIENCE, () -> assertThat(core.run(run.runId())).satisfies(now -> {
+            assertThat(now.getFirstSequence()).isGreaterThan(pruned.getFirstSequence());
+            assertThat(now.getPasses()).isGreaterThan(pruned.getPasses());
+        }));
+
+        Run before = core.run(run.runId());
+        assertThat(before.getState()).as("the run before the core is killed").isEqualTo(RunState.RUN_STATE_RUNNING);
+        compose.restart("core");
+        compose.ready("core");
+        EntityRef later = pages.create("page after the restart", "<p>later</p>");
+        CoreOperator.eventually(PATIENCE, () -> {
+            assertThat(concept(BUNDLES, later)).contains("page after the restart");
+            assertThat(core.run(run.runId()).getPasses()).isGreaterThan(before.getPasses() + 1);
+        });
+        CoreOperator.eventually(PATIENCE, () -> assertThat(core.run(run.runId()).getFirstSequence())
+                .as("the oldest frame once those from before the kill are too old")
+                .isGreaterThan(before.getLastSequence()));
+        Run after = core.run(run.runId());
+        assertThat(after.getState()).as("the run after the core was killed").isEqualTo(RunState.RUN_STATE_RUNNING);
+        stack.report("Old frames of the run were removed while it went on: its log held the frames from "
+                + pruned.getFirstSequence() + " at pass " + pruned.getPasses() + " and from "
+                + before.getFirstSequence() + " at pass " + before.getPasses() + "; the core was killed there, took the "
+                + "run up again, and delivered a page written after that; at pass " + after.getPasses()
+                + " the log held only the frames from " + after.getFirstSequence() + " to " + after.getLastSequence());
+    }
+
+    /** The core forgets a run some time after its end. */
+    private void anEndedRunIsForgotten() throws Exception {
+        long ended = System.nanoTime();
+        CoreOperator.eventually(PATIENCE, () -> assertThat(refusal(run.runId())).isEqualTo(Status.Code.NOT_FOUND));
+        stack.report("The cancelled run was forgotten " + Duration.ofNanos(System.nanoTime() - ended).toSeconds()
+                + " s after its end");
+    }
+
+    /** What the core answers when it is asked for a run; {@code OK} while it knows it. */
+    private Status.Code refusal(String runId) {
+        try {
+            core.run(runId);
+            return Status.Code.OK;
+        } catch (StatusRuntimeException e) {
+            return e.getStatus().getCode();
+        }
+    }
+
     private Optional<ScopeCursor> entry(EntityRef scope) {
         return core.checkpoint().stream().filter(entry -> entry.getScope().equals(scope)).findFirst();
     }
@@ -244,7 +303,11 @@ class ConfluenceLiveCoreWatchIT {
 
     /** The page's concept in a bundle's tree. */
     private String concept(String bundle) throws IOException {
-        return Files.readString(stack.concept(bundle, page));
+        return concept(bundle, page);
+    }
+
+    private String concept(String bundle, EntityRef of) throws IOException {
+        return Files.readString(stack.concept(bundle, of));
     }
 
     /** The page's concept in a bundle's zip; empty when it is not in it. */

@@ -8,10 +8,11 @@
 # (LEDGER_BATCH_SIZE): that test freezes the sink, gives the containers small
 # message limits, and writes a page over 4 MiB to the test space, which it
 # removes again. With --watch it runs liveCoreWatchTest, with a connector that
-# sends 5 requests a second (CONNECTOR_REQUESTS_PER_SECOND): that test starts
-# a watch run, kills the connector in the first pass, holds back the archives
-# of a bundle, and writes a small page, which it removes again. With --sweep it
-# runs liveCoreSweepTest, on a stack with a second sink that it freezes: that
+# sends 5 requests a second (CONNECTOR_REQUESTS_PER_SECOND) and a core that
+# keeps runs for 180 seconds (RUN_RETENTION_SECONDS): that test starts a watch
+# run, kills the connector in the first pass, holds back the archives of a
+# bundle, kills the core once old frames of the run are gone, and writes two
+# small pages, which it removes again. With --sweep it runs liveCoreSweepTest, on a stack with a second sink that it freezes: that
 # test kills the core and then the connector inside the space of a full pass
 # and lets the next pass go on, read-only against the site. With --scale it
 # runs liveCoreScaleTest, which seeds the test space with SCALE_PAGES pages
@@ -42,6 +43,8 @@ elif [[ "${1:-}" == --watch ]]; then
   test_class=ConfluenceLiveCoreWatchIT
   report=grpc-confluence-service/build/live-core-watch.md
   export CONNECTOR_REQUESTS_PER_SECOND=${CONNECTOR_REQUESTS_PER_SECOND:-5}
+  # Shorter than the run the test watches.
+  export RUN_RETENTION_SECONDS=${RUN_RETENTION_SECONDS:-180}
 elif [[ "${1:-}" == --sweep ]]; then
   shift
   task=liveCoreSweepTest

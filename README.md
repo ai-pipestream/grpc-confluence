@@ -895,14 +895,18 @@ delivery and delete crosses the end of a batch. Each time, the core's
 
 `scripts/live-core.sh --watch` (in CI, also set `live_core_watch`) starts a
 watch run with a `full_pass_interval` of 4 minutes over `CLAUDEGRPC` and one
-small page, which it removes for good. It kills the connector once the core
+small page, later two, which it removes for good. It kills the connector once the core
 has stored the space's cursor, in the middle of the first pass; the pass goes
 on from that cursor. The page is then deleted on the site: the passes within
 the interval leave its row, and the next full sweep deletes it. Meanwhile one
 bundle has an `archive_interval`, so its tree follows a change at once and its
-archives when the interval is over, and one has no archives. The connector
-sends 5 requests a second on this stack (`CONNECTOR_REQUESTS_PER_SECOND`), so
-that the pass lasts long enough to be broken.
+archives when the interval is over, and one has no archives. The core keeps
+runs for 180 seconds on this stack (`RUN_RETENTION_SECONDS`): the oldest frame
+of the run's log moves on while passes are recorded, the core is then killed,
+takes the run up again and delivers a second page, and the cancelled run is
+forgotten. The connector sends 5 requests a second
+(`CONNECTOR_REQUESTS_PER_SECOND`), so that the first pass lasts long enough to
+be broken.
 
 `scripts/live-core.sh --sweep` (in CI, `run_live_core_sweep`) breaks a full pass
 twice inside `CLAUDEGRPC`: it kills the core, whose run goes on when it is back,
