@@ -14,7 +14,7 @@ on:
         type: boolean
         default: false
       live_core_watch:
-        description: With run_live_core, also start a watch run and kill the connector in its first pass, and hold back the archives of a bundle, with a small page that the run writes to the test space and removes
+        description: With run_live_core, also start a watch run, kill the connector in its first pass and later the core, which keeps run logs for 3 minutes, and hold back the archives of a bundle, with two small pages that the run writes to the test space and removes
         type: boolean
         default: false
       run_live_core_sweep:

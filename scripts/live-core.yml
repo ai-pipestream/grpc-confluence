@@ -1,12 +1,14 @@
 # What scripts/live-core.sh adds to the core's compose stack.
 #
-# LEDGER_BATCH_SIZE sets INTEGRATION_LEDGER_BATCH_SIZE of the core, and
+# LEDGER_BATCH_SIZE sets INTEGRATION_LEDGER_BATCH_SIZE of the core,
+# RUN_RETENTION_SECONDS sets its INTEGRATION_RUN_RETENTION_SECONDS, and
 # CONNECTOR_REQUESTS_PER_SECOND sets CONFLUENCE_REQUESTS_PER_SECOND of the
 # connector; unset, their defaults hold.
 services:
   core:
     environment:
       INTEGRATION_LEDGER_BATCH_SIZE: ${LEDGER_BATCH_SIZE:-}
+      INTEGRATION_RUN_RETENTION_SECONDS: ${RUN_RETENTION_SECONDS:-}
   connector:
     environment:
       CONFLUENCE_REQUESTS_PER_SECOND: ${CONNECTOR_REQUESTS_PER_SECOND:-}
