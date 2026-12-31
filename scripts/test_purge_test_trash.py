@@ -51,7 +51,9 @@ class CheckSpace(unittest.TestCase):
             check_space([{"id": "1", "spaceId": "7798786", "status": "current"}], "7798786", "page")
 
 
-WORKFLOW = (Path(__file__).resolve().parents[1] / ".github/workflows/ci.yml").read_text()
+WORKFLOWS = Path(__file__).resolve().parents[1] / ".github/workflows"
+WORKFLOW = (WORKFLOWS / "ci.yml").read_text()
+LIVE_CORE = (WORKFLOWS / "live-core.yml").read_text()
 
 
 def job_block(name):
@@ -80,6 +82,12 @@ class SerializedAgainstOtherRuns(unittest.TestCase):
         self.assertIn("group: ${{ github.event_name == 'workflow_dispatch' && 'confluence-test-space'"
                       " || format('ci-{0}', github.run_id) }}", block)
         self.assertIn("cancel-in-progress: false", block)
+
+    def test_the_runs_through_the_core_are_started_by_hand_in_the_same_group(self):
+        triggers = LIVE_CORE.split("\non:\n", 1)[1].split("\n    inputs:\n", 1)[0]
+        self.assertEqual(triggers.strip(), "workflow_dispatch:")
+        block = LIVE_CORE.split("\nconcurrency:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertEqual(block.split("\n"), ["  group: confluence-test-space", "  cancel-in-progress: false"])
 
     def test_the_purge_and_every_job_it_waits_for_run_only_when_dispatched(self):
         writers = job_line("purge-confluence-test-trash", "needs").strip("[]").split(", ")

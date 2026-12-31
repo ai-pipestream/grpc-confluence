@@ -50,6 +50,12 @@ on:
 env:
   INTEGRATION_REF: main
 
+# These runs share the test space CLAUDEGRPC with the dispatched runs of
+# ci.yml and take turns with them; the group is explained there.
+concurrency:
+  group: confluence-test-space
+  cancel-in-progress: false
+
 jobs:
   # The connector, the core and its OKF sink run as three containers under TLS
   # (scripts/live-core.sh). Read-only against the site, unless live_core_limits
