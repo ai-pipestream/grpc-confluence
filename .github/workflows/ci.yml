@@ -135,7 +135,9 @@ jobs:
         with:
           distribution: corretto
           java-version: "25"
-          cache: gradle
+      - uses: ./grpc-integration/.github/actions/gradle-downloads
+        with:
+          save: 'true'
       - run: ./gradlew --no-daemon build -PintegrationDir=../grpc-integration
         working-directory: grpc-confluence
 
@@ -273,7 +275,7 @@ jobs:
         with:
           distribution: corretto
           java-version: "25"
-          cache: gradle
+      - uses: ./grpc-integration/.github/actions/gradle-downloads
       - name: Pick where the non-admin token is served
         if: github.event_name == 'workflow_dispatch' && inputs.live_non_admin_token
         env:
@@ -377,7 +379,7 @@ jobs:
         with:
           distribution: corretto
           java-version: "25"
-          cache: gradle
+      - uses: ./grpc-integration/.github/actions/gradle-downloads
       - name: Pick where the non-admin token is served
         if: github.event_name == 'workflow_dispatch' && inputs.live_non_admin_token
         env:
@@ -547,7 +549,7 @@ jobs:
         with:
           distribution: corretto
           java-version: "25"
-          cache: gradle
+      - uses: ./grpc-integration/.github/actions/gradle-downloads
       - id: runtime
         name: Read the Node major of the Forge runtime from manifest.yml
         run: |
@@ -764,7 +766,7 @@ jobs:
         with:
           distribution: corretto
           java-version: "25"
-          cache: gradle
+      - uses: ./grpc-integration/.github/actions/gradle-downloads
       - name: Guard and replay tests on the imported recordings
         id: tests
         continue-on-error: true
@@ -822,7 +824,7 @@ jobs:
         with:
           distribution: corretto
           java-version: "25"
-          cache: gradle
+      - uses: ./grpc-integration/.github/actions/gradle-downloads
       - name: Pick where the non-admin token is served
         if: github.event_name == 'workflow_dispatch' && inputs.live_non_admin_token
         env:
@@ -961,7 +963,7 @@ jobs:
         with:
           distribution: corretto
           java-version: "25"
-          cache: gradle
+      - uses: ./grpc-integration/.github/actions/gradle-downloads
       - name: Guard and replay tests on the imported recordings
         working-directory: grpc-confluence
         run: |
@@ -1012,7 +1014,7 @@ jobs:
         with:
           distribution: corretto
           java-version: "25"
-          cache: gradle
+      - uses: ./grpc-integration/.github/actions/gradle-downloads
       - name: Pick where the non-admin token is served
         if: github.event_name == 'workflow_dispatch' && inputs.live_non_admin_token
         env:
