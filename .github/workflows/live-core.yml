@@ -37,6 +37,11 @@ on:
         description: With run_live_core_scale, the connector's requests a second (empty keeps its default)
         type: string
         default: ""
+      live_core_scale_cleanup:
+        description: Count the pages a scale run left in the test space, or also delete them for good (scripts/remove_scale_pages.py); on its own
+        type: choice
+        options: [none, count, delete]
+        default: none
 
 # The shared core (ai-pipestream/grpc-integration) is checked out next to
 # this repo and included as a Gradle composite build (-PintegrationDir), so
@@ -282,3 +287,18 @@ jobs:
           SCALE_PAGES: ${{ inputs.live_core_scale_pages }}
           CONNECTOR_REQUESTS_PER_SECOND: ${{ inputs.live_core_scale_rate }}
         run: scripts/live-core.sh --scale ../grpc-integration
+
+  # Counts what the scale runs left in the test space, and deletes it with
+  # live_core_scale_cleanup=delete.
+  remove-confluence-scale-pages:
+    if: inputs.live_core_scale_cleanup == 'count' || inputs.live_core_scale_cleanup == 'delete'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pages of the scale runs in the test space
+        env:
+          CONFLUENCE_BASE_URL: ${{ secrets.CONFLUENCE_BASE_URL }}
+          CONFLUENCE_EMAIL: ${{ secrets.CONFLUENCE_EMAIL }}
+          CONFLUENCE_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+        run: python3 scripts/remove_scale_pages.py ${{ inputs.live_core_scale_cleanup == 'delete' && '--delete' || '' }}

@@ -117,6 +117,9 @@ jobs:
       - name: Test the trash purge offline
         run: python3 scripts/test_purge_test_trash.py
         working-directory: grpc-confluence
+      - name: Test the removal of the scale pages offline
+        run: python3 scripts/test_remove_scale_pages.py
+        working-directory: grpc-confluence
       - id: core
         name: Pick the grpc-integration ref (same branch if it exists, else main)
         env:

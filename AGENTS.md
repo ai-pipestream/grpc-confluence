@@ -139,6 +139,9 @@ The runs through the core and its OKF sink go through
 `.github/workflows/live-core.yml`: `run_live_core` with `live_core_limits` and
 `live_core_watch`, `run_live_core_sweep` with `live_core_sweep_rate`, and
 `run_live_core_scale` with `live_core_scale_pages` and `live_core_scale_rate`.
+Seeded pages make every full pass of the test space slower, `run_live_core`
+included, so remove them when the scale work is done: `live_core_scale_cleanup`
+set to `count`, then `delete` (`scripts/remove_scale_pages.py`).
 
 ## Confluence specifics to keep in mind
 
